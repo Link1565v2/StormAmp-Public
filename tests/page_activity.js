@@ -38,8 +38,9 @@ function activity({ user = { id: "plex:2" }, local = [], news = null, offline = 
     answer: {}, fail: null, asked: 0, timers: [],
     async api(p) { env.asked++; if (env.fail) throw env.fail; return env.answer; },
     setTimeout(f, ms) { env.timers.push(ms); return env.timers.length; }, clearTimeout() {},
+    isPhone: () => false,   // (app.js: a wide window here)
   };
-  const names = ["S", "Offline", "Fol", "MV", "$", "esc", "plural", "fmtDur", "tdrType", "noServer", "document", "window", "api", "setTimeout", "clearTimeout"];
+  const names = ["S", "Offline", "Fol", "MV", "$", "esc", "plural", "fmtDur", "tdrType", "noServer", "document", "window", "api", "setTimeout", "clearTimeout", "isPhone"];
   Object.assign(env, new Function(...names, code + "\nreturn { Act, actCount, actRender, actPanel, actPoll, dlProg, actAgo };")(...names.map((n) => env[n])));
   env.btn = btn; env.panel = panel;
   return env;
@@ -86,7 +87,7 @@ const full = (o = {}) => ({ at: now(), library: false, playing: [], playingError
     const A = activity();
     ok(A.actPanel(null).includes("Asking…"), "before the first answer: Asking…");
     ok(A.actPanel(full()).includes("Nothing going on for you."), "nothing going on (someone else's view): said so");
-    ok(A.actPanel(full({ everyone: true })).includes("Nothing going on.") && A.actPanel(full({ everyone: true })).includes("Everyone's"), "the owner's: everyone's, and nothing going on");
+    ok(A.actPanel(full({ everyone: true })).includes("Nothing going on.") && /data-actmine="0" class="on"/.test(A.actPanel(full({ everyone: true }))), "the owner's: everyone's (Mine / Everyone, Everyone on), and nothing going on");
     const p = { title: "<b>Song</b>", artist: "A & B", album: "X", user: "Guest", uid: "plex:3", state: "playing", offset: 30, duration: 200, ratingKey: "12", albumKey: "11", player: "Phone" };
     const mine = A.actPanel(full({ playing: [p] }));
     ok(mine.includes("&lt;b&gt;Song&lt;/b&gt;") && !mine.includes("<b>Song") && mine.includes("A &amp; B"), "a song's title and artist are shown as text, not HTML");

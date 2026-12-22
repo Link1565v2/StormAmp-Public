@@ -40,16 +40,17 @@ check("SET_DEEP is there", bool(deep))
 pairs = re.findall(r'\["(\w+)", "(\w+)"\]', deep.group(1) if deep else "")
 check("it names windows", len(pairs) >= 3, pairs)
 for btn, fn in pairs:
-    where = [n for n, s in js.items() if re.search(rf"\basync function {fn}\(", s)]
+    # (async, or a plain one that returns its async part: vizSettings since its "html"-only call, 10 Dec)
+    where = [n for n, s in js.items() if re.search(rf"\b(?:async )?function {fn}\(", s)]
     check(f"{fn} is defined once", len(where) == 1, where)
     if len(where) != 1:
         continue
     s = js[where[0]]
-    start = re.search(rf"\basync function {fn}\(", s).start()
+    start = re.search(rf"\b(?:async )?function {fn}\(", s).start()
     first = s.find("dialog(", start)
     body = s[start:first].rstrip()
     body = body[:-5] if body.endswith("await") else body      # (the await of the dialog itself)
-    check(f"{fn} builds its page before anything is awaited", "await" not in body.replace(f"async function {fn}(", ""),
+    check(f"{fn} builds its page before anything is awaited", "await" not in body.replace(f"async function {fn}(", "").replace(f"function {fn}(", ""),
           "(an await before its dialog(): Settings' search can't look inside it)")
     check(f"Settings has the button that opens {fn} (#{btn})", f'id="{btn}"' in player)
 

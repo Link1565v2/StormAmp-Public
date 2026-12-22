@@ -41,6 +41,8 @@ class Browse:
               "101": {"key": "101", "title": "Past Lives (Deluxe)", "artist": "Against the Current", "year": 2018},
               "102": {"key": "102", "title": "Rips", "artist": "Nobody Known", "year": 2001}}
     tracks_by_album = {"100": [TRACKS["11"]], "101": [TRACKS["12"]] * 13, "102": [TRACKS["13"]]}
+    albums_by_artist = {"50": [albums["100"], albums["101"]]}   # (browse.py's, newer than this check)
+    _track_list = [TRACKS["11"], TRACKS["12"], TRACKS["13"]]
 
 
 app._lib.update(lib=Lib(), browse=Browse(), loadedAt=1)
@@ -66,6 +68,10 @@ class FakeTd:
     def search_artists(self, name):
         asked.append(("search_artists", name))
         return [{"id": "77", "name": "Against The Current"}] if "against" in name.lower() else []
+
+    def artist(self, aid, most=200):   # (their page: the library has Thinking, so it's surely them, toptracks.pick_artist)
+        asked.append(("artist", aid))
+        return {"albums": [{"id": "a9", "title": "Thinking", "artistId": "77"}], "top": []} if aid == "77" else None
 
 
 class Backup:
@@ -124,7 +130,7 @@ check("album: same title (edition aside), same artist, as many songs (13: the de
 r = call(OWNER, "_api_tidal_link", {"kind": "album", "key": "102"})
 check("an album Tidal hasn't got: 404", r[0] == 404, r)
 r = call(OWNER, "_api_tidal_link", {"kind": "artist", "key": "50"})
-check("artist: by name, however capitalised", r == (200, {"url": "https://tidal.com/browse/artist/77"}), r)
+check("artist: by name, however capitalised, an album of theirs in the library", r == (200, {"url": "https://tidal.com/browse/artist/77"}), r)
 n = len(asked)
 r = call(OWNER, "_api_tidal_link", {"kind": "artist", "key": "50"})
 check("asked again: kept, Tidal not asked", r[0] == 200 and len(asked) == n)

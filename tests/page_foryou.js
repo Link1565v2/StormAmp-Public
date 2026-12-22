@@ -45,9 +45,10 @@ function fy({ ls = storage(), date = null, S = {} } = {}) {
     queueMenu() {}, addToPlaylist(l) { env.added = l; }, trackMenu(b, t) { env.menu = t; },
     async dialog(t, h, o) { env.dialogs.push([t, h, o]); return env.dialogAnswer; }, showInLibrary(x) { env.shown.push(x); },
     $: () => ({ addEventListener: (n, f) => { env.click = f; } }),
+    ICON: new Proxy({}, { get: () => "<svg></svg>" }),   // (player.js's icons)
   };
   const names = ["S", "localStorage", "Date", "playerBrowse", "thumbUrl", "esc", "plural", "fmtLong", "fmtDur", "addPlLabel", "playBtn", "moreBtn", "art", "isTouch", "mvTag",
-    "api", "setTimeout", "renderBrowse", "brGo", "setShuffle", "playQueue", "queueMenu", "addToPlaylist", "trackMenu", "dialog", "showInLibrary", "$"];
+    "api", "setTimeout", "renderBrowse", "brGo", "setShuffle", "playQueue", "queueMenu", "addToPlaylist", "trackMenu", "dialog", "showInLibrary", "$", "ICON"];
   Object.assign(env, new Function(...names, pages + clicks + december + "\nreturn { FY, fyRow, fyRender, fyPage, fyMixPage, fyYearPage, fyList, fyName };")(...names.map((n) => env[n])));
   env.december = env.timers.find((t) => t[1] === 8000)[0];
   env.timers.length = 0;

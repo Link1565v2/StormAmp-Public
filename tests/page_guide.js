@@ -25,10 +25,10 @@ function guide(search = "") {
   const $ = (s) => (s === "#gDoc" ? doc : fake);
   const asked = [];
   const fetch = (u, opt) => { asked.push([u, opt]); return "asked"; };
-  const names = ["$", "location", "fetch"];
+  const names = ["$", "location", "fetch", "inApp", "IDP", "opts"];   // (mount(root, opts): the guide page itself, not the app's panel)
   const body = md + parts + searchSrc + "\nreturn { esc, fold, docLink, render, index, find, snippet, marked, wordsOf, DOC, " +
     "parts: () => parts, start: () => " + start + " };";
-  const G = new Function(...names, body)($, { search }, fetch);
+  const G = new Function(...names, body)($, { search }, fetch, false, "", {});
   G.doc = doc; G.asked = asked;
   return G;
 }

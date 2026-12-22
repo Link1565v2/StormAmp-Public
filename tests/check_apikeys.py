@@ -61,7 +61,7 @@ class FakePlex:
     def as_user(self, token):
         return self
 
-    def thumb(self, path, size):
+    def thumb(self, path, size, whole=False):
         return b"\x89PNG fake " + path.encode(), "image/png"
 
     def playlists(self):

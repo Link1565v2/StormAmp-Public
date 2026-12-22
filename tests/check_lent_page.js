@@ -512,6 +512,7 @@ const SECRETS = /content:\/\/|lcl_|"uri"|"lart"|"lalbum"|"lartist"|"secret"|"was
       api: (p, b) => { log.posts.push({ p, b: JSON.parse(JSON.stringify(b)) }); return Promise.resolve({}); },
       fetch: (u, o) => { log.fetched.push({ u, o }); return Promise.resolve({ ok: true }); },
       tvServerWait: (done) => { log.waits++; done(null); }, tvHoldSong: () => {},
+      QueueFill: require(path.join(ROOT, "static", "queuefill.js")),   // (Up Next numbers in what's sent: tv.js remoteSend)
       setTimeout: (f, ms) => { log.timers.push({ f, ms }); return log.timers.length; }, clearTimeout: (n) => { if (log.timers[n - 1]) log.timers[n - 1].off = true; } };
     const names = Object.keys(env);
     return Object.assign(new Function(...names, body)(...names.map((n) => env[n])), { log, P, audio, env });

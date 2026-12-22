@@ -16,7 +16,9 @@ let fails = 0;
 const ok = (cond, what) => { if (!cond) { fails++; console.log("  FAIL " + what); } else console.log("  ok   " + what); };
 
 // everything but the start (the first fetches and the listeners for the page as a whole)
-const code = cut(src, "const $ = (s)", 'document.addEventListener("visibilitychange"', "dashboard.js's dashboard");
+// (since the app's panel, 22 Dec: the helpers sit before mount(root, opts), the dashboard inside it)
+const code = cut(src, "const esc = (s)", "function mount(root, opts)", "dashboard.js's helpers")
+  + cut(src, "const $ = (s)", 'document.addEventListener("visibilitychange"', "dashboard.js's dashboard");
 
 function storage(init = {}) {
   const m = new Map(Object.entries(init));
@@ -42,7 +44,8 @@ function dash({ ls = storage(), server = {} } = {}) {
     },
     setTimeout(f, ms) { env.timers.push(ms); return 1; }, clearTimeout() {},
   };
-  const names = ["localStorage", "document", "window", "fetch", "setTimeout", "clearTimeout"];
+  env.root = env.document; env.inApp = false;   // (mount(root, opts): the dashboard page itself, not the app's panel)
+  const names = ["localStorage", "document", "window", "fetch", "setTimeout", "clearTimeout", "root", "inApp"];
   const body = code + "\nreturn { num, bytes, clock, ago, span, art, get, gate, nowPlaying, meter, server, library, plays, people, chart, render, loadDash, loadAct," +
     " get days() { return days; }, set D(v) { D = v; }, get D() { return D; }, set A(v) { A = v; }, set S(v) { S = v; } };";
   Object.assign(env, { X: new Function(...names, body)(...names.map((n) => env[n])) });
