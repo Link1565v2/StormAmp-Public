@@ -295,19 +295,16 @@ class MainActivity : ComponentActivity() {
         Server.whenChecked(1200) { runOnUiThread { if (!isDestroyed) web.loadUrl(url) } }
     }
 
-    /** A StormAmp share link (https://<the address in the manifest>/link/song|album|artist/<key>, or the
-     *  website's Open in App: stormamp://link/album/123): which one. It's opened on the server the app
+    /** A StormAmp share link (the website's Open in App: stormamp://link/album/123): which one. It's opened on the server the app
      *  uses, whatever its address (home or away). */
     private fun shareLink(intent: Intent?): Pair<String, String>? {
         val u = intent?.data ?: return null
         if (intent.action != Intent.ACTION_VIEW) return null
         val s = when {
-            u.scheme == "https" && u.pathSegments.firstOrNull() == "link" -> u.pathSegments.drop(1)
-            u.scheme == "https" && u.pathSegments.firstOrNull() == "party" -> u.pathSegments   // (a party's link)
             u.scheme == "stormamp" && u.host == "link" -> u.pathSegments
             else -> return null
         }
-        // a party (https://<address>/party/ABC123, or stormamp://link/party/ABC123): joined as yourself
+        // a party (stormamp://link/party/ABC123): joined as yourself
         if (s.size == 2 && s[0] == "party" && s[1].matches(Regex("[A-Za-z0-9]{6}"))) return "party" to s[1].uppercase()
         // a TV's QR code (stormamp://link/tvsetup/ABCDEFGHJ, tizen/launcher.js): the page's Set Up a TV, its code filled in
         if (u.scheme == "stormamp" && s.size == 2 && s[0] == "tvsetup" && s[1].uppercase().matches(Regex("[2-9A-HJ-NP-Z]{9}")))

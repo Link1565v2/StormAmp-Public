@@ -889,9 +889,8 @@ hosting is this browser, the phone app's own player or a TV.
   seconds). Adding several, the ones already there are left out and the rest go in. A song that has
   already played can be added again. The host's own adds on the party's player are checked the same way.
 - **Opening a party's link** (`/party/<CODE>`):
-  - on an Android phone with the app, it **opens in the app** (as share links do: the build's address,
-    checked with `/.well-known/assetlinks.json`), joined as yourself; the link page also has **Open in
-    the StormAmp App**, for a phone that hands links to the browser anyway;
+  - on an Android phone with the app, the link page has **Open in the StormAmp App**, joined as
+    yourself (the app has no server's address built in, so links open their page first);
   - in a browser already **signed in** to StormAmp, it goes straight to the **full site** (`/?party=`),
     joined as yourself - not the guest page;
   - otherwise the link page offers **Sign In with Plex** (the full site, as yourself: the party is kept
@@ -980,8 +979,7 @@ hosting is this browser, the phone app's own player or a TV.
 
 - **StormAmp:** `https://music.example.com/link/song/<id>` (the public address if there is one, else
   the page's own). It opens that song (its album, the song lit), album or artist in StormAmp, after
-  signing in; on an Android phone with the app, in the app (an App Link, with an **Open in App** bar in
-  the browser otherwise). A link's page shows a preview (title and cover) only for things someone has
+  signing in; on an Android phone with the app, its page has an **Open in App** bar. A link's page shows a preview (title and cover) only for things someone has
   shared, so the library can't be browsed through them. Each shows for a year after its link was last
   made (making it again starts the year afresh), at most 20,000 kept (`link-previews.json`).
 - **Tidal:** the same song, album or artist on Tidal (for those allowed Tidal's search), from the Tidal
@@ -4534,7 +4532,7 @@ ignores adding a track that's already in a playlist, so the editor blocks it too
 any), a test (a path, a pattern for the whole path, or a function of the path and query), the
 `Handler._api_…` method that answers it and, for the owner's own, `True` (the owner-only check
 then comes before the method runs). The first entry that fits is used, so order matters. Before
-the table: `/tidal/callback` and `/spotify/callback`, share links' pages (`/link/…`) and `/.well-known/assetlinks.json`, the
+the table: `/tidal/callback` and `/spotify/callback`, share links' pages (`/link/…`), the
 static files, `OPEN_API` and `/api/remote/`. A request with an API key (`Authorization: Bearer sak_…`)
 reaches only `API_KEY_PATHS` for its kind (see Home Assistant and API keys).
 

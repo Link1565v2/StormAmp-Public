@@ -5,6 +5,10 @@ the [StormAmp guide](README.md). "Needs a server restart" means it works once th
 been restarted (the tray icon's menu › Restart server); page changes show once the app or
 page is reloaded. StormAmp's history before 13 November 2026 isn't recorded here.
 
+## 23 December 2026
+
+- **Share and party links on Android open their page first:** tap **Open in App** there to go into the app. The phone app no longer has your server's address built into it. Phone app 1.261223.0202.
+
 ## 22 December 2026
 
 - **Your purple ute in Thunderstorm:** parked by the river under the storm, with the Australia theme's pictures, and a summer Christmas version (a wreath on the grille, lights on the gum trees, no snow). Not yet tried on a real phone or TV.

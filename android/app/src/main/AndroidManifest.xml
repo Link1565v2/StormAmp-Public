@@ -89,18 +89,9 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="playlists-app" android:host="return" />
             </intent-filter>
-            <!-- StormAmp share links (https://<your address>/link/album/123): opened here, not in the
-                 browser. The address is set when building (build.gradle.kts, linkHost); Android checks
-                 it's ours with the server's /.well-known/assetlinks.json -->
-            <intent-filter android:autoVerify="true">
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="${linkHost}" android:pathPrefix="/link/" />
-                <!-- (and a party's link, https://<your address>/party/ABC123: in the party as yourself) -->
-                <data android:scheme="https" android:host="${linkHost}" android:pathPrefix="/party/" />
-            </intent-filter>
-            <!-- the website's Open in App (stormamp://link/album/123), whatever the server's address -->
+            <!-- the website's Open in App (stormamp://link/album/123), whatever the server's address. Share
+                 and party links (https://<address>/link/..., /party/...) open their web page first, which
+                 offers Open in App: the app no longer has a server's address built in (2026-12-23) -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />

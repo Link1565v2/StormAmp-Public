@@ -9107,8 +9107,6 @@ class Handler(BaseHTTPRequestHandler):
             self._guard(p)
             if p in ("/tidal/callback", "/spotify/callback"):   # back from signing in with Tidal or Spotify
                 return self._signin_back(p.split("/")[1], q)
-            if p == "/.well-known/assetlinks.json":   # (Android: the phone app may open this address's /link/ links)
-                return self._assetlinks()
             m_link = re.fullmatch(r"/link/(song|album|artist)/(\d{1,15})(/cover)?", p)
             if m_link:                                # a share link: a page that goes on to it (and its preview)
                 return self._link_page(m_link[1], m_link[2], cover=bool(m_link[3]))
@@ -12015,15 +12013,6 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiError(400, "Which song, album or artist?")
         link_previews.add(kind, key)
         return self._send(200, {"ok": True})
-
-    def _assetlinks(self):
-        # private/assetlinks.json (the app's package and signing certificate), if there is one
-        try:
-            with open(os.path.join(DATA, "private", "assetlinks.json"), "rb") as f:
-                data = f.read()
-        except OSError:
-            raise ApiError(404, "Not found")
-        return self._send(200, data, "application/json", headers={"Cache-Control": "max-age=3600"})
 
     def _static(self, p):
         rel = "index.html" if p in ("", "/") else p.lstrip("/")

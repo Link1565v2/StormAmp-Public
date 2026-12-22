@@ -29,11 +29,6 @@ android {
         versionCode = buildCode
         versionName = buildName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        // the address whose share links (/link/...) the app opens: your public address, from
-        // ../private/app-links-host.txt (one line, e.g. music.yourname.com); else an example one
-        val hostFile = rootProject.file("../private/app-links-host.txt")
-        manifestPlaceholders["linkHost"] = (if (hostFile.exists()) hostFile.readText().trim() else "")
-            .ifEmpty { "music.example.com" }
     }
 
     // Every build is signed with your own key, signing/stormamp.keystore (not published: see
