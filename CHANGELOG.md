@@ -11,7 +11,7 @@ page is reloaded. StormAmp's history before 13 November 2026 isn't recorded here
 
 ## 22 December 2026
 
-- **Your purple ute in Thunderstorm:** parked by the river under the storm, with the Australia theme's pictures, and a summer Christmas version (a wreath on the grille, lights on the gum trees, no snow). Not yet tried on a real phone or TV.
+- **Your purple ute in Thunderstorm:** parked by the river under the storm, with the main pictures like Night (not in Real World Locations), and a summer Christmas version (a wreath on the grille, lights on the gum trees, no snow). Not yet tried on a real phone or TV.
 - **Four more Australian cities in Thunderstorm:** Perth over the Swan River, Adelaide over the Torrens, Sydney Harbour and Melbourne over the Yarra, with the Australia theme's pictures under Real World Locations. Each has a Christmas version, a summer one like Brisbane's: Christmas lights, bows, wreaths and small trees, no snow. Not yet tried on a real phone or TV.
 - **The purple ute in Sunset Drive has a new number plate:** it now reads 000-PLX.
 - **StormAmp on the big screen in Marquee VR.** Marquee VR, a Plex cinema for VR headsets and PCs, can now sign in to StormAmp with the Plex sign-in it already has, after asking once in the headset, so StormAmp and its visualisers can show on its screen. Nobody's let in who couldn't sign in with Plex anyway. It's off until you turn it on on its own page, **Services › Marquee VR** (the last tab along the top of Services), where you'll also find each Marquee VR that's connected, with Disconnect (which keeps that person out of Marquee VR until you choose Allow Again). Needs a server restart. Tested with stand-ins for Plex; not yet tried with a real headset.
