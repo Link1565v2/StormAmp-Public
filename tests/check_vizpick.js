@@ -531,7 +531,7 @@ if (typeof z.esc !== "function") z.esc = (s) => String(s == null ? "" : s).repla
     ok(/Akira/.test(row("storm", "tg:storm:anime").note || ""), `storm: Anime says Akira's ticked (${row("storm", "tg:storm:anime").note})`);
     reset();
   }
-  ok(row("storm", "tg:storm:days") && row("storm", "ts:storm:australia").kids.map(pv).sort().join() === "brisbane,goldcoast,uluru", "storm: the theme pictures by theme too (Australia's three)");
+  ok(row("storm", "tg:storm:days") && row("storm", "ts:storm:australia").kids.map(pv).sort().join() === "adelaide,brisbane,goldcoast,melbourne,perth,sydney,uluru,ute", "storm: the theme pictures by theme too (Australia's eight)");
   {
     // (2026-12-02, the user's: a theme's pictures only in its page, not in the list above as well; every picture somewhere)
     const top = flat(T("storm").kids).filter((k) => k.box && !/^t[sg]:/.test(k.id)).map(pv), inThemes = [];

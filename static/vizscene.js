@@ -52,14 +52,14 @@ const VIZ_STORM_PICS = [["night", "Night Mountains"], ["hyrule", "OoT Hyrule"], 
   ["capsule", "Capsule Corp"], ["cell", "Cell Games Arena"], ["namek", "Namek"], ["kai", "Kai Grasslands"], ["trunks", "Future Trunks"], ["deftones", "Deftones Stage"],
   ["tdg", "Three Days Grace Stage"], ["halo", "Halo Ring"], ["mario", "Mushroom Kingdom"], ["sonic", "Green Hill Zone"], ["sims", "Sims Suburb"],
   ["rangers", "Command Center"], ["uluru", "Uluru"], ["halloween", "Haunted House"], ["aoe", "Medieval Village"], ["hogwarts", "Hogwarts"], ["ganon", "Ganon's Castle"], ["grave", "Kakariko Graveyard"],
-  ["hylia", "Lake Hylia"], ["delfino", "Isle Delfino"], ["valhalla", "Valhalla"], ["gulch", "Blood Gulch"], ["brisbane", "Brisbane"], ["goldcoast", "Gold Coast"], ["oceanview", "Ocean View Hotel"], ["grove", "Grove Street"], ["stark", "Stark Tower"], ["mansion", "Stark Mansion"],
+  ["hylia", "Lake Hylia"], ["delfino", "Isle Delfino"], ["valhalla", "Valhalla"], ["gulch", "Blood Gulch"], ["brisbane", "Brisbane"], ["goldcoast", "Gold Coast"], ["perth", "Perth"], ["adelaide", "Adelaide"], ["sydney", "Sydney"], ["melbourne", "Melbourne"], ["ute", "Purple Ute"], ["oceanview", "Ocean View Hotel"], ["grove", "Grove Street"], ["stark", "Stark Tower"], ["mansion", "Stark Mansion"],
   ["plaza", "Seaside Plaza"], ["cross", "The Cross"]];   // (The Cross: only with Christian Visualisers And Themes, vizHolyHid("pic"))
 const VIZ_STORM_TURN = 180;                         // (the usual; Picture Duration, storm.turnFor, says, 2026-12-03: vizStormTurn)
 function vizStormTurn(C) { return vizTurnFor(C, VIZ_STORM_TURN); }
 // the themes with their own pictures here: shown while that theme is on (stormPic)
 const VIZ_STORM_THEME = { cnc: ["yuri", "allied", "soviet", "tiberium", "dominator", "weather", "nuke", "juggernaut", "apocalypse", "nod", "mammoth", "invasion", "kirov"], zelda: ["hyrule", "ruins", "termina", "terminav", "ganon", "grave", "hylia"], doom: ["doom"], kiss: ["kiss"], linkinpark: ["lp"], christmas: ["xmas", "xstreet", "xmarket", "xcity", "xrink", "whoville", "crumpit"],
   dbz: ["vegeta", "capsule", "cell", "namek", "kai", "trunks"], deftones: ["deftones"], tdg: ["tdg"], halo: ["halo", "valhalla", "gulch"], mario: ["mario", "delfino"], sonic: ["sonic"],
-  sims: ["sims"], rangers: ["rangers"], australia: ["uluru", "brisbane", "goldcoast"], halloween: ["halloween", "fvj1", "fvj2", "fvj3", "fvj4"], christian: ["cross"], gta: ["oceanview", "grove"], hp: ["hogwarts"], fvj: ["fvj1", "fvj2", "fvj3", "fvj4"], codegeass: ["damocles", "guren", "gawain", "zero"], gundam: ["char", "amuro", "ms08"], yugioh: ["yugi", "obelisk", "ra", "redeyes", "blueeyes", "magician", "trio"], fourthwing: ["fourthwing"], marvel: ["stark", "mansion"] };
+  sims: ["sims"], rangers: ["rangers"], australia: ["uluru", "brisbane", "goldcoast", "perth", "adelaide", "sydney", "melbourne", "ute"], halloween: ["halloween", "fvj1", "fvj2", "fvj3", "fvj4"], christian: ["cross"], gta: ["oceanview", "grove"], hp: ["hogwarts"], fvj: ["fvj1", "fvj2", "fvj3", "fvj4"], codegeass: ["damocles", "guren", "gawain", "zero"], gundam: ["char", "amuro", "ms08"], yugioh: ["yugi", "obelisk", "ra", "redeyes", "blueeyes", "magician", "trio"], fourthwing: ["fourthwing"], marvel: ["stark", "mansion"] };
 // pictures with no theme that sit in a group of the menu all the same, by the group (vizpick.js VIZ_PICK_GROUPS; 2026-12-05,
 // the user's: Akira under Anime, with no theme of its own)
 const VIZ_STORM_GROUP = { akira: "anime", lawliet: "anime", ryukroof: "anime", ryukpixel: "anime",   // (Death Note's three, no theme, 2026-12-05, the user's)
@@ -178,6 +178,23 @@ const VIZ_STORM_PIC = {
     [58, 10, 58.7, 42], [32, 12, 32.3, 54], [86, 4, 85.6, 21], [96, 2, 96.5, 12.5]] },
   brisbane: { file: "storm-brisbane.webp", keep: [0, 98], fx: 45, sites: [[11, 2, 11.1, 8.3], [38, 6, 38, 28.7], [32, 8, 32.1, 32.7], [22, 10, 22.1, 34.3],
     [3, 8, 3.1, 31.3], [46, 10, 47, 39.4], [52, 12, 52.8, 42.2], [67, 28, 67.7, 41.9]] },
+  // (2026-12-22, the user's: Perth over the Swan River, Adelaide over the Torrens, Sydney Harbour and Melbourne over
+  // the Yarra, 1672x941 like Stark Tower, each with a Christmas version (a summer one, as Brisbane's: lights, bows and
+  // small trees, no snow; the same places); bolts onto the towers' tops and spires, the Harbour Bridge's arch flags and
+  // pylons, St Paul's spires and the dome's)
+  perth: { file: "storm-perth.webp", keep: [5, 95], fx: 50, sites: [[9, 3, 9.3, 18.7], [17, 8, 18, 30], [24, 6, 21.5, 29.2], [31, 10, 29.5, 34.2], [40, 10, 41.5, 32.6],
+    [47, 2, 50.3, 15.2], [55, 2, 55, 14.2], [66, 2, 64.4, 14.2], [79, 10, 80, 30.7], [88, 6, 87, 22.6], [95, 10, 93, 32.6]] },
+  adelaide: { file: "storm-adelaide.webp", keep: [10, 95], fx: 55, sites: [[16, 16, 14.8, 38.8], [20, 18, 18.5, 40.6], [33, 18, 32.5, 37.9], [37, 20, 38, 39.6],
+    [49, 16, 48.5, 35.3], [56, 12, 57, 28.9], [64, 12, 63, 28.9], [70, 22, 70, 41.1], [80, 18, 81.5, 41.3], [90, 14, 89, 41.3]] },
+  sydney: { file: "storm-sydney.webp", keep: [5, 98], fx: 50, sites: [[24, 8, 26.3, 28.4], [30, 6, 29.9, 27.6], [36, 12, 37.5, 34.1], [45, 12, 44, 32.4], [48, 14, 47.3, 33.7],
+    [55, 10, 53.4, 32.7], [57, 16, 56.3, 37.7], [63, 20, 64.5, 41.9], [77, 6, 77.5, 29.6], [82, 8, 79.8, 29.6], [95, 22, 97.5, 44.9]] },
+  melbourne: { file: "storm-melbourne.webp", keep: [5, 98], fx: 50, sites: [[12, 18, 10.2, 41.6], [27, 10, 27.6, 33.6], [34, 22, 32.7, 45.1], [40, 22, 41.5, 42.1],
+    [51, 3, 51.2, 19.1], [56, 20, 55.5, 39.6], [59, 16, 60, 34.6], [66, 1, 65.6, 12.6], [76, 10, 75.5, 31.6], [81, 12, 80, 33.1], [92, 8, 92.5, 28.9], [98, 22, 97.5, 42.1]] },
+  // (2026-12-22, the user's purple ute by a river at night, 1672x941, its Christmas version a summer one too: bolts
+  // onto the far shore's hills and towers and the right-hand gum's crown, never the ute; the left gum's canopy hides
+  // the sky over the left half, so the flyers cross the right)
+  ute: { file: "storm-ute.webp", keep: [10, 80], fx: 50, sites: [[66, 12, 68.5, 41.4], [78, 10, 77.8, 40.3], [58, 18, 61.5, 40.2], [72, 6, 72, 39.7],
+    [85, 8, 84, 39.6], [63, 10, 64.5, 40.3], [93, 3, 94.4, 19.4]] },
   // (the Gold Coast: the user's GIF, 2026-12-02, 960x720, its sea moving: anim)
   goldcoast: { file: "storm-goldcoast.webp", anim: { file: "storm-goldcoast-sea.webp", x: 336, y: 320, w: 624, h: 400, n: 24, cols: 6, fps: 12.5 },
     keep: [0, 95], fx: 40, sites: [[31, 0, 32.3, 4.5], [4, 4, 4.1, 12.9], [13, 8, 13.5, 24.7], [22, 10, 22, 27.4],
@@ -322,7 +339,7 @@ const VIZ_STORM_XMAS = {
   juggernaut: { file: "storm-juggernaut-xmas.webp" }, apocalypse: { file: "storm-apocalypse-xmas.webp" }, nod: { file: "storm-nod-xmas.webp" }, mammoth: { file: "storm-mammoth-xmas.webp" }, invasion: { file: "storm-invasion-xmas.webp" }, kirov: { file: "storm-kirov-xmas.webp" }, tiberium: { file: "storm-tiberium-xmas.webp" },
   dominator: { file: "storm-dominator-xmas.webp" }, weather: { file: "storm-weather-xmas.webp" }, nuke: { file: "storm-nuke-xmas.webp" }, grove: { file: "storm-grove-xmas.webp" },
   terminav: { file: "storm-terminav-xmas.webp", sites: [[27, 28, 21, 38], [34, 30, 31, 43], [42, 28, 42.5, 46], [50, 25, 57, 37], [66, 25, 66, 45.6],
-    [72, 20, 73, 44.9], [80, 24, 84, 40], [88, 18, 92, 34], [96, 22, 97, 40]] }, delfino: { file: "storm-delfino-xmas.webp" }, brisbane: { file: "storm-brisbane-xmas.webp" }, goldcoast: { file: "storm-goldcoast-xmas.webp", anim: { file: "storm-goldcoast-xmas-sea.webp", x: 336, y: 320, w: 624, h: 400, n: 24, cols: 6, fps: 12.5 } }, trunks: { file: "storm-trunks-xmas.webp" }, oceanview: { file: "storm-oceanview-xmas.webp" }, hylia: { file: "storm-hylia-xmas.webp" }, valhalla: { file: "storm-valhalla-xmas.webp" }, gulch: { file: "storm-gulch-xmas.webp" }, cross: { file: "storm-cross-xmas.webp" }, ruins: { file: "storm-ruins-xmas.webp" }, sonic: { file: "storm-sonic-xmas.webp" },
+    [72, 20, 73, 44.9], [80, 24, 84, 40], [88, 18, 92, 34], [96, 22, 97, 40]] }, delfino: { file: "storm-delfino-xmas.webp" }, brisbane: { file: "storm-brisbane-xmas.webp" }, perth: { file: "storm-perth-xmas.webp" }, adelaide: { file: "storm-adelaide-xmas.webp" }, sydney: { file: "storm-sydney-xmas.webp" }, melbourne: { file: "storm-melbourne-xmas.webp" }, ute: { file: "storm-ute-xmas.webp" }, goldcoast: { file: "storm-goldcoast-xmas.webp", anim: { file: "storm-goldcoast-xmas-sea.webp", x: 336, y: 320, w: 624, h: 400, n: 24, cols: 6, fps: 12.5 } }, trunks: { file: "storm-trunks-xmas.webp" }, oceanview: { file: "storm-oceanview-xmas.webp" }, hylia: { file: "storm-hylia-xmas.webp" }, valhalla: { file: "storm-valhalla-xmas.webp" }, gulch: { file: "storm-gulch-xmas.webp" }, cross: { file: "storm-cross-xmas.webp" }, ruins: { file: "storm-ruins-xmas.webp" }, sonic: { file: "storm-sonic-xmas.webp" },
   sims: { file: "storm-sims-xmas.webp", keep: [5, 80], fx: 42 }, rangers: { file: "storm-rangers-xmas.webp" }, namek: { file: "storm-namek-xmas.webp" },
   halo: { file: "storm-halo-xmas.webp" }, kai: { file: "storm-kai-xmas.webp" }, vegeta: { file: "storm-vegeta-xmas.webp", keep: [50, 95], fx: 65 },
   tdg: { file: "storm-tdg-xmas.webp" },
@@ -425,6 +442,11 @@ const VIZ_STORM_SKY = {
   gulch: [2, 12, [2,2,2,4,6,10,14,16,18,18,18,18,16,16,16,16,14,12,10,12,14]],
   brisbane: [8, 26, [36,34,34,36,32,36,30,32,38,30,2,2,0,0,0,0,0,0,0,0,0], [[11.5,10]]],
   goldcoast: [6, 30, [14,14,24,26,28,20,8,28,30,34,32,34,36,38,40,42,42,42,42,42,42], [[32,3]]],
+  perth: [3, 24, [38,38,24,40,29,34,34,40,32.5,35,16,14,31,21,34.5,42,30.5,22.5,32.5,33,44], [[9.3,18.5],[50.3,15],[64.4,14]]],
+  adelaide: [3, 30, [27,25,31,39,41,44,38,39.5,39.5,44,36,29,30,29,41,42.5,41.5,46,41.5,49,49], [[14.8,38.5]]],
+  sydney: [3, 30, [37,38.5,38,38.5,38,31,28,35,37,32.5,35.5,33,39,42,37.5,33.5,33,35.5,40,44,45], [[26.3,28.3],[77.5,29.5],[79.8,29.5]]],
+  melbourne: [3, 28, [50,50,45,49,55,50,50,50,42,42,28.5,39.5,34.5,25,30,31.5,33,46,29,35,42], [[10.2,41.5],[27.6,33.5],[32.7,45],[51.2,19],[65.6,12.5]]],
+  ute: [5, 32, [0,0,0,0,0,0,0,0,0,0,0,38,39,39.5,41,40,40.5,39,22,18.5,21]],
   oceanview: [4, 30, [6,5,8,6,6,8,12,14,12,12,14,20,22,42,44,46,44,46,30,28,30]],
   stark: [4, 18, [24,24,24,12,24,24,24,24,24,24,22,12,22,24,24,24,24,24,20,24,24]],
   mansion: [4, 22, [10,10,12,14,14,12,16,16,22,20,24,28,30,30,30,30,36,38,38,38,38]],

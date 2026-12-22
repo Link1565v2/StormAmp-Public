@@ -310,7 +310,7 @@ function run2d(W, style, secs, loud, opt) {
 {
   const W = world(false, true), C = W.VizCfg.c.storm, sw = read("sw.js"), set = read("vizset.js");
   bad(C.pic === "theme", `By The Theme is the usual picture (${C.pic})`);
-  bad(W.VIZ_STORM_PICS[0][0] === "night" && W.VIZ_STORM_PICS.length === 93, "ninety-three pictures, the night mountains first");
+  bad(W.VIZ_STORM_PICS[0][0] === "night" && W.VIZ_STORM_PICS.length === 98, "ninety-eight pictures, the night mountains first");
   W.VizCfg.c.christian = true;   // (The Cross among them: Christian Visualisers And Themes on here; off below)
   for (const [k, name] of W.VIZ_STORM_PICS) {
     const P = W.VIZ_STORM_PIC[k], f = P && P.file;
@@ -384,7 +384,7 @@ function run2d(W, style, secs, loud, opt) {
   W.VizTheme = { id: () => th, uses: (p) => p !== "shapes" || shapes };
   for (const [id, set] of Object.entries({ cnc: ["yuri", "allied", "soviet", "tiberium", "dominator", "weather", "nuke", "juggernaut", "apocalypse", "nod", "mammoth", "invasion", "kirov"], zelda: ["hyrule", "ruins", "termina", "terminav", "ganon", "grave", "hylia"], doom: ["doom"], kiss: ["kiss"], linkinpark: ["lp"], christmas: ["xmas", "xstreet", "xmarket", "xcity", "xrink", "whoville", "crumpit"],
     dbz: ["vegeta", "capsule", "cell", "namek", "kai", "trunks"], deftones: ["deftones"], tdg: ["tdg"], halo: ["halo", "valhalla", "gulch"], mario: ["mario", "delfino"], sonic: ["sonic"], sims: ["sims"],
-    rangers: ["rangers"], australia: ["uluru", "brisbane", "goldcoast"], halloween: ["halloween", "fvj1", "fvj2", "fvj3", "fvj4"], christian: ["cross"], gta: ["oceanview", "grove"], hp: ["hogwarts"], fvj: ["fvj1", "fvj2", "fvj3", "fvj4"], codegeass: ["damocles", "guren", "gawain", "zero"], gundam: ["char", "amuro", "ms08"], yugioh: ["yugi", "obelisk", "ra", "redeyes", "blueeyes", "magician", "trio"], fourthwing: ["fourthwing"], marvel: ["stark", "mansion"] })) {
+    rangers: ["rangers"], australia: ["uluru", "brisbane", "goldcoast", "perth", "adelaide", "sydney", "melbourne", "ute"], halloween: ["halloween", "fvj1", "fvj2", "fvj3", "fvj4"], christian: ["cross"], gta: ["oceanview", "grove"], hp: ["hogwarts"], fvj: ["fvj1", "fvj2", "fvj3", "fvj4"], codegeass: ["damocles", "guren", "gawain", "zero"], gundam: ["char", "amuro", "ms08"], yugioh: ["yugi", "obelisk", "ra", "redeyes", "blueeyes", "magician", "trio"], fourthwing: ["fourthwing"], marvel: ["stark", "mansion"] })) {
     bad(W.VIZ_STORM_THEME[id].join() === set.join(), `${id}: its pictures are ${set.join(", ")}`);
     C.pic = "theme"; th = null; frames(2.5); th = id; frames(2.5);
     const first = W.VizScene.stormPic().key, order = [first]; let last = first, off = 0;
