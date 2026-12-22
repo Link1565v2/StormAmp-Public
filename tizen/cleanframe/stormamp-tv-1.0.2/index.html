@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>StormAmp</title>
+<!-- (a file of its own: Samsung TV apps ignore styles and scripts written in the page) -->
+<link rel="stylesheet" href="launcher.css">
+</head>
+<!-- StormAmp's TV app: its splash screen while it connects to the StormAmp server, then the
+     server's TV page (tv.html), which carries on with the same splash until it's ready.
+     Shows the server's address to change if it can't be reached. -->
+<body>
+<div class="splash" id="splash">
+  <div class="glow"></div>
+  <div class="box">
+    <img class="logo" src="logo.png" alt="StormAmp">
+    <div class="bar"></div>
+    <p class="msg" id="msg"></p>
+    <div class="form" id="form" hidden>
+      <input id="addr" type="url" spellcheck="false">
+      <div>
+        <button id="go">Connect</button>
+        <button class="pick" data-kind="home" hidden>At Home</button>
+        <button class="pick" data-kind="away" hidden>Away</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="launcher.js"></script>
+</body>
+</html>

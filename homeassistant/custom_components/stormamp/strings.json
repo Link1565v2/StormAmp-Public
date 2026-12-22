@@ -1,0 +1,41 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Add StormAmp",
+        "description": "Make a key in StormAmp under Settings > API Keys, then enter it here with StormAmp's address. Choose \"Sees and Controls Playback\" there to control your players from Home Assistant.",
+        "data": {
+          "url": "StormAmp's address",
+          "api_key": "API key"
+        },
+        "data_description": {
+          "url": "For example http://192.168.1.10:8765 or https://music.example.com",
+          "api_key": "Starts with sak_"
+        }
+      },
+      "insecure": {
+        "title": "StormAmp's address is http",
+        "description": "{url} is a plain http address, so the API key and what's playing go over the network unencrypted. That's fine on your home network, but not over the internet: there, use StormAmp's https address. Submit to add it anyway.",
+        "data": {}
+      },
+      "reauth_confirm": {
+        "title": "New StormAmp key needed",
+        "description": "StormAmp at {url} no longer accepts the key (it was revoked, or its person lost access). Make a new one in StormAmp under Settings > API Keys.",
+        "data": {
+          "api_key": "API key"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Couldn't reach StormAmp at that address.",
+      "invalid_auth": "StormAmp didn't accept that key.",
+      "wrong_person": "That key is someone else's. Make the new key while signed in to StormAmp as this key's person.",
+      "not_stormamp": "That address answered, but it doesn't look like StormAmp.",
+      "unknown": "Something went wrong talking to StormAmp."
+    },
+    "abort": {
+      "already_configured": "That key is already added.",
+      "reauth_successful": "The new key works."
+    }
+  }
+}

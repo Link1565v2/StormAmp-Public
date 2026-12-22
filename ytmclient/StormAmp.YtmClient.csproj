@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- StormAmp's YouTube Music uploads, for a front end running on the person's own computer
+       (2026-11-15). Everything here is deliberately portable: net8.0, not net8.0-windows, and
+       no UI, so the Windows app (windows/StormAmpPlayer) and a Linux front end later can share
+       it unchanged. The one per-OS piece is where the sign-in is kept (Secrets/). See README.md. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>StormAmp.YtmClient</AssemblyName>
+    <RootNamespace>StormAmp.YtmClient</RootNamespace>
+    <Version>1.0.0</Version>
+    <NoWarn>$(NoWarn);IDE1006</NoWarn>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- selftest/ is a project of its own, with its own build folders: not part of this one. -->
+    <Compile Remove="selftest/**" />
+    <None Remove="selftest/**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- DPAPI, for the Windows secret store. The package runs on any OS; on anything but
+         Windows its calls throw, which is why the store is picked at run time (SecretStore). -->
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />
+  </ItemGroup>
+
+</Project>

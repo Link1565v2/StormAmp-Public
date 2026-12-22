@@ -1,0 +1,130 @@
+# StormAmp for Samsung TVs
+
+A Samsung TV app (Tizen) for StormAmp, sideloaded from this PC. The app itself is tiny
+(`index.html`, `launcher.js` and `setup.js` here): it connects to the StormAmp server and opens its TV page,
+`static/tv.html`. So the player updates when the server does, with no reinstall.
+
+## What it does
+
+A player made for the TV remote: the arrows move, **OK** chooses, and **Back** goes back
+(from Home it closes the app). The remote's ▶❚❚, ⏭ ⏮ and ⏩ ⏪ keys work on every screen.
+
+- **Home:** your **★ Favourite** (it plays shuffled from a random track, with repeat all),
+  what's playing, your **pinned** playlists, then all playlists (A–Z, then smart ones).
+- **Library:** artists A–Z, then an artist's albums, then an album's tracks.
+- **Search:** your Plex library's artists, albums and songs, as you type (OK on the box
+  opens the TV's keyboard; ↓ or the keyboard's Done reaches the results). OK on a song plays
+  it, then the rest of the songs found.
+- **A playlist or album:** Play, Shuffle, ☆ Favourite (playlists), and its tracks. OK on a
+  track plays from there. Long playlists show 200 tracks at a time ("Show more").
+- **Now Playing:** big cover, progress, shuffle, previous, play/pause, next, repeat, and the
+  **visualisers** and **music videos** (`static/tvviz.js`, `static/tvmv.js`: see the main README's
+  Samsung TVs part).
+- **Tidal songs** sent to the TV (Play on…) are skipped: it plays the Plex library only.
+- **Plex:** shows under Now Playing as "StormAmp on Samsung TV" and counts plays, like
+  Plexamp does. Tracks the TV can't play are played as MP3 (Plex converts them).
+- **Signing in:** set up from a phone (below), the TV is signed in as whoever typed its code.
+  **Add someone** shows a 4-letter code; enter it at **plex.tv/link** on your phone.
+  Each person signs in with their own Plex account, as on the other StormAmp apps.
+- **Who's listening?** Several people can be signed in on one TV, as with Plex's profiles.
+  With more than one, StormAmp asks who's listening when it opens. **Add someone** signs
+  another person in (a new code). Under **When StormAmp opens on this TV**, choose
+  **Ask who's listening** or **Open as** someone, to skip the question. The button with
+  your name by the clock switches people at any time. Each person gets their own playlists,
+  pins, favourite, plays and queue. **Remove someone…** signs a person out of this TV only.
+  (Each person's sign-in lasts 30 days from when they last used it on that TV.)
+- **Play on…** Your phone or a browser can control the TV (play, pause, skip, seek, volume)
+  and send it things to play, as with Spotify Connect, while StormAmp's open on the TV and
+  you're the one listening. It shows as "Samsung TV" with the TV's model in brackets until
+  renamed (✎ in the phone's **Play on…** list).
+- The queue is remembered when the app closes.
+
+Built for both TVs: a 2022 Samsung (Tizen 6.5) and a 2019 one (Tizen 5.0,
+whose browser is about Chrome 63, so `tv.js` avoids newer JavaScript).
+
+Opening, it shows StormAmp's splash screen (the logo on a warm glow, a gold line running
+under it) while it connects; the TV page (`static/tv.html`, `#boot`) carries on with the same
+splash until its first screen is ready. The splash's styles are a file of their own
+(`launcher.css`): Samsung TV apps ignore styles written into the page, as they do scripts,
+which had left the icon full size in the top left.
+
+The first time, the TV is **set up from a phone**, so nothing has to be typed with the remote
+(27 November 2026). It looks for StormAmp on the home network: it asks every address on the TV's
+own network (its /24, from Samsung's `webapis.network.getIp()`, which needs the `network.public`
+privilege) for the server's `/api/find` on port 8765, a couple of dozen at a time. Then it shows a
+code (like `ABC-DEF-GHJ`) and a QR code, and tells each StormAmp that answered that a TV's waiting.
+
+- On a phone signed in to StormAmp, a box comes up by itself (**A TV Is Waiting**): type the code
+  in it and press **Set Up**. Or it's in **Settings › Account › Set Up a TV**, or, on an Android
+  phone with the StormAmp app, scan the QR code (it opens the app with the code filled in:
+  `stormamp://link/tvsetup/...`, which needs the app from 27 November 2026 or later).
+- The TV then opens StormAmp signed in as whoever typed the code, and remembers the server.
+
+Why a code and not just the first server that answers (it used to be): anything on the network
+can answer `/api/find` as StormAmp. No part of the code is ever sent (30 November 2026; before,
+its first three characters named the TV, and something on the network that answered first could
+pass messages between the TV and the real server and keep the sign-in). The TV and the server each
+make a key from the whole code (`setup.js` has its own SHA-256, HMAC and PBKDF2, as the 2019 TV's
+page may not have the browser's). The TV waits at each server it found under a name made from that
+key and that server's own address, so what one server hears is no use at another. The server the
+phone gave the code to proves it has it, tied to its own address and given only to the TV's
+address; the TV checks that against the address it is really talking to, shows it has the code
+too, and gets a one-time ticket sealed with the key, which `tv.html` swaps for a sign-in. Something
+else on the network that answers as StormAmp never has the key, can't make the proof, can't open
+the ticket, and is ignored; an answer that came by a redirect is ignored too. A mistyped code
+matches no waiting TV, and the phone says so. A TV app from before this can't be set up from a
+phone by a newer server (it says so, and asks for the address): install the new TV app. What it
+doesn't stop: someone who can read or redirect the home network's traffic itself, as it's plain
+http there; and a device can still get in the way of set-up (never into it) by filling the
+waiting places, when the TV falls back to typing the address.
+(`app.py`'s `TV_CODE_CHARS` and the `/api/tvsetup/` routes; `tests/check_tv_setup.py`,
+`tests/check_tv_relay.py`.)
+
+**Type the Address Instead** on that screen, or nothing found on the network (another port, another
+network), or the server can't be reached later, asks for the address, as before; **Find on
+Network** there looks again. A typed address is trusted as typed. Once it's
+connected with each, **At Home** (the last http address, e.g. http://192.168.1.10:8765) and
+**Away** (the last https one, e.g. https://music.example.com) are there to choose from.
+
+## Installing (from a machine with Tizen Studio)
+
+The TVs' Developer mode trusts a machine on the network (e.g. 192.168.1.20) that has Tizen
+Studio and a Samsung signing profile (its distributor certificate must cover the TVs). The app lives there in `~/Projects/StormAmpTV/` (`app/` is a copy of this folder).
+
+1. Copy this folder's `config.xml`, `index.html`, `launcher.js`, `setup.js`, `launcher.css`, `logo.png` and
+   `icon.png` to `~/Projects/StormAmpTV/app/`. For the **2019 TV**, copy `icon-ru7100.png` over
+   `app/icon.png` (its app bar's tiles are 512 x 423; the 2022 TV's icon is square), sign and
+   install it, then put the square `icon.png` back for the 2022 TV.
+2. On that machine, as your own user (not sudo): `~/Projects/StormAmpTV/sign.sh`. Samsung's packager
+   asks for the certificate passwords (the profile's saved-password files don't exist, so the
+   script signs with a temporary copy of the profile that asks for them).
+3. Install, with the TV switched on:
+
+       sdb connect 192.168.1.40:26101      # the TV's address (e.g. the 2022 TV)
+       cd ~/Projects/StormAmpTV && tizen install -n StormAmp.wgt -s 192.168.1.40:26101 -- "$PWD/signed"
+
+   It says "install completed"; `sdb -s 192.168.1.40:26101 shell 0 applist` lists
+   'StormAmp' 'StrmAmpTV1.StormAmp'. On the 2019 TV, "download failed[116]" means its storage
+   is full (as with CleanFrame), not a certificate problem.
+
+   A TV's address can change from month to month. To find
+   a TV, ask each address for Samsung's device info on port 8001
+   (`curl -s http://<ip>:8001/api/v2/` gives its modelName).
+
+Samsung TV apps block scripts written into the page itself (only script files run), so the
+launcher's script is `launcher.js`. With one inline, the app stops at its icon and
+"Connecting…".
+
+## CleanFrame
+
+`cleanframe/` gives StormAmp a mark in CleanFrame like its others (Plex, Spotify...): a white
+S and bolt, `stormamp.svg`. Copy the folder to the machine CleanFrame is built on and run
+`python3 add-stormamp-icon.py ~/Projects/CleanFrame` there: it adds the icon, its
+measurements and its source note, and maps the app (`StrmAmpTV1.StormAmp`) to it, checking
+each spot first. Then package, sign and install CleanFrame as usual (both TVs' builds).
+
+Only the app (this folder) needs installing again, and only if it changes; changes to the
+player (`static/tv.*`) reach the TVs when StormAmp restarts.
+
+Samsung's developer-mode installs keep working after the TV restarts. If one ever stops
+opening, install it again (step 3).

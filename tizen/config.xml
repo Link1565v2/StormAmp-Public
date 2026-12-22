@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- StormAmp for Samsung TVs (Tizen). The app is index.html, which opens the StormAmp
+     server's TV page (static/tv.html), so the player itself updates with the server. -->
+<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets"
+        id="http://stormamp.local/tv" version="1.0.5" viewmodes="maximized">
+    <tizen:application id="StrmAmpTV1.StormAmp" package="StrmAmpTV1" required_version="3.0"/>
+    <content src="index.html"/>
+    <feature name="http://tizen.org/feature/screen.size.all"/>
+    <!-- 512 x 512 for the Q60B; the RU7100's app bar wants 512 x 423 (icon-ru7100.png, copied
+         over this as its build is made: README.md) -->
+    <icon src="icon.png"/>
+    <name>StormAmp</name>
+    <tizen:profile name="tv-samsung"/>
+    <tizen:privilege name="http://tizen.org/privilege/internet"/>
+    <tizen:privilege name="http://tizen.org/privilege/tv.inputdevice"/>
+    <!-- (the TV's address on its network: looking for StormAmp there, launcher.js find) -->
+    <tizen:privilege name="http://developer.samsung.com/privilege/network.public"/>
+    <!-- the StormAmp server: at home by its address, or away through its public name -->
+    <access origin="*" subdomains="true"/>
+    <tizen:allow-navigation>*</tizen:allow-navigation>
+    <tizen:setting screen-orientation="landscape" context-menu="disable" background-support="enable"
+                   encryption="disable" install-location="auto" hwkey-event="enable"/>
+</widget>

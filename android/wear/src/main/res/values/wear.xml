@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- what the phone app looks for to know a watch has StormAmp (WearLibrary.CAPABILITY): it tells such a watch
+     when it starts playing, so the watch can show its player -->
+<resources>
+    <string-array name="android_wear_capabilities" translatable="false">
+        <item>stormamp_watch</item>
+    </string-array>
+</resources>

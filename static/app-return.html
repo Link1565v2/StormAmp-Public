@@ -1,0 +1,22 @@
+<!doctype html>
+<!-- Where Plex's sign-in page sends the Android app's browser tab once you're signed in
+     (Plex only returns to web pages): hands back to the app, which finishes signing in.
+     No script (the server's policy allows none inline); the button is for browsers that
+     don't follow the automatic hand-back. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="refresh" content="0;url=intent://return#Intent;scheme=playlists-app;package=io.github.stormamp;end">
+<title>Back to StormAmp</title>
+<style>
+  body { background: #1f1f1d; color: #ddd; font: 16px system-ui, sans-serif; margin: 0; padding: 48px 16px; text-align: center; }
+  a { display: inline-block; margin-top: 16px; background: #e5a00d; color: #1f1f1d; font-weight: 600;
+      padding: 12px 24px; border-radius: 6px; text-decoration: none; }
+</style>
+</head>
+<body>
+<p>Signed in with Plex.</p>
+<a href="intent://return#Intent;scheme=playlists-app;package=io.github.stormamp;end">Back to StormAmp</a>
+</body>
+</html>

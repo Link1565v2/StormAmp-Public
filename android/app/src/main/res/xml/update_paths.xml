@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Updater.viaInstaller: the downloaded update (files/update), lent to Android's installer screen;
+     SharePicture: the year in review's picture (cache/share), lent to the app it's shared to -->
+<paths>
+    <files-path name="update" path="update/" />
+    <cache-path name="share" path="share/" />
+</paths>

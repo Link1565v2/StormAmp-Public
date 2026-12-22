@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Play favourite, shuffled" (PlaybackService): a playlist with a play arrow and a star, as
+     the screens' favourite button (static/index.html). ic_play_favourite_car.png is the same,
+     for cars that load icons by URI (tools/fav_icon.py draws it from these shapes). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="@android:color/white"
+        android:pathData="M10,5h11v2H10z M3,10h18v2H3z M3,15h10v2H3z M15,13.5v8l6.5,-4z" />
+    <path android:fillColor="@android:color/white"
+        android:pathData="M4.6,0.9 L5.66,3.74 L8.69,3.87 L6.31,5.76 L7.13,8.68 L4.6,7 L2.07,8.68 L2.89,5.76 L0.51,3.87 L3.54,3.74Z" />
+</vector>

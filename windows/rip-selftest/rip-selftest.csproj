@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Checks Rip CD (CdRom.cs, Flac.cs, CdRip.cs) with a stand-in CD drive and a stand-in server: no disc, no
+       StormAmp. See README.md, "Rip CD". -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>rip-selftest</AssemblyName>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="../StormAmpPlayer/CdRom.cs" />
+    <Compile Include="../StormAmpPlayer/Flac.cs" />
+    <Compile Include="../StormAmpPlayer/CdRip.cs" />
+    <Compile Include="../StormAmpPlayer/AccurateRip.cs" />
+    <Compile Include="../StormAmpPlayer/ServerApi.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="TagLibSharp" Version="2.3.0" />
+  </ItemGroup>
+
+</Project>

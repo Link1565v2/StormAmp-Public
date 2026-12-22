@@ -1,0 +1,10 @@
+{
+  "domain": "stormamp",
+  "name": "StormAmp",
+  "codeowners": [],
+  "config_flow": true,
+  "integration_type": "hub",
+  "iot_class": "local_push",
+  "requirements": [],
+  "version": "0.1.0"
+}

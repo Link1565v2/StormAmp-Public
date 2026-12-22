@@ -1,0 +1,543 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StormAmp</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="theme-color" content="#1f1f1d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="style.css?v=1110">
+<script src="boot.js?v=1110"></script>
+</head>
+<body>
+<!-- until the server says who's here (app.js bootDone): nothing of the app shows first -->
+<div id="boot" class="boot" aria-hidden="true"><div class="brand logo"><span class="brand-mark" aria-hidden="true"></span><span>Storm<span class="amp">Amp</span></span></div></div>
+<section id="login" class="login" hidden>
+  <div class="login-card">
+    <div class="brand logo" aria-label="StormAmp"><span class="brand-mark" aria-hidden="true"></span><span>Storm<span class="amp">Amp</span></span></div>
+    <button class="primary" type="button" id="plexBtn">Sign In with Plex</button>
+    <p class="muted small">With your own Plex account: your playlists, plays and ratings.</p>
+    <p id="loginErr" class="bad small" hidden></p>
+    <p id="setupNote" class="muted small" hidden></p>
+    <button type="button" id="setupBtn" hidden>Choose Plex Server…</button>
+  </div>
+</section>
+
+<!-- who's listening: the people signed in on this device (app.js, "who's listening") -->
+<section id="who" class="login" hidden>
+  <div class="login-card who-card">
+    <div class="brand logo" aria-label="StormAmp"><span class="brand-mark" aria-hidden="true"></span><span>Storm<span class="amp">Amp</span></span></div>
+    <h2 id="whoTitle">Who's listening?</h2>
+    <div id="whoPeople" class="who-people"></div>
+    <div id="whoAdd" class="who-add" hidden>
+      <p>On your phone or another computer, go to <b>plex.tv/link</b> and enter</p>
+      <p class="who-code" id="whoCode">····</p>
+      <p class="muted small" id="whoAddNote"></p>
+      <button type="button" id="whoPlex">Or Sign In on This Device with Plex</button>
+      <p class="muted small">(Plex's page may already know you: if it signs in the wrong person, sign out on plex.tv first, or use the code.)</p>
+      <button type="button" id="whoAddBack" class="ghost">Back</button>
+    </div>
+    <div id="whoOpts" class="who-opts">
+      <label class="small muted" for="whoDefault">When StormAmp opens on this device</label>
+      <select id="whoDefault"></select>
+      <div class="who-btns"><button type="button" id="whoManage" class="ghost">Remove Someone…</button><button type="button" id="whoClose" class="ghost" hidden>Close</button></div>
+    </div>
+  </div>
+</section>
+
+<header class="top">
+  <button id="btnBack" class="icon back" hidden aria-label="Back to playlists" title="Playlists"><svg viewBox="0 0 24 24"><path d="M21 15V6"/><path d="M18.5 18a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z"/><path d="M12 12H3"/><path d="M16 6H3"/><path d="M12 18H3"/></svg></button>
+  <div id="btnHome" class="brand logo" role="button" tabindex="0" aria-label="StormAmp: home" title="Home"><span class="brand-mark" aria-hidden="true"></span><span class="hide-m">Storm<span class="amp">Amp</span></span></div>
+  <div class="nav-btns">
+    <button id="navBack" class="ghost icon" title="Back (Alt+←)" aria-label="Back" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button id="navFwd" class="ghost icon" title="Forward (Alt+→)" aria-label="Forward" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button><button id="navReload" class="ghost icon" title="Refresh (F5)" aria-label="Refresh" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><button id="navFull" class="ghost icon" title="Full Screen (F11)" aria-label="Full Screen" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+  </div>
+  <div class="seg mode-switch" id="modeSwitch" role="group" aria-label="Mode">
+    <button data-app="play" title="Your playlists: play them (view-only here)" aria-label="Playlists"><svg class="ms-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15V6"/><path d="M18.5 18a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z"/><path d="M12 12H3"/><path d="M16 6H3"/><path d="M12 18H3"/></svg><span class="ms-l">Playlists</span></button><button data-app="lib" title="Your whole music library: artists, albums, search" aria-label="Library"><svg class="ms-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/></svg><span class="ms-l">Library</span></button><button data-app="books" title="Audiobooks, from Audiobookshelf" aria-label="Books"><svg class="ms-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h14v15H6.5A2.5 2.5 0 0 0 4 20.5 2.5 2.5 0 0 0 6.5 23H20v-5"/></svg><span class="ms-l">Books</span></button><button data-app="svc" class="svc-only" title="Your playlists on Tidal, YouTube Music and Spotify: copies, brought back, and synced both ways" aria-label="Services"><svg class="ms-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.5 19a4.5 4.5 0 1 0-1.4-8.78A6 6 0 0 0 4.5 12.5 3.5 3.5 0 0 0 6 19z"/><path d="m10 13 2-2 2 2"/><path d="M12 11v5"/></svg><span class="ms-l">Services</span></button>
+  </div>
+  <div id="libStatus" class="muted lib-status">Connecting…</div>
+  <button id="btnRefreshLib" class="ghost hide-m with-icon" title="Re-read every track from Plex (about 25 s)"><svg class="refresh-ico" viewBox="0 0 24 24" aria-hidden="true"><g class="a"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></g><g class="b"><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></g></svg>Refresh Library</button>
+  <div class="top-search" id="topSearch" role="search">
+    <button type="button" id="tsOpen" class="ghost icon ts-open" aria-label="Search the library" title="Search the library"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
+    <input id="tsInput" type="search" placeholder="Search library" title="Artists, albums, songs and playlists" autocomplete="off" spellcheck="false" aria-label="Search the library">
+    <button type="button" id="tsClose" class="ghost icon ts-close" aria-label="Close search" title="Close search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </div>
+  <div class="spacer"></div>
+  <button id="btnFav" class="ghost icon js-fav fav-top" aria-label="Play your favourite playlist, shuffled" title="Play your favourite playlist, shuffled"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 6h10M3 12h18M3 18h9"/><path d="M15 15v6l5-3z"/><path class="fav-badge" d="M4.6 2.89 5.45 5.16 7.87 5.26 5.97 6.78 6.62 9.11 4.6 7.77 2.58 9.11 3.23 6.78 1.33 5.26 3.75 5.16z"/></svg><span class="fav-name"></span></button>
+  <button id="btnDevices" class="ghost icon js-devices hide-m" aria-label="Play on another player" title="Play on…" hidden><svg viewBox="0 0 24 24"><rect x="3" y="3" width="11" height="15" rx="2"/><circle cx="8.5" cy="12.5" r="2.5"/><path d="M8.5 7h.01M17 8v10a3 3 0 0 1-3 3H7"/><path d="M20 6v12"/></svg></button>
+  <!-- What's This Song? (recognise.js): shown where the browser can record -->
+  <button id="btnRecog" class="ghost icon" aria-label="Identify Song" title="Identify Song: listen and name the song playing" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v4M8 21h8"/></svg></button>
+  <button id="btnParty" class="ghost icon js-party" aria-label="Party" title="Party: let people add to what's playing"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21 11 7l5 5z"/><path d="M15 3v2M19 5l-1.5 1.5M21 9h-2"/></svg></button>
+  <button id="btnActivity" class="ghost icon" aria-label="Activity" aria-haspopup="true" aria-expanded="false" title="Activity"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg><span class="act-n" hidden></span></button>
+  <button id="btnWho" class="ghost icon who-btn" hidden aria-label="Switch who's listening" title="Switch who's listening"></button>
+  <button id="btnSettings" class="ghost icon" aria-label="Settings" title="Settings: playback, downloads, Plex server, folders"><svg viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
+  <button id="btnLogout" class="ghost" hidden>Log Out</button>  <!-- shown in Settings only; this one does the work -->
+</header>
+<!-- a new version of the server, for the owner (player.js srvUpdBar), as Plex's web app shows its own -->
+<div id="srvUpd" class="srv-upd" role="status" hidden></div>
+<!-- no connection (app.js offBar): under the header, where it's seen at once - the app opens from its kept
+     copy with the server off, and used to look ordinary but empty (2026-11-18) -->
+<div id="offlineNote" class="notice offline-note" role="status" hidden><span class="off-ico" aria-hidden="true">⚠</span><span id="offText" class="off-text">StormAmp can't be reached.</span><button id="btnRetry" class="ghost small">Try Again</button><button id="btnOffServer" class="ghost small" hidden>Change Server…</button></div>
+
+<div class="layout">
+  <aside class="side">
+    <div class="side-head">
+      <input id="plFilter" type="search" placeholder="Filter playlists">
+      <button type="button" class="ghost icon js-vm" data-vm="pl" aria-label="View" title="View"></button>
+      <button id="btnFavSide" class="ghost icon js-fav fav-side" aria-label="Play your favourite playlist, shuffled" title="Play your favourite playlist, shuffled"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 6h10M3 12h18M3 18h9"/><path d="M15 15v6l5-3z"/><path class="fav-badge" d="M4.6 2.89 5.45 5.16 7.87 5.26 5.97 6.78 6.62 9.11 4.6 7.77 2.58 9.11 3.23 6.78 1.33 5.26 3.75 5.16z"/></svg></button>
+      <button id="btnPlSections" class="ghost icon" aria-label="Edit Sections" title="Edit Sections: the order of this list's sections, and which of them show"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h11M3 12h11M3 18h11"/><path d="M18.5 5v13"/><path d="M15.5 15l3 3 3-3"/></svg></button>
+      <button id="btnEditMode" type="button" class="ghost icon em-btn" aria-pressed="false" aria-label="Edit Mode" title="Edit Mode: reorder songs, add and remove them"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h13M3 18h8"/><path d="M14 21l.5-2.4 4.6-4.6a1.2 1.2 0 0 1 1.7 1.7l-4.6 4.6z"/></svg></button>
+      <button id="btnNew" class="ghost edit-only" title="Start a new empty playlist">+ New</button>
+      <button id="btnImport" class="ghost edit-only" title="Import a playlist file (M3U, CSV, ...)">Import…</button>
+    </div>
+    <ul id="plList" class="pl-list"></ul>
+  </aside>
+
+  <main id="main">
+    <!-- home: the music library; playlists are on the left -->
+    <section id="viewLibrary" class="view home">
+      <div class="ed-head"><h2>Music Library</h2>
+        <span class="muted small hide-m play-only">Play anything from here, or pick a playlist on the left.</span>
+        <span class="muted small hide-m edit-only">Pick a playlist on the left to edit it, or add tracks to one from here.</span>
+        <button id="libFav" class="ghost icon js-fav lib-fav play-only" aria-label="Play your favourite playlist, shuffled" title="Play your favourite playlist, shuffled"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 6h10M3 12h18M3 18h9"/><path d="M15 15v6l5-3z"/><path class="fav-badge" d="M4.6 2.89 5.45 5.16 7.87 5.26 5.97 6.78 6.62 9.11 4.6 7.77 2.58 9.11 3.23 6.78 1.33 5.26 3.75 5.16z"/></svg><span class="fav-name">Favourite Playlist</span></button></div>
+      <div id="homeBrowse" class="home-browse"></div>
+    </section>
+
+    <!-- ===================== Tidal integration (tidal.js) ===================== -->
+    <section id="viewTidal" class="view" hidden><div id="tdPage" class="td-page"></div></section>
+
+    <!-- ===================== audiobooks, from Audiobookshelf (books.js) ===================== -->
+    <section id="viewBooks" class="view" hidden><div id="bkPage" class="bk-page"></div></section>
+
+    <!-- ===================== playlist (player mode, view-only) ===================== -->
+    <section id="viewPlaylist" class="view" hidden>
+      <div class="pv-head">
+        <img id="pvArt" class="art big" alt="">
+        <div class="meta">
+          <div class="title-row"><h2 id="pvTitle"></h2><span class="t-icons">
+            <button id="pvFav" class="sq-btn" hidden></button><button id="pvPin" class="sq-btn" hidden></button><button id="pvEdit" class="sq-btn"></button><button id="pvShare" class="sq-btn" hidden title="Share this playlist" aria-label="Share Playlist"></button><button id="pvAddM" class="sq-btn show-m" hidden title="Add songs" aria-label="Add songs"></button><span id="pvPlex"></span></span></div>
+          <div id="pvMeta" class="muted small"></div>
+          <div class="pv-links small" id="pvLinks"><span id="pvExt"></span></div>
+        </div>
+        <div class="row pv-actions">
+          <button id="pvPlay" class="primary">▶ Play</button>
+          <button id="pvShuffle">Shuffle</button><button id="pvShufSet" class="ghost" hidden aria-label="Shuffle Settings" title="Shuffle Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h1.4c1.6 0 2.5.9 3.2 2.4l3.4 5.2c.7 1.5 1.6 2.4 3.2 2.4H21"/><path d="M7 17h1.4c1.5 0 2.4-.8 3.1-2.1M15.1 9.1c.7-1.3 1.6-2.1 3.1-2.1H21"/><path d="m18.5 4.5 2.5 2.5-2.5 2.5M18.5 14.5 21 17l-2.5 2.5"/><circle class="knob" cx="4.6" cy="7" r="2.6"/><circle class="knob" cx="4.6" cy="17" r="2.6"/></svg><span class="shuf-cap">Shuffle Settings</span></button>
+          <button id="pvQueue" class="ghost" aria-label="Add to Queue" title="Play next, or add to the end of the queue"><span class="hide-m">Add to Queue…</span><svg class="pv-ico show-m" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h9M15 15v6l5-3z"/></svg></button>
+          <button id="pvAdd" class="ghost hide-m" hidden title="Add songs from your library to this playlist">+ Add Songs</button>
+          <button id="pvDownload" class="ghost"></button>
+          <button id="pvSelect" class="ghost hide-m" title="Select several songs (or Ctrl-click, Shift-click; a long press on a phone)">Select</button>
+          <button id="pvDlRemove" class="ghost" hidden title="Take this playlist's download off this device"><span class="hide-m">Remove Download</span><span class="show-m">Remove</span></button>
+        </div>
+      </div>
+      <p id="pvBlurb" class="pv-blurb muted" hidden title="Show all"></p>
+      <div class="toolbar">
+        <label class="inline"><span class="hide-m">Sort</span>
+          <select id="pvSort" aria-label="Sort">
+            <option value="">Playlist order</option>
+            <option value="artist">Artist, album, track</option>
+            <option value="album">Album, track</option>
+            <option value="title">Title</option>
+            <option value="year">Year</option>
+            <option value="duration">Duration</option>
+            <option value="addedAt">Date added to library</option>
+            <option value="plays">Most played</option>
+            <option value="lastPlayed">Recently played</option>
+            <option value="rating">Rating</option>
+          </select>
+        </label>
+        <button id="pvDir" class="ghost" title="Reverse the order"></button>
+        <div class="spacer"></div>
+        <input id="pvFilter" type="search" placeholder="Find in playlist">
+      </div>
+      <div id="pvPick" class="pv-pick" hidden><span id="pvPickText"></span><button id="pvPickCancel" class="ghost">Cancel</button></div>
+      <div id="pvWaiting" class="pv-waiting" hidden></div>
+      <div class="table-wrap" id="pvWrap">
+        <table class="tracks" id="pvTbl">
+          <thead><tr>
+            <th class="c-num">#</th><th class="c-art"></th><th data-sort="title">Title</th><th data-sort="artist">Artist</th>
+            <th data-sort="album">Album</th><th data-sort="plays" class="c-plays" title="Plays">Plays</th>
+            <th data-sort="duration" class="c-dur">Time</th><th class="c-more"></th>
+          </tr></thead>
+          <tbody id="pvBody"></tbody>
+        </table>
+      </div>
+      <div class="foot muted"><span class="hide-m">Double-click a track to play from there · ⋮ for play next, queue and more</span><span class="show-m">Tap a track to play from there</span></div>
+    </section>
+
+    <!-- ===================== editor ===================== -->
+    <section id="viewEditor" class="view" hidden>
+      <div class="ed-head">
+        <img id="edArt" class="ed-art" alt="" title="Poster &amp; Blurb" hidden>
+        <input id="edTitle" class="title-input" spellcheck="false" aria-label="Playlist name">
+        <span id="edMeta" class="muted"></span>
+        <span class="t-icons"><button id="edPin" class="sq-btn" hidden></button><button id="edEditMode" type="button" class="sq-btn em-btn on" aria-pressed="true" aria-label="Edit Mode" title="Edit Mode is on: turn it off to play this playlist"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h13M3 18h8"/><path d="M14 21l.5-2.4 4.6-4.6a1.2 1.2 0 0 1 1.7 1.7l-4.6 4.6z"/></svg></button><span id="edPlex"></span></span>
+        <span class="pv-links small"><button id="btnExport" class="link-btn" title="Save the playlist as a file">Export</button><button id="edDetails" class="link-btn" title="Change the playlist's poster and description in Plex">Poster &amp; Blurb</button></span>
+        <div class="spacer"></div>
+        <span id="edDirty" class="dirty" hidden></span>
+        <div class="ed-actions">
+          <button id="btnUndo" class="ghost" title="Ctrl+Z">↶ Undo</button>
+          <button id="btnRedo" class="ghost" title="Ctrl+Y">↷ Redo</button>
+          <button id="btnRevert" class="ghost">Cancel</button>
+          <button id="btnApply" class="primary">Apply to Plex</button>
+        </div>
+        <button id="btnDeletePl" class="icon bin" title="Delete Playlist…" aria-label="Delete Playlist"><svg viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></button>
+      </div>
+      <div id="edNotice" class="notice" hidden></div>
+      <div id="edSync" class="ed-sync" hidden></div>
+      <div class="toolbar">
+        <label class="inline"><span class="hide-m">Sort</span>
+          <select id="selSort" aria-label="Sort">
+            <option value="">…</option>
+            <option value="artist">Artist, album, track</option>
+            <option value="album">Album, track</option>
+            <option value="title">Title</option>
+            <option value="year">Year</option>
+            <option value="duration">Duration</option>
+            <option value="addedAt">Date added to library</option>
+            <option value="reverse">Reverse order</option>
+            <option value="shuffle">Shuffle</option>
+          </select>
+        </label>
+        <button id="btnDedupe" class="ghost">Find Duplicates</button>
+        <button id="btnMerge" class="ghost">Merge in Playlists…</button>
+        <button id="btnSplit" class="ghost">Split…</button>
+        <button id="btnAdd" class="ghost">Add Tracks…</button>
+      </div>
+      <!-- the selection bar shares the find box's row, so nothing is left empty above the list -->
+      <div class="find-row">
+      <input id="rowFilter" type="search" placeholder="Find in playlist">
+      <div id="selBar" class="selbar empty">
+        <span id="selCount"></span>
+        <button id="btnSelUp" class="ghost" title="Move up one">↑ Up</button>
+        <button id="btnSelDown" class="ghost" title="Move down one">↓ Down</button>
+        <button id="btnSelTop" class="ghost">To Top</button>
+        <button id="btnSelBottom" class="ghost">To Bottom</button>
+        <button id="btnSelNew" class="ghost">Copy to New Playlist…</button>
+        <button id="btnSelRemove" class="danger-ghost">Remove</button>
+        <button id="btnSelClear" class="ghost">Clear Selection</button>
+      </div>
+      </div>
+      <div class="table-wrap" id="tblWrap">
+        <table class="tracks" id="tbl">
+          <thead><tr>
+            <th class="c-num">#</th><th class="c-art"></th><th data-sort="title">Title</th><th data-sort="artist">Artist</th>
+            <th data-sort="album">Album</th><th data-sort="year" class="c-year">Year</th>
+            <th data-sort="duration" class="c-dur">Time</th><th class="c-handle" aria-label="Drag to reorder"></th>
+          </tr></thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+      <div class="foot muted">
+        <span class="hide-m">Click to select · Shift/Ctrl-click for more · drag a row or its ≡ handle to reorder · Delete removes · Ctrl+Z undo</span>
+        <span class="show-m">Tap tracks to select · hold ≡, then drag to reorder</span>
+      </div>
+    </section>
+
+    <!-- ===================== import ===================== -->
+    <section id="viewImport" class="view" hidden>
+      <div class="ed-head"><h2>Import a Playlist File</h2></div>
+      <div class="import-src">
+        <div class="card">
+          <h3>From Your Backups</h3>
+          <div class="row">
+            <select id="bkSource"></select>
+            <select id="bkName"></select>
+            <select id="bkSnap"></select>
+            <button id="btnMatchBackup" class="primary">Match</button>
+          </div>
+          <p class="muted small" id="bkInfo"></p>
+        </div>
+        <div class="card">
+          <h3>Or Upload a File</h3>
+          <div class="row">
+            <input id="upFile" type="file" accept=".csv,.m3u,.m3u8,.txt">
+            <button id="btnMatchUpload" class="primary">Match</button>
+          </div>
+          <p class="muted small">CSV (your backups, Soundiiz, Exportify or similar) or M3U/M3U8.</p>
+        </div>
+      </div>
+
+      <div id="impResult" hidden>
+        <div class="imp-summary" id="impSummary"></div>
+        <div class="toolbar">
+          <span class="muted">Show</span>
+          <div class="seg" id="impFilter">
+            <button data-f="all" class="on">All</button>
+            <button data-f="attention">Needs a Look</button>
+            <button data-f="review">Review</button>
+            <button data-f="none">Not Found</button>
+            <button data-f="high">High</button>
+            <button data-f="exact">Exact</button>
+          </div>
+          <div class="spacer"></div>
+          <button id="btnAcceptAll" class="ghost">Accept All Suggestions</button>
+        </div>
+        <div class="table-wrap">
+          <table class="tracks imp" id="impTbl">
+            <thead><tr><th class="c-num">#</th><th>In the file</th><th class="c-status">Match</th><th>Library track</th></tr></thead>
+            <tbody id="impBody"></tbody>
+          </table>
+        </div>
+        <div class="imp-target card">
+          <h3>Send Matched Tracks To</h3>
+          <div class="row">
+            <label class="inline"><input type="radio" name="tgt" value="new" checked> New playlist</label>
+            <input id="tgtName" placeholder="Name">
+          </div>
+          <div class="row">
+            <label class="inline"><input type="radio" name="tgt" value="replace"> Replace contents of</label>
+            <select id="tgtReplace"></select>
+          </div>
+          <div class="row">
+            <label class="inline"><input type="radio" name="tgt" value="append"> Add missing songs to the end of</label>
+            <select id="tgtAppend"></select>
+          </div>
+          <div class="row">
+            <span id="tgtInfo" class="muted"></span>
+            <div class="spacer"></div>
+            <button id="btnImpContinue" class="primary">Open in Editor</button>
+          </div>
+          <p class="muted small">Nothing is written to Plex yet. You'll see the result in the editor and press Apply.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- search drawer -->
+  <aside id="drawer" class="drawer" hidden>
+    <div class="drawer-head">
+      <strong id="drawerTitle">Add tracks</strong>
+      <div class="spacer"></div>
+      <button id="btnDrawerFull" class="ghost" hidden title="Show these results on the Library page, across the whole window">Open Full Page</button>
+      <button id="btnDrawerClose" class="ghost" aria-label="Close">✕</button>
+    </div>
+    <div class="seg drawer-tabs" id="drawerTabs">
+      <button data-tab="search" class="on">Search</button><button data-tab="browse">Browse Library</button>
+    </div>
+    <div id="tabSearch" class="drawer-pane">
+      <input id="searchBox" type="search" placeholder="Artist, album or title">
+      <p class="muted small" id="searchHint">Type at least 2 characters.</p>
+      <ul id="searchResults" class="results"></ul>
+    </div>
+    <div id="tabBrowse" class="drawer-pane" hidden>
+      <div id="addToBar" class="addto-bar" hidden></div>
+      <nav id="brCrumbs" class="crumbs"></nav>
+      <div class="br-find"><input id="brFilter" type="search" placeholder="Search artists, albums or songs"><button type="button" class="ghost icon js-vm" data-vm="lib" aria-label="View" title="View"></button><button class="ghost icon js-fav fav-lib" aria-label="Play your favourite playlist, shuffled" title="Play your favourite playlist, shuffled"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 6h10M3 12h18M3 18h9"/><path d="M15 15v6l5-3z"/><path class="fav-badge" d="M4.6 2.89 5.45 5.16 7.87 5.26 5.97 6.78 6.62 9.11 4.6 7.77 2.58 9.11 3.23 6.78 1.33 5.26 3.75 5.16z"/></svg></button></div>
+      <div id="brBody" class="results br-body"></div>
+    </div>
+  </aside>
+</div>
+
+<!-- in-app player -->
+<footer id="player" class="player" hidden>
+  <img id="pArt" class="art" alt="" decoding="async" title="Now playing">
+  <div class="p-meta" id="pMeta" title="Now playing"><div id="pTitle" class="p-title"></div><div id="pSub" class="muted small p-sub"></div></div>
+  <div class="p-ctrl">
+    <!-- the speaker, opposite Stop: the same width either side keeps Play in the middle. Where the
+         page can't set the volume (an iPhone) the button hides and the room stays, as a spacer -->
+    <div class="p-stop-room">
+      <div class="vol-wrap">
+        <button id="pVolBtn" class="ghost icon vol-btn" aria-label="Volume" title="Volume" aria-expanded="false" aria-controls="pVolPop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path class="w1" d="M14.5 9.5a4 4 0 0 1 0 5"/><path class="w2" d="M17.5 6.5a8 8 0 0 1 0 11"/><path class="wx" d="M16 10l5 4M21 10l-5 4"/></svg></button>
+        <div id="pVolPop" class="vol-pop" hidden>
+          <input id="pVol" class="slider vol-s" type="range" min="0" max="100" value="100" aria-label="Volume" title="Volume">
+          <span class="vol-pc" id="pVolV">100%</span>
+        </div>
+      </div>
+    </div>
+    <button class="ghost icon mode" data-mode="shuffle" aria-label="Shuffle" title="Shuffle"><svg viewBox="0 0 24 24"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></button>
+    <button id="pPrev" class="ghost js-prev" aria-label="Previous track" title="Previous"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h2v12H6zM9.5 12 18 6v12z"/></svg></button>
+    <button id="pPlay" class="p-play js-play" aria-label="Play or pause" title="Play / pause (Space)"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button>
+    <button id="pNext" class="ghost js-next" aria-label="Next track" title="Next"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 6h2v12h-2zM6 6l8.5 6L6 18z"/></svg></button>
+    <button class="ghost icon mode" data-mode="repeat" aria-label="Repeat" title="Repeat: off"><svg viewBox="0 0 24 24"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/></svg><span class="one">1</span></button>
+    <button id="pClose" class="ghost icon p-stop" aria-label="Stop and close the player" title="Stop: ends playback, clears the queue and closes the player"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>
+  </div>
+  <div class="p-seek">
+    <span class="muted small js-cur">0:00</span>
+    <input type="range" class="slider js-seek" min="0" max="1000" value="0" aria-label="Position">
+    <span class="muted small js-dur">0:00</span>
+  </div>
+  <div class="p-side">
+    <button id="pAddPl" class="ghost icon js-addpl" aria-label="Add to Playlist" title="Add to Playlist" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h13M3 12h13M3 18h8M18 13v8M14 17h8"/></svg></button>
+    <button id="pQueue" class="ghost icon" aria-label="Play queue" title="Play queue"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h9M15 15v6l5-3z"/></svg></button>
+    <button class="ghost icon js-devices" aria-label="Play on another player" title="Play on…" hidden><svg viewBox="0 0 24 24"><rect x="3" y="3" width="11" height="15" rx="2"/><circle cx="8.5" cy="12.5" r="2.5"/><path d="M8.5 7h.01M17 8v10a3 3 0 0 1-3 3H7"/><path d="M20 6v12"/></svg></button>
+    <button class="ghost icon js-party hide-m" aria-label="Party" title="Party: let people add to what's playing"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21 11 7l5 5z"/><path d="M15 3v2M19 5l-1.5 1.5M21 9h-2"/></svg></button>
+    <button id="pPlex" class="ghost icon p-ext" title="Play this track in Plexamp or Plex instead" aria-label="Play in Plex"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></button>
+    <button id="pMore" class="ghost icon p-more" aria-label="More for this track" title="More (add to playlist…)">⋮</button>
+  </div>
+  <!-- play queue -->
+  <section id="queue" class="queue" hidden aria-label="Play queue">
+    <div class="q-head">
+      <div class="q-title"><strong>Play queue</strong><div id="qFrom" class="muted small"></div></div>
+      <button class="ghost icon mode" data-mode="shuffle" aria-label="Shuffle" title="Shuffle"><svg viewBox="0 0 24 24"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></button>
+      <button class="ghost icon mode" data-mode="repeat" aria-label="Repeat" title="Repeat: off"><svg viewBox="0 0 24 24"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/></svg><span class="one">1</span></button>
+      <button id="qParty" class="ghost icon js-party-queue" aria-label="Start a party from this queue" title="Start a party from this queue: let the people you invite add to it"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21 11 7l5 5z"/><path d="M15 3v2M19 5l-1.5 1.5M21 9h-2"/></svg></button>
+      <button id="qRecent" class="ghost small" title="Queues archived when they were replaced, cleared or stopped, or with Archive Queue">Archived Queues</button>
+      <button id="qClear" class="ghost small" title="Remove everything after the current track">Clear Up Next</button>
+      <button id="qClose" class="ghost" aria-label="Close the queue">✕</button>
+    </div>
+    <div class="q-filter" id="qFilterBox"><input type="search" id="qFilter" placeholder="Filter the queue" aria-label="Filter the queue by title, artist or album" autocomplete="off" spellcheck="false"><span id="qFilterN" class="muted small q-fcount" aria-live="polite"></span></div>
+    <ol id="qList" class="q-list"></ol>
+  </section>
+</footer>
+
+<!-- now playing -->
+<!-- controlling another of your players (remote.js) -->
+<div id="rhint" class="rhint" hidden><button id="rhintGo" class="rhint-go" type="button" title="Control it from here"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="11" height="15" rx="2"/><circle cx="8.5" cy="12.5" r="2.5"/><path d="M8.5 7h.01M17 8v10a3 3 0 0 1-3 3H7"/><path d="M20 6v12"/></svg><span id="rhintText"></span><strong>Control</strong></button><button id="rhintBring" class="rhint-bring" type="button" title="Play it here instead, from the same spot (it pauses there)">Bring Here</button><button id="rhintX" class="rhint-x" type="button" title="Hide this until that player stops" aria-label="Close">✕</button></div>
+<footer id="rbar" class="player rbar" hidden aria-label="Playing on another player">
+  <img id="rArt" class="art" alt="" title="Now playing">
+  <div class="p-meta" id="rMeta" title="Now playing"><div id="rTitle" class="p-title"></div><div id="rSub" class="muted small p-sub"></div><div id="rWhere"></div></div>
+  <div class="p-ctrl">
+    <button id="rShuffle" class="ghost icon mode" aria-label="Shuffle" title="Shuffle"><svg viewBox="0 0 24 24"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></button>
+    <button id="rPrev" class="ghost" aria-label="Previous track" title="Previous"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h2v12H6zM9.5 12 18 6v12z"/></svg></button>
+    <button id="rPlay" class="p-play" aria-label="Play or pause" title="Play / pause"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button>
+    <button id="rNext" class="ghost" aria-label="Next track" title="Next"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 6h2v12h-2zM6 6l8.5 6L6 18z"/></svg></button>
+    <button id="rRepeat" class="ghost icon mode" aria-label="Repeat" title="Repeat: off"><svg viewBox="0 0 24 24"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/></svg><span class="one">1</span></button>
+  </div>
+  <div class="p-seek">
+    <span class="muted small" id="rCur">0:00</span>
+    <input type="range" class="slider" id="rSeek" min="0" max="1000" value="0" aria-label="Position">
+    <span class="muted small" id="rDur">0:00</span>
+  </div>
+  <div class="p-side">
+    <div class="vol-wrap">
+      <button id="rVolBtn" class="ghost icon vol-btn" aria-label="Volume there" title="Volume there" aria-expanded="false" aria-controls="rVolPop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path class="w1" d="M14.5 9.5a4 4 0 0 1 0 5"/><path class="w2" d="M17.5 6.5a8 8 0 0 1 0 11"/><path class="wx" d="M16 10l5 4M21 10l-5 4"/></svg></button>
+      <div id="rVolPop" class="vol-pop" hidden>
+        <input id="rVol" class="slider vol-s" type="range" min="0" max="100" value="100" aria-label="Volume there" title="Volume there">
+        <span class="vol-pc" id="rVolV">100%</span>
+      </div>
+    </div>
+    <button class="ghost icon js-devices on" aria-label="Play on another player" title="Play on…"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="11" height="15" rx="2"/><circle cx="8.5" cy="12.5" r="2.5"/><path d="M8.5 7h.01M17 8v10a3 3 0 0 1-3 3H7"/><path d="M20 6v12"/></svg></button>
+    <button id="rMore" class="ghost icon p-more" aria-label="More for this track" title="More (add to playlist…)">⋮</button>
+    <button id="rStop" class="ghost icon p-stop" aria-label="Stop there and close the player" title="Stop: ends playback there (and here), and stops controlling it"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>
+  </div>
+</footer>
+<div id="devPanel" class="act-panel dev-panel" hidden role="dialog" aria-label="Play on"></div>
+
+<section id="np" class="np" hidden aria-label="Now playing">
+  <div class="np-top">
+    <button id="npClose" class="ghost icon" aria-label="Close now playing" title="Close (Esc)"><svg viewBox="0 0 28 16"><path d="M4 6l10 5 10-5"/></svg></button>
+    <div class="np-search" id="npSearchBox" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="npSearch" type="search" placeholder="Search Library" title="Artists, albums, songs and playlists: opens the library's search" autocomplete="off" spellcheck="false" aria-label="Search the library"></div>
+    <span class="np-gap"></span>
+    <button id="npVideo" class="ghost icon" aria-label="Watch the music video" title="Watch the music video" hidden><svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="14" height="14" rx="2.5"/><path d="M16.5 10.5 21.5 7.5v9l-5-3z"/></svg></button>
+    <button id="npVideoPick" class="ghost icon np-vpick" aria-label="Versions of the music video" title="Versions of the music video" hidden><svg viewBox="0 0 24 24"><rect x="3" y="7" width="12" height="12" rx="2"/><path d="M7 4h11a2 2 0 0 1 2 2v9"/></svg><span></span></button>
+    <button id="npViz" class="ghost icon" aria-label="Visualiser" title="Visualiser" aria-pressed="false" hidden><svg viewBox="0 0 24 24"><path d="M4 20v-6M8 20V8M12 20v-9M16 20V4M20 20v-7"/></svg></button>
+    <button type="button" id="npVizPick" class="np-vizpick" aria-label="Visualiser" title="Visualiser" hidden></button>
+    <button id="npVizPrev" class="ghost icon" aria-label="Previous Shape" title="Previous Shape" hidden><svg viewBox="0 0 24 24"><path d="M18 5l-9 7 9 7zM6 5v14"/></svg></button>
+    <button id="npVizNext" class="ghost icon" aria-label="Next Shape" title="Next Shape" hidden><svg viewBox="0 0 24 24"><path d="M6 5l9 7-9 7zM18 5v14"/></svg></button>
+    <button id="npVizFit" class="ghost icon" aria-label="Adjust Picture" title="Adjust Picture" aria-pressed="true" hidden><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 15l3.5-4 2.5 3 2-2 2 3"/></svg></button>
+    <button id="npVizFull" class="ghost icon" aria-label="Visualiser full screen" title="Visualiser full screen" hidden><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+    <button id="npSettings" class="ghost icon" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
+  </div>
+  <div id="npFrom" class="np-from"></div>
+  <div class="np-main">
+    <div class="np-left">
+      <img id="npArt" class="np-art" alt="" decoding="async">
+      <div class="np-head"><div class="np-title" id="npTitle"></div>
+        <button id="npMore" class="ghost icon np-more" aria-label="More for this track" title="More (add to playlist…)"><svg viewBox="0 0 24 24"><path d="M12 5h.01M12 12h.01M12 19h.01"/></svg></button>
+      </div>
+      <div class="np-sub"><a href="#" id="npArtist"></a> · <a href="#" id="npAlbum"></a></div>
+      <div class="np-rrow">
+        <div class="np-rate" id="npRate"></div>
+        <div class="np-rbtns">
+          <button id="npAddPl" class="ghost icon js-addpl" aria-label="Add to Playlist" title="Add to Playlist" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h13M3 12h13M3 18h8M18 13v8M14 17h8"/></svg></button>
+          <button id="npQueue" class="ghost icon" aria-label="Play queue" title="Play queue: shuffle, repeat, Archived Queues, Clear Up Next, a party"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h9M15 15v6l5-3z"/></svg></button>
+          <button class="ghost icon js-devices" aria-label="Play on another player" title="Play on…" hidden><svg viewBox="0 0 24 24"><rect x="3" y="3" width="11" height="15" rx="2"/><circle cx="8.5" cy="12.5" r="2.5"/><path d="M8.5 7h.01M17 8v10a3 3 0 0 1-3 3H7"/><path d="M20 6v12"/></svg></button>
+          <div class="vol-wrap np-volw" id="npVolRow" hidden>
+            <button id="npVolBtn" class="ghost icon vol-btn" aria-label="Volume" title="Volume" aria-expanded="false" aria-controls="npVolPop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path class="w1" d="M14.5 9.5a4 4 0 0 1 0 5"/><path class="w2" d="M17.5 6.5a8 8 0 0 1 0 11"/><path class="wx" d="M16 10l5 4M21 10l-5 4"/></svg></button>
+            <div id="npVolPop" class="vol-pop" hidden>
+              <input id="npVol" class="slider vol-s" type="range" min="0" max="100" value="100" aria-label="Volume" title="Volume">
+              <span class="vol-pc" id="npVolV">100%</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="p-seek np-seek">
+        <span class="muted small js-cur">0:00</span>
+        <input type="range" class="slider js-seek" min="0" max="1000" value="0" aria-label="Position">
+        <span class="muted small js-dur">0:00</span>
+      </div>
+      <div class="np-ctrl">
+        <button id="npPlex" class="ghost icon" title="Play this track in Plexamp or Plex instead" aria-label="Play in Plex"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></button>
+        <button class="ghost icon mode" data-mode="shuffle" aria-label="Shuffle" title="Shuffle"><svg viewBox="0 0 24 24"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></button>
+        <button class="ghost js-prev" aria-label="Previous track" title="Previous"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h2v12H6zM9.5 12 18 6v12z"/></svg></button>
+        <button class="p-play js-play" aria-label="Play or pause" title="Play / pause (Space)"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button>
+        <button class="ghost js-next" aria-label="Next track" title="Next"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 6h2v12h-2zM6 6l8.5 6L6 18z"/></svg></button>
+        <button class="ghost icon mode" data-mode="repeat" aria-label="Repeat" title="Repeat: off"><svg viewBox="0 0 24 24"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/></svg><span class="one">1</span></button>
+        <button id="npStop" class="ghost icon p-stop" aria-label="Stop and close the player" title="Stop: ends playback, clears the queue and closes the player"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>
+      </div>
+      <div id="npInfo" class="muted small np-info"></div>
+    </div>
+    <div class="np-right">
+      <div class="np-qhead">
+        <div class="seg" id="npTabs"><button data-np="next">Up Next</button><button data-np="lyrics">Lyrics</button></div>
+        <button id="npRecent" class="ghost small" title="Queues archived when they were replaced, cleared or stopped, or with Archive Queue — this player's and your other players'">Archived Queues</button>
+      </div>
+      <div id="npLyrics" class="np-lyrics"></div>
+      <div class="q-filter" id="npFilterBox"><input type="search" id="npFilter" placeholder="Filter Up Next" aria-label="Filter Up Next by title, artist or album" autocomplete="off" spellcheck="false"><span id="npFilterN" class="muted small q-fcount" aria-live="polite"></span></div>
+      <ol id="npNext" class="q-list np-next" hidden></ol>
+    </div>
+  </div>
+</section>
+
+<dialog id="dlg">
+  <form method="dialog" class="dlg">
+    <button type="button" class="ghost dlg-back" id="dlgBack" hidden>‹ Settings</button>
+    <h3 id="dlgTitle"></h3>
+    <div id="dlgBody"></div>
+    <div class="dlg-actions">
+      <button value="cancel" class="ghost" id="dlgCancel">Cancel</button>
+      <button value="ok" class="primary" id="dlgOk">OK</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast" class="toast" hidden></div>
+<script src="textfold.js?v=1110"></script>
+<script src="offline.js?v=1110"></script>
+<script src="shuffle.js?v=1110"></script>
+<script src="queuefill.js?v=1110"></script>
+<script src="app.js?v=1110"></script>
+<script src="player.js?v=1110"></script>
+<script src="editinfo.js?v=1110"></script>
+<script src="eq.js?v=1110"></script>
+<script src="tidal.js?v=1110"></script>
+<script src="toptracks.js?v=1110"></script>
+<script src="tidalback.js?v=1110"></script>
+<script src="plsync.js?v=1110"></script>
+<script src="foryou.js?v=1110"></script>
+<script src="recent.js?v=1110"></script>
+<script src="books.js?v=1110"></script>
+<script src="reader.js?v=1110"></script>
+<script src="native.js?v=1110"></script>
+<script src="local.js?v=1110"></script>
+<script src="playfrom.js?v=1110"></script>
+<script src="cast.js?v=1110"></script>
+<script src="remote.js?v=1110"></script>
+<script src="party.js?v=1110"></script>
+<script src="mvdl.js?v=1110"></script>
+<script src="ytmfind.js?v=1110"></script>
+<script src="ytvideo.js?v=1110"></script>
+<script src="multisel.js?v=1110"></script>
+<script src="recognise.js?v=1110"></script>
+<script src="fullctl.js?v=1110"></script>
+<script src="mv.js?v=1110"></script>
+<!-- (vizshapes, vizflow, vizmesh, vizvapor, vizpsalm, vizpipes, vizmaze and vizgazer: read by viz.js once Now Playing opens, audit 2026-11-27 M21) -->
+<script src="vizqual.js?v=1110"></script>
+<script src="vizset.js?v=1110"></script>
+<script src="viztheme.js?v=1110"></script>
+<script src="vizscene.js?v=1110"></script>
+<script src="vizclassic.js?v=1110"></script>
+<script src="vizpick.js?v=1110"></script>
+<script src="vizpanel.js?v=1110"></script>
+<script src="viz.js?v=1110"></script>
+<div id="actPanel" class="act-panel" hidden role="dialog" aria-label="Activity"></div>
+<script src="activity.js?v=1110"></script>
+<script src="dupes.js?v=1110"></script>
+<script src="deleted.js?v=1110"></script>
+<script src="genres.js?v=1110"></script>
+<script src="tidalpay.js?v=1110"></script>
+</body>
+</html>

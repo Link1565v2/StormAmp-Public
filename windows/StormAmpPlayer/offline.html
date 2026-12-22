@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>StormAmp</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #121214; color: #e8e8ec;
+    font: 15px/1.5 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 440px; padding: 24px; text-align: center; }
+  h1 { font-size: 22px; font-weight: 600; margin: 0 0 8px; }
+  p { color: #a9a9b3; margin: 0 0 6px; }
+  code { color: #e8e8ec; word-break: break-all; }
+  .row { display: flex; gap: 10px; justify-content: center; margin-top: 22px; }
+  button { font: inherit; padding: 8px 18px; border-radius: 8px; border: 1px solid #3a3a42; background: #26262c; color: inherit; cursor: pointer; }
+  button.primary { background: #6c5ce7; border-color: #6c5ce7; color: #fff; }
+  button:hover { filter: brightness(1.15); }
+  small { color: #6f6f78; }
+</style>
+</head>
+<body>
+<main>
+  <h1>StormAmp can't be reached</h1>
+  <p>Nothing came back from <code>{{SERVER}}</code>.</p>
+  <p>Is the server on, and is this PC connected? Once StormAmp's been open with a connection, downloaded songs play here without one.</p>
+  <div class="row">
+    <button class="primary" id="retry" autofocus>Try Again</button>
+    <button id="server">Change Server…</button>
+  </div>
+  <p style="margin-top:18px"><small>{{WHY}}</small></p>
+</main>
+<script>
+  document.getElementById("retry").onclick = () => chrome.webview.postMessage("retry");
+  document.getElementById("server").onclick = () => chrome.webview.postMessage("server");
+  document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") chrome.webview.postMessage("unfull"); });
+  setTimeout(() => chrome.webview.postMessage("retry"), 30000);
+</script>
+</body>
+</html>

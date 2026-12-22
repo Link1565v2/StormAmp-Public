@@ -1,0 +1,631 @@
+using System.Diagnostics;
+using System.Text.Json.Nodes;
+using StormAmpPlayer;
+
+// Rip CD (StormAmpPlayer/CdRom.cs, Flac.cs, CdRip.cs: the real files) with a stand-in CD drive and a stand-in
+// server, so no disc and no StormAmp are needed. Checks: the disc IDs MusicBrainz expects; the FLAC encoder gives
+// back every sample (decoded with ffmpeg, when it's on this PC); careful reading fixes a sector that reads wrong
+// once and owns up to one that never reads; and whole rips to a folder and to the library, Cancel, a swapped disc
+// and a file already there.
+//   dotnet run -c Release      (in this folder; not part of tests\run_all.py)
+var t = new Tests();
+t.Run();
+// (audit 18 Dec: with no ffmpeg nothing here proves the FLAC encoder lossless, and it used to say "passed" all the same)
+if (t.Skipped > 0) Console.WriteLine($"SKIPPED: {t.Skipped} decode checks, no ffmpeg on this PC: the FLAC encoder was NOT proved lossless");
+Console.WriteLine(t.Failed > 0 ? $"Rip CD self-test: {t.Failed} FAILED"
+    : t.Skipped > 0 ? $"Rip CD self-test passed, with {t.Skipped} decode checks SKIPPED" : "Rip CD self-test passed");
+return t.Failed == 0 ? 0 : 1;
+
+sealed class Tests
+{
+    public int Failed, Skipped;
+    void Check(bool ok, string what, object? got = null)
+    {
+        Console.WriteLine((ok ? "ok   " : "FAIL ") + what + (ok || got == null ? "" : $"  -> {got}"));
+        if (!ok) Failed++;
+    }
+
+    static readonly string? Ffmpeg = Find("ffmpeg");
+    static string? Find(string exe)
+    {
+        foreach (var d in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(';'))
+            if (d.Length > 0 && File.Exists(Path.Combine(d, exe + ".exe"))) return Path.Combine(d, exe + ".exe");
+        var wg = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "WinGet", "Packages");
+        return Directory.Exists(wg) ? Directory.EnumerateFiles(wg, exe + ".exe", SearchOption.AllDirectories).FirstOrDefault() : null;
+    }
+
+    public void Run()
+    {
+        var tmp = Directory.CreateTempSubdirectory("stormamp-rip-");
+        try
+        {
+            DiscIds();
+            FlacRoundTrip(tmp.FullName);
+            CarefulReading();
+            AccurateRipChecks();
+            Rips(tmp.FullName);
+            Parsing();
+            OverHttp(tmp.FullName);
+            Sweeping(tmp.FullName);
+        }
+        finally { tmp.Delete(true); }
+    }
+
+    // ---- MusicBrainz's own example (its "Disc ID Calculation" page) and an Enhanced CD
+    void DiscIds()
+    {
+        var toc = CdToc.Of(1, 6, [(0, true), (15213, true), (32164, true), (46442, true), (63264, true), (80339, true)], 95312);
+        Check(toc.MusicBrainzId() == "49HHV7Eb8UKF3aQiNmu1GR8vKTY-", "MusicBrainz's example disc ID", toc.MusicBrainzId());
+        var (f, l, lead, offs) = toc.MbToc();
+        Check(f == 1 && l == 6 && lead == 95462 && offs[0] == 150 && offs[5] == 80489, "its table of contents, +150 as MusicBrainz counts");
+        // audio tracks 1-3 then a data session: the audio ends 11400 sectors before the data track
+        var enh = CdToc.Of(1, 4, [(0, true), (20000, true), (40000, true), (70000, false)], 90000);
+        Check(enh.Audio.Count == 3 && enh.AudioLeadOut == 58600, "Enhanced CD: the data track left out, the audio's end before it", enh.AudioLeadOut);
+        Check(enh.Tracks[2].Sectors == 58600 - 40000, "Enhanced CD: the last audio track ends before the gap", enh.Tracks[2].Sectors);
+        Check(enh.MbToc().leadout == 58750 && enh.MbToc().last == 3, "Enhanced CD: MusicBrainz is asked about the audio alone");
+    }
+
+    // ---- the encoder: lossless, whatever the audio
+    static byte[] Audio(int samples, int seed)
+    {
+        var b = new byte[samples * 4];
+        var rnd = new Random(seed);
+        for (int i = 0; i < samples; i++)
+        {
+            int seg = i / 5000 % 6;
+            int l = seg switch
+            {
+                0 => (int)(12000 * Math.Sin(i * 0.031)),                         // a tone
+                1 => rnd.Next(-32768, 32768),                                    // white noise (verbatim beats prediction)
+                2 => 0,                                                          // digital silence (constant)
+                3 => (i / 50 % 2 == 0) ? 32767 : -32768,                        // full scale square
+                4 => (int)(8000 * Math.Sin(i * 0.002) + rnd.Next(-200, 200)),   // quiet, slow
+                _ => (int)(30000 * Math.Sin(i * 0.4)),                           // loud, fast
+            };
+            int r = seg == 2 ? 0 : seg == 1 ? rnd.Next(-32768, 32768) : seg == 5 ? -l : Math.Clamp(l + (int)(3000 * Math.Cos(i * 0.017)), -32768, 32767);
+            b[i * 4] = (byte)l; b[i * 4 + 1] = (byte)(l >> 8); b[i * 4 + 2] = (byte)r; b[i * 4 + 3] = (byte)(r >> 8);
+        }
+        return b;
+    }
+
+    byte[]? Decode(string flac)
+    {
+        if (Ffmpeg == null) return null;
+        var p = Process.Start(new ProcessStartInfo(Ffmpeg, $"-v error -i \"{flac}\" -map 0:a -f s16le -acodec pcm_s16le -")
+            { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false })!;
+        using var ms = new MemoryStream();
+        var err = p.StandardError.ReadToEndAsync();
+        p.StandardOutput.BaseStream.CopyTo(ms);
+        p.WaitForExit();
+        var e = err.Result;
+        if (e.Trim().Length > 0) Console.WriteLine("     ffmpeg said: " + e.Trim());
+        return p.ExitCode == 0 ? ms.ToArray() : [];   // (the stand-in cover is no real picture: ffmpeg says so, and the audio still has to match)
+    }
+
+    /// <summary>(audit 18 Dec) Decode, or with no ffmpeg null: counted and said, so the run can't read as having checked it.</summary>
+    byte[]? DecodeOrSkip(string flac, string what)
+    {
+        var back = Decode(flac);
+        if (back == null) { Skipped++; Console.WriteLine($"SKIPPED {what}: no ffmpeg on this PC"); }
+        return back;
+    }
+
+    void FlacRoundTrip(string tmp)
+    {
+        foreach (int samples in new[] { 4096 * 7 + 1234, 4096 * 3, 3000 })   // (a short last block; whole blocks; shorter than one)
+        {
+            var pcm = Audio(samples, samples);
+            var path = Path.Combine(tmp, $"t{samples}.flac");
+            using (var o = File.Create(path)) Flac.Encode(new MemoryStream(pcm), samples, o);
+            var head = File.ReadAllBytes(path);
+            Check(head.Length > 42 && head[0] == (byte)'f' && head[3] == (byte)'C', $"FLAC ({samples} samples) begins fLaC");
+            // STREAMINFO's MD5 is the audio's
+            var md5 = System.Security.Cryptography.MD5.HashData(pcm);
+            Check(head.AsSpan(26, 16).SequenceEqual(md5), $"FLAC ({samples}): STREAMINFO carries the audio's MD5");
+            long total = ((long)(head[21] & 0x0F) << 32) | ((long)head[22] << 24) | ((long)head[23] << 16) | ((long)head[24] << 8) | head[25];
+            Check(total == samples, $"FLAC ({samples}): STREAMINFO says how many samples", total);
+            var back = DecodeOrSkip(path, $"FLAC ({samples}): ffmpeg gives back every sample");
+            if (back == null) continue;
+            Check(back.AsSpan().SequenceEqual(pcm), $"FLAC ({samples}): ffmpeg gives back every sample", $"{back.Length} vs {pcm.Length} bytes");
+            if (samples > 20000) Check(head.Length < pcm.Length * 0.92, $"FLAC ({samples}): smaller than the audio", $"{head.Length} of {pcm.Length}");
+        }
+        // real-ish music compresses: a tone with a little noise
+        var tone = new byte[44100 * 4 * 3];
+        var rnd = new Random(1);
+        for (int i = 0; i < tone.Length / 4; i++)
+        {
+            short v = (short)(9000 * Math.Sin(i * 0.05) + 4000 * Math.Sin(i * 0.013) + rnd.Next(-40, 40));
+            tone[i * 4] = (byte)v; tone[i * 4 + 1] = (byte)(v >> 8); tone[i * 4 + 2] = (byte)v; tone[i * 4 + 3] = (byte)(v >> 8);
+        }
+        var tp = Path.Combine(tmp, "tone.flac");
+        using (var o = File.Create(tp)) Flac.Encode(new MemoryStream(tone), tone.Length / 4, o);
+        Check(new FileInfo(tp).Length < tone.Length / 3, "FLAC: music-like audio comes out at under a third", $"{new FileInfo(tp).Length} of {tone.Length}");
+        if (DecodeOrSkip(tp, "FLAC: and comes back whole") is { } tb) Check(tb.AsSpan().SequenceEqual(tone), "FLAC: and comes back whole");
+        // fast enough: a minute of audio in well under a minute (a CD drive reads at about 8-20x, so the encoder mustn't be what's slow)
+        var minute = Audio(44100 * 60, 7);
+        var sw = Stopwatch.StartNew();
+        using (var f = File.Create(Path.Combine(tmp, "minute.flac"))) Flac.Encode(new MemoryStream(minute), minute.Length / 4, f);
+        Console.WriteLine($"     a minute of audio encoded in {sw.Elapsed.TotalSeconds:0.00} s");
+        Check(sw.Elapsed.TotalSeconds < 3, "FLAC: a minute of audio in under 3 seconds", sw.Elapsed);
+        // (audit 18 Dec) a frame's number past 127 is written in two bytes, past 2047 in three (Flac.Utf8): every real
+        // track has those, and the files decoded above have 33 frames at most. So the minute (646 frames) is decoded
+        // too, and one of over 2048 frames.
+        if (DecodeOrSkip(Path.Combine(tmp, "minute.flac"), "FLAC: a minute (two-byte frame numbers) comes back whole") is { } mb)
+            Check(mb.AsSpan().SequenceEqual(minute), "FLAC: a minute (646 frames, two-byte frame numbers) comes back whole", $"{mb.Length} vs {minute.Length} bytes");
+        var longer = Audio(4096 * 2100 + 777, 11);
+        var lp = Path.Combine(tmp, "longer.flac");
+        using (var f = File.Create(lp)) Flac.Encode(new MemoryStream(longer), longer.Length / 4, f);
+        if (DecodeOrSkip(lp, "FLAC: over 2048 frames (three-byte frame numbers) comes back whole") is { } lb)
+            Check(lb.AsSpan().SequenceEqual(longer), "FLAC: over 2048 frames (three-byte frame numbers) comes back whole", $"{lb.Length} vs {longer.Length} bytes");
+    }
+
+    // ---- careful reading
+    void CarefulReading()
+    {
+        var cd = new FakeCd();
+        var t = cd.ReadToc().Tracks[0];
+        cd.WrongOnce.Add(t.Lba + 40);           // reads wrong the first time only
+        var ms = new MemoryStream();
+        var rep = CdRead.Track(cd, t, cd.ReadToc().AudioLeadOut, careful: true, ms, _ => { }, default);
+        Check(rep.Fixed >= 1 && rep.Unsure == 0 && rep.Bad == 0 && rep.Word == "Fixed by Reading Again", "careful: a sector that read wrong once is put right", $"{rep.Word} fixed={rep.Fixed}");
+        Check(ms.ToArray().AsSpan().SequenceEqual(cd.TrackAudio(t)), "careful: what's kept is the disc's audio");
+        var cd2 = new FakeCd();
+        var t2 = cd2.ReadToc().Tracks[1];
+        cd2.Dead.Add(t2.Lba + 10);
+        var ms2 = new MemoryStream();
+        var rep2 = CdRead.Track(cd2, t2, cd2.ReadToc().AudioLeadOut, careful: true, ms2, _ => { }, default);
+        Check(rep2.Bad == 1 && rep2.Word == "Possible Errors", "careful: a sector that never reads is counted, not hidden", $"{rep2.Word} bad={rep2.Bad}");
+        var want = cd2.TrackAudio(t2);
+        Array.Clear(want, 10 * CdToc.SectorBytes, CdToc.SectorBytes);
+        Check(ms2.ToArray().AsSpan().SequenceEqual(want), "careful: it's left silent, the rest as it is");
+        var cd3 = new FakeCd();
+        var ms3 = new MemoryStream();
+        var rep3 = CdRead.Track(cd3, cd3.ReadToc().Tracks[0], cd3.ReadToc().AudioLeadOut, careful: false, ms3, _ => { }, default);
+        Check(rep3.Word == "Read Cleanly" && cd3.Reads > 0 && ms3.ToArray().AsSpan().SequenceEqual(cd3.TrackAudio(cd3.ReadToc().Tracks[0])), "fast: a clean track read once");
+        var cd4 = new FakeCd();
+        cd4.Flaky.Add(cd4.ReadToc().Tracks[0].Lba + 3);     // won't read the first two tries
+        var ms4 = new MemoryStream();
+        var rep4 = CdRead.Track(cd4, cd4.ReadToc().Tracks[0], cd4.ReadToc().AudioLeadOut, careful: false, ms4, _ => { }, default);
+        Check(rep4.Bad == 0 && ms4.ToArray().AsSpan().SequenceEqual(cd4.TrackAudio(cd4.ReadToc().Tracks[0])), "fast: a piece that won't read at first is tried again");
+    }
+
+    // ---- AccurateRip: the disc's IDs, the checksums, a shifted match, reading with the drive's offset put right
+    static uint[] Words(byte[] b) { var w = new uint[b.Length / 4]; Buffer.BlockCopy(b, 0, w, 0, w.Length * 4); return w; }
+    static byte[] Bytes(uint[] w) { var b = new byte[w.Length * 4]; Buffer.BlockCopy(w, 0, b, 0, b.Length); return b; }
+    /// <summary>The checksums as the AccurateRip reference loop (leo-bogert's accuraterip-checksum) works them out: no shortcuts.</summary>
+    public static (uint, uint) Naive(uint[] x, int pos, int count)
+    {
+        long from = pos == 1 ? 2940 : 0, to = pos == count ? x.Length - 2940 : x.Length;
+        uint v1 = 0, v2 = 0;
+        for (long i = 0; i < x.Length; i++)
+        {
+            long m = i + 1;
+            if (m < from || m > to) continue;
+            ulong p = (ulong)x[i] * (ulong)m;
+            v1 += (uint)p; v2 += (uint)p + (uint)(p >> 32);
+        }
+        return (v1, v2);
+    }
+
+    void AccurateRipChecks()
+    {
+        // whipper's own test (Ladyhawke, 12 audio tracks and a data track), checked by its authors against EAC
+        int[] starts = [0, 15537, 31691, 50866, 66466, 81202, 99409, 115920, 133093, 149847, 161560, 177682, 207106];
+        var lady = CdToc.Of(1, 13, [.. starts.Select((s, i) => (s, i < 12))], 210385);
+        var ids = AccurateRip.DiscIds(lady);
+        Check(ids.Tracks == 12 && ids.Hex1 == "0013bd5a" && ids.Hex2 == "00b8d489" && ids.HexCddb == "c60af50d",
+              "AccurateRip: the disc's IDs as whipper/EAC work them out (an Enhanced CD)", $"{ids.Tracks} {ids.Hex1} {ids.Hex2} {ids.HexCddb}");
+
+        // the checksums: as the reference loop, and the same numbers check_ripcd.py works out in Python
+        var x = new uint[10000];
+        for (int i = 0; i < x.Length; i++) x[i] = unchecked((uint)i * 2654435761u + 12345u);
+        var xs = new MemoryStream(Bytes(x));
+        string Hex((uint a, uint b) v) => $"{v.a:X8} {v.b:X8}";
+        var want = new Dictionary<(int, int), string> { [(1, 3)] = "8C888B46 8DE4F7B8", [(2, 3)] = "7134E518 72B2460D", [(3, 3)] = "18D84926 19966D54", [(1, 1)] = "342BEF54 34C91EFF" };
+        foreach (var ((pos, count), w) in want)
+        {
+            var got = Hex(AccurateRip.Checksums(xs, 0, x.Length, pos, count));
+            Check(got == w && Hex(Naive(x, pos, count)) == w, $"AccurateRip: v1 and v2, track {pos} of {count}", got);
+        }
+
+        // found shifted: the same audio read some samples early or late
+        var rnd = new Random(5);
+        int n = 60000, pad = AccurateRip.Search + 700;
+        var raw = new uint[n + 2 * pad];
+        for (int i = 0; i < raw.Length; i++) raw[i] = (uint)rnd.Next() ^ ((uint)rnd.Next() << 16);
+        var rs = new MemoryStream(Bytes(raw));
+        foreach (int shift in new[] { 0, 37, -1234, 667, AccurateRip.Search, -AccurateRip.Search })
+            foreach (var (pos, count) in new[] { (2, 3), (1, 3), (3, 3) })
+            {
+                var slice = raw.AsSpan(pad + shift, n).ToArray();
+                var (v1, _) = Naive(slice, pos, count);
+                var found = AccurateRip.FindShift(rs, pad, n, pos, count, new HashSet<uint> { v1 });
+                Check(found.Contains(shift), $"AccurateRip: a match {shift:+0;-0;0} samples off is found (track {pos} of {count})", string.Join(",", found));
+            }
+        Check(AccurateRip.FindShift(rs, pad, n, 2, 3, new HashSet<uint> { 0xDEADBEEF }).Count == 0, "AccurateRip: nothing found when nothing matches");
+
+        // reading with the drive's offset put right: a drive that reads 48 samples early
+        var cd = new FakeCd { DriveOffset = 48 };
+        var toc = cd.ReadToc();
+        var t2 = toc.Tracks[1];
+        var ms = new MemoryStream(); var rawS = new MemoryStream();
+        var rep = CdRead.Track(cd, t2, toc.AudioLeadOut, careful: true, 48, ms, rawS, _ => { }, default);
+        Check(ms.ToArray().AsSpan().SequenceEqual(cd.TrackAudio(t2)), "offset +48 put right: the track's own audio, sample for sample");
+        Check(rep.Word == "Read Cleanly" && rep.RawStart == CdRead.Margin * 588 + 48, "and the raw read keeps margins either side", rep.RawStart);
+        var ms0 = new MemoryStream(); var raw0 = new MemoryStream();
+        var rep0 = CdRead.Track(cd, t2, toc.AudioLeadOut, careful: false, 0, ms0, raw0, _ => { }, default);
+        var (true1, _) = Naive(Words(cd.TrackAudio(t2)), 2, 3);
+        var sh = AccurateRip.FindShift(raw0, rep0.RawStart, (long)t2.Sectors * 588, 2, 3, new HashSet<uint> { true1 });
+        Check(sh.Count == 1 && sh[0] == 48, "read with no offset set: AccurateRip's match is found 48 samples on", string.Join(",", sh));
+        // a negative offset, and the disc's end: past the last audio sector is silence
+        var cdn = new FakeCd { DriveOffset = -30 };
+        var t3 = toc.Tracks[2];
+        var msn = new MemoryStream();
+        CdRead.Track(cdn, t3, toc.AudioLeadOut, careful: false, -30, msn, null, _ => { }, default);
+        Check(msn.ToArray().AsSpan().SequenceEqual(cdn.TrackAudio(t3)), "offset -30 put right too");
+        var msl = new MemoryStream();
+        CdRead.Track(cd, t3, toc.AudioLeadOut, careful: true, 48, msl, new MemoryStream(), _ => { }, default);
+        var tw = cd.TrackAudio(t3);
+        Check(msl.ToArray().AsSpan(0, tw.Length - 48 * 4).SequenceEqual(tw.AsSpan(0, tw.Length - 48 * 4)) && msl.ToArray().AsSpan(tw.Length - 48 * 4).IndexOfAnyExcept((byte)0) < 0,
+              "the last track: its last 48 samples (past the disc's audio) silent, as EAC leaves them");
+    }
+
+    // ---- whole rips
+    void Rips(string tmp)
+    {
+        string work = Path.Combine(tmp, "work"), into = Path.Combine(tmp, "rips");
+        var cd = new FakeCd();
+        var server = new FakeServer();
+        var rip = new CdRip(_ => cd, server, work);
+        string discid = cd.ReadToc().MusicBrainzId();
+        string Job(string dest, string fmt, object? extra = null, string? id = null) => new JsonObject
+        {
+            ["drive"] = "Z:", ["dest"] = dest, ["folder"] = into, ["libFolder"] = 0, ["format"] = fmt, ["careful"] = true, ["scan"] = true,
+            ["album"] = new JsonObject { ["artist"] = "The Testers", ["album"] = "Made Up: Live?", ["year"] = 1999, ["disc"] = 1, ["discs"] = 2,
+                                         ["release"] = "11111111-2222-3333-4444-555555555555", ["group"] = "", ["discid"] = id ?? discid, ["genre"] = "Metal" },
+            ["tracks"] = new JsonArray(new JsonObject { ["n"] = 1, ["title"] = "First / One", ["artist"] = "The Testers feat. X", ["recording"] = "aaaaaaaa-0000-0000-0000-000000000001" },
+                                       new JsonObject { ["n"] = 2, ["title"] = "Second", ["artist"] = "" }),
+        }.ToJsonString();
+
+        // to a folder, FLAC
+        Check(rip.Start(CdRip.Parse(Job("folder", "flac"), into)) == "", "rip to a folder starts");
+        Check(rip.Wait(TimeSpan.FromSeconds(60)), "and ends");
+        var st = JsonNode.Parse(rip.StatusJson())!;
+        Check(st["state"]!.GetValue<string>() == "done" && st["done"]!.GetValue<int>() == 2, "both tracks ripped", rip.StatusJson());
+        var dir = Path.Combine(into, "The Testers", "[1999] Made Up_ Live_");
+        var f1 = Path.Combine(dir, "1-01. First _ One.flac");
+        Check(File.Exists(f1) && File.Exists(Path.Combine(dir, "1-02. Second.flac")), "named Album Artist\\[Year] Album\\D-NN. Title, made safe for Windows",
+              string.Join(", ", Directory.Exists(dir) ? Directory.GetFiles(dir).Select(Path.GetFileName) : ["(no folder)"]));
+        Check(File.Exists(Path.Combine(dir, "cover.jpg")), "the cover beside them");
+        Check(!Directory.EnumerateFiles(into, "*.part", SearchOption.AllDirectories).Any() && !Directory.EnumerateFiles(work).Any(), "nothing half-made left behind");
+        if (File.Exists(f1))
+        {
+            using var tf = TagLib.File.Create(f1);
+            var tg = tf.Tag;
+            Check(tg.Title == "First / One" && tg.Album == "Made Up: Live?" && tg.Track == 1 && tg.TrackCount == 3 && tg.Disc == 1 && tg.DiscCount == 2
+                  && tg.Year == 1999 && tg.FirstAlbumArtist == "The Testers" && tg.FirstPerformer == "The Testers feat. X" && tg.FirstGenre == "Metal",
+                  "tagged: title, album, artists, numbers, year, genre", $"{tg.Title}|{tg.Album}|{tg.Track}/{tg.TrackCount}|{tg.Disc}/{tg.DiscCount}|{tg.FirstPerformer}");
+            Check(tg.MusicBrainzReleaseId == "11111111-2222-3333-4444-555555555555" && tg.MusicBrainzDiscId == discid && tg.MusicBrainzTrackId == "aaaaaaaa-0000-0000-0000-000000000001",
+                  "tagged: MusicBrainz release, disc and recording IDs");
+            Check(tg.Pictures.Length == 1 && tg.Pictures[0].Data.Count == FakeServer.CoverBytes.Length, "tagged: the cover inside");
+            using var t2 = TagLib.File.Create(Path.Combine(dir, "1-02. Second.flac"));
+            Check(t2.Tag.FirstPerformer == "The Testers", "a track with no artist of its own: the album's");
+            var back = DecodeOrSkip(f1, "the ripped FLAC is the disc's audio, sample for sample");
+            if (back != null) Check(back.AsSpan().SequenceEqual(cd.TrackAudio(cd.ReadToc().Tracks[0])), "the ripped FLAC is the disc's audio, sample for sample");
+        }
+
+        // AccurateRip: an entry made from the disc's own audio
+        var atoc = cd.ReadToc();
+        var crcs = atoc.Audio.Select((t, i) => Naive(Words(cd.TrackAudio(t)), i + 1, atoc.Audio.Count).Item1.ToString("x8")).ToArray();
+        server.Ar = new JsonObject { ["found"] = true, ["responses"] = new JsonArray(new JsonObject
+            { ["conf"] = new JsonArray(12, 9, 7), ["crc"] = new JsonArray([.. crcs.Select(c => (JsonNode)c)]) }) };
+        string ArRow(JsonNode s, int i) => s["tracks"]![i]!["ar"]?["state"]?.GetValue<string>() ?? "(none)";
+        var into2 = Path.Combine(tmp, "rips-ar");
+        int arRuns = 0;   // (each into a folder of its own, into2 + arRuns: the app's own folder for that rip, given to Parse beside it)
+        string ArJob(int offset) => Job("folder", "flac").Replace(JsonValue.Create(into)!.ToJsonString(), JsonValue.Create(into2 + (++arRuns))!.ToJsonString())
+            .Replace("\"drive\":", $"\"offset\":{offset},\"drive\":");
+        rip.Start(CdRip.Parse(ArJob(0), into2 + arRuns)); rip.Wait(TimeSpan.FromSeconds(60));
+        st = JsonNode.Parse(rip.StatusJson())!;
+        Check(ArRow(st, 0) == "match" && ArRow(st, 1) == "match" && st["tracks"]![0]!["ar"]!["conf"]!.GetValue<int>() == 12
+              && st["ar"]!["matched"]!.GetValue<int>() == 2 && st["ar"]!["suggest"] == null, "AccurateRip: both tracks match, and how many agree", rip.StatusJson());
+        cd.DriveOffset = 48;
+        rip.Start(CdRip.Parse(ArJob(0), into2 + arRuns)); rip.Wait(TimeSpan.FromSeconds(60));
+        st = JsonNode.Parse(rip.StatusJson())!;
+        Check(ArRow(st, 0) == "shifted" && st["tracks"]![1]!["ar"]!["shift"]!.GetValue<int>() == 48 && st["ar"]!["suggest"]?.GetValue<int>() == 48,
+              "AccurateRip: a drive 48 samples out matches shifted, and +48 is offered", rip.StatusJson());
+        rip.Start(CdRip.Parse(ArJob(48), into2 + arRuns)); rip.Wait(TimeSpan.FromSeconds(60));
+        st = JsonNode.Parse(rip.StatusJson())!;
+        Check(ArRow(st, 0) == "match" && ArRow(st, 1) == "match" && st["offset"]!.GetValue<int>() == 48, "AccurateRip: with +48 set, they match", rip.StatusJson());
+        cd.DriveOffset = 0;
+        server.Ar = new JsonObject { ["found"] = true, ["responses"] = new JsonArray(new JsonObject
+            { ["conf"] = new JsonArray(3, 3, 3), ["crc"] = new JsonArray("00000001", "00000002", "00000003") }) };
+        rip.Start(CdRip.Parse(ArJob(0), into2 + arRuns)); rip.Wait(TimeSpan.FromSeconds(60));
+        st = JsonNode.Parse(rip.StatusJson())!;
+        Check(ArRow(st, 0) == "nomatch" && st["tracks"]![0]!["ar"]!["others"]!.GetValue<int>() == 3, "AccurateRip: a track that doesn't match says so", rip.StatusJson());
+        server.Ar = null;
+        rip.Start(CdRip.Parse(ArJob(0), into2 + arRuns)); rip.Wait(TimeSpan.FromSeconds(60));
+        st = JsonNode.Parse(rip.StatusJson())!;
+        Check(st["ar"]!["state"]!.GetValue<string>() == "absent" && ArRow(st, 0) == "absent", "AccurateRip: a disc it hasn't got is \"not in AccurateRip\"", rip.StatusJson());
+        server.ArFails = true;
+        rip.Start(CdRip.Parse(ArJob(0), into2 + arRuns)); rip.Wait(TimeSpan.FromSeconds(60));
+        st = JsonNode.Parse(rip.StatusJson())!;
+        Check(st["ar"]!["state"]!.GetValue<string>() == "error" && st["state"]!.GetValue<string>() == "done", "AccurateRip out of reach: said, and the rip still done", rip.StatusJson());
+        server.ArFails = false;
+        rip.Start(CdRip.Parse(ArJob(0).Replace("\"drive\":", "\"accuraterip\":false,\"drive\":"), into2 + arRuns)); rip.Wait(TimeSpan.FromSeconds(60));
+        st = JsonNode.Parse(rip.StatusJson())!;
+        Check(st["ar"]!["state"]!.GetValue<string>() == "off" && ArRow(st, 0) == "(none)", "AccurateRip turned off: not asked", rip.StatusJson());
+
+        // the same again: what's there is never replaced
+        rip.Start(CdRip.Parse(Job("folder", "flac"), into)); rip.Wait(TimeSpan.FromSeconds(60));
+        st = JsonNode.Parse(rip.StatusJson())!;
+        Check(st["failed"]!.GetValue<int>() == 2 && st["tracks"]![0]!["error"]!.GetValue<string>().Contains("there already"), "ripped again: the files there are left alone, and it says so");
+
+        // to a folder, another format: made by the server
+        rip.Start(CdRip.Parse(Job("folder", "mp3-320"), into)); rip.Wait(TimeSpan.FromSeconds(60));
+        Check(File.Exists(Path.Combine(dir, "1-01. First _ One.mp3")) && server.Converted.All(c => c == "mp3-320") && server.Converted.Count == 2, "MP3: the server makes it from the FLAC");
+
+        // into the library
+        server.Library.Clear();
+        rip.Start(CdRip.Parse(Job("library", "alac"), null)); rip.Wait(TimeSpan.FromSeconds(60));
+        st = JsonNode.Parse(rip.StatusJson())!;
+        Check(st["state"]!.GetValue<string>() == "done" && server.Library.Count == 2, "rip to the library: each track sent", rip.StatusJson());
+        if (server.Library.Count == 2)
+        {
+            var q1 = Uri.UnescapeDataString(server.Library[0]); var q2 = Uri.UnescapeDataString(server.Library[1]);
+            Check(q1.Contains("\"format\":\"alac\"") && q1.Contains("\"number\":1") && q1.Contains("folder=0") && q1.Contains("scan=1") && q2.Contains("scan=1"),
+                  "the format, number and music folder said; Plex told to look with each one filed", q1 + " | " + q2);
+            Check(server.SentFlac.All(b => b.Length > 4 && b[0] == (byte)'f'), "what's sent is a FLAC");
+        }
+        // (audit 18 Dec) the last chosen track is one that's never filed (4 is the disc's data track): Plex was never
+        // told about the one before it. And with Tell Plex Now off it's never asked.
+        server.Library.Clear();
+        rip.Start(CdRip.Parse(Job("library", "flac").Replace("\"n\":2,", "\"n\":4,"), null)); rip.Wait(TimeSpan.FromSeconds(60));
+        st = JsonNode.Parse(rip.StatusJson())!;
+        Check(server.Library.Count == 1 && server.Library[0].Contains("scan=1") && st["failed"]!.GetValue<int>() == 1,
+              "the last chosen track not filed: Plex is still told, with the one that was", string.Join(" | ", server.Library));
+        server.Library.Clear();
+        rip.Start(CdRip.Parse(Job("library", "flac").Replace("\"scan\":true", "\"scan\":false"), null)); rip.Wait(TimeSpan.FromSeconds(60));
+        Check(server.Library.Count == 2 && server.Library.All(u => u.Contains("scan=0")), "Tell Plex Now off: Plex isn't asked", string.Join(" | ", server.Library));
+
+        // Cancel part way
+        cd.Slow = 15;
+        rip.Start(CdRip.Parse(Job("library", "flac"), null));
+        Thread.Sleep(300);
+        rip.Cancel();
+        rip.Wait(TimeSpan.FromSeconds(30));
+        cd.Slow = 0;
+        st = JsonNode.Parse(rip.StatusJson())!;
+        Check(st["state"]!.GetValue<string>() == "cancelled", "Cancel stops it", st["state"]);
+        Check(!Directory.EnumerateFiles(work).Any(), "Cancel leaves nothing in the work folder");
+
+        // a different disc from the one looked up
+        rip.Start(CdRip.Parse(Job("folder", "flac", id: "notthisdisc_________________"), into)); rip.Wait(TimeSpan.FromSeconds(30));
+        st = JsonNode.Parse(rip.StatusJson())!;
+        Check(st["state"]!.GetValue<string>() == "failed" && st["error"]!.GetValue<string>().Contains("different disc"), "a swapped disc isn't ripped under the other's names");
+
+        // one at a time
+        cd.Slow = 20;
+        rip.Start(CdRip.Parse(Job("library", "flac"), null));
+        Check(rip.Start(CdRip.Parse(Job("library", "flac"), null)).Contains("already"), "one rip at a time");
+        rip.Cancel(); rip.Wait(TimeSpan.FromSeconds(30)); cd.Slow = 0;
+
+        // the server refusing: said on the track
+        server.Refuse = "The owner hasn't let you rip into the library";
+        rip.Start(CdRip.Parse(Job("library", "flac"), null)); rip.Wait(TimeSpan.FromSeconds(30));
+        st = JsonNode.Parse(rip.StatusJson())!;
+        Check(st["tracks"]![0]!["error"]?.GetValue<string>() == server.Refuse, "the server's refusal is what the track says", st["tracks"]![0]!["error"]);
+        server.Refuse = null;
+
+        // the drives' scan
+        var scan = CdRip.Scan(["Z:", "Y:"], d => d == "Z:" ? new FakeCd() : throw new IOException("none"));
+        Check(scan[0]!["disc"]!.GetValue<bool>() && scan[0]!["discid"]!.GetValue<string>() == discid && scan[0]!["toc"]!["offsets"]!.AsArray().Count == 3
+              && scan[0]!["tracks"]!.AsArray().Count == 4 && !scan[0]!["tracks"]![3]!["audio"]!.GetValue<bool>(), "scan: the disc's tracks, its data track marked, its disc ID");
+        Check(!scan[1]!["disc"]!.GetValue<bool>() && scan[1]!["error"] != null, "scan: an empty drive says so");
+        var sar = AccurateRip.DiscIds(cd.ReadToc());
+        Check(scan[0]!["ar"]?["id1"]?.GetValue<string>() == sar.Hex1 && scan[0]!["ar"]!["tracks"]!.GetValue<int>() == 3 && scan[0]!["model"]?.GetValue<string>() == "STORMAMP FAKE-CD",
+              "scan: the disc's AccurateRip IDs and the drive's model", scan[0]!.ToJsonString());
+    }
+
+    void Parsing()
+    {
+        // (audit 18 Dec: the folder is the app's own, here C:\Rips, as Bridge.ripStart gives Settings' one)
+        string Err(string json) { try { CdRip.Parse(json, "C:\\Rips"); return ""; } catch (ArgumentException e) { return e.Message; } }
+        var ok = """{"drive":"D:","dest":"folder","folder":"C:\\Rips","format":"flac","album":{"artist":"A","album":"B"},"tracks":[{"n":1,"title":"T"}]}""";
+        Check(Err(ok) == "", "a good request is taken");
+        Check(Err(ok.Replace("\"flac\"", "\"exe\"")) != "", "an unknown format is refused");
+        Check(Err(ok.Replace("C:\\\\Rips", "rips")) != "", "a folder that isn't a whole path is refused");
+        Check(Err(ok.Replace("C:\\\\Rips", "C:\\\\Elsewhere")) != "", "a folder the page names that isn't the app's own is refused");
+        Check(Err(ok.Replace("C:\\\\Rips", "c:\\\\rips\\\\")) == "" && Err(ok.Replace("C:\\\\Rips", "")) == "" && CdRip.Parse(ok.Replace("C:\\\\Rips", ""), "C:\\Rips").Folder == "C:\\Rips",
+              "the app's own folder named, or none: the app's own is where it goes");
+        string NoDefault() { try { CdRip.Parse(ok, null); return ""; } catch (ArgumentException e) { return e.Message; } }
+        Check(NoDefault() != "", "no folder of the app's own: nothing's ripped, whatever the page names");
+        Check(Err(ok.Replace("\"folder\",", "\"elsewhere\",")) != "", "only the library or a folder");
+        Check(Err(ok.Replace("\"title\":\"T\"", "\"title\":\"\"")) != "", "a track needs its title");
+        Check(Err(ok.Replace("\"artist\":\"A\"", "\"artist\":\"\"")) != "", "the album needs its artist");
+        Check(Err(ok.Replace("[{\"n\":1,\"title\":\"T\"}]", "[{\"n\":1,\"title\":\"T\"},{\"n\":1,\"title\":\"U\"}]")) != "", "a track twice is refused");
+        Check(Err(ok.Replace("\"drive\":", "\"offset\":5000,\"drive\":")) != "" && Err(ok.Replace("\"drive\":", "\"offset\":-667,\"drive\":")) == "", "a read offset past ±3000 is refused");
+        var pj = CdRip.Parse(ok.Replace("\"drive\":", "\"offset\":6,\"model\":\"ASUS DRW-24F1MT\",\"drive\":"), "C:\\Rips");
+        Check(pj.Offset == 6 && pj.Model == "ASUS DRW-24F1MT" && pj.Check, "the offset and drive taken; AccurateRip on unless turned off");
+        Check(CdRip.Safe("AC/DC: Back?. ") == "AC_DC_ Back_", "names made safe as the server makes them", CdRip.Safe("AC/DC: Back?. "));
+        // (audit 18 Dec) Windows' own names
+        Check(CdRip.Safe("CON") == "CON_" && CdRip.Safe("nul") == "nul_" && CdRip.Safe("Com1") == "Com1_" && CdRip.Safe("LPT9.") == "LPT9_"
+              && CdRip.Safe("Aux.Live") == "Aux_.Live" && CdRip.Safe("PRN .x") == "PRN_.x",
+              "Windows' own names (CON, NUL, COM1..., with or without an extension) get a _", $"{CdRip.Safe("CON")} {CdRip.Safe("Aux.Live")} {CdRip.Safe("PRN .x")}");
+        Check(CdRip.Safe("Conan") == "Conan" && CdRip.Safe("COM10") == "COM10" && CdRip.Safe("Null") == "Null" && CdRip.Safe("The CON") == "The CON" && CdRip.Safe("COM0") == "COM0",
+              "and names that only look like them are left as they are");
+    }
+
+    // ---- (audit 18 Dec) the app's real RipServer and ServerApi.PostFile, over HTTP to a stand-in that guards as the
+    // real server does (app.py _guard): the uploads were sent without X-PPE, and nothing here ever met the refusal
+    void OverHttp(string tmp)
+    {
+        FakeHttp http;
+        try { http = new FakeHttp(); }
+        catch (System.Net.HttpListenerException e) { Check(false, "the stand-in HTTP server starts", e.Message); return; }
+        using (http)
+        {
+            using (var plain = new HttpClient())
+            using (var r = plain.PostAsync(http.Base + "/api/rip/track", new ByteArrayContent([1, 2, 3])).GetAwaiter().GetResult())
+                Check((int)r.StatusCode == 403 && r.Content.ReadAsStringAsync().GetAwaiter().GetResult().Contains("Missing X-PPE header"),
+                      "the stand-in refuses a POST without X-PPE, as the real server does", (int)r.StatusCode);
+            var flac = Path.Combine(tmp, "post.flac");
+            File.WriteAllBytes(flac, [(byte)'f', (byte)'L', (byte)'a', (byte)'C', 1, 2, 3, 4]);
+            var real = new RipServer(new ServerApi(() => http.Base, _ => null));
+            string put = "", why = "";
+            try { put = real.ToLibrary(flac, "folder=0&scan=1", default).GetAwaiter().GetResult(); }
+            catch (HttpRequestException e) { why = e.Message; }
+            Check(put == "The Testers\\x.flac", "RipServer.ToLibrary: the track sent gets past the server's guard, and its answer read", why);
+            var to = Path.Combine(tmp, "post.mp3");
+            why = "";
+            try { real.Convert(flac, "mp3-320", to, default).GetAwaiter().GetResult(); }
+            catch (HttpRequestException e) { why = e.Message; }
+            Check(File.Exists(to) && new FileInfo(to).Length == 10, "RipServer.Convert: the same, and what comes back written where asked", why);
+            Check(http.Posts.Count == 2 && http.Got == 16, "both arrived whole", $"{http.Posts.Count} posts, {http.Got} bytes");
+        }
+    }
+
+    // ---- (audit 18 Dec) what a rip left when the app was killed is cleared when the app next starts
+    void Sweeping(string tmp)
+    {
+        string work = Path.Combine(tmp, "sweep-work"), album = Path.Combine(tmp, "sweep-album");
+        Directory.CreateDirectory(work); Directory.CreateDirectory(album);
+        string flac = Path.Combine(work, "rip-123-5.flac"), part = Path.Combine(album, "05. Song.mp3.part"),
+               song = Path.Combine(album, "05. Song.mp3"), other = Path.Combine(work, "notes.txt");
+        foreach (var f in new[] { flac, part, song, other }) File.WriteAllBytes(f, [1, 2, 3]);
+        File.WriteAllText(Path.Combine(work, "rip-123.part.txt"), part);
+        File.WriteAllText(Path.Combine(work, "rip-124.part.txt"), song);      // (a note naming a file that isn't a .part: never deleted)
+        var swept = new CdRip(d => new FakeCd(), new FakeServer(), work);
+        Check(!swept.Running && !File.Exists(flac) && !File.Exists(part), "a killed rip's FLAC and the .part it had noted are cleared at the next start");
+        Check(File.Exists(song) && File.Exists(other), "and nothing else: a finished song and other files stay");
+        Check(!Directory.EnumerateFiles(work, "rip-*.part.txt").Any(), "the notes themselves cleared");
+    }
+}
+
+/// <summary>A stand-in CD: three audio tracks and a data track, each sector's audio made from its number.</summary>
+sealed class FakeCd : ICdReader
+{
+    public readonly HashSet<int> WrongOnce = [], Dead = [], Flaky = [];
+    readonly Dictionary<int, int> _tries = [];
+    public int Reads, Slow, DriveOffset;      // (DriveOffset: what the drive's correction would be: it reads that many samples early)
+    public string Model => "STORMAMP FAKE-CD";
+    readonly CdToc _toc = CdToc.Of(1, 4, [(0, true), (180, true), (330, true), (11900 + 450, false)], 20000);
+    public CdToc ReadToc() => _toc;
+    public static void Fill(int lba, byte[] b, int at, int early = 0)
+    {
+        for (int i = 0; i < CdToc.SectorBytes; i += 4)
+        {
+            int k = lba * 588 + i / 4 - early;
+            short l = (short)(10000 * Math.Sin(k * 0.021) + (k * 7919 % 301) - 150), r = (short)(9000 * Math.Cos(k * 0.017));
+            b[at + i] = (byte)l; b[at + i + 1] = (byte)(l >> 8); b[at + i + 2] = (byte)r; b[at + i + 3] = (byte)(r >> 8);
+        }
+    }
+    public byte[] TrackAudio(CdTrack t)
+    {
+        var b = new byte[t.Sectors * CdToc.SectorBytes];
+        for (int s = 0; s < t.Sectors; s++) Fill(t.Lba + s, b, s * CdToc.SectorBytes);
+        return b;
+    }
+    public void Read(int lba, int count, byte[] buf)
+    {
+        if (Slow > 0) Thread.Sleep(Slow);
+        Reads++;
+        for (int s = 0; s < count; s++)
+        {
+            int x = lba + s;
+            int n = _tries[x] = _tries.GetValueOrDefault(x) + 1;
+            if (Dead.Contains(x) || (Flaky.Contains(x) && n <= 2)) throw new IOException($"sector {x} won't read");
+            Fill(x, buf, s * CdToc.SectorBytes, DriveOffset);
+            if (WrongOnce.Contains(x) && n == 1) buf[s * CdToc.SectorBytes + 100] ^= 0x5A;
+        }
+    }
+    public void Eject() { }
+    public void Dispose() { }
+}
+
+sealed class FakeServer : IRipServer
+{
+    public static readonly byte[] CoverBytes = [0xFF, 0xD8, 0xFF, 0xE0, 0, 16, (byte)'J', (byte)'F', (byte)'I', (byte)'F', 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0xFF, 0xD9];
+    public readonly List<string> Library = [], Converted = [];
+    public readonly List<byte[]> SentFlac = [];
+    public string? Refuse;
+    public JsonNode? Ar;
+    public bool ArFails;
+    public Task<JsonNode?> AccurateRip(AccurateRip.Ids ids, CancellationToken ct) =>
+        ArFails ? throw new HttpRequestException("Couldn't reach AccurateRip") : Task.FromResult(Ar?.DeepClone() ?? JsonNode.Parse("""{"found":false,"responses":[]}"""));
+    public Task<byte[]?> Cover(string release, string group, CancellationToken ct) => Task.FromResult<byte[]?>(CoverBytes);
+    public Task<string> ToLibrary(string flac, string query, CancellationToken ct)
+    {
+        if (Refuse != null) throw new HttpRequestException(Refuse, null, System.Net.HttpStatusCode.Forbidden);
+        Library.Add(query); SentFlac.Add(File.ReadAllBytes(flac));
+        return Task.FromResult("The Testers\\x.flac");
+    }
+    public Task Convert(string flac, string format, string to, CancellationToken ct)
+    {
+        Converted.Add(format);
+        File.WriteAllBytes(to, [0x49, 0x44, 0x33, 3, 0, 0, 0, 0, 0, 0]);   // (an empty ID3 tag: the stand-in's "MP3")
+        return Task.CompletedTask;
+    }
+}
+
+/// <summary>(audit 18 Dec) A stand-in StormAmp over real HTTP (this PC alone, a port of its own), for the app's real
+/// RipServer and ServerApi.PostFile. As the real server (app.py _guard): anything but a GET without "X-PPE: 1" is
+/// refused, 403 {"error": "Missing X-PPE header"}. Else /api/rip/convert answers a file, anything else a track's JSON.</summary>
+sealed class FakeHttp : IDisposable
+{
+    readonly System.Net.HttpListener _listener = new();
+    public readonly string Base;
+    public readonly List<string> Posts = [];
+    public long Got;
+
+    public FakeHttp()
+    {
+        var probe = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        probe.Start();
+        int port = ((System.Net.IPEndPoint)probe.LocalEndpoint).Port;
+        probe.Stop();
+        Base = $"http://127.0.0.1:{port}";
+        _listener.Prefixes.Add(Base + "/");
+        _listener.Start();
+        _ = Task.Run(Serve);
+    }
+
+    async Task Serve()
+    {
+        while (_listener.IsListening)
+        {
+            System.Net.HttpListenerContext c;
+            try { c = await _listener.GetContextAsync(); }
+            catch (Exception e) when (e is System.Net.HttpListenerException or ObjectDisposedException or InvalidOperationException) { return; }
+            try
+            {
+                using var body = new MemoryStream();
+                await c.Request.InputStream.CopyToAsync(body);
+                byte[] say;
+                string type = "application/json";
+                if (c.Request.HttpMethod != "GET" && c.Request.Headers["X-PPE"] != "1")
+                {
+                    c.Response.StatusCode = 403;
+                    say = System.Text.Encoding.UTF8.GetBytes("""{"error": "Missing X-PPE header"}""");
+                }
+                else
+                {
+                    string path = c.Request.Url?.AbsolutePath ?? "";
+                    lock (Posts) { Posts.Add(c.Request.HttpMethod + " " + path); Got += body.Length; }
+                    if (path == "/api/rip/convert") { say = [0x49, 0x44, 0x33, 3, 0, 0, 0, 0, 0, 0]; type = "audio/mpeg"; }
+                    else say = System.Text.Encoding.UTF8.GetBytes("""{"ok": true, "name": "The Testers\\x.flac"}""");
+                }
+                c.Response.ContentType = type;
+                c.Response.ContentLength64 = say.Length;
+                await c.Response.OutputStream.WriteAsync(say, 0, say.Length);
+                c.Response.Close();
+            }
+            catch (Exception e) when (e is System.Net.HttpListenerException or IOException) { }
+        }
+    }
+
+    public void Dispose()
+    {
+        try { _listener.Stop(); _listener.Close(); }
+        catch (Exception e) when (e is System.Net.HttpListenerException or ObjectDisposedException) { }
+    }
+}

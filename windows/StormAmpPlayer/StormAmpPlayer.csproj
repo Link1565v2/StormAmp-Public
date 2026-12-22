@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- StormAmp Player for Windows (2026-11-13): the StormAmp web app in a window of its own (WebView2), with
+       the tray, media keys, downloads to a folder of your choosing and Music on this PC. See README.md. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>StormAmpPlayer</AssemblyName>
+    <RootNamespace>StormAmpPlayer</RootNamespace>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <Product>StormAmp Player</Product>
+    <Version>1.0.29</Version>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <NoWarn>$(NoWarn);IDE1006;CA1416</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="app.ico" LogicalName="app.ico" />
+    <EmbeddedResource Include="offline.html" LogicalName="offline.html" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4314.35" />
+    <PackageReference Include="TagLibSharp" Version="2.3.0" />
+    <PackageReference Include="System.Drawing.Common" Version="8.0.10" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- YouTube Music uploads: made, kept and done on this computer, so the server never holds the
+         sign-in. Nothing about uploads lives in this project - see ytmclient/README.md. -->
+    <ProjectReference Include="..\..\ytmclient\StormAmp.YtmClient.csproj" />
+  </ItemGroup>
+
+</Project>

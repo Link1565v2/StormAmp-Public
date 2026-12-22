@@ -1,0 +1,487 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace StormAmpPlayer;
+
+/// <summary>What the rip asks of the StormAmp server (ripcd.py): the real one through ServerApi, a stand-in in the
+/// self-test.</summary>
+public interface IRipServer
+{
+    /// <summary>The release's front cover (Cover Art Archive), or null.</summary>
+    Task<byte[]?> Cover(string release, string group, CancellationToken ct);
+    /// <summary>A tagged FLAC put into one of Plex's music folders: where it went (from the music folder).</summary>
+    Task<string> ToLibrary(string flac, string query, CancellationToken ct);
+    /// <summary>A tagged FLAC made into another format by the server, written to <paramref name="to"/>.</summary>
+    Task Convert(string flac, string format, string to, CancellationToken ct);
+    /// <summary>The disc's AccurateRip entry (ripcd.accuraterip): {found, responses: [{conf: [n], crc: ["hex"]}]}.</summary>
+    Task<JsonNode?> AccurateRip(AccurateRip.Ids ids, CancellationToken ct);
+}
+
+/// <summary>
+/// Ripping a CD (18 Dec 2026): Settings-free, the page says everything (CdRip.Start's JSON). Each chosen track is
+/// read (CdRead: careful, or fast), made into FLAC here (Flac.cs), tagged (TagLibSharp: names, numbers, MusicBrainz
+/// IDs, the cover), then put where it was asked to go:
+///   library: sent to the server, which makes it into the format chosen and files it in the Plex music folder chosen
+///            (Album Artist\[Year] Album\NN. Title), Plex told to look as each one is in (if asked);
+///   folder:  kept in a folder on this PC of the person's choosing, Album Artist\[Year] Album\NN. Title.ext inside it
+///            (or straight in it); FLAC as it is, any other format made by the server and sent back.
+/// A file already there is never replaced. One rip at a time; Cancel stops it after the sector it's on, and what's
+/// finished stays.
+/// </summary>
+public sealed class CdRip
+{
+    public static readonly string[] Formats = ["flac", "alac", "mp3-320", "mp3-v0", "aac-256", "opus-192", "wav"];
+    static readonly Dictionary<string, string> Ext = new()
+    {
+        ["flac"] = "flac", ["alac"] = "m4a", ["mp3-320"] = "mp3", ["mp3-v0"] = "mp3", ["aac-256"] = "m4a", ["opus-192"] = "opus", ["wav"] = "wav",
+    };
+
+    readonly Func<string, ICdReader> _open;
+    readonly IRipServer _server;
+    readonly string _work;
+    readonly object _lock = new();
+    CancellationTokenSource? _cts;
+    Task? _task;
+    JsonObject _state = new() { ["state"] = "idle" };
+
+    /// <summary>Something's changed: the status (StatusJson), for the page.</summary>
+    public event Action<string>? Changed;
+
+    public CdRip(Func<string, ICdReader> open, IRipServer server, string workFolder)
+    {
+        _open = open; _server = server; _work = workFolder;
+        Sweep(workFolder);
+    }
+
+    /// <summary>(audit 18 Dec) What a rip left when the app was killed part way, cleared when the app next starts: its
+    /// FLAC in the work folder (the .pcm and .raw go by themselves), and the one .part it had noted there before
+    /// making it (so only ever a file the ripper named itself; anything else in an album folder is left alone).</summary>
+    static void Sweep(string work)
+    {
+        try
+        {
+            if (!Directory.Exists(work)) return;
+            foreach (var note in Directory.GetFiles(work, "rip-*.part.txt"))
+            {
+                try
+                {
+                    var part = File.ReadAllText(note).Trim();
+                    if (part.EndsWith(".part", StringComparison.OrdinalIgnoreCase) && Path.IsPathFullyQualified(part) && File.Exists(part))
+                        File.Delete(part);
+                    File.Delete(note);
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { }
+            }
+            // (the .pcm and .raw too: they go by themselves when the app is killed, not after a power cut)
+            foreach (var kind in new[] { "rip-*.flac", "rip-*.pcm", "rip-*.raw" })
+                foreach (var left in Directory.GetFiles(work, kind))
+                {
+                    try { File.Delete(left); }
+                    catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+                }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+
+    public bool Running { get { lock (_lock) return _task is { IsCompleted: false }; } }
+    public string StatusJson() { lock (_lock) return _state.ToJsonString(); }
+
+    /// <summary>The CD drives and what's in each: [{drive, disc, error, tracks: [{n, secs, audio}], toc: {first, last,
+    /// leadout, offsets}, discid}]. Reading a table of contents spins the disc up: it can take a few seconds.</summary>
+    public static JsonArray Scan(IEnumerable<string> drives, Func<string, ICdReader> open)
+    {
+        var out_ = new JsonArray();
+        foreach (var d in drives)
+        {
+            var o = new JsonObject { ["drive"] = d };
+            try
+            {
+                using var cd = open(d);
+                var toc = cd.ReadToc();
+                o["disc"] = true;
+                o["model"] = cd.Model;
+                o["tracks"] = new JsonArray([.. toc.Tracks.Select(t => (JsonNode)new JsonObject
+                    { ["n"] = t.Number, ["secs"] = Math.Round(t.Sectors / 75.0, 1), ["audio"] = t.Audio })]);
+                if (toc.Audio.Count > 0)
+                {
+                    var (first, last, lead, offs) = toc.MbToc();
+                    o["toc"] = new JsonObject { ["first"] = first, ["last"] = last, ["leadout"] = lead, ["offsets"] = new JsonArray([.. offs.Select(x => (JsonNode)x)]) };
+                    o["discid"] = toc.MusicBrainzId();
+                    var ar = StormAmpPlayer.AccurateRip.DiscIds(toc);
+                    o["ar"] = new JsonObject { ["tracks"] = ar.Tracks, ["id1"] = ar.Hex1, ["id2"] = ar.Hex2, ["cddb"] = ar.HexCddb };
+                }
+                else o["error"] = "That disc has no audio tracks";
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
+            {
+                o["disc"] = false;
+                o["error"] = "No disc in the drive, or it can't be read";
+            }
+            out_.Add(o);
+        }
+        return out_;
+    }
+
+    public sealed record Track(int N, string Title, string Artist, string Recording);
+    public sealed record Job(string Drive, string Dest, string Folder, int LibFolder, string Format, bool Careful, bool Scan,
+        bool Eject, bool AlbumFolders, string AlbumArtist, string Album, int? Year, string Genre, int Disc, int Discs,
+        string Release, string Group, string DiscId, List<Track> Tracks, int Offset = 0, string Model = "", bool Check = true);
+
+    /// <summary>The furthest a drive's read offset goes either way (AccurateRip's list has none past about ±2000).</summary>
+    public const int MaxOffset = 3000;
+
+    /// <summary>The page's request, checked: a Job, or why not (ArgumentException).</summary>
+    public static Job Parse(string json, string? defaultFolder)
+    {
+        if (JsonNode.Parse(json) is not JsonObject o) throw new ArgumentException("Expected what to rip");
+        string S(JsonNode? n, int max = 300) => (n is JsonValue v && v.TryGetValue(out string? s) ? s ?? "" : "").Trim() is var t && t.Length > max ? t[..max] : t;
+        int I(JsonNode? n, int def) => n is JsonValue v && v.TryGetValue(out int i) ? i : n is JsonValue v2 && v2.TryGetValue(out double d) ? (int)d : def;
+        bool B(JsonNode? n, bool def) => n is JsonValue v && v.TryGetValue(out bool b) ? b : def;
+        var a = o["album"] as JsonObject ?? new JsonObject();
+        string dest = S(o["dest"]);
+        if (dest is not ("library" or "folder")) throw new ArgumentException("Rip to the library or to a folder");
+        string fmt = S(o["format"]);
+        if (!Formats.Contains(fmt)) throw new ArgumentException("That isn't a format StormAmp rips to");
+        // (audit 18 Dec: the folder is the app's own - the one its folder picker gave, kept in Settings - and never
+        // one the page names: a folder the page does name has to be that same one, or nothing's ripped)
+        string named = S(o["folder"], 400);
+        string folder = dest == "folder" ? defaultFolder ?? "" : "";
+        if (dest == "folder" && (folder.Length == 0 || !Path.IsPathFullyQualified(folder)))
+            throw new ArgumentException("Choose the folder to rip into");
+        if (dest == "folder" && named.Length > 0 && !string.Equals(named.TrimEnd('\\'), folder.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("Choose the folder to rip into");
+        int? year = I(a["year"], 0) is int y and >= 1000 and <= 2999 ? y : null;
+        var tracks = new List<Track>();
+        foreach (var t in o["tracks"] as JsonArray ?? [])
+        {
+            int n = I(t?["n"], 0);
+            string title = S(t?["title"]);
+            if (n is < 1 or > 99 || title.Length == 0) throw new ArgumentException("Each track needs its number and title");
+            if (tracks.Any(x => x.N == n)) throw new ArgumentException("A track is there twice");
+            tracks.Add(new Track(n, title, S(t?["artist"]), S(t?["recording"], 40)));
+        }
+        if (tracks.Count == 0) throw new ArgumentException("Choose at least one track");
+        string artist = S(a["artist"]), album = S(a["album"]);
+        if (artist.Length == 0 || album.Length == 0) throw new ArgumentException("The album needs its artist and name");
+        int disc = Math.Clamp(I(a["disc"], 1), 1, 99), discs = Math.Clamp(I(a["discs"], 1), 1, 99);
+        int offset = I(o["offset"], 0);
+        if (Math.Abs(offset) > MaxOffset) throw new ArgumentException($"A drive's read offset is between -{MaxOffset} and +{MaxOffset}");
+        return new Job(S(o["drive"], 3), dest, folder, I(o["libFolder"], -1), fmt, B(o["careful"], true), B(o["scan"], true),
+            B(o["eject"], false), B(o["albumFolders"], true), artist, album, year, S(a["genre"], 80), disc, Math.Max(disc, discs),
+            S(a["release"], 40), S(a["group"], 40), S(a["discid"], 40), [.. tracks.OrderBy(x => x.N)],
+            offset, S(o["model"], 80), B(o["accuraterip"], true));
+    }
+
+    /// <summary>The rip begun (in the background): "" or why it can't.</summary>
+    public string Start(Job job)
+    {
+        lock (_lock)
+        {
+            if (_task is { IsCompleted: false }) return "A CD is being ripped already";
+            _cts = new CancellationTokenSource();
+            _state = new JsonObject
+            {
+                ["state"] = "reading", ["drive"] = job.Drive, ["dest"] = job.Dest, ["format"] = job.Format, ["album"] = job.Album,
+                ["artist"] = job.AlbumArtist, ["folder"] = job.Dest == "folder" ? AlbumFolder(job) : null, ["pct"] = 0, ["at"] = 0,
+                ["offset"] = job.Offset, ["model"] = job.Model, ["ar"] = new JsonObject { ["state"] = job.Check ? "asking" : "off" },
+                ["tracks"] = new JsonArray([.. job.Tracks.Select(t => (JsonNode)new JsonObject { ["n"] = t.N, ["title"] = t.Title, ["state"] = "waiting", ["pct"] = 0 })]),
+            };
+            var ct = _cts.Token;
+            _task = Task.Run(() => Run(job, ct));
+        }
+        Tell();
+        return "";
+    }
+
+    public void Cancel() { lock (_lock) _cts?.Cancel(); }
+
+    /// <summary>Waits for the rip to end (the self-test).</summary>
+    public bool Wait(TimeSpan t) { Task? k; lock (_lock) k = _task; return k == null || k.Wait(t); }
+
+    DateTime _told = DateTime.MinValue;
+    void Tell(bool now = true)
+    {
+        if (!now && DateTime.UtcNow - _told < TimeSpan.FromMilliseconds(400)) return;
+        _told = DateTime.UtcNow;
+        Changed?.Invoke(StatusJson());
+    }
+    void Set(Action<JsonObject> f, bool now = true) { lock (_lock) f(_state); Tell(now); }
+    JsonObject Row(JsonObject s, int i) => (JsonObject)((JsonArray)s["tracks"]!)[i]!;
+
+    string AlbumFolder(Job j) => j.AlbumFolders
+        ? Path.Combine(j.Folder, Safe(j.AlbumArtist), (j.Year is int y ? $"[{y}] " : "") + Safe(j.Album))
+        : j.Folder;
+
+    async Task Run(Job job, CancellationToken ct)
+    {
+        Directory.CreateDirectory(_work);
+        int done = 0, failed = 0;
+        try
+        {
+            using var cd = _open(job.Drive);
+            var toc = cd.ReadToc();
+            if (job.DiscId.Length > 0 && toc.Audio.Count > 0 && toc.MusicBrainzId() != job.DiscId)
+                throw new InvalidOperationException("That's a different disc from the one looked up: look it up again");
+            byte[]? cover = null;
+            if (job.Release.Length > 0 || job.Group.Length > 0)
+            {
+                try { cover = await _server.Cover(job.Release, job.Group, ct); }
+                catch (Exception e) when (e is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested) { cover = null; }
+            }
+            int totalAudio = toc.Audio.Count;
+            JsonArray? arSaid = null;
+            if (job.Check)
+            {
+                try
+                {
+                    var got = await _server.AccurateRip(StormAmpPlayer.AccurateRip.DiscIds(toc), ct);
+                    arSaid = got?["found"]?.GetValue<bool>() == true ? got["responses"] as JsonArray : null;
+                    Set(s => s["ar"] = new JsonObject { ["state"] = arSaid != null ? "found" : "absent", ["pressings"] = arSaid?.Count ?? 0 });
+                }
+                catch (Exception e) when (e is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException or InvalidOperationException
+                                          && !ct.IsCancellationRequested)
+                {
+                    var why = e.Message;
+                    Set(s => s["ar"] = new JsonObject { ["state"] = "error", ["error"] = why });
+                }
+            }
+            for (int i = 0; i < job.Tracks.Count; i++)
+            {
+                ct.ThrowIfCancellationRequested();
+                var want = job.Tracks[i];
+                var t = toc.Tracks.FirstOrDefault(x => x.Number == want.N);
+                int row = i;
+                if (t == null || !t.Audio)
+                {
+                    failed++;
+                    Set(s => { Row(s, row)["state"] = "failed"; Row(s, row)["error"] = "There's no audio track of that number on the disc"; });
+                    continue;
+                }
+                string pcm = Path.Combine(_work, $"rip-{Environment.ProcessId}-{want.N}.pcm"), flac = Path.ChangeExtension(pcm, ".flac"),
+                       rawFile = Path.ChangeExtension(pcm, ".raw");
+                try
+                {
+                    Set(s => { s["at"] = row; Row(s, row)["state"] = "reading"; });
+                    CdRead.Report rep;
+                    using (var raw = new FileStream(rawFile, FileMode.Create, FileAccess.ReadWrite, FileShare.None, 1 << 16, FileOptions.DeleteOnClose))
+                    using (var f = new FileStream(pcm, FileMode.Create, FileAccess.ReadWrite, FileShare.None, 1 << 16, FileOptions.DeleteOnClose))
+                    {
+                        rep = CdRead.Track(cd, t, toc.AudioLeadOut, job.Careful, job.Offset, f, raw, p => Set(s =>
+                        {
+                            Row(s, row)["pct"] = Math.Round(p * 80, 1);
+                            s["pct"] = Math.Round((row + p * 0.8) * 100.0 / job.Tracks.Count, 1);
+                        }, now: false), ct);
+                        Set(s => { Row(s, row)["state"] = "encoding"; Row(s, row)["report"] = rep.Word; Row(s, row)["crc"] = rep.Crc.ToString("X8");
+                                   Row(s, row)["reread"] = rep.Reread; Row(s, row)["unsure"] = rep.Unsure; Row(s, row)["bad"] = rep.Bad; });
+                        if (job.Check)
+                        {
+                            int pos = 1 + toc.Audio.ToList().FindIndex(x => x.Number == t.Number);
+                            var ar = ArCheck(raw, rep.RawStart, (long)t.Sectors * CdToc.SectorSamples, pos, totalAudio, arSaid);
+                            Set(s => Row(s, row)["ar"] = ar);
+                        }
+                        f.Position = 0;
+                        using var o = new FileStream(flac, FileMode.Create, FileAccess.ReadWrite);
+                        Flac.Encode(f, (long)t.Sectors * CdToc.SectorSamples, o, ct);
+                    }
+                    Tag(flac, job, want, totalAudio, cover);
+                    ct.ThrowIfCancellationRequested();
+                    Set(s => { Row(s, row)["state"] = "saving"; Row(s, row)["pct"] = 90; });
+                    string name = (job.Discs > 1 ? $"{job.Disc}-" : "") + $"{want.N:00}. " + Safe(want.Title);
+                    if (job.Dest == "library")
+                    {
+                        // (audit 18 Dec: "Tell Plex Now" went with the last chosen track alone, so Plex was never told
+                        // when that one failed, wasn't audio or the rip was cancelled before it. Which track will be the
+                        // last one filed can't be known beforehand, so it's asked with each: the server asks Plex to
+                        // look at the one album folder, which is quick.)
+                        var meta = new JsonObject
+                        {
+                            ["albumArtist"] = job.AlbumArtist, ["album"] = job.Album, ["year"] = job.Year, ["number"] = want.N, ["title"] = want.Title,
+                            ["disc"] = job.Disc, ["discs"] = job.Discs, ["format"] = job.Format,
+                        };
+                        var q = $"meta={Uri.EscapeDataString(meta.ToJsonString())}&folder={job.LibFolder}&release={Uri.EscapeDataString(job.Release)}"
+                            + $"&group={Uri.EscapeDataString(job.Group)}&scan={(job.Scan ? 1 : 0)}";
+                        var put = await _server.ToLibrary(flac, q, ct);
+                        Set(s => Row(s, row)["file"] = put);
+                    }
+                    else
+                    {
+                        var dir = AlbumFolder(job);
+                        Directory.CreateDirectory(dir);
+                        var dest = Path.Combine(dir, name + "." + Ext[job.Format]);
+                        if (File.Exists(dest)) throw new IOException("A file of that name is there already, so it was left as it is");
+                        var part = dest + ".part";
+                        // (audit 18 Dec: where the .part is, noted in the work folder while it exists: if the app's
+                        // killed now, the next start clears it - Sweep)
+                        var note = Path.Combine(_work, $"rip-{Environment.ProcessId}.part.txt");
+                        try
+                        {
+                            try { File.WriteAllText(note, part); }
+                            catch (IOException) { }
+                            catch (UnauthorizedAccessException) { }
+                            if (job.Format == "flac") File.Copy(flac, part, overwrite: true);
+                            else
+                            {
+                                await _server.Convert(flac, job.Format, part, ct);
+                                if (job.Format == "opus") AddCover(part, cover);   // (the server's ffmpeg leaves Opus without)
+                            }
+                            File.Move(part, dest, overwrite: false);
+                        }
+                        finally
+                        {
+                            try { File.Delete(part); } catch (IOException) { }
+                            try { File.Delete(note); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+                        }
+                        if (cover != null && !File.Exists(Path.Combine(dir, "cover.jpg")))
+                            try { File.WriteAllBytes(Path.Combine(dir, "cover.jpg"), cover); } catch (IOException) { }
+                        Set(s => Row(s, row)["file"] = Path.GetFileName(dest));
+                    }
+                    done++;
+                    Set(s => { Row(s, row)["state"] = "done"; Row(s, row)["pct"] = 100; s["pct"] = Math.Round((row + 1) * 100.0 / job.Tracks.Count, 1); });
+                }
+                catch (OperationCanceledException) { throw; }
+                catch (Exception e) when (e is not OperationCanceledException)   // (whatever it was: that track failed, said, and the rest go on)
+                {
+                    failed++;
+                    var why = e.Message;
+                    Set(s => { Row(s, row)["state"] = "failed"; Row(s, row)["error"] = why; });
+                }
+                finally { try { File.Delete(flac); } catch (IOException) { } }
+            }
+            Set(s => { ArSum(s, job.Offset); s["state"] = failed == 0 ? "done" : done == 0 ? "failed" : "done"; s["done"] = done; s["failed"] = failed; });
+            if (job.Eject) try { cd.Eject(); } catch (Exception) { }
+        }
+        catch (OperationCanceledException)
+        {
+            Set(s =>
+            {
+                s["state"] = "cancelled"; s["done"] = done;
+                foreach (var r in (JsonArray)s["tracks"]!) if (r!["state"]!.GetValue<string>() is not ("done" or "failed")) r["state"] = "cancelled";
+            });
+        }
+        catch (Exception e)   // (never left saying it's ripping: the page would wait for ever)
+        {
+            Set(s => { s["state"] = "failed"; s["error"] = e.Message; s["done"] = done; });
+        }
+    }
+
+    /// <summary>How a track stands against AccurateRip: {state: match (conf: how many agree, v: 1 or 2) | shifted
+    /// (shift: samples) | nomatch (others: how many sent something else) | absent (nobody's sent this track in), v1, v2}.</summary>
+    public static JsonObject ArCheck(Stream raw, long start, long samples, int pos, int count, JsonArray? said)
+    {
+        var (v1, v2) = StormAmpPlayer.AccurateRip.Checksums(raw, start, samples, pos, count);
+        var o = new JsonObject { ["v1"] = v1.ToString("X8"), ["v2"] = v2.ToString("X8") };
+        int c1 = 0, c2 = 0, others = 0;
+        var theirs = new HashSet<uint>();
+        foreach (var r in said ?? [])
+        {
+            if (r?["crc"] is not JsonArray crcs || r["conf"] is not JsonArray confs || pos > crcs.Count || pos > confs.Count) continue;
+            if (!uint.TryParse(crcs[pos - 1]?.GetValue<string>(), System.Globalization.NumberStyles.HexNumber, null, out uint crc)) continue;
+            int conf = confs[pos - 1]?.GetValue<int>() ?? 0;
+            if (crc == 0 && conf == 0) continue;
+            theirs.Add(crc);
+            if (crc == v1) c1 += conf; else if (crc == v2) c2 += conf; else others += conf;
+        }
+        if (theirs.Count == 0) { o["state"] = "absent"; return o; }
+        if (c1 + c2 > 0)
+        {
+            o["state"] = "match"; o["conf"] = c1 + c2; o["v"] = c2 > 0 ? 2 : 1; o["others"] = others;
+            return o;
+        }
+        var shifts = StormAmpPlayer.AccurateRip.FindShift(raw, start, samples, pos, count, theirs);
+        if (shifts.Count > 0) { o["state"] = "shifted"; o["shift"] = shifts.OrderBy(Math.Abs).First(); }
+        else o["state"] = "nomatch";
+        o["others"] = others;
+        return o;
+    }
+
+    /// <summary>The disc's AccurateRip summary (s["ar"]): matched of checked, and, when tracks only agree shifted
+    /// (two or more, all the same way, none as read), the offset that would make them agree.</summary>
+    static void ArSum(JsonObject s, int offset)
+    {
+        if (s["ar"] is not JsonObject ar || ar["state"]?.GetValue<string>() is not ("found" or "absent")) return;
+        var rows = ((JsonArray)s["tracks"]!).Select(r => r?["ar"] as JsonObject).Where(x => x != null).ToList();
+        string St(JsonObject? x) => x?["state"]?.GetValue<string>() ?? "";
+        ar["checked"] = rows.Count(x => St(x) != "absent");
+        ar["matched"] = rows.Count(x => St(x) == "match");
+        var shifted = rows.Where(x => St(x) == "shifted").Select(x => x!["shift"]!.GetValue<int>()).ToList();
+        if ((int)ar["matched"]! == 0 && shifted.Count >= 2 && shifted.Distinct().Count() == 1 && Math.Abs(offset + shifted[0]) <= MaxOffset)
+            ar["suggest"] = offset + shifted[0];
+    }
+
+    static void Tag(string flac, Job job, Track t, int tracks, byte[]? cover)
+    {
+        using var f = TagLib.File.Create(flac, "audio/flac", TagLib.ReadStyle.Average);
+        var tag = f.Tag;
+        tag.Title = t.Title;
+        tag.Performers = [t.Artist.Length > 0 ? t.Artist : job.AlbumArtist];
+        tag.AlbumArtists = [job.AlbumArtist];
+        tag.Album = job.Album;
+        if (job.Year is int y) tag.Year = (uint)y;
+        tag.Track = (uint)t.N; tag.TrackCount = (uint)tracks;
+        tag.Disc = (uint)job.Disc; tag.DiscCount = (uint)job.Discs;
+        if (job.Genre.Length > 0) tag.Genres = [job.Genre];
+        if (job.Release.Length > 0) tag.MusicBrainzReleaseId = job.Release;
+        if (job.Group.Length > 0) tag.MusicBrainzReleaseGroupId = job.Group;
+        if (job.DiscId.Length > 0) tag.MusicBrainzDiscId = job.DiscId;
+        if (t.Recording.Length > 0) tag.MusicBrainzTrackId = t.Recording;
+        if (cover != null) tag.Pictures = [Picture(cover)];
+        f.Save();
+    }
+
+    static TagLib.Picture Picture(byte[] cover) => new(new TagLib.ByteVector(cover))
+    {
+        Type = TagLib.PictureType.FrontCover, MimeType = cover.Length > 3 && cover[0] == 0x89 ? "image/png" : "image/jpeg", Description = "Front Cover",
+    };
+
+    static void AddCover(string file, byte[]? cover)
+    {
+        if (cover == null) return;
+        try
+        {
+            using var f = TagLib.File.Create(file, "audio/opus", TagLib.ReadStyle.Average);
+            if (f.Tag.Pictures.Length > 0) return;
+            f.Tag.Pictures = [Picture(cover)];
+            f.Save();
+        }
+        catch (Exception e) when (e is TagLib.UnsupportedFormatException or TagLib.CorruptFileException or IOException) { }
+    }
+
+    /// <summary>A name as a Windows file or folder name (as the server's ytdl.safe).</summary>
+    public static string Safe(string s, int max = 120)
+    {
+        var chars = s.Select(c => c < 32 || "\\/:*?\"<>|".Contains(c) ? '_' : c).ToArray();
+        var t = System.Text.RegularExpressions.Regex.Replace(new string(chars).Trim(), @"\s+", " ");
+        if (t.Length > max) t = t[..max];
+        t = t.TrimEnd(' ', '.');
+        // (audit 18 Dec: Windows' own names - CON, PRN, AUX, NUL, COM1-9, LPT1-9, with or without an extension, in
+        // capitals or not - can't be a file or folder: a _ after the name, before any extension)
+        int dot = t.IndexOf('.');
+        string stem = (dot < 0 ? t : t[..dot]).TrimEnd(' ');
+        if (Reserved.IsMatch(stem)) t = stem + "_" + (dot < 0 ? "" : t[dot..]);
+        return t.Length == 0 ? "_" : t;
+    }
+    static readonly System.Text.RegularExpressions.Regex Reserved = new(@"^(CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|(COM|LPT)[1-9\u00b9\u00b2\u00b3])$",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+}
+
+/// <summary>The rip's server half, through the app's ServerApi (signed in as the page is).</summary>
+public sealed class RipServer(ServerApi api) : IRipServer
+{
+    public async Task<byte[]?> Cover(string release, string group, CancellationToken ct)
+    {
+        try { return await api.GetBytes($"/api/rip/cover?release={Uri.EscapeDataString(release)}&group={Uri.EscapeDataString(group)}", ct); }
+        catch (HttpRequestException e) when (e.StatusCode == System.Net.HttpStatusCode.NotFound) { return null; }
+    }
+
+    public async Task<string> ToLibrary(string flac, string query, CancellationToken ct)
+    {
+        var said = await api.PostFile("/api/rip/track?" + query, flac, null, ct);
+        return said?["name"]?.GetValue<string>() ?? "";
+    }
+
+    public async Task Convert(string flac, string format, string to, CancellationToken ct) =>
+        await api.PostFile("/api/rip/convert?format=" + Uri.EscapeDataString(format), flac, to, ct);
+
+    public Task<JsonNode?> AccurateRip(AccurateRip.Ids ids, CancellationToken ct) =>
+        api.Get($"/api/rip/accuraterip?tracks={ids.Tracks}&id1={ids.Hex1}&id2={ids.Hex2}&cddb={ids.HexCddb}", ct);
+}

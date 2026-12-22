@@ -1,0 +1,41 @@
+/* StormAmp's TV app (index.html): its splash screen while it connects, and the server's
+   address to change if it can't. A file of its own: Samsung TV apps ignore styles written
+   into the page (as they do scripts), which left the icon full size in the top left.
+   static/tv.css's .splash is the same, so the TV page carries on from this one unchanged.
+   For the 2019 TVs (about Chrome 63): no flex gap, no inset, no min()/clamp(). */
+html { font-size: 1.25vw; }               /* 24px at 1920 wide */
+html, body { margin: 0; height: 100%; overflow: hidden; }
+body { background: #121211; color: #f0efea; font-family: "Samsung One", "SamsungOne", Tizen, sans-serif; }
+[hidden] { display: none !important; }
+
+.splash { position: absolute; top: 0; left: 0; right: 0; bottom: 0; overflow: hidden;
+  background: radial-gradient(ellipse 60% 55% at 50% 44%, #2b2416 0%, #1a1814 45%, #121211 100%); }
+.splash .glow { position: absolute; left: 50%; top: 42%; width: 34rem; height: 34rem; margin: -17rem 0 0 -17rem;
+  border-radius: 50%; background: radial-gradient(circle, rgba(229, 160, 13, .16) 0%, rgba(229, 160, 13, 0) 70%);
+  -webkit-animation: splash-breathe 3.2s ease-in-out infinite; animation: splash-breathe 3.2s ease-in-out infinite; }
+.splash .box { position: absolute; left: 50%; top: 50%; width: 60rem; margin-left: -30rem;
+  -webkit-transform: translateY(-50%); transform: translateY(-50%); text-align: center; }
+.splash .logo { display: block; width: 19rem; height: auto; margin: 0 auto;
+  -webkit-animation: splash-in .7s ease-out both; animation: splash-in .7s ease-out both; }
+.splash .bar { position: relative; width: 12rem; height: .22rem; margin: 2.6rem auto 0; border-radius: .2rem;
+  background: rgba(240, 239, 234, .1); overflow: hidden; }
+.splash .bar::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 35%; border-radius: .2rem;
+  background: #e5a00d; -webkit-animation: splash-run 1.3s ease-in-out infinite; animation: splash-run 1.3s ease-in-out infinite; }
+.splash .msg { font-size: 1.15rem; color: #a3a29b; margin: 1.3rem 0 0; min-height: 1.6rem; }
+.splash .msg.err { color: #ff8a7a; }
+.splash.asking .bar { visibility: hidden; }
+
+@-webkit-keyframes splash-in { from { opacity: 0; -webkit-transform: scale(.94); } to { opacity: 1; -webkit-transform: none; } }
+@keyframes splash-in { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
+@-webkit-keyframes splash-run { 0% { -webkit-transform: translateX(-100%); } 100% { -webkit-transform: translateX(290%); } }
+@keyframes splash-run { 0% { transform: translateX(-100%); } 100% { transform: translateX(290%); } }
+@-webkit-keyframes splash-breathe { 0%, 100% { opacity: .65; } 50% { opacity: 1; } }
+@keyframes splash-breathe { 0%, 100% { opacity: .65; } 50% { opacity: 1; } }
+
+/* the server's address, when it can't be reached */
+.form { margin-top: 1.4rem; }
+.form input { font: inherit; font-size: 1.4rem; width: 36rem; padding: .7rem 1rem; border-radius: .5rem; border: .15rem solid #34342f;
+  background: #1d1d1b; color: inherit; margin: 0 0 1rem; box-sizing: border-box; }
+.form button { font: inherit; font-size: 1.2rem; padding: .7rem 1.6rem; margin: .4rem; border-radius: 2rem; border: 0;
+  background: #2a2a27; color: inherit; }
+.form input:focus, .form button:focus { outline: none; box-shadow: 0 0 0 .2rem #e5a00d; }

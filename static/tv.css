@@ -1,0 +1,222 @@
+/* StormAmp on a TV (tv.html). Sized in rem from the screen's width, so a 1920-wide TV gets
+   24px text. Written for the TVs' older browsers (Samsung 2019 = Chrome 63): no flex gap,
+   no min()/clamp(), no aspect-ratio, no :focus-visible. */
+:root {
+  --bg: #121211; --panel: #1d1d1b; --panel2: #2a2a27; --text: #f0efea; --muted: #a3a29b;
+  --line: #34342f; --accent: #e5a00d; --accent-ink: #1a1400;
+}
+html { font-size: 1.25vw; }               /* 24px at 1920 wide */
+html, body { margin: 0; height: 100%; overflow: hidden; }
+body { background: var(--bg); color: var(--text); font-family: "Samsung One", "SamsungOne", Tizen, system-ui, "Segoe UI", sans-serif;
+  font-size: 1rem; line-height: 1.35; display: flex; flex-direction: column; cursor: default; }
+[hidden] { display: none !important; }
+h1 { font-size: 2.2rem; margin: 0 0 .4rem; font-weight: 700; }
+h2 { font-size: 1.25rem; margin: 1.6rem 0 .8rem; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .08em; }
+.muted { color: var(--muted); }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+img { display: block; }
+
+/* focus: what the remote is on */
+.f { outline: none; transition: transform .12s, box-shadow .12s, background .12s; }
+.f:focus { box-shadow: 0 0 0 .2rem var(--accent); }
+
+/* header */
+.top { flex: none; display: flex; align-items: center; padding: 1.2rem 3rem .6rem; }
+/* the StormAmp logo, as the web app has it (style.css .brand.logo): the S (a stencil
+   of icons/brand-mark.png in the text colour) with its bolt in orange, and the name. The name is
+   a picture (icons/brand-word.png, drawn in Impact) as the TV doesn't have that font. */
+.brand { display: flex; align-items: center; flex: none; margin-right: 2.4rem; }
+.brand .word { display: block; height: 1.95rem; width: auto; }
+.brand-mark { position: relative; flex: none; width: 2.6rem; height: 3rem; margin-right: .7rem; }
+.brand-mark::before, .brand-mark::after { content: ""; position: absolute; top: 0; left: 0; right: 0; bottom: 0; }
+.brand-mark::before { background: var(--text);
+  -webkit-mask: url(icons/brand-mark.png) center / contain no-repeat; mask: url(icons/brand-mark.png) center / contain no-repeat; }
+.brand-mark::after { background: var(--accent);
+  -webkit-mask: url(icons/brand-bolt.png) center / contain no-repeat; mask: url(icons/brand-bolt.png) center / contain no-repeat; }
+.brand.big { justify-content: center; margin: 0 0 1.6rem; }
+.brand.big .word { height: 3.45rem; }
+.brand.big .brand-mark { width: 4.6rem; height: 5.3rem; margin-right: 1.1rem; }
+.tabs { display: flex; }
+.tab { padding: .5rem 1.4rem; border-radius: 2rem; margin-right: .6rem; color: var(--muted); font-size: 1.1rem; font-weight: 600; }
+.tab.on { background: var(--panel2); color: var(--text); }
+.tab:focus { background: var(--accent); color: var(--accent-ink); box-shadow: none; }
+.spacer { flex: 1; }
+.clock { font-size: 1.3rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* screens */
+#screens { flex: 1; position: relative; min-height: 0; }
+/* the splash while it starts (tv.html #boot): as the TV app's own (tizen/launcher.css), so the
+   one carries on from the other */
+.splash { overflow: hidden; padding: 0;
+  background: radial-gradient(ellipse 60% 55% at 50% 44%, #2b2416 0%, #1a1814 45%, #121211 100%); }
+.splash .glow { position: absolute; left: 50%; top: 42%; width: 34rem; height: 34rem; margin: -17rem 0 0 -17rem;
+  border-radius: 50%; background: radial-gradient(circle, rgba(229, 160, 13, .16) 0%, rgba(229, 160, 13, 0) 70%);
+  -webkit-animation: splash-breathe 3.2s ease-in-out infinite; animation: splash-breathe 3.2s ease-in-out infinite; }
+.splash .box { position: absolute; left: 50%; top: 50%; width: 60rem; margin-left: -30rem;
+  -webkit-transform: translateY(-50%); transform: translateY(-50%); text-align: center; }
+.splash .logo { display: block; width: 19rem; height: auto; margin: 0 auto; }
+.splash .bar { position: relative; width: 12rem; height: .22rem; margin: 2.6rem auto 0; border-radius: .2rem;
+  background: rgba(240, 239, 234, .1); overflow: hidden; }
+.splash .bar::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 35%; border-radius: .2rem;
+  background: var(--accent); -webkit-animation: splash-run 1.3s ease-in-out infinite; animation: splash-run 1.3s ease-in-out infinite; }
+@-webkit-keyframes splash-run { 0% { -webkit-transform: translateX(-100%); } 100% { -webkit-transform: translateX(290%); } }
+@keyframes splash-run { 0% { transform: translateX(-100%); } 100% { transform: translateX(290%); } }
+@-webkit-keyframes splash-breathe { 0%, 100% { opacity: .65; } 50% { opacity: 1; } }
+@keyframes splash-breathe { 0%, 100% { opacity: .65; } 50% { opacity: 1; } }
+.screen { position: absolute; top: 0; left: 0; right: 0; bottom: 0; padding: .6rem 3rem 2rem; box-sizing: border-box; }
+.scroll { overflow: hidden; }   /* moved by tv.js as the focus moves (no scrollbar on a TV) */
+.row { display: flex; align-items: center; }
+
+/* tiles: playlists, albums, artists */
+.grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-gap: 1.6rem 1.4rem; padding: .3rem; }
+.tile { text-align: left; border-radius: .6rem; padding: .5rem; }
+.tile .art { width: 100%; padding-top: 100%; position: relative; border-radius: .4rem; overflow: hidden; background: var(--panel2); }
+.tile .art img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; }
+.tile .art .ph { position: absolute; top: 0; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center;
+  font-size: 3rem; color: var(--muted); }
+.tile .t { margin-top: .5rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .s { color: var(--muted); font-size: .85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile:focus { background: var(--panel2); transform: scale(1.05); }
+.artists .art { border-radius: 50%; }
+
+/* home's first row: the favourite and what's playing, as wide tiles */
+.quick { padding: .3rem; }
+.wide { display: flex; align-items: center; width: 40%; margin-right: 1.6rem; padding: 1rem; border-radius: .8rem; background: var(--panel); text-align: left; }
+.wide .art { width: 7rem; height: 7rem; flex: none; border-radius: .5rem; overflow: hidden; background: var(--panel2); margin-right: 1.2rem; position: relative; }
+.wide .art img { width: 100%; height: 100%; object-fit: cover; }
+.wide .k { color: var(--accent); font-weight: 700; font-size: .95rem; text-transform: uppercase; letter-spacing: .06em; }
+.wide .t { font-size: 1.6rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wide .s { color: var(--muted); }
+.wide .txt { min-width: 0; flex: 1; }
+.wide:focus { background: var(--panel2); transform: scale(1.03); }
+.wide.fav .art { display: flex; align-items: center; justify-content: center; }
+.wide.fav .star { position: absolute; right: .3rem; bottom: .1rem; color: var(--accent); font-size: 2rem; text-shadow: 0 0 .4rem #000; }
+
+/* a playlist or album */
+.list-head { display: flex; align-items: flex-end; margin-bottom: 1.4rem; }
+.list-art { width: 14rem; height: 14rem; border-radius: .6rem; object-fit: cover; background: var(--panel2); margin-right: 2rem; flex: none; }
+.list-info { min-width: 0; }
+.btns { margin-top: 1.2rem; }
+.btn { padding: .7rem 1.8rem; border-radius: 2rem; background: var(--panel2); font-weight: 600; margin-right: 1rem; }
+.btn.primary { background: var(--accent); color: var(--accent-ink); }
+.btn:focus { transform: scale(1.06); }
+.btn.is-fav { color: var(--accent); }
+.tracks { padding: .2rem; }
+.trk { display: flex; align-items: center; width: 100%; padding: .55rem 1rem; border-radius: .5rem; text-align: left; }
+.trk .n { width: 3rem; color: var(--muted); font-variant-numeric: tabular-nums; flex: none; }
+.trk .tt { flex: 1; min-width: 0; }
+.trk .ta { width: 3rem; height: 3rem; flex: none; margin-right: 1rem; border-radius: .35rem; overflow: hidden; background: var(--panel2); }
+.trk .ta img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.trk .tt div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.trk .tt .a { color: var(--muted); font-size: .85rem; }
+.trk .d { color: var(--muted); margin-left: 1rem; font-variant-numeric: tabular-nums; flex: none; }
+.trk:focus { background: var(--panel2); box-shadow: none; }
+.trk.playing .tt div:first-child { color: var(--accent); }
+.trk.more { justify-content: center; color: var(--muted); }
+
+/* now playing */
+#np { padding: 0; overflow: hidden; }
+.np-bg { position: absolute; top: -10%; left: -10%; right: -10%; bottom: -10%; background-size: cover; background-position: center;
+  filter: blur(3rem) brightness(.35); }
+.np { position: relative; display: flex; align-items: center; height: 100%; padding: 0 5rem; box-sizing: border-box; }
+.np-art { width: 28rem; height: 28rem; border-radius: .8rem; object-fit: cover; background: var(--panel2); box-shadow: 0 1rem 3rem rgba(0,0,0,.6); flex: none; margin-right: 4rem; }
+.np-info { flex: 1; min-width: 0; }
+.np-src { padding: .15rem .5rem; margin-left: -.5rem; border-radius: .4rem; text-decoration: underline dotted; text-underline-offset: .25rem; }
+.np-info h1 { font-size: 2.8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.np-artist { font-size: 1.6rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.np-prog { margin: 2rem 0 1.4rem; }
+.bar { height: .4rem; background: rgba(255,255,255,.2); border-radius: .2rem; overflow: hidden; }
+.bar div, .mini-bar div { height: 100%; width: 0; background: var(--accent); }
+.times { display: flex; justify-content: space-between; color: var(--muted); margin-top: .4rem; font-variant-numeric: tabular-nums; }
+.ctl-b { width: 4.4rem; height: 4.4rem; border-radius: 50%; margin-right: 1.4rem; flex: none; display: flex; align-items: center; justify-content: center; color: var(--text); }
+.ctl-b svg { width: 2rem; height: 2rem; fill: currentColor; }
+.ctl-b.big { width: 5.6rem; height: 5.6rem; background: var(--accent); color: var(--accent-ink); }
+.ctl-b.big svg { width: 2.6rem; height: 2.6rem; }
+.ctl-b.on { color: var(--accent); }
+.ctl-b:focus { background: rgba(255,255,255,.18); transform: scale(1.1); box-shadow: none; }
+.ctl-b.big:focus { background: #ffbf3a; }
+.ctl-b .one { font-size: .8rem; font-weight: 700; margin-left: -.5rem; }
+/* (never squeezed out of round: with the music video button too, seven, the gaps narrow to fit, tvmv.js) */
+.ctl-b:last-child { margin-right: 0; }
+.ctl.seven .ctl-b { margin-right: .9rem; }
+.ctl.seven .ctl-b:last-child { margin-right: 0; }
+/* the logo, bottom middle */
+.np-brand { position: absolute; left: 0; right: 0; bottom: 2.2rem; justify-content: center; margin: 0; opacity: .9; }
+.np-next { margin-top: 2rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* mini player */
+.mini { flex: none; position: relative; display: flex; align-items: center; margin: 0 3rem 1.2rem; padding: .6rem 1rem; border-radius: .7rem; background: var(--panel); }
+.mini-art { width: 3.2rem; height: 3.2rem; border-radius: .3rem; object-fit: cover; background: var(--panel2); margin-right: 1rem; }
+.mini-info { flex: 1; min-width: 0; }
+.mini-t { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mini-state { font-size: 1.4rem; color: var(--accent); margin-left: 1rem; }
+.mini-bar { position: absolute; left: 1rem; right: 1rem; bottom: .25rem; height: .15rem; background: rgba(255,255,255,.12); }
+.mini:focus { background: var(--panel2); }
+
+/* sign in */
+.signin { text-align: center; padding-top: 3rem; font-size: 1.3rem; }
+.signin p { margin: .4rem 0; }
+.signin .link { font-size: 2rem; font-weight: 700; color: var(--accent); }
+.signin .code { font-size: 5rem; font-weight: 800; letter-spacing: .5rem; margin: 1rem 0 1.4rem; font-variant-numeric: tabular-nums; }
+
+/* search */
+.search-box { padding: .3rem; }
+.search-in { font: inherit; font-size: 1.5rem; width: 100%; box-sizing: border-box; padding: .8rem 1.2rem; border-radius: .7rem;
+  border: .15rem solid var(--line); background: var(--panel); color: var(--text); }
+.search-in:focus { border-color: var(--accent); box-shadow: none; }
+.search-note { margin: .6rem .3rem 0; }
+#searchResults .tracks { padding-top: .2rem; }
+
+/* who's listening */
+.who { text-align: center; padding-top: 1.4rem; }
+.people { display: flex; justify-content: center; flex-wrap: wrap; margin: 2rem 0 1.6rem; }
+.person { width: 12rem; margin: 0 1rem 1rem; padding: 1rem .5rem; border-radius: 1rem; }
+.person .av { width: 8rem; height: 8rem; font-size: 3.6rem; margin: 0 auto .8rem; }
+.person .n { font-size: 1.3rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.person .s { color: var(--muted); font-size: .9rem; min-height: 1.2rem; }
+.person:focus { background: var(--panel2); transform: scale(1.06); box-shadow: none; }
+.person:focus .av { box-shadow: 0 0 0 .25rem var(--accent); }
+.person.add .av { background: var(--panel2); color: var(--muted); }
+.person.manage .s { color: #ff8a7a; }
+.av { display: flex; align-items: center; justify-content: center; border-radius: 50%; font-weight: 700; color: #fff; flex: none; }
+#whoDefHead { margin-bottom: .7rem; }
+.opts { display: flex; justify-content: center; flex-wrap: wrap; margin-bottom: 1.2rem; }
+.opts .btn { margin: 0 .5rem .6rem; }
+.btn.on { background: var(--text); color: var(--bg); }
+.btn.quiet { background: none; color: var(--muted); }
+.btn.quiet:focus { background: var(--panel2); color: var(--text); }
+.who-btn { display: flex; align-items: center; padding: .3rem 1rem .3rem .3rem; border-radius: 2rem; margin-right: 1.4rem; color: var(--muted); font-weight: 600; }
+.who-btn .av { width: 2.2rem; height: 2.2rem; font-size: 1.1rem; margin-right: .7rem; }
+.who-btn:focus { background: var(--panel2); color: var(--text); }
+
+.toast { position: fixed; left: 50%; bottom: 3rem; transform: translateX(-50%); background: var(--panel2); padding: .9rem 1.8rem;
+  border-radius: .7rem; font-size: 1.1rem; box-shadow: 0 .5rem 2rem rgba(0,0,0,.5); max-width: 70%; text-align: center; z-index: 5; }
+/* the visualiser (tvviz.js): over everything, the song small in the bottom corner (inside the 5% a TV may crop off
+   its edges, 13 Dec: the box's TV crops them) */
+.tvmv { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: #000; z-index: 4; overflow: hidden; }
+.tvmv video { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
+.tvmv-song { position: absolute; left: 2rem; bottom: 1.8rem; max-width: 50%; color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,.9); transition: opacity .8s; }
+.tvmv-song.fading { opacity: 0; }
+.tvmv-text b, .tvmv-text span, .tvmv-text small { display: block; }
+.tvmv-text b { font-size: 1.3rem; }
+.tvmv-text span { opacity: .85; }
+.tvmv-text small { font-size: .8rem; opacity: .7; margin-top: .3rem; }
+.tvviz { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: #000; z-index: 4; overflow: hidden; }
+.tvviz canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+.tvz-words { position: absolute; top: 0; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; text-align: center;
+  padding: 0 6%; font-weight: 800; line-height: 1.1; color: #fff; text-shadow: 0 0 18px rgba(255, 255, 255, .45), 0 2px 6px rgba(0, 0, 0, .8); pointer-events: none; }
+.tvz-words[hidden] { display: none; }
+/* (the page under the visualiser out of sight: the TV needn't keep painting it) */
+body.tvz-on > header, body.tvz-on > main, body.tvz-on > footer { visibility: hidden; }
+.tvz-name { position: absolute; left: 4rem; top: 2.8rem; color: #fff; font-size: 1rem; opacity: .85; text-shadow: 0 1px 3px #000; transition: opacity .6s; }
+.tvz-name small { display: block; font-size: .8rem; opacity: .8; margin-top: .3rem; }
+.tvz-name.fading { opacity: 0; }
+.tvz-song { position: absolute; left: 4rem; bottom: 3rem; display: flex; align-items: center; max-width: 45%; color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,.8); }
+.tvz-song { transition: opacity .35s; }
+.tvz-song.off { opacity: 0; }
+.tvz-art { width: 5.5rem; height: 5.5rem; border-radius: .4rem; object-fit: cover; margin-right: 1rem; flex: none; background: #222; box-shadow: 0 .4rem 1.2rem rgba(0,0,0,.5); }
+.tvz-text { min-width: 0; display: flex; flex-direction: column; font-size: .95rem; line-height: 1.35; }
+.tvz-text b { font-size: 1.15rem; font-weight: 600; }
+.tvz-text b, .tvz-text span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tvz-text span { opacity: .78; }
+.tvz-text span:empty { display: none; }

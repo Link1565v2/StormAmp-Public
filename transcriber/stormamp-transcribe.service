@@ -1,0 +1,11 @@
+[Unit]
+Description=StormAmp transcriber (audiobooks' read-along text, faster-whisper on the GPU)
+After=network-online.target
+
+[Service]
+ExecStart=/opt/stormamp-transcribe/run.sh --port 9300
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,173 @@
+"""Following: which services tell each person of new releases, and which comes first (2026-12-18, the user: "I do
+want to avoid double ups. But I have a preference for tidal as it's higher quality. So I want to know about tidal
+releases even if it already told me about yt"). follows.py's rule: once per service at most; a release told from a
+service they put lower is told again, once, from one they put higher ("Now on Tidal"); one told from the higher
+isn't told from the lower; a service switched off tells nothing. Stand-ins only: fake Tidal and YouTube Music
+answers, a made-up follows.json in a temporary folder - no Plex, Tidal or YouTube Music asked.
+
+  python tests/check_follow_services.py
+"""
+import os
+import sys
+import tempfile
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import follows  # noqa: E402
+
+fails = []
+
+
+def check(what, ok, got=None):
+    print(("ok   " if ok else "FAIL ") + what + ("" if ok else f"  -> {got!r}"))
+    if not ok:
+        fails.append(what)
+
+
+AID, NAME = "123", "The Warning"
+tidal_has, ytm_has = [], []           # (what the fake services answer now)
+TODAY, YEAR = time.strftime("%Y-%m-%d"), int(time.strftime("%Y"))
+
+
+def t_album(i, title, kind="ALBUM"):
+    return {"id": f"T{i}", "title": title, "artist": NAME, "artistId": AID, "date": TODAY, "type": kind, "tracks": 10}
+
+
+def y_album(i, title, kind="Album", year=YEAR):
+    return {"id": f"MPREb_{i}", "title": title, "artist": NAME, "artists": [NAME], "year": year, "type": kind}
+
+
+tmp = tempfile.mkdtemp(prefix="folsvc-")
+f = follows.Follows(os.path.join(tmp, "follows.json"), fetch=lambda aid: list(tidal_has),
+                    can=lambda uid: True, ytm_fetch=lambda name: list(ytm_has), can_ytm=lambda uid: True)
+
+# ---- defaults, and setting them
+d = f.get("tidalfirst")
+check("default: Tidal first", d["services"]["order"] == ["tidal", "ytm"], d["services"])
+check("default: both on", d["services"]["on"] == {"tidal": True, "ytm": True}, d["services"])
+for bad in ({"order": ["spotify"]}, {"order": "tidal"}, {"order": ["tidal", "tidal"]}, {"on": {"tidal": "yes"}},
+            {"on": {"deezer": True}}):
+    try:
+        f.set_services("x", bad.get("order"), bad.get("on"))
+        check(f"refused: {bad}", False, "accepted")
+    except ValueError:
+        check(f"refused: {bad}", True)
+
+PEOPLE = {"tidalfirst": None, "ytmfirst": (["ytm"], None), "notidal": (None, {"tidal": False}),
+          "noytm": (None, {"ytm": False})}
+for uid, how in PEOPLE.items():
+    f.follow(uid, AID, NAME, True)
+    if how:
+        f.set_services(uid, *how)
+check("YouTube Music first: order kept", f.get("ytmfirst")["services"]["order"] == ["ytm", "tidal"])
+check("switched off: kept", f.get("notidal")["services"]["on"] == {"tidal": False, "ytm": True})
+
+# ---- first checks: what's out already is only noted
+tidal_has[:] = [t_album(0, "Old One")]
+ytm_has[:] = [y_album(0, "Old One", year=YEAR - 3)]
+f.check_one(AID)
+f.check_ytm(AID)
+check("first look: nothing is news", all(not f.get(u)["news"] for u in PEOPLE))
+
+
+def news(uid, title):
+    return [x for x in f.get(uid)["news"] if x["title"] == title]
+
+
+# ---- Alpha: Tidal has it first, then YouTube Music
+tidal_has.append(t_album(1, "Alpha"))
+f.check_one(AID)
+ytm_has.append(y_album(1, "Alpha"))
+f.check_ytm(AID)
+a = news("tidalfirst", "Alpha")
+check("Tidal first, Tidal told first: once, from Tidal", [x["src"] for x in a] == ["tidal"], a)
+check("... not 'Now on'", not a[0].get("nowOn"), a)
+a = news("ytmfirst", "Alpha")
+check("YouTube Music first, Tidal told first: told again from YouTube Music, one row",
+      [x["src"] for x in a] == ["ytm"] and a[0].get("nowOn"), a)
+check("... Tidal's kept as also", a and a[0].get("also") == [{"src": "tidal", "id": "T1"}], a)
+a = news("notidal", "Alpha")
+check("Tidal off: told from YouTube Music though Tidal knew it", [x["src"] for x in a] == ["ytm"] and not a[0].get("nowOn"), a)
+a = news("noytm", "Alpha")
+check("YouTube Music off: from Tidal only", [x["src"] for x in a] == ["tidal"], a)
+
+# ---- Beta (a single): YouTube Music has it first, and it's told (toast dismissed), then Tidal
+ytm_has.append(y_album(2, "Beta", kind="Single"))
+f.check_ytm(AID)
+for u in PEOPLE:
+    f.told(u)
+b = news("tidalfirst", "Beta")
+check("YouTube Music told first", [x["src"] for x in b] == ["ytm"] and b[0].get("told"), b)
+before = f.get("tidalfirst")["untold"]
+tidal_has.append(t_album(2, "Beta", kind="SINGLE"))
+f.check_one(AID)
+b = news("tidalfirst", "Beta")
+check("Tidal first: told again as Now on Tidal, one row", [x["src"] for x in b] == ["tidal"] and b[0].get("nowOn"), b)
+check("... not told yet, so the toast and notifications say it", b and not b[0].get("told") and not b[0].get("seen"), b)
+check("... untold went up by one", f.get("tidalfirst")["untold"] == before + 1, f.get("tidalfirst")["untold"])
+check("... YouTube Music's kept as also", b and b[0].get("also") == [{"src": "ytm", "id": "MPREb_2"}], b)
+b = news("ytmfirst", "Beta")
+check("YouTube Music first: Tidal's copy not told", [x["src"] for x in b] == ["ytm"] and b[0].get("told"), b)
+check("Tidal off: Tidal's copy not told", [x["src"] for x in news("notidal", "Beta")] == ["ytm"])
+b = news("noytm", "Beta")
+check("YouTube Music off: told from Tidal, plainly new", [x["src"] for x in b] == ["tidal"] and not b[0].get("nowOn"), b)
+
+# ---- once per service: asked again, nothing comes round again
+counts = {u: len(f.get(u)["news"]) for u in PEOPLE}
+# (as if Tidal had forgotten it saw Alpha and Beta, and YouTube Music Beta: still told once per service at most)
+f._d["known"][AID]["keys"] = [follows.release_key(t_album(0, "Old One"))]
+f.check_one(AID)
+f._d["known"]["ytm|" + AID]["keys"] = [k for k in f._d["known"]["ytm|" + AID]["keys"] if "beta" not in k]
+f.check_ytm(AID)
+check("asked again: nothing told twice", {u: len(f.get(u)["news"]) for u in PEOPLE} == counts,
+      {u: [(x["title"], x["src"]) for x in f.get(u)["news"]] for u in PEOPLE})
+
+# ---- switching a service off hides what it told; on again brings it back
+n_on = len(f.get("noytm")["news"])
+f.set_services("tidalfirst", None, {"tidal": False})
+check("Tidal switched off: its releases hidden", all(x.get("src") != "tidal" for x in f.get("tidalfirst")["news"]))
+check("... and not counted", f.get("tidalfirst")["untold"] == 0, f.get("tidalfirst"))
+f.set_services("tidalfirst", None, {"tidal": True})
+check("on again: back", any(x.get("src") == "tidal" for x in f.get("tidalfirst")["news"]))
+
+# ---- (audit 18 Dec) Tidal tells, Tidal switched off, YouTube Music tells, Tidal on again: one row, not two
+f.follow("offon", AID, NAME, True)
+tidal_has.append(t_album(3, "Delta"))
+f.check_one(AID)
+check("Delta: told from Tidal", [x["src"] for x in news("offon", "Delta")] == ["tidal"])
+f.told("offon")
+f.set_services("offon", None, {"tidal": False})
+ytm_has.append(y_album(3, "Delta"))
+f.check_ytm(AID)
+d = news("offon", "Delta")
+check("Tidal off: YouTube Music tells of it (the only one on)", [x["src"] for x in d] == ["ytm"], d)
+f.set_services("offon", None, {"tidal": True})
+d = news("offon", "Delta")
+check("Tidal on again: one row, Tidal's (they put it first), not two", [x["src"] for x in d] == ["tidal"], [(x["src"], x["id"]) for x in d])
+check("... YouTube Music's named in its also", d and {"src": "ytm", "id": "MPREb_3"} in (d[0].get("also") or []), d)
+check("... told already, so nothing is counted twice", f.get("offon")["untold"] == 0 and d and d[0].get("told"), f.get("offon")["untold"])
+check("... nothing lost from the file: YouTube Music's row is still kept",
+      sorted(x["src"] for x in f._d["people"]["offon"]["news"] if x["title"] == "Delta") == ["tidal", "ytm"])
+f.seen("offon", "T3")
+f.set_services("offon", None, {"tidal": False})
+d = news("offon", "Delta")
+check("Tidal off once more: YouTube Music's row is back, seen as its twin was",
+      [x["src"] for x in d] == ["ytm"] and d[0].get("seen"), d)
+f.set_services("offon", ["ytm"], {"tidal": True})
+d = news("offon", "Delta")
+check("YouTube Music put first: the one row is YouTube Music's", [x["src"] for x in d] == ["ytm"] and {"src": "tidal", "id": "T3"} in (d[0].get("also") or []), d)
+f.set_services("offon", ["tidal"], None)
+f.forget("offon", "T3")
+check("taken off New Releases: its twin doesn't come up in its place", news("offon", "Delta") == [], news("offon", "Delta"))
+check("... the other people's rows untouched", len(news("tidalfirst", "Delta")) == 1)
+
+# ---- an old entry with no "src" is Tidal's
+me = f._d["people"]["ytmfirst"]
+me["news"].append({"id": "T9", "title": "Gamma", "key": follows.release_key({"title": "Gamma", "artist": NAME}),
+                   "found": time.time(), "seen": True})
+ok = follows.Follows._place(me, {"id": "MPREb_9", "title": "Gamma", "key": me["news"][-1]["key"], "src": "ytm",
+                                 "found": time.time(), "seen": False}, time.time())
+check("an entry from before (no src) counts as Tidal's", ok and [x.get("src") for x in me["news"] if x["title"] == "Gamma"] == ["ytm"])
+
+print("\n" + ("All good" if not fails else f"{len(fails)} failed: " + "; ".join(fails)))
+sys.exit(1 if fails else 0)

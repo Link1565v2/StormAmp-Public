@@ -1,0 +1,92 @@
+/* The StormAmp guide (guide.js): its own page (guide.html) and, on phones and in the StormAmp apps, a
+   full-screen panel over the app (activity.js openGuide, 2026-12-10), so reading it never leaves the app.
+   Every rule is under .gv, so none of it reaches the app's own parts. */
+.guide-ov { position: fixed; inset: 0; z-index: 1002; background: var(--bg); color: var(--text); overflow: auto;
+            overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.guide-ov .gh { padding-top: calc(10px + env(safe-area-inset-top)); }
+.gv .gh button.gclose { white-space: nowrap; }
+@media (max-width: 860px) { .gv .gh button.gclose { order: 3; margin-left: auto; } }
+body.guide { display: block; height: auto; min-height: 100%; }
+.gv .gh { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px; padding: 10px 20px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.gv .gh img { width: 26px; height: 26px; flex: none; }
+.gv .gh h1 { font-size: 17px; margin: 0; white-space: nowrap; }
+.gv .gh .sub { color: var(--muted); font-size: 13px; white-space: nowrap; }
+.gv .gh a.sub { color: var(--muted); }
+.gv .gh .sp { flex: 1; }
+.gv .gh #gToc { display: none; }
+.gv .gh .show-s { display: none; }
+.gv .gsearch { position: relative; flex: 0 1 420px; min-width: 0; }
+.gv .gsearch input { width: 100%; padding-left: 32px; }
+.gv .gsearch svg { position: absolute; left: 9px; top: 50%; width: 16px; height: 16px; margin-top: -8px; fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; pointer-events: none; }
+.gv .gsearch kbd { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); font: 11px/1 inherit; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 2px 5px; pointer-events: none; }
+.gv .gres { position: absolute; top: calc(100% + 6px); left: 0; right: 0; min-width: min(560px, 92vw); max-height: 70vh; overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.25); padding: 6px; }
+.gv .gres[hidden] { display: none; }
+.gv .gres .n { font-size: 12px; color: var(--muted); padding: 4px 8px 6px; }
+.gv .gres a { display: block; padding: 8px 10px; border-radius: 7px; color: inherit; text-decoration: none; }
+.gv .gres a.on, .gv .gres a:hover { background: var(--accent-soft); }
+.gv .gres .p { font-size: 12px; color: var(--muted); }
+.gv .gres .t { font-weight: 600; margin: 1px 0 2px; }
+.gv .gres .s { font-size: 13px; color: var(--muted); line-height: 1.45; }
+.gv .gres mark, .gv .gdoc mark.hit { background: var(--accent); color: var(--accent-ink); border-radius: 2px; padding: 0 1px; }
+.gv .gwrap { display: grid; grid-template-columns: 260px minmax(0, 1fr); max-width: 1240px; margin: 0 auto; }
+.gv .gtoc { position: sticky; top: 53px; align-self: start; max-height: calc(100vh - 53px); overflow: auto; padding: 18px 10px 40px 20px; border-right: 1px solid var(--line); font-size: 14px; }
+.gv .gtoc ol { list-style: none; margin: 0; padding: 0; }
+.gv .gtoc a { display: block; padding: 4px 8px; border-radius: 6px; color: var(--muted); text-decoration: none; line-height: 1.3; }
+.gv .gtoc a:hover { color: var(--text); background: var(--panel2); }
+.gv .gtoc a.on { color: var(--text); background: var(--accent-soft); font-weight: 600; }
+.gv .gtoc ol ol { margin: 2px 0 6px 10px; padding-left: 8px; border-left: 1px solid var(--line); font-size: 13px; display: none; }
+.gv .gtoc li.open > ol { display: block; }
+.gv .gdoc { padding: 26px 40px 30vh; max-width: 860px; line-height: 1.65; font-size: 15.5px; min-width: 0; }
+.gv .gdoc h1 { font-size: 30px; margin: 0 0 14px; line-height: 1.2; }
+.gv .gdoc h2 { font-size: 23px; margin: 46px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.gv .gdoc h3 { font-size: 18px; margin: 30px 0 8px; }
+.gv .gdoc h4 { font-size: 15.5px; margin: 22px 0 6px; }
+.gv .gdoc h2, .gv .gdoc h3, .gv .gdoc h4 { scroll-margin-top: 66px; position: relative; }
+.gv .gdoc .anchor { position: absolute; left: -22px; padding-right: 6px; color: var(--muted); text-decoration: none; opacity: 0; font-weight: 400; }
+.gv .gdoc :is(h2, .gv h3, .gv h4):hover .anchor { opacity: 1; }
+.gv .gdoc p { margin: 0 0 12px; }
+.gv .gdoc ul, .gv .gdoc ol { margin: 0 0 12px; padding-left: 24px; }
+.gv .gdoc li { margin: 3px 0; }
+.gv .gdoc li > ul, .gv .gdoc li > ol { margin: 4px 0 6px; }
+.gv .gdoc a { color: var(--accent); }
+.gv .gdoc code { font: 0.88em/1.4 Consolas, "Cascadia Mono", Menlo, monospace; background: var(--panel2); border: 1px solid var(--line); border-radius: 4px; padding: 1px 4px; overflow-wrap: anywhere; }
+.gv .gdoc pre { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; overflow: auto; margin: 0 0 14px; }
+.gv .gdoc pre code { border: 0; padding: 0; background: none; }
+.gv .gdoc .tw { overflow-x: auto; margin: 0 0 14px; border: 1px solid var(--line); border-radius: 8px; }
+.gv .gdoc table { border-collapse: collapse; width: 100%; font-size: 14px; }
+.gv .gdoc th, .gv .gdoc td { text-align: left; vertical-align: top; padding: 7px 10px; border-bottom: 1px solid var(--line); }
+.gv .gdoc th { background: var(--panel2); font-weight: 600; }
+.gv .gdoc tr:last-child td { border-bottom: 0; }
+.gv .gdoc .flash { animation: gflash 1.6s ease-out; }
+@keyframes gflash {
+from { background: var(--accent-soft); } to { background: transparent; }
+}
+.gv .gfoot { margin-top: 50px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+.gv .gate { max-width: 460px; margin: 15vh auto; text-align: center; }
+.gv .gback { margin: 0 0 10px; font-size: 14px; }
+@media (max-width: 860px) {
+.gv .gwrap { grid-template-columns: minmax(0, 1fr); }
+.gv .gh { padding: 8px 16px; gap: 8px; flex-wrap: wrap; }
+.gv .gh #gToc { display: inline-flex; }
+.gv .gh .hide-s { display: none; }
+.gv .gh .show-s { display: inline; }
+.gv .gh h1 { font-size: 16px; }
+.gv #gSub { display: none; }
+.gv .gh .gback-app { order: 3; margin-left: auto; white-space: nowrap; }
+.gv .gh #gToc { order: 4; }
+.gv .gtoc > ol { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.gv .gtoc > ol > li > a { padding: 9px 10px; color: var(--text); background: var(--panel2); border-radius: 8px; font-size: 14px; display: flex; align-items: center; }
+.gv .gtoc > ol > li:not(.open) > a { height: 100%; }
+.gv .gtoc > ol > li.open { grid-column: 1 / -1; }
+.gv .gtoc > ol > li > a.on { background: var(--accent-soft); }
+.gv .gtoc ol ol { margin: 6px 0 4px 8px; font-size: 14px; }
+.gv .gtoc ol ol a { padding: 7px 8px; }
+.gv .gsearch { order: 9; flex: 1 1 100%; }
+.gv .gsearch kbd { display: none; }
+.gv .gtoc { display: none; position: fixed; z-index: 4; inset: var(--gh-h, 96px) 0 0 0; max-height: none; background: var(--panel); border-right: 0; padding: 12px 16px 40px; }
+.gv.toc-open .gtoc { display: block; }
+.gv .gdoc { padding: 18px 16px 30vh; font-size: 15px; }
+.gv .gdoc .anchor { display: none; }
+}
+body.pane-open { overflow: hidden; }
+dialog.pane-ov::backdrop { background: var(--bg); }

@@ -1,0 +1,18 @@
+# /opt/libation/compose.yaml on the Docker host: Libation, run by StormAmp's helper.
+# (In place of the plain rmcrackan/libation service: helper.py scans and downloads itself.)
+services:
+  libation:
+    build: ./helper
+    image: stormamp-libation
+    container_name: libation
+    restart: unless-stopped
+    user: "1000:1000"
+    environment:
+      - CHECK_EVERY=1800            # seconds between its own checks of everyone's Audible libraries
+    ports:
+      - "9310:9310"
+    volumes:
+      - /opt/libation/config:/config          # Libation's settings, sign-ins and database (as before)
+      - /opt/libation/logs:/config-internal   # (as before; unused by the helper)
+      - /opt/libation/helper-key:/helper-key:ro
+      - /path/to/audiobooks:/data             # the folder Audiobookshelf watches (as before)

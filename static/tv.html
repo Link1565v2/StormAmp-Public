@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StormAmp</title>
+<link rel="icon" href="icons/icon-32.png">
+<link rel="stylesheet" href="tv.css">
+</head>
+<!-- StormAmp on a TV (the Samsung TV app in tizen/ opens this): a player made for a remote.
+     Arrows move, OK chooses, Back goes back. See tv.js. -->
+<body>
+<header class="top" hidden>
+  <div class="brand" aria-label="StormAmp"><span class="brand-mark" aria-hidden="true"></span><img class="word" src="icons/brand-word.png" alt=""></div>
+  <nav class="tabs" id="tabs">
+    <button class="f tab" data-tab="home">Home</button>
+    <button class="f tab" data-tab="library">Library</button>
+    <button class="f tab" data-tab="search">Search</button>
+  </nav>
+  <div class="spacer"></div>
+  <button class="f who-btn" id="whoBtn" hidden title="Switch who's listening"><span class="av" id="whoAv"></span><span id="whoName"></span></button>
+  <div class="clock" id="clock"></div>
+</header>
+
+<main id="screens">
+  <!-- while it starts: the TV app's splash (tizen/launcher.css), carried on till the first
+       screen's ready, so opening StormAmp goes straight from one to the other -->
+  <section id="boot" class="screen splash">
+    <div class="glow"></div>
+    <div class="box"><img class="logo" src="icons/splash-logo.png" alt="StormAmp"><div class="bar"></div></div>
+  </section>
+  <!-- sign in: a code for plex.tv/link -->
+  <section id="signin" class="screen" hidden>
+    <div class="signin">
+      <div class="brand big" aria-label="StormAmp"><span class="brand-mark" aria-hidden="true"></span><img class="word" src="icons/brand-word.png" alt=""></div>
+      <h1>Sign in to StormAmp</h1>
+      <p>On your phone or computer, go to</p>
+      <p class="link">plex.tv/link</p>
+      <p>and enter this code:</p>
+      <p class="code" id="code">····</p>
+      <p class="muted" id="signinNote">Waiting for you to sign in…</p>
+      <button class="f btn" id="newCode" hidden>Get a New Code</button>
+      <p class="muted" id="signinBack" hidden>Press Back to go back to Who's listening.</p>
+    </div>
+  </section>
+
+  <!-- who's listening: the people signed in on this TV, and who StormAmp opens as -->
+  <section id="who" class="screen" hidden>
+    <div class="who">
+      <div class="brand big" aria-label="StormAmp"><span class="brand-mark" aria-hidden="true"></span><img class="word" src="icons/brand-word.png" alt=""></div>
+      <h1 id="whoTitle">Who's listening?</h1>
+      <div class="people" id="people"></div>
+      <div class="who-opts">
+        <div class="muted" id="whoDefHead">When StormAmp opens on this TV</div>
+        <div class="opts" id="whoDefault"></div>
+        <button class="f btn quiet" id="whoManage">Remove Someone…</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- home: the favourite, what's playing, pinned and all playlists -->
+  <section id="home" class="screen scroll" hidden>
+    <div class="row quick" id="quick"></div>
+    <h2 id="pinnedHead" hidden>Pinned</h2>
+    <div class="grid" id="pinned"></div>
+    <h2>Playlists</h2>
+    <div class="grid" id="playlists"></div>
+  </section>
+
+  <!-- library: artists A–Z -->
+  <section id="library" class="screen scroll" hidden>
+    <h2>Artists</h2>
+    <div class="grid artists" id="artists"></div>
+  </section>
+
+  <!-- search: the Plex library's artists, albums and songs -->
+  <section id="search" class="screen scroll" hidden>
+    <div class="search-box"><input id="searchQ" class="f search-in" type="search" autocomplete="off" spellcheck="false"
+      placeholder="Search artists, albums and songs"></div>
+    <div class="muted search-note" id="searchNote">Press OK to type. Results show as you type; press ↓ to reach them.</div>
+    <div id="searchResults"></div>
+  </section>
+
+  <!-- an artist's albums -->
+  <section id="artist" class="screen scroll" hidden>
+    <h1 id="artistTitle"></h1>
+    <div id="artistSections"></div>
+  </section>
+
+  <!-- a playlist or an album: its tracks -->
+  <section id="list" class="screen scroll" hidden>
+    <div class="list-head">
+      <img class="list-art" id="listArt" alt="">
+      <div class="list-info">
+        <div class="muted" id="listKind"></div>
+        <h1 id="listTitle"></h1>
+        <div class="muted" id="listMeta"></div>
+        <div class="row btns">
+          <button class="f btn primary" id="listPlay">▶ Play</button>
+          <button class="f btn" id="listShuffle">Shuffle</button>
+          <button class="f btn" id="listFav" hidden>☆ Favourite</button>
+        </div>
+      </div>
+    </div>
+    <div class="tracks" id="listTracks"></div>
+  </section>
+
+  <!-- now playing -->
+  <section id="np" class="screen" hidden>
+    <div class="np-bg" id="npBg"></div>
+    <div class="np">
+      <img class="np-art" id="npArt" alt="">
+      <div class="np-info">
+        <div class="muted" id="npFrom"></div>
+        <h1 id="npTitle"></h1>
+        <div class="np-artist" id="npArtist"></div>
+        <div class="muted" id="npAlbum"></div>
+        <div class="np-prog"><div class="bar"><div id="npBar"></div></div>
+          <div class="times"><span id="npAt">0:00</span><span id="npDur">0:00</span></div></div>
+        <div class="row ctl">
+          <button class="f ctl-b" id="npShuffle" title="Shuffle">⤮</button>
+          <button class="f ctl-b" id="npPrev" title="Previous">⏮</button>
+          <button class="f ctl-b big" id="npPlay" title="Play/pause">▶</button>
+          <button class="f ctl-b" id="npNext" title="Next">⏭</button>
+          <button class="f ctl-b" id="npRepeat" title="Repeat">↻</button>
+          <button class="f ctl-b" id="npViz" title="Visualiser"></button>
+        </div>
+        <div class="np-next muted" id="npNext2"></div>
+      </div>
+    </div>
+    <div class="brand np-brand" aria-label="StormAmp"><span class="brand-mark" aria-hidden="true"></span><img class="word" src="icons/brand-word.png" alt=""></div>
+  </section>
+</main>
+
+<!-- playing, under every screen but Now Playing: OK opens Now Playing -->
+<footer class="mini f" id="mini" tabindex="0" hidden>
+  <img class="mini-art" id="miniArt" alt="">
+  <div class="mini-info"><div class="mini-t" id="miniTitle"></div><div class="muted" id="miniArtist"></div></div>
+  <div class="mini-state" id="miniState">▶</div>
+  <div class="mini-bar"><div id="miniBar"></div></div>
+</footer>
+
+<div class="toast" id="toast" hidden></div>
+<audio id="audio" preload="auto"></audio>
+<script src="vizqual.js"></script>
+<script src="vizset.js"></script>
+<script src="viztheme.js"></script>
+<script src="vizvapor.js"></script>
+<script src="vizpsalm.js"></script>
+<script src="vizmaze.js"></script>
+<script src="vizscene.js"></script>
+<script src="vizclassic.js"></script>
+<script src="vizshapes.js"></script>
+<script src="vizflow.js"></script>
+<script src="vizmesh.js"></script>
+<script src="vizpipes.js"></script>
+<script src="vizstars.js"></script>
+<script src="vizgazer.js"></script>
+<script src="shuffle.js"></script>
+<script src="queuefill.js"></script>
+<script src="tv.js"></script>
+<script src="tvviz.js"></script>
+<script src="tvmv.js"></script>
+</body>
+</html>

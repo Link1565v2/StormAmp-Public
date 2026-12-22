@@ -1,0 +1,103 @@
+/* The owner's dashboard (dashboard.js): its own page (dashboard.html) and, on phones and in the
+   StormAmp apps, a full-screen panel over the app (activity.js openDash, 2026-12-10), so opening it
+   never leaves the app (which reloaded it: the place, the queue and a browser's playing were lost).
+   Every rule is under .dashv, so none of it reaches the app's own .card, .bar, .tip, .muted... */
+body.dash { display: block; height: auto; min-height: 100%; }
+.dash-ov { position: fixed; inset: 0; z-index: 1002; background: var(--bg); color: var(--text); overflow: auto;
+           overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.dash-ov .dh { padding-top: calc(10px + env(safe-area-inset-top)); }
+.dashv .dh button.dclose { padding: 6px 14px; }
+body.pane-open { overflow: hidden; }
+dialog.pane-ov::backdrop { background: var(--bg); }
+.dashv .dh { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 12px; padding: 10px 20px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.dashv .dh img { width: 26px; height: 26px; }
+.dashv .dh h1 { font-size: 17px; margin: 0; }
+.dashv .dh .sub { color: var(--muted); font-size: 13px; }
+.dashv .dh .sp { flex: 1; }
+.dashv .dh a { color: inherit; }
+.dashv .dmain { max-width: 1400px; margin: 0 auto; padding: 18px 20px 40px; display: grid; gap: 18px; }
+.dashv .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; min-width: 0; }
+.dashv .card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 12px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.dashv .card h2 .n { color: var(--text); text-transform: none; letter-spacing: 0; font-weight: 600; }
+.dashv .row3 { display: grid; gap: 18px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.dashv .row2 { display: grid; gap: 18px; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+@media (max-width: 1000px) {
+.dashv .row3, .dashv .row2 { grid-template-columns: minmax(0, 1fr); }
+}
+.dashv .muted { color: var(--muted); }
+.dashv .err { color: var(--bad); }
+.dashv .np-list { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+.dashv .ses { display: flex; gap: 12px; background: var(--panel2); border-radius: 8px; padding: 10px; min-width: 0; }
+.dashv .ses img, .dashv .ses .noart { display: block; width: 84px; height: 84px; border-radius: 6px; object-fit: cover; flex: none; background: var(--line); }
+.dashv .ses .t { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.dashv .ses b, .dashv .ses .a { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dashv .ses .who { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dashv .ses .tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.dashv .tag { font-size: 11px; padding: 1px 6px; border-radius: 4px; background: var(--panel); border: 1px solid var(--line); white-space: nowrap; }
+.dashv .tag.tc { border-color: var(--warn); color: var(--warn); }
+.dashv .bar { height: 4px; border-radius: 2px; background: var(--line); margin-top: auto; overflow: hidden; }
+.dashv .bar i { display: block; height: 100%; background: var(--accent); border-radius: 2px; }
+.dashv .ses .tm { font-size: 11px; color: var(--muted); display: flex; justify-content: space-between; }
+.dashv .stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 12px; }
+.dashv .stat .v { font-size: 22px; font-weight: 650; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.dashv .stat .l { font-size: 12px; color: var(--muted); }
+.dashv .meter { margin: 10px 0 2px; }
+.dashv .meter .ml { display: flex; justify-content: space-between; font-size: 13px; gap: 8px; }
+.dashv .meter .ml span:last-child { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dashv .meter .track { height: 6px; border-radius: 3px; background: var(--panel2); margin-top: 4px; overflow: hidden; }
+.dashv .meter .track i { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
+.dashv .meter .track i.hi { background: var(--warn); }
+.dashv .meter .track i.full { background: var(--bad); }
+.dashv .svc { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: baseline; font-size: 13px; }
+.dashv .svc .d { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dashv .st { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; white-space: nowrap; }
+.dashv .st::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.dashv .st.ok::before { background: var(--ok); }
+.dashv .st.error::before { background: var(--bad); }
+.dashv .st.off { font-weight: 400; color: var(--muted); }
+.dashv .dseg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; margin-left: auto; }
+.dashv .dseg button { border: 0; border-radius: 0; padding: 3px 10px; background: transparent; font-size: 12px; text-transform: none; letter-spacing: 0; }
+.dashv .dseg button.on { background: var(--accent); color: var(--accent-ink); }
+.dashv .chart { position: relative; }
+.dashv .chart svg { display: block; width: 100%; height: 190px; overflow: visible; }
+.dashv .chart .gl { stroke: var(--line); stroke-width: 1; }
+.dashv .chart .ax { fill: var(--muted); font-size: 11px; }
+.dashv .chart .b { fill: var(--accent); }
+.dashv .chart .hit { fill: transparent; cursor: default; }
+.dashv .chart .hit:hover + .b, .dashv .chart .b.hov { opacity: .75; }
+.dashv .tip { position: absolute; pointer-events: none; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 9px; font-size: 12px; box-shadow: 0 4px 14px rgba(0,0,0,.18); white-space: nowrap; z-index: 3; }
+.dashv .tip b { display: block; margin-bottom: 2px; }
+.dashv .lists { display: grid; gap: 18px; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 16px; }
+@media (max-width: 1000px) {
+.dashv .lists { grid-template-columns: minmax(0, 1fr); }
+}
+.dashv .lists h3 { font-size: 13px; margin: 0 0 6px; }
+.dashv ol.dtop { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.dashv ol.dtop li { display: grid; grid-template-columns: 18px 32px minmax(0, 1fr) auto; gap: 8px; align-items: center; font-size: 13px; }
+.dashv ol.dtop li.na { grid-template-columns: 18px minmax(0, 1fr) auto; }
+.dashv ol.dtop .r { color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
+.dashv ol.dtop img, .dashv ol.dtop .noart { display: block; width: 32px; height: 32px; border-radius: 4px; object-fit: cover; background: var(--panel2); }
+.dashv ol.dtop .x { min-width: 0; }
+.dashv ol.dtop .x div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dashv ol.dtop .x .s { font-size: 12px; color: var(--muted); }
+.dashv ol.dtop .c { font-variant-numeric: tabular-nums; color: var(--muted); }
+.dashv table.dt { width: 100%; border-collapse: collapse; font-size: 13px; }
+.dashv table.dt th { text-align: left; font-weight: 600; color: var(--muted); font-size: 12px; padding: 4px 8px 6px 0; border-bottom: 1px solid var(--line); }
+.dashv table.dt td { padding: 6px 8px 6px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.dashv table.dt tr:last-child td { border-bottom: 0; }
+.dashv table.dt .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dashv .scroll { max-height: 420px; overflow: auto; }
+.dashv .albums { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 12px; margin-top: 14px; }
+.dashv .albums div { min-width: 0; font-size: 12px; }
+.dashv .albums img, .dashv .albums .noart { width: 100%; aspect-ratio: 1; border-radius: 6px; object-fit: cover; background: var(--panel2); display: block; }
+.dashv .albums b, .dashv .albums span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dashv .albums span { color: var(--muted); }
+.dashv .dev { display: inline-flex; align-items: center; gap: 5px; margin: 0 8px 2px 0; white-space: nowrap; }
+.dashv .dev::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+.dashv .dev.live::before { background: var(--ok); }
+@media (max-width: 600px) {
+.dashv .dh #dAt { display: none; }
+.dashv .dh, .dashv .dmain { padding-left: 16px; padding-right: 16px; }
+}
+.dashv .gate { max-width: 460px; margin: 15vh auto; text-align: center; }
+.dashv .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }

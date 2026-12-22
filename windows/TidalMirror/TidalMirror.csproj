@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- StormAmpTidal.exe: Pay Back on Tidal's helper (tidalmirror.py). A hidden, muted Tidal web player on the
+       StormAmp PC, started by the tray app; it plays on Tidal what the owner is listening to in StormAmp.
+       Built by installer\build.ps1 into the server's installer (its tidal folder); the README says how to build it by hand. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>StormAmpTidal</AssemblyName>
+    <RootNamespace>StormAmpTidal</RootNamespace>
+    <ApplicationIcon>..\StormAmpPlayer\app.ico</ApplicationIcon>
+    <Version>1.0.0</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4314.35" />
+  </ItemGroup>
+
+</Project>

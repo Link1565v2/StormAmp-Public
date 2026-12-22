@@ -1,0 +1,75 @@
+# What stays on this PC when StormAmp is published: its data (sign-ins, people, settings,
+# keys), what it makes as it runs, the build outputs, and the owner's private notes.
+
+# your own setup: the real addresses and machines (the READMEs use examples)
+/private/
+
+# data and settings (sign-ins, sessions, people, tokens, each service's state)
+/*.json
+/readalong/
+/backups/
+/playlist-backups/
+/nfo-backup-*/
+/cache/
+/logs/
+
+# built
+/StormAmp.exe
+/apk/
+/pcapp/
+__pycache__/
+*.pyc
+android/**/build/
+android/.gradle/
+android/.kotlin/
+android/local.properties
+windows/StormAmpPlayer/bin/
+windows/StormAmpPlayer/obj/
+windows/discord-selftest/bin/
+windows/discord-selftest/obj/
+windows/downloads-selftest/bin/
+windows/downloads-selftest/obj/
+windows/rip-selftest/bin/
+windows/rip-selftest/obj/
+windows/fullscreen-selftest/bin/
+windows/fullscreen-selftest/obj/
+windows/StormAmpPlayer/*.csproj.user
+windows/dist/
+
+# the app's signing key: yours alone (see android/README.md)
+android/signing/
+*.keystore
+*.jks
+
+# old copies kept while changing things (see each memory/README for what they undo)
+/rollback/
+
+# where this PC keeps the server's data (the installer writes it, after asking)
+/data-folder.txt
+
+# the server installer's downloads, staging and output (installer/build.ps1)
+/installer/cache/
+/installer/stage/
+/installer/dist/
+
+# built (the YouTube Music upload core and its checks)
+ytmclient/bin/
+ytmclient/obj/
+ytmclient/selftest/bin/
+ytmclient/selftest/obj/
+
+# the Home Assistant integration's test harness, if made (tests/check_homeassistant.py)
+homeassistant/.venv/
+
+# built (Pay Back on Tidal's helper)
+windows/TidalMirror/bin/
+windows/TidalMirror/obj/
+
+# audit and review notes kept beside the code (they name real people, machines and addresses)
+/audit-*.md
+/review-*.md
+/stormamp-audit*.md
+/stormamp-audit*.txt
+/stormamp-code-review.txt
+/full-audit-*.md
+/MMPR Power Coins/

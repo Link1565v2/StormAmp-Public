@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Offline checks for ytmclient: cookies, the SAPISIDHASH header, the two upload calls, staying
+       signed in, reading YouTube Music's answers, the secret store, and StormAmp's own calls.
+       Stand-in web servers on 127.0.0.1 play YouTube Music and StormAmp: no Google, no real
+       sign-in, no network. ytmclient/README.md says how to run it. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>StormAmp.YtmClient.SelfTest</AssemblyName>
+    <RootNamespace>StormAmp.YtmClient.SelfTest</RootNamespace>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\StormAmp.YtmClient.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,233 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- the car link's signal and speed during an Android Auto drive (CarLink.kt): numbers only -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- downloads carrying on with the screen off (Downloads.kt DownloadService) -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- What's This Song? (static/recognise.js): asked only when someone taps Listen, for the page's 10 s recording -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- (the web view won't start any recording without this one too, 10 Dec 2026: "Could not start audio source";
+         granted when the app is installed, with no question) -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- hearing a car's Bluetooth connect, for the Android Auto check (AutoCheck.kt): "Nearby devices" from Android 12 -->
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <!-- music on the phone itself (LocalMusic.kt): asked for only when it's turned on or Library › On This Phone opens.
+         Android 13+ asks for audio alone; before that, the phone's storage -->
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <!-- updating itself from the StormAmp server (Updater.kt) -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.ENFORCE_UPDATE_OWNERSHIP" />
+    <!-- (Android 12+: its own updates with no question, once it has installed itself) -->
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+
+    <!-- finding a browser for Plex's sign-in page (MainActivity.browserPackage) -->
+    <!-- Android TV boxes (no touchscreen) take it too: there it opens the TV screens (MainActivity) -->
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+
+    <queries>
+        <!-- Android Auto's "is a car connected" (CarLink.kt) -->
+        <provider android:authorities="androidx.car.app.connection" />
+        <intent>
+            <action android:name="android.support.customtabs.action.CustomTabsService" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
+        </intent>
+    </queries>
+
+    <application
+        android:label="@string/app_name"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:theme="@style/Theme.Playlists"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:allowBackup="false"
+        android:banner="@drawable/tv_banner">
+
+        <!-- casting to a Chromecast (CastLink.kt) -->
+        <meta-data
+            android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME"
+            android:value="io.github.stormamp.CastSetup" />
+
+        <!-- Android Auto: this is a media app -->
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:supportsPictureInPicture="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <!-- (Android TV's home screen) -->
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <!-- back from Plex's sign-in page in the browser -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="playlists-app" android:host="return" />
+            </intent-filter>
+            <!-- StormAmp share links (https://<your address>/link/album/123): opened here, not in the
+                 browser. The address is set when building (build.gradle.kts, linkHost); Android checks
+                 it's ours with the server's /.well-known/assetlinks.json -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="${linkHost}" android:pathPrefix="/link/" />
+                <!-- (and a party's link, https://<your address>/party/ABC123: in the party as yourself) -->
+                <data android:scheme="https" android:host="${linkHost}" android:pathPrefix="/party/" />
+            </intent-filter>
+            <!-- the website's Open in App (stormamp://link/album/123), whatever the server's address -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="stormamp" android:host="link" />
+            </intent-filter>
+            <!-- "play ... on StormAmp" from the Assistant on the phone -->
+            <intent-filter>
+                <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <service
+            android:name=".PlaybackService"
+            android:exported="true"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaLibraryService" />
+                <action android:name="android.media.browse.MediaBrowserService" />
+            </intent-filter>
+        </service>
+
+        <!-- downloads carrying on in the background (Downloads.kt) -->
+        <service
+            android:name=".DownloadService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <!-- new releases from followed artists, asked for in the background (FollowCheck.kt) -->
+        <service
+            android:name=".FollowCheck"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <!-- the server's jobs, told of through Google's push (Notify.kt). Firebase is started by the app itself
+             (Notify.init), once the server has said which project: nothing registers until then -->
+        <meta-data android:name="firebase_messaging_auto_init_enabled" android:value="false" />
+        <meta-data android:name="firebase_analytics_collection_enabled" android:value="false" />
+        <service
+            android:name=".PushService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+
+        <!-- StormAmp's watch app (the wear module) asking for the player and driving it (WearLink.kt). Google Play
+             services only passes on messages from this app's own watch app, signed with the same key -->
+        <service
+            android:name=".WearListener"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
+                <data android:scheme="wear" android:host="*" android:pathPrefix="/stormamp/" />
+            </intent-filter>
+        </service>
+
+        <!-- a new version of the app, noticed in the background (UpdateCheck.kt) -->
+        <service
+            android:name=".UpdateCheck"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <!-- the home-screen widget and the quick-settings tile (PlayerWidget.kt) -->
+        <receiver
+            android:name=".PlayerWidget"
+            android:exported="false"
+            android:label="StormAmp">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/player_widget" />
+        </receiver>
+        <receiver
+            android:name=".WidgetActions"
+            android:exported="false" />
+        <service
+            android:name=".PlayTile"
+            android:exported="true"
+            android:icon="@drawable/ic_w_play"
+            android:label="StormAmp"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!-- the Android Auto check (AutoCheck.kt): woken by Bluetooth connecting, a short job, the notification's buttons -->
+        <receiver
+            android:name=".CarBluetooth"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />
+            </intent-filter>
+        </receiver>
+        <service
+            android:name=".AutoCheckJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+        <receiver
+            android:name=".AutoCheckAction"
+            android:exported="false" />
+
+        <!-- Android's answers to the updater's installs (Updater.kt) -->
+        <receiver
+            android:name=".UpdateReceiver"
+            android:exported="false" />
+
+        <!-- album art for Android Auto and the notification (read-only) -->
+        <provider
+            android:name=".ArtProvider"
+            android:authorities="${applicationId}.art"
+            android:exported="true" />
+
+        <!-- a downloaded update, lent to Android's installer screen (Updater.viaInstaller): only files/update;
+             and the year in review's picture being shared (SharePicture): only cache/share -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.update"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/update_paths" />
+        </provider>
+    </application>
+</manifest>

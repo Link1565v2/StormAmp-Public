@@ -1,0 +1,6 @@
+<Project>
+  <!-- What the build makes goes to the temp folder, so nothing is left beside the tests. -->
+  <PropertyGroup>
+    <ArtifactsPath>$([System.IO.Path]::GetTempPath())stormamp-win-downloads-net</ArtifactsPath>
+  </PropertyGroup>
+</Project>

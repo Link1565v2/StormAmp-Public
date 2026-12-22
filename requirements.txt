@@ -1,0 +1,30 @@
+# The server's Python packages, the versions it's tested with (2026-11-13), for Python 3.13 on 64-bit Windows.
+# installer\build.ps1 bundles exactly these files (pip --require-hashes): change a version here and its hash with it.
+# What each is for: numpy, the visualiser levels; cryptography, push notifications; ytmusicapi, YouTube Music.
+numpy==2.5.4 --hash=sha256:8b4d2fd2d34e5f8c9235ee787de5631a37a28402b15cb80814df973d2be54129    # numpy-2.5.4-cp313-cp313-win_amd64.whl
+cryptography==46.0.4 --hash=sha256:6225d3ebe26a55dbc8ead5ad1265c0403552a63336499564675b29eb3184c09b    # cryptography-46.0.4-cp311-abi3-win_amd64.whl
+cffi==2.0.0 --hash=sha256:19f705ada2530c1167abacb171925dd886168931e0a7b78f5bffcae5c6b5be75    # cffi-2.0.0-cp313-cp313-win_amd64.whl
+pycparser==3.0 --hash=sha256:b727414169a36b7d524c1c3e31839a521725078d7b2ff038656844266160a992    # pycparser-3.0-py3-none-any.whl
+ytmusicapi==1.12.3 --hash=sha256:f65db840907a43ca23b29bd563951a1e390fbe2089d7aa4ddbe2043824b2acd9    # ytmusicapi-1.12.3-py3-none-any.whl
+requests==2.32.5 --hash=sha256:2462f94637a34fd532264295e186976db0f5d453d1cdd31473c85a6a161affb6    # requests-2.32.5-py3-none-any.whl
+urllib3==2.6.3 --hash=sha256:bf272323e553dfb2e87d9bfd225ca7b0f467b919d7bbd355436d3fd37cb0acd4    # urllib3-2.6.3-py3-none-any.whl
+certifi==2026.1.4 --hash=sha256:9943707519e4add1115f44c2bc244f782c0249876bf51b6599fee1ffbedd685c    # certifi-2026.1.4-py3-none-any.whl
+idna==3.11 --hash=sha256:771a87f49d9defaf64091e6e6fe9c18d4833f140bd19464795bc32d966ca37ea    # idna-3.11-py3-none-any.whl
+charset-normalizer==3.4.4 --hash=sha256:b435cba5f4f750aa6c0a0d92c541fb79f69a387c91e61f1795227e4ed9cece14    # charset_normalizer-3.4.4-cp313-cp313-win_amd64.whl
+# What's This Song? (recognise.py, 2026-12-09): shazamio and what it needs (aiohttp, pydantic and theirs).
+aiohappyeyeballs==2.7.1 --hash=sha256:9243213661e29250eb41368e5daa826fc017156c3b8a11440826b2e3ed376472    # aiohappyeyeballs-2.7.1-py3-none-any.whl
+aiohttp==3.14.5 --hash=sha256:d05e94cdfe0d15d0206f970722d2554780ce562787b21b218b275447f8751319    # aiohttp-3.14.5-cp313-cp313-win_amd64.whl
+aiohttp-retry==2.9.1 --hash=sha256:66d2759d1921838256a05a3f80ad7e724936f083e35be5abb5e16eed6be6dc54    # aiohttp_retry-2.9.1-py3-none-any.whl
+aiosignal==1.4.0 --hash=sha256:053243f8b92b990551949e63930a839ff0cf0b0ebbe0597b0f3fb19e1a0fe82e    # aiosignal-1.4.0-py3-none-any.whl
+annotated-types==0.8.0 --hash=sha256:f072f4d804ea359e4eaf198b1af7a8b0943881a87f31bb764f8bf219bb9419e0    # annotated_types-0.8.0-py3-none-any.whl
+attrs==26.1.0 --hash=sha256:c647aa4a12dfbad9333ca4e71fe62ddc36f4e63b2d260a37a8b83d2f043ac309    # attrs-26.1.0-py3-none-any.whl
+frozenlist==1.8.0 --hash=sha256:878be833caa6a3821caf85eb39c5ba92d28e85df26d57afb06b35b2efd937231    # frozenlist-1.8.0-cp313-cp313-win_amd64.whl
+multidict==7.2.1 --hash=sha256:ce0f884408938fbd72e764031d0e23a8f5e438a7bf73641089c7a6465cb84456    # multidict-7.2.1-cp313-cp313-win_amd64.whl
+propcache==0.5.4 --hash=sha256:0c889f6fa84957bc7e8b4eab71fd16a0455068d5045e3aa40c733071d2b2fd77    # propcache-0.5.4-cp313-cp313-win_amd64.whl
+pydantic==2.14.4 --hash=sha256:653a2ad9f6d8858529c77c72717d0ea991d6c6837fe683246b2f4b2bbfc3fadc    # pydantic-2.14.4-py3-none-any.whl
+pydantic-core==2.50.5 --hash=sha256:d34c0d4dd4a318f2be788a60a972c3a1ed5da0155a7c06d6dd810dc5d60ad704    # pydantic_core-2.50.5-cp313-cp313-win_amd64.whl
+shazamio==0.9.0 --hash=sha256:41ef42a74cd100ffdf498f48a74e702fe362ec1df3071e14b20f237dd6e82654    # shazamio-0.9.0-py3-none-any.whl
+shazamio-core==2.0.0 --hash=sha256:bd1ace4ac7409465eb028e67160d09cf77d49de8f64b70b9aa408c0842dc9eb9    # shazamio_core-2.0.0-cp310-abi3-win_amd64.whl
+typing-extensions==4.16.0 --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8    # typing_extensions-4.16.0-py3-none-any.whl
+typing-inspection==0.4.5 --hash=sha256:bc210535442b39e1bf2805e0c7a17dfd6a4ace760c84c7f7d16245d23a6b1c39    # typing_inspection-0.4.5-py3-none-any.whl
+yarl==1.25.1 --hash=sha256:1f51020b2eb8a003c84925638ec63c21a750a4bddd3a22ec8eac6a742dadf1b9    # yarl-1.25.1-cp313-cp313-win_amd64.whl

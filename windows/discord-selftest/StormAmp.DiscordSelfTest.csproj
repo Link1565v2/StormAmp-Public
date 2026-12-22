@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Checks Discord.cs against a fake Discord: a named pipe of our own that speaks the same frames,
+       so nothing touches anyone's real Discord account. See README.md, "Show On Discord". -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>DTest</RootNamespace>
+    <AssemblyName>discord-selftest</AssemblyName>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="../StormAmpPlayer/Discord.cs" />
+    <Compile Include="../StormAmpPlayer/AlbumArt.cs" />
+    <Compile Include="../StormAmpPlayer/Settings.cs" />
+  </ItemGroup>
+
+</Project>
