@@ -20,7 +20,7 @@ and new versions come from the project's releases on GitHub.
   hosts the server, not only the person who built it.
 - Only a copy installed by the installer updates (it has unins000.exe); a git checkout (development) never looks.
 
-The release address (FEED) is a placeholder until the project has its GitHub repository; STORMAMP_UPDATE_FEED
+The release address (FEED) is the public repository's releases (Link1565v2/StormAmp-Public, 2026-12-23); STORMAMP_UPDATE_FEED
 overrides it (tests: a fake feed on this PC).
 
 Two pathways (2026-11-18):
@@ -48,7 +48,7 @@ import urllib.request
 
 import jsonstore
 
-FEED = "https://api.github.com/repos/OWNER/REPO/releases"      # (placeholder: the project's GitHub repository, when made)
+FEED = "https://api.github.com/repos/Link1565v2/StormAmp-Public/releases"   # (the public repository, 2026-12-23)
 PUBLIC_KEY = "UAIe4P0CE0sQY6+/Yv86X87ZzhCmyQaEHBpi3E8HiZE="      # (Ed25519; private\release-signing has the private half)
 MODES = ("off", "tell", "ask", "auto")
 CHANNELS = ("stable", "beta")

@@ -88,7 +88,7 @@ try:
     u = make()
     check("a git checkout never looks", "development copy" in u.why_no_check())
     os.rmdir(os.path.join(here, ".git"))
-    os.environ["STORMAMP_UPDATE_FEED"] = updates.FEED
+    os.environ["STORMAMP_UPDATE_FEED"] = "https://api.github.com/repos/OWNER/REPO/releases"   # (a copy with no address)
     check("no release address yet: says so", "no release address" in make().why_no_check())
     os.environ["STORMAMP_UPDATE_FEED"] = BASE + "/releases"
     u = make()
@@ -115,7 +115,7 @@ try:
         took = False
     check("...only on or off", took is False)
     d.set_developer(False)
-    check("off: releases again (here, that none are published yet)", "no release address" in d.why_no_check() and make().prefs["developer"] is False, d.why_no_check())
+    check("off: releases again", d.why_no_check() == "" and make().prefs["developer"] is False, d.why_no_check())
     os.environ["STORMAMP_UPDATE_FEED"] = BASE + "/releases"         # (builds of its own: the developer's)
     d = make(); d.set_developer(True)
     check("on, with builds of its own to look at: those are still looked for", d.why_no_check() == "", d.why_no_check())

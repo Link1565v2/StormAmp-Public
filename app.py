@@ -5490,7 +5490,7 @@ def _players_playing(sessions, now):
                     x.setdefault("cast", False)
                     if own is not None:
                         # (its own row for certain: the name the person's apps know it by, not
-                        # Plex's "StormAmp on SM-X000B")
+                        # Plex's "StormAmp on <phone model>")
                         x["player"], x["product"] = p["device"], "StormAmp"
                 x.setdefault("playerKind", p["kind"])
                 break
