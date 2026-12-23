@@ -100,9 +100,16 @@ def _year(v):
     return int(m.group(0)) if m else None
 
 
+def _credits(r):
+    """Its artists with their YouTube Music channel ids: [{"name", "id"}] ("id" "" when it has none). Two artists of one
+    name are two channels: follows.py tells the followed one from others called the same (2026-12-23)."""
+    return [{"name": a["name"], "id": str(a.get("id") or "")} for a in r.get("artists") or []
+            if isinstance(a, dict) and a.get("name")]
+
+
 def album_row(r):
     return {"id": r.get("browseId") or "", "title": r.get("title") or "", "artist": ", ".join(_names(r)),
-            "artists": _names(r), "year": _year(r.get("year")), "type": r.get("type") or "Album",
+            "artists": _names(r), "credits": _credits(r), "year": _year(r.get("year")), "type": r.get("type") or "Album",
             "explicit": bool(r.get("isExplicit")), "image": image(r.get("thumbnails"))}
 
 
@@ -267,8 +274,9 @@ class Finder:
 
         def go(api):
             a = api.get_album(aid) or {}
-            head = {"id": aid, "title": a.get("title") or "", "artists": _names(a), "artist": ", ".join(_names(a)),
-                    "year": _year(a.get("year")), "type": a.get("type") or "Album", "image": image(a.get("thumbnails"))}
+            head = {"id": aid, "title": a.get("title") or "", "artists": _names(a), "credits": _credits(a),
+                    "artist": ", ".join(_names(a)), "year": _year(a.get("year")), "type": a.get("type") or "Album",
+                    "image": image(a.get("thumbnails"))}
             tracks = []
             for i, r in enumerate(a.get("tracks") or []):
                 if not VIDEO_ID.fullmatch(str(r.get("videoId") or "")) or r.get("isAvailable") is False:

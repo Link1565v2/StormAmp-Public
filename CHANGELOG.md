@@ -8,6 +8,7 @@ page is reloaded. StormAmp's history before 13 November 2026 isn't recorded here
 ## 23 December 2026
 
 - **Flow pairs shapes again now and then:** 16 of the round abstract shapes (Halo, Rosette, Yin Yang, Celtic Seal, Meridian Globe and others) can have a scope line come in over them, as the older round shapes do. With so many new abstract shapes, a second shape had become rare. Not yet tried on a real phone or TV.
+- **New releases leave out other artists with the same name:** YouTube Music finds artists by name, so a different Pendulum's "Arc no. 8" showed up for Pendulum. Now, when Tidal says a release belongs to someone else of that name, it's left out, and ones already shown are taken off. Needs a server restart.
 - **New releases from Tidal now include collaborations where your artist isn't named first,** like Alesso & Pendulum's FADE, which only came from YouTube Music before. A release YouTube Music already told you of is told again once as Now on Tidal. Needs a server restart.
 - **Share and party links on Android open their page first:** tap **Open in App** there to go into the app. The phone app no longer has your server's address built into it. Phone app 1.261223.0202.
 

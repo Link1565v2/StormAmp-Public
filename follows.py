@@ -108,17 +108,33 @@ def release_key(a):
     return f"{core}|{','.join(sorted(quals))}|{kind}" + (f"|{','.join(sorted(who))}" if len(who) > 1 else "")
 
 
+def _chans_of(r, want):
+    """The YouTube Music channels of a release's credits named as the followed artist (want: their artist_key)."""
+    return {c["id"] for c in r.get("credits") or []
+            if isinstance(c, dict) and c.get("id") and ytmfind.artist_key(c.get("name")) == want}
+
+
+def _ytm_release(r, name):
+    """A YouTube Music album row as release_key reads it."""
+    return {"title": r.get("title"), "artist": r.get("artist") or name,
+            "type": YTM_TYPES.get(str(r.get("type") or "").lower(), "ALBUM")}
+
+
 class Follows:
     def __init__(self, path, fetch, can=lambda uid: True, ytm_fetch=None, can_ytm=lambda uid: False,
-                 ytm_owned=lambda r: False):
+                 ytm_owned=lambda r: False, ytm_credits=None, tidal_find=None):
         """fetch(tidal artist id) -> their releases (tidal.Tidal.artist()'s "albums"), or None
         when Tidal hasn't got them; it raises when Tidal can't be asked (not signed in...).
         can(uid): may they still follow (browse Tidal)? Others' follows wait, unchecked.
         ytm_fetch(name) -> YouTube Music's albums naming them (ytmfind.album_row's), raising when
         it can't be asked; can_ytm(uid): may they search YouTube Music? (None: Tidal only.)
-        ytm_owned(release): does the library have it already? Then it's noted but isn't news (2026-12-15)."""
+        ytm_owned(release): does the library have it already? Then it's noted but isn't news (2026-12-15).
+        ytm_credits(YouTube Music album id) -> its credits ([{"name", "id"}], ytmfind's), for New Releases from before
+        those were kept (2026-12-23); None: not asked. tidal_find(query) -> Tidal's albums for a search (tidal.albums()'s,
+        with "artistIds"), to tell whose a YouTube Music release is (check_ytm); None: not asked."""
         self.path, self.fetch, self.can = path, fetch, can
-        self.ytm_fetch, self.can_ytm, self.ytm_owned = ytm_fetch, can_ytm, ytm_owned
+        self.ytm_fetch, self.can_ytm, self.ytm_owned, self.ytm_credits = ytm_fetch, can_ytm, ytm_owned, ytm_credits
+        self.tidal_find = tidal_find
         self._lock = threading.Lock()
         d = _read(path)
         self._d = {"people": d.get("people") or {}, "known": d.get("known") or {}}
@@ -370,6 +386,23 @@ class Follows:
             self._save()
         return len(fresh)
 
+    @staticmethod
+    def _channels(known, rows, name, want, sure):
+        """The followed artist's YouTube Music channels known so far (kept in known["channels"]): any whose releases
+        Tidal has for them or the library has (sure: those release keys), and any Tidal said was theirs (check_ytm).
+        Rows from before credits were kept (a cached answer) say nothing."""
+        chans = set(known.get("channels") or [])
+        if not any("credits" in r for r in rows):
+            return set()
+        new = set()
+        for r in rows:
+            if release_key(_ytm_release(r, name)) in sure:
+                new |= _chans_of(r, want)
+        if new - chans:
+            chans |= new
+            known["channels"] = sorted(chans)
+        return chans
+
     def check_ytm(self, aid, now=None):
         """Ask YouTube Music about one followed artist, by their name: new releases to the news of
         each follower who may search it, unless Tidal has them (see the top). Returns how many new."""
@@ -383,21 +416,88 @@ class Follows:
         rows = [r for r in self.ytm_fetch(name) or []
                 if r.get("id") and any(ytmfind.artist_key(n) == want for n in r.get("artists") or [r.get("artist")])]
         cut = int(time.strftime("%Y", time.localtime(now - RECENT_DAYS * 86400)))
+        # (only the followed artist's: 2026-12-23, the user: "Hide incorrect artists". YouTube Music is searched by
+        # name, so others of that name came along: a French Pendulum's "Arc no. 8" was news for the Pendulum followed.
+        # Each artist is a channel there, but one artist can have more than one (Crossfade's live single, LOLO's song
+        # with Two Friends), so a release from a channel not known to be theirs is looked up on Tidal and left out only
+        # when Tidal credits it to someone else and not them; that channel is then known as another's.)
+        # (their New Releases from YouTube Music from before then: whose each is - "ych" - asked of the album)
+        older = {}
+        if self.ytm_credits:
+            with self._lock:
+                ask = list(dict.fromkeys(x["id"] for me in self._d["people"].values() for x in me.get("news") or []
+                                         if x.get("artistId") == aid and x.get("src") == "ytm" and "ych" not in x
+                                         and x.get("id")))[:10]
+            for rid in ask:
+                try:
+                    older[rid] = sorted(_chans_of({"credits": self.ytm_credits(rid)}, want))
+                except Exception:           # (asked again next time)
+                    pass
         # (what the library has already: noted below with the rest, never news - asked before the lock, it reads the
         # library; 2026-12-15, the user: Following showed YT Music releases they already had)
         owned = set()
         for r in rows:
-            a = {"title": r.get("title"), "artist": r.get("artist") or name,
-                 "type": YTM_TYPES.get(str(r.get("type") or "").lower(), "ALBUM")}
+            a = _ytm_release(r, name)
             if self.ytm_owned(a):
                 owned.add(release_key(a))
         with self._lock:
             known = self._d["known"].setdefault("ytm|" + aid, {"keys": None})
+            tkeys = set((self._d["known"].get(aid) or {}).get("keys") or [])   # (Tidal's, a Tidal id's)
+            chans = self._channels(known, rows, name, want, tkeys | owned)
+            others = set(known.get("others") or [])
+            here = {r["id"]: sorted(_chans_of(r, want)) for r in rows if "credits" in r}
+            mine_news = [x for me in self._d["people"].values() for x in me.get("news") or []
+                         if x.get("artistId") == aid and x.get("src") == "ytm"]
+            for x in mine_news:
+                if "ych" not in x and (x.get("id") in here or x.get("id") in older):
+                    x["ych"] = here.get(x["id"], older.get(x["id"]))
+            unsure = lambda ch: ch and not ch & chans and not ch <= others
+            ask = {}
+            if AID.fullmatch(aid) and self.tidal_find and known.get("keys") is not None:
+                have = set(known.get("keys") or [])
+                for r in rows:
+                    a, ch = _ytm_release(r, name), _chans_of(r, want)
+                    k = release_key(a)
+                    if unsure(ch) and k not in have and k not in owned and (r.get("year") or 0) >= cut:
+                        ask.setdefault(r["id"], (a, ch))
+                for x in mine_news:
+                    if unsure(set(x.get("ych") or [])):
+                        ask.setdefault(x["id"], ({"title": x.get("title"), "artist": x.get("artist") or name,
+                                                  "type": x.get("type") or "ALBUM"}, set(x["ych"])))
+        whose = {}
+        for rid, (a, ch) in list(ask.items())[:10]:
+            try:
+                found = self.tidal_find(f"{name} {a['title']}") or []
+            except Exception:               # (Tidal not signed in...: kept, asked again next time)
+                continue
+            k, ids = release_key(a), set()
+            for t in found:
+                if release_key(t) == k:
+                    ids |= set(t.get("artistIds") or [t.get("artistId")]) - {None}
+            if ids:                         # (Tidal hasn't got it: can't tell, so kept)
+                whose[rid] = (aid in ids, ch)
+        with self._lock:
+            known = self._d["known"].setdefault("ytm|" + aid, {"keys": None})
+            chans = set(known.get("channels") or [])
+            others = set(known.get("others") or [])
+            for theirs, ch in whose.values():
+                if theirs:
+                    chans |= ch
+                else:
+                    others |= ch
+            if whose:
+                known["channels"], known["others"] = sorted(chans), sorted(others - chans)
+            notmine = others - chans
+            bad = lambda ch: bool(ch) and ch <= notmine     # (every channel of that name on it: another's)
+            rows = [r for r in rows if not bad(_chans_of(r, want))]
+            for me in self._d["people"].values():
+                me["news"] = [x for x in me.get("news") or [] if not (x.get("artistId") == aid and x.get("src") == "ytm"
+                                                                     and bad(set(x.get("ych") or [])))]
+            tkeys = set((self._d["known"].get(aid) or {}).get("keys") or [])
             if not rows:                    # (nothing of theirs: not noted, so what's found first isn't news)
                 known["checked"] = now
                 self._save()
                 return 0
-            tkeys = set((self._d["known"].get(aid) or {}).get("keys") or [])   # (Tidal's, a Tidal id's)
             first = known.get("keys") is None
             have = set(known.get("keys") or [])
             fresh = {}
@@ -427,7 +527,7 @@ class Follows:
                             "id": a["id"], "title": a.get("title") or "", "artist": a.get("artist") or aname, "artistId": aid,
                             "artistName": aname, "date": "", "year": str(a.get("year") or ""), "type": a["type"], "tracks": 0,
                             "explicit": bool(a.get("explicit")), "atmos": False, "hasAtmos": False, "image": a.get("image"),
-                            "found": now, "seen": False, "key": k, "src": "ytm"}, now):
+                            "found": now, "seen": False, "key": k, "src": "ytm", "ych": sorted(_chans_of(a, want))}, now):
                         told += 1
                 me["news"] = sorted(me.get("news") or [], key=lambda x: (_sort_date(x), x.get("found") or 0),
                                     reverse=True)[:NEWS_MAX]

@@ -3632,6 +3632,15 @@ compilation that only has a song of theirs isn't.
   got (Follow finds no one on Tidal), or anyone allowed YouTube Music but not Tidal (the same Follow
   at the top of the page, filled in by `ytmfind.js`), follows by name: `{"id": "ytm", "name"}`, kept as `y:` and the name
   as compared. Each release says where it's from (`src`), and opens there.
+- **Only the artist followed, not others of that name** (2026-12-23, the owner's: "Hide incorrect artists"): YouTube
+  Music is searched by name, so a French Pendulum's "Arc no. 8" was news for Pendulum. Each artist there is a channel
+  (`ytmfind` keeps each release's `credits`, name and channel id), but one artist can have more than one. The followed
+  artist's channels are the ones whose releases Tidal or the library has (`known["ytm|<id>"]["channels"]`); a release
+  from any other channel, for an artist followed on Tidal, is looked up on Tidal (a search, a handful at most each
+  check), and left out only when Tidal credits it to someone else and not them. That channel is then noted as
+  another artist's (`"others"`), so its releases are left out without asking again, and New Releases it told of
+  before are taken off (each row keeps its channels, `ych`). Tidal not knowing a release, a release with no channel,
+  or an artist followed by name only: kept, as before.
 - **Settings › New Releases** (2026-12-18, the owner's: "I do want to avoid double ups. But I have a preference
   for tidal as it's higher quality"): each person chooses which services tell them (*From Tidal*, *From YouTube
   Music*, each on or off; only the ones they may use show) and *Tell Me First From*. Tidal first and both on until

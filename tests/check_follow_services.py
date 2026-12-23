@@ -180,6 +180,87 @@ check("... then Tidal, naming them second: Now on Tidal, one row", [x["src"] for
 check("... YouTube Music's kept as also", e and e[0].get("also") == [{"src": "ytm", "id": "MPREb_4"}], e)
 check("a compilation not crediting them on the release: not news", news("collab", "Big Compilation") == [])
 
+# ---- (2026-12-23, the user: "Hide incorrect artists") YouTube Music is searched by name, so others of that name come
+# along. A release from a channel not known to be theirs (Tidal's catalogue or the library say which are) is looked up
+# on Tidal: left out (and one told of before taken off) only when Tidal credits it to someone else and not them. One
+# artist can have two channels (Crossfade's live single): Tidal not knowing it, or crediting them, keeps it.
+def yc(i, title, chan, kind="Album", year=YEAR, name=NAME):
+    return {**y_album(i, title, kind, year), "artist": name, "artists": [name], "credits": [{"name": name, "id": chan}]}
+
+
+def ta(i, title, ids, kind="ALBUM"):
+    return {"id": f"T{i}", "title": title, "artist": "Pendulum", "artistId": ids[0], "artistIds": ids, "date": TODAY,
+            "type": kind, "tracks": 8}
+
+
+credits = {"MPREb_W": [{"name": "Pendulum", "id": "UC_OTHER"}], "MPREb_R": [{"name": "Pendulum", "id": "UC_REAL"}]}
+on_tidal = {"Arc no. 8": [ta(80, "Arc no. 8", ["777"])], "Arc no. 7": [ta(81, "Arc no. 7", ["777"], "EP")],
+            "Live One": [ta(82, "Live One", ["555"], "SINGLE")]}
+asked = []
+
+
+def tidal_find(q):
+    asked.append(q)
+    return next((v for k, v in on_tidal.items() if q.endswith(" " + k)), [])
+
+
+t2, y2 = [], []
+f2 = follows.Follows(os.path.join(tmp, "follows2.json"), fetch=lambda aid: list(t2), can=lambda uid: True,
+                     ytm_fetch=lambda name: list(y2), can_ytm=lambda uid: True,
+                     ytm_credits=lambda rid: credits[rid], tidal_find=tidal_find)
+f2.follow("me", "555", "Pendulum", True)
+t2[:] = [{"id": "T50", "title": "Hold Your Colour", "artist": "Pendulum", "artistId": "555", "artistIds": ["555"],
+          "date": "2005-07-25", "type": "ALBUM", "tracks": 14}]
+y2[:] = [yc(50, "Hold Your Colour", "UC_REAL", year=2005, name="Pendulum")]
+f2.check_one("555")
+f2.check_ytm("555")
+check("their channel known from Tidal's catalogue", f2._d["known"]["ytm|555"].get("channels") == ["UC_REAL"],
+      f2._d["known"]["ytm|555"])
+# (told of before this: one by the other Pendulum, one by theirs)
+for rid, title in (("MPREb_W", "Arc no. 8"), ("MPREb_R", "Old Real")):
+    f2._d["people"]["me"]["news"].append({"id": rid, "title": title, "artistId": "555", "artistName": "Pendulum",
+                                          "key": follows.release_key({"title": title, "artist": "Pendulum"}),
+                                          "src": "ytm", "found": time.time(), "seen": False, "year": str(YEAR),
+                                          "type": "ALBUM"})
+y2 += [yc(51, "Arc no. 7", "UC_OTHER", kind="EP", name="Pendulum"), yc(52, "Real New", "UC_REAL", kind="Single", name="Pendulum"),
+       yc(53, "Live One", "UC_SECOND", kind="Single", name="Pendulum"), yc(54, "Unknown One", "UC_THIRD", name="Pendulum"),
+       yc(55, "No Channel", "", name="Pendulum")]
+asked.clear()
+f2.check_ytm("555")
+titles = sorted(x["title"] for x in f2.get("me")["news"])
+check("their own channel's release: told, not looked up", "Real New" in titles and not any("Real New" in q for q in asked),
+      (titles, asked))
+check("another artist of that name (Tidal credits someone else): not news", "Arc no. 7" not in titles, titles)
+check("... one told of before by them is taken off", "Arc no. 8" not in titles, titles)
+check("... one told of before by theirs stays", "Old Real" in titles, titles)
+check("their second channel (Tidal credits them): told", "Live One" in titles, titles)
+check("... and that channel is theirs now", "UC_SECOND" in f2._d["known"]["ytm|555"]["channels"], f2._d["known"]["ytm|555"])
+check("a channel Tidal can't say about: told, as before", "Unknown One" in titles, titles)
+check("no channel at all: told, as before", "No Channel" in titles, titles)
+check("the other artist's channel noted, so it isn't looked up again", f2._d["known"]["ytm|555"].get("others") == ["UC_OTHER"],
+      f2._d["known"]["ytm|555"])
+asked.clear()
+y2.append(yc(56, "Arc no. 9", "UC_OTHER", name="Pendulum"))
+f2.check_ytm("555")
+check("... its next release: left out without asking Tidal", "Arc no. 9" not in [x["title"] for x in f2.get("me")["news"]]
+      and not any("Arc no. 9" in q for q in asked), asked)
+# (followed by name only, no Tidal id: nothing to compare with, so nothing's left out)
+f2.follow("me", "y:solo", "Solo", True)
+y2[:] = [yc(60, "One", "UC_A", year=2019, name="Solo")]
+f2.check_ytm("y:solo")
+y2 += [yc(63, "Other Channel", "UC_B", name="Solo")]
+f2.check_ytm("y:solo")
+check("followed by name only: every channel's told, as before",
+      [x["title"] for x in f2.get("me")["news"] if x["artistId"] == "y:solo"] == ["Other Channel"])
+# (an answer from before credits were kept: nothing left out)
+f2.follow("me", "y:tie", "Tie", True)
+y2[:] = [y_album(70, "Tie One", year=2019)]
+y2[0].update(artist="Tie", artists=["Tie"])
+f2.check_ytm("y:tie")
+y2.append({**y_album(71, "Tie New"), "artist": "Tie", "artists": ["Tie"]})
+f2.check_ytm("y:tie")
+check("rows without credits: told as before", [x["title"] for x in f2.get("me")["news"] if x["artistId"] == "y:tie"] == ["Tie New"])
+
 # ---- an old entry with no "src" is Tidal's
 me = f._d["people"]["ytmfirst"]
 me["news"].append({"id": "T9", "title": "Gamma", "key": follows.release_key({"title": "Gamma", "artist": NAME}),
