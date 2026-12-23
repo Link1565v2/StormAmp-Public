@@ -20,8 +20,13 @@ node = shutil.which("node")
 if not node:
     print("FAIL  node isn't on this machine")
     sys.exit(1)
-r = subprocess.run([node, os.path.join(os.path.dirname(os.path.abspath(__file__)), "check_flow_abstract.js")],
-                   capture_output=True, text=True, encoding="utf-8", timeout=400)
+# (600 s: some 5 minutes on this PC since Flow's 513 shapes, 2026-12-23; a plain FAIL line when it runs out, not a traceback)
+try:
+    r = subprocess.run([node, os.path.join(os.path.dirname(os.path.abspath(__file__)), "check_flow_abstract.js")],
+                       capture_output=True, text=True, encoding="utf-8", timeout=600)
+except subprocess.TimeoutExpired:
+    print("FAIL  check_flow_abstract.js hadn't finished after 600 s (stopped)")
+    sys.exit(1)
 try:
     out = json.loads(r.stdout.strip().splitlines()[-1])
 except (ValueError, IndexError):

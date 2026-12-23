@@ -1766,8 +1766,8 @@ waits.push((async () => {
   has("tvviz.js", /if \(flow && own\(c\.flow\) !== flowWas\) flow\.next\(\);\n\s*if \(waves && own\(c\.waves\) !== wavesWas\) waves\.next\(\);/, "Flow and Waves start afresh only for a change of their own (item 28)");
   bad(!/\n\s*if \(flow\) flow\.next\(\);\n\s*if \(waves\) waves\.next\(\);/.test(read("tvviz.js")), "tvviz.js: not for every set");
   has("viz.js", /remTell\(go \? \{ set: VizCfg\.c, style: p\.v, open: true, quiet: true \} : \{ set: VizCfg\.c, quiet: true \}\)/, "the menu's changes are sent quiet: no toast on the TV for each (item 28)");
-  has("tv.js", /P\.repeat = arg; saveMode\(\); renderModes\(\);\n\s*if \(tvFill\(\)\) \{ saveQueue\(\); renderNext\(\); \}/, "Repeat from the phone refills the queue, as the TV's own button (item 29)");
-  has("tv.js", /P\.radioAt = null;\n\s*P\.shuf = null;[^\n]*\n\s*P\.load\(true, list\[i\] === keep/, "a queue loaded from the phone doesn't keep the last playlist's Shuffle Settings (item 29)");
+  has("tv.js", /P\.repeat = arg; saveMode\(\); renderModes\(\);\n\s*if \(tvFill\(\)\) saveQueue\(\);\n\s*renderNext\(\);/, "Repeat from the phone refills the queue, as the TV's own button (item 29)");
+  has("tv.js", /P\.radioAt = null;[^\n]*\n\s*P\.shuf = null;[^\n]*\n\s*P\.load\(true, list\[i\] === keep/, "a queue loaded from the phone doesn't keep the last playlist's Shuffle Settings (item 29)");
   has("vizpick.js", /if \(!open \|\| dlgUp\(\)\) return;/, "the menu's keys are the dialog's while one's up over it (item 30)");
 }
 

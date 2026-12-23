@@ -44,6 +44,7 @@ OPT_IN = {"check_android_device": "--android", "check_homeassistant": "--ha", "c
 LIMIT = 300
 LIMITS = {"check_android_device": 2400, "check_homeassistant": 1200,
           "check_flow_pairs": 480, "check_kiss_faces": 480,   # (18 seeds since 2026-12-11: some 5 minutes; KISS some 4)
+          "check_flow_abstract": 720,   # (2026-12-23: some 5 minutes on this PC since the 513 shapes; its own wrapper allows 600 s)
           "check_vizscene": 2700,   # (audit 18 Dec: some 25 minutes; its own wrapper allows 2400 s)
           "check_textfold": 900}   # (audit 18 Dec: it runs the Kotlin and C# twins too, gradle 480 s + dotnet 300 s of its own)
 
