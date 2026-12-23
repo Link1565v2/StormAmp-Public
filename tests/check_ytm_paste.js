@@ -45,12 +45,29 @@ for (const [name, text] of Object.entries(shapes)) {
   ok(got === C, `${name}: ${got}`);
 }
 
+// a cookie with what each shell has to escape in it, as each browser's own code writes it (Chrome's and Firefox's
+// escapeStringWin and escapeStringPosix)
+const O = C + '; ODD=a"b\\c!d&e|f%41g^h(i)';
+const winChrome = (v) => '^"' + v.replace(/\\/g, "\\\\").replace(/"/g, '""').replace(/[^a-zA-Z0-9\s_\-:=+~'\/.',?;*]/g, "^$&").replace(/%(?=[a-zA-Z0-9_])/g, "%^") + '^"';
+const winFox = (v) => '^"' + v.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/[^-a-zA-Z0-9\s_:=+~\/.',?;()*`]/g, "^$&").replace(/%(?=[a-zA-Z0-9_])/g, "%^") + '^"';
+const posix = (v) => "$'" + v.replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/!/g, "\\u0021") + "'";
+for (const [name, text] of Object.entries({
+  "Chrome cmd": `curl ${winChrome(URL_)} ^\r\n  -H ${winChrome("accept: */*")} ^\r\n  -b ${winChrome(O)} ^\r\n  -H ${winChrome('sec-ch-ua: "Brave";v="159"')}`,
+  "Firefox cmd": `curl ${winFox(URL_)} ^\r\n  -H ${winFox("Accept: */*")} ^\r\n  -H ${winFox("Cookie: " + O)}`,
+  "bash $'...'": `curl '${URL_}' \\\n  -H 'accept: */*' \\\n  -b ${posix(O)}`,
+})) {
+  let got; try { got = from(text, false); } catch (e) { got = "threw: " + e.message; }
+  ok(got === O, `odd characters, ${name}: ${got}`);
+}
+// (the body of the request can't pass for a cookie)
+try { from(`curl '${URL_}' -H 'accept: */*' --data-raw '{"x":"cookie: ${C}"}'`, false); ok(false, "a cookie in the body was taken"); } catch { ok(true); }
+
 const refuses = (what, text, want, phone = false) => {
   try { ok(false, `${what}: taken as ${from(text, phone)}`); }
   catch (e) { ok(want.test(e.message) && !/SECRET|fake/i.test(e.message), `${what}: "${e.message}"`); }
 };
 const bare = H.filter(([n]) => n !== "cookie");
-refuses("nothing pasted", "  ", /^Paste the request headers/);
+refuses("nothing pasted", "  ", /^Paste what Copy as cURL/);
 refuses("headers with no cookie", colons(bare, "\n"), /no sign-in in what was pasted.*browse\?/);
 refuses("cURL with no cookie", `curl '${URL_}' -H 'accept: */*'`, /no sign-in/);
 refuses("just the address (Copy URL)", URL_.split("?")[0], /no sign-in/);
@@ -61,7 +78,7 @@ refuses("SAPISID empty", "cookie: SAPISID=; __Secure-3PAPISID=fake", /signed-in/
 refuses("on a phone", colons(bare, "\n"), /Cookie-Editor/, true);
 
 // the steps say which row, and the box and handler use it
-ok(/type <code>browse<\/code>/.test(src) && /<b>Copy request headers<\/b>/.test(src), "the steps name the row and the menu item");
+ok(/type <code>browse<\/code>/.test(src) && /<b>Copy as cURL<\/b>/.test(src), "the steps name the row and the menu item");
 ok(/const cookie = tdCookieFrom\(box\?\.value, tdPhone\(\)\);\s*await api\(tdApi\("\/session"\), \{ cookie \}\)/.test(src), "Use This Sign-In sends only what was found");
 console.log(`${passes} passed, ${fails} failed`);
 process.exit(fails ? 1 : 0);

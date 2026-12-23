@@ -7,7 +7,7 @@ page is reloaded. StormAmp's history before 13 November 2026 isn't recorded here
 
 ## 23 December 2026
 
-- **Copying your YouTube Music sign-in from a browser is easier:** the steps now say exactly which row to use (type **browse** in the Network tab's filter, then click Library), and you paste everything **Copy request headers** gives you. StormAmp finds the sign-in in it and leaves the rest, so there's no cookie line to hunt for. Tested with made-up sign-ins, not yet with a real one.
+- **Copying your YouTube Music sign-in from a browser is easier:** the steps now say exactly which row to use (type **browse** in the Network tab's filter, then click Library), and you paste everything **Copy as cURL** gives you (Brave, Chrome, Edge and Firefox all have it). StormAmp finds the sign-in in it and leaves the rest, so there's no cookie line to hunt for. Tested with made-up sign-ins, not yet with a real one.
 - **Settings tabs sorted out:** the StormAmp tab is now **Server**, and only the server's owner sees it. The App tab is now **This App**: what belongs to this phone or PC. **Guide** and **What's New** moved to **About**.
 - **Clearer names for the two servers in Settings:** the StormAmp server an app connects to is now **StormAmp Server** (Settings › This App, in the phone and Windows apps; it was Server Address), and the Plex server is **Plex Server** (Settings › Plex; it was Server).
 - **Flow pairs shapes again now and then:** 16 of the round abstract shapes (Halo, Rosette, Yin Yang, Celtic Seal, Meridian Globe and others) can have a scope line come in over them, as the older round shapes do. With so many new abstract shapes, a second shape had become rare. Not yet tried on a real phone or TV.

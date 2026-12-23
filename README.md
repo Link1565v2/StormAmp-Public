@@ -4215,10 +4215,11 @@ there, folded away, for anyone without a Windows PC.
    - **Anyone** (the owner included): sign in to music.youtube.com in Chrome or Edge on a
      computer (or Firefox), press F12 for the developer tools and pick **Network**. Type `browse`
      in its Filter box, then click **Library** in YouTube Music: a row starting `browse?` appears.
-     Right-click it › **Copy** (**Copy Value** in Firefox) › **Copy request headers**, and paste all
-     of it into the box on StormAmp's YouTube Music page. The page finds the sign-in in it and sends
-     only that (just the `cookie:` line, or a Copy as cURL, works too). With several Google accounts
-     signed in to that browser, it's the first one's that's used. It's checked against YouTube Music before it's kept, protected like every other secret, and
+     Right-click it › **Copy** (**Copy Value** in Firefox) › **Copy as cURL** (cmd or bash, either
+     will do), and paste all of it into the box on StormAmp's YouTube Music page. The page finds the
+     sign-in in it and sends only that (just the `cookie:` line, or all the request headers, works
+     too). With several Google accounts signed in to that browser, it's the first one's that's used.
+     It's checked against YouTube Music before it's kept, protected like every other secret, and
      never shown again.
    - **On an Android phone, with no computer:** install Firefox and its **Cookie-Editor**
      add-on (by cgagnier), sign in to music.youtube.com in Firefox, then Cookie-Editor ›

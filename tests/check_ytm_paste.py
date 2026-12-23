@@ -3,7 +3,7 @@ r"""The YouTube Music sign-in pasted from a browser (static/tidal.js tdCookieFro
 Made-up cookies only: no browser, no network, no server. Runs check_ytm_paste.js through node, which cuts
 tdCookieFrom out of the real static/tidal.js and gives it what Chrome, Edge and Firefox copy.
 
-What it checks: Copy request headers, Copy as cURL (bash and cmd), Copy as fetch (Node.js), the Headers panel
+What it checks: Copy as cURL (bash and cmd, odd characters too), Copy request headers, Copy as fetch (Node.js), the Headers panel
 selected by hand, the cookie line and Cookie-Editor's Header String all give the same cookies, and nothing else that
 was pasted; a paste with no cookie, or one that isn't signed in, says what to do and never repeats what was pasted.
 

@@ -487,10 +487,10 @@ function tdYtmSetup(st) {
             <li>On that page, open the developer tools and pick the <b>Network</b> tab: press <b>F12</b>, or - if you haven't an F12 key to press, on a tablet or over a remote desktop - use the browser's own menu (⋮ &rsaquo; More tools &rsaquo; Developer tools), or right-click the page and choose <b>Inspect</b>.</li>
             <li>In the Network tab's <b>Filter</b> box, type <code>browse</code>. That hides everything but the rows you want.</li>
             <li>In YouTube Music, click <b>Library</b>. A row starting <code>browse?</code> appears; if there are several, any of them will do. (None? Click <b>Home</b>, then <b>Library</b> again.)</li>
-            <li>Right-click that row &rsaquo; <b>Copy</b> (<b>Copy Value</b> in Firefox) &rsaquo; <b>Copy request headers</b>. No need to look for anything in it: StormAmp finds the sign-in itself.</li>
+            <li>Right-click that row &rsaquo; <b>Copy</b> (<b>Copy Value</b> in Firefox) &rsaquo; <b>Copy as cURL</b> (if there are two, cmd or bash, either will do). No need to look for anything in it: StormAmp finds the sign-in itself.</li>
             <li>Paste all of it here and press <b>Use This Sign-In</b>. Only the sign-in is sent to StormAmp; the rest is dropped.</li>
           </ol>
-          <textarea id="tdCookie" rows="3" spellcheck="false" autocomplete="off" placeholder="Paste everything Copy request headers copied (or just the cookie: line)"></textarea>
+          <textarea id="tdCookie" rows="3" spellcheck="false" autocomplete="off" placeholder="Paste everything Copy as cURL copied (or just the cookie: line)"></textarea>
           <div class="td-row"><button type="button" id="tdCookieGo" class="primary">Use This Sign-In</button>
             <span class="muted small">It's kept like every other secret here, and never shown again. Signing out of YouTube Music in that browser ends it.</span></div>
         </details>`;
@@ -564,21 +564,28 @@ const TD_PHONE = "Signing in to YouTube, and changing where your sign-in is kept
 const tdAndroid = () => !!window.PlaylistsApp || /Android/i.test(navigator.userAgent);
 const tdPcOld = () => { try { return !!window.StormAmpPC && !window.StormAmpPC.ytmUploads; } catch { return false; } };
 
-// The sign-in out of whatever was pasted (2026-12-23): everything a browser's Copy request headers
-// copies, a Copy as cURL or Copy as fetch (Node.js), the Headers panel selected by hand (a name, then
+// The sign-in out of whatever was pasted (2026-12-23): a browser's Copy as cURL (Brave, Chrome and Edge hide
+// Copy request headers on YouTube Music's rows), request headers, a Copy as fetch (Node.js), the Headers panel selected by hand (a name, then
 // its value on the next line), or just the cookie line. Found here in the page, so nothing else
 // that was pasted (the authorization line, say) is sent anywhere. Throws what to do instead.
 function tdCookieFrom(text, phone) {
   const t = (text || "").trim(), lines = t.split(/\r?\n/);
   const again = phone ? "In Firefox, on music.youtube.com, press Export in Cookie-Editor and pick Header String."
-    : "In the Network tab, right-click a row starting browse? and pick Copy, then Copy request headers.";
-  if (!t) throw new Error(phone ? "Paste the sign-in from Cookie-Editor first" : "Paste the request headers from your browser first");
+    : "In the Network tab, right-click a row starting browse? and pick Copy, then Copy as cURL.";
+  if (!t) throw new Error(phone ? "Paste the sign-in from Cookie-Editor first" : "Paste what Copy as cURL copied first");
   const header = (l) => /^\s*:?[a-z][\w-]*:(\s|$)/i.test(l);
   let got = [], m;
   if (/^curl\s/i.test(t)) {
-    const c = t.includes('^"') ? t.replace(/\^/g, "") : t;            // (Windows' own cURL: every quote has a ^)
-    m = /\s(?:-b|--cookie)\s+\$?(['"])([\s\S]*?)\1/.exec(c) || /\s-H\s+\$?(['"])cookie:\s*([\s\S]*?)\1/i.exec(c);
-    if (m) got = [m[2]];
+    // each option's value as the shell would read it: cmd's "..." (^ before anything odd, "" or \" for a quote),
+    // bash's '...', or its $'...' (what's used when there's a ! or a ' in it, with \u0021 and the like)
+    const c = t.includes('^"') ? t.replace(/\^([\s\S])/g, "$1") : t;
+    for (const o of c.matchAll(/\s(-b|--cookie|-H|--header)\s+(?:"((?:\\[\s\S]|""|[^"\\])*)"|\$'((?:\\[\s\S]|[^'\\])*)'|'([^']*)')/g)) {
+      const v = o[2] !== undefined ? o[2].replace(/\\([\s\S])|""/g, (_, x) => x || '"')
+        : o[3] !== undefined ? o[3].replace(/\\(?:u([\da-f]{4})|x([\da-f]{2})|([\s\S]))/gi, (_, u, x, ch) => ch || String.fromCharCode(parseInt(u || x, 16)))
+        : o[4];
+      if (/^-(b|-cookie)$/.test(o[1])) got.push(v);
+      else if ((m = /^cookie:\s*([\s\S]*)$/i.exec(v))) got.push(m[1]);
+    }
   } else if ((m = /["']cookie["']\s*:\s*("(?:[^"\\]|\\.)*")/i.exec(t))) {
     try { got = [JSON.parse(m[1])]; } catch { /* (not one after all) */ }
   } else if (lines.slice(1).some(header) || lines.some((l) => /^\s*:?[a-z][\w-]*:?\s*$/i.test(l)) || /^(GET|POST)\s/.test(t)) {
