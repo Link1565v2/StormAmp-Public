@@ -3620,6 +3620,9 @@ owner's Tidal about every followed artist every 6 hours, a few seconds apart, wh
 signed in; a release it hasn't seen for them before, out in the last 90 days, goes to each
 follower's **New Releases**. What an artist has out when first followed is only noted, and a
 new edition of an old release (deluxe, clean, Atmos) isn't news (`release_key`).
+A release is theirs when Tidal credits them on it anywhere, not only first (`artistIds`; since 2026-12-23, when
+Alesso & Pendulum's FADE came only from YouTube Music because Tidal names Alesso first); someone else's
+compilation that only has a song of theirs isn't.
 - **YouTube Music too** (2026-12-09, one Follow for both, Tidal's first): every followed artist is
   also looked up on YouTube Music by name (`ytmfind`, signed out) every 6 hours, for whoever may
   search YouTube Music. Tidal is asked first, and one Tidal already knew before it was news isn't

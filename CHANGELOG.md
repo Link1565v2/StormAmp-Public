@@ -7,6 +7,7 @@ page is reloaded. StormAmp's history before 13 November 2026 isn't recorded here
 
 ## 23 December 2026
 
+- **New releases from Tidal now include collaborations where your artist isn't named first,** like Alesso & Pendulum's FADE, which only came from YouTube Music before. A release YouTube Music already told you of is told again once as Now on Tidal. Needs a server restart.
 - **Share and party links on Android open their page first:** tap **Open in App** there to go into the app. The phone app no longer has your server's address built into it. Phone app 1.261223.0202.
 
 ## 22 December 2026

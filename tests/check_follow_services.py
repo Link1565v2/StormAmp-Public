@@ -161,6 +161,25 @@ f.forget("offon", "T3")
 check("taken off New Releases: its twin doesn't come up in its place", news("offon", "Delta") == [], news("offon", "Delta"))
 check("... the other people's rows untouched", len(news("tidalfirst", "Delta")) == 1)
 
+# ---- (2026-12-23) a collaboration naming someone else first: Tidal's copy counts (Alesso & Pendulum's FADE was only
+# told from YouTube Music, as Tidal's names Alesso first); a compilation that doesn't credit them still doesn't
+f.follow("collab", AID, NAME, True)
+ytm_has.append({"id": "MPREb_4", "title": "Epsilon", "artist": "Other Act & " + NAME, "artists": ["Other Act", NAME],
+                "year": YEAR, "type": "Single"})
+f.check_ytm(AID)
+e = news("collab", "Epsilon")
+check("collaboration: YouTube Music tells of it", [x["src"] for x in e] == ["ytm"], e)
+f.told("collab")
+tidal_has.append({"id": "T4", "title": "Epsilon", "artist": "Other Act, " + NAME, "artistId": "999",
+                  "artistIds": ["999", AID], "date": TODAY, "type": "SINGLE", "tracks": 1})
+tidal_has.append({"id": "T5", "title": "Big Compilation", "artist": "Various Artists", "artistId": "888",
+                  "artistIds": ["888"], "date": TODAY, "type": "ALBUM", "tracks": 30})
+f.check_one(AID)
+e = news("collab", "Epsilon")
+check("... then Tidal, naming them second: Now on Tidal, one row", [x["src"] for x in e] == ["tidal"] and e[0].get("nowOn"), e)
+check("... YouTube Music's kept as also", e and e[0].get("also") == [{"src": "ytm", "id": "MPREb_4"}], e)
+check("a compilation not crediting them on the release: not news", news("collab", "Big Compilation") == [])
+
 # ---- an old entry with no "src" is Tidal's
 me = f._d["people"]["ytmfirst"]
 me["news"].append({"id": "T9", "title": "Gamma", "key": follows.release_key({"title": "Gamma", "artist": NAME}),

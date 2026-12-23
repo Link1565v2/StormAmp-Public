@@ -322,7 +322,12 @@ class Follows:
                 self._d["known"].setdefault(aid, {"keys": None})["checked"] = now
                 self._save()
             return 0
-        own = [a for a in albums if a.get("artistId") in (None, aid)]
+        # (theirs: every release crediting them, not only those naming them first. 2026-12-23, the user: new releases
+        # "only catching YT and ignoring tidal versions" - Alesso & Pendulum's FADE names Alesso first, so Tidal's copy
+        # was dropped here while YouTube Music, matching any of its names, told of it. Others' compilations they're on
+        # don't credit them on the release, so still aren't theirs.)
+        own = [a for a in albums
+               if (aid in a["artistIds"] if a.get("artistIds") else a.get("artistId") in (None, aid))]
         cut = time.strftime("%Y-%m-%d", time.localtime(now - RECENT_DAYS * 86400))
         with self._lock:
             known = self._d["known"].setdefault(aid, {"keys": None})
