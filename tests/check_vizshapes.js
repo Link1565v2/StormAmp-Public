@@ -146,7 +146,7 @@ if (ok) {
   }
   // Hide When Song Info Shows: off unless chosen, and both full-screen pages tell Flow when the corner's showing
   if (D.hideWithInfo !== false) problems.push("Hide When Song Info Shows should default to off");
-  if (!fs.readFileSync(path.join(STATIC, "viz.js"), "utf8").includes("gv.cornerInfo?.(isFull && songShown")) problems.push("viz.js no longer tells Flow about the corner");
+  if (!fs.readFileSync(path.join(STATIC, "viz.js"), "utf8").includes("gv.cornerInfo?.(isFull && "))   // (since 012e2fe: (songShown || bare), a tap having put it away) problems.push("viz.js no longer tells Flow about the corner");
   if (!fs.readFileSync(path.join(STATIC, "tvviz.js"), "utf8").includes("gv.cornerInfo(!!songKey && infoShown)")) problems.push("tvviz.js no longer tells Flow about the corner");
   // full screen: a swipe changes the song (through the player's own command), the arrows the visualiser
   { const v = fs.readFileSync(path.join(STATIC, "viz.js"), "utf8");
