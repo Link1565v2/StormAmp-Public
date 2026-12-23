@@ -124,7 +124,7 @@ against Android 37; it runs on Android 8 and later.
    StormAmp" opens it again. On Wi-Fi or Ethernet the screens wait for the first check (1.2 s at
    most) before opening; on mobile data they don't. A request's body is handed over by the page first (`static/boot.js`, as Android
    doesn't show it to the app). Tidal and Spotify sign-ins coming back, share links and a YouTube
-   Music sign-in being handed over still go to the web address. Change them later in **Settings › App ›
+   Music sign-in being handed over still go to the web address. Change them later in **Settings › This App ›
    StormAmp Server**, which also says which one's in use (`Server.kt` direct/checkHome). Each
    address's http:// or https:// is picked from a drop-down beside it (https:// for the web
    address, http:// for the home one, to begin with); one typed or pasted into the box is dropped.
@@ -146,7 +146,7 @@ the server offers at `/api/app/android` (signed-in people only).
 
 - When the app's screens open (at most every 6 hours) it asks the server for the newest
   version. When there's a newer one the app asks **Update found: Download now?** (**Later**
-  asks again in 6 hours; with Settings > App > **Update on mobile data** off on that phone,
+  asks again in 6 hours; with Settings > This App > **Update on mobile data** off on that phone,
   it waits for Wi-Fi before asking). It's downloaded and checked against the server's size
   and SHA-256, then the app asks **Install now?**
 - With the app closed, a background job (`UpdateCheck.kt`, every 6 hours with a connection)

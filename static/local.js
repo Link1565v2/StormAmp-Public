@@ -570,7 +570,7 @@
   const rep = { of: null, twice: new Set() };       // (LocalUI.repeated's count, for the list it was made from)
   window.LocalUI = {
     ask: () => ask().then((ok) => { if (!ok) toast(PC ? "No music folder chosen: PC songs won't show in search" : L.refused === "forever" ? "Android won't ask again: allow StormAmp to read music in Android's settings for the app" : "Not allowed: phone songs won't show in search", 8000); return ok; }),
-    // (Settings › App › Music Folders, in the Windows app)
+    // (Settings › This App › Music Folders, in the Windows app)
     folders: () => { L.tab = "folders"; goLibrary().then((ok) => ok && (S.br.stack.length = 1, brGo({ view: "lm", label: W("On This Phone") }))); },
     go: (view, key, label) => { goLibrary().then((ok) => ok && (S.br.stack.length = 1, brGo({ view: "lm", label: W("On This Phone") }), brGo({ view, key, label }))); },
     get blocked() { return G.blocked; },

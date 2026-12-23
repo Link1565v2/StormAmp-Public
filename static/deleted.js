@@ -2,7 +2,7 @@
 // Delete From Library (2026-12-19, the owner's ask; the owner only: the server refuses everyone else, whatever a page
 // shows). In a song's ⋮, an album's ⋮ and page (all its songs at once) and the bar for several songs (multisel.js). Always asked first, with exactly what would go,
 // as the server worked it out (/api/library/delete/look); the delete is then for that and nothing else (its sig).
-// The files go to StormAmp's trash, not for good: Settings › StormAmp › Deleted Songs puts them back (deleted.py).
+// The files go to StormAmp's trash, not for good: Settings › Server › Deleted Songs puts them back (deleted.py).
 (() => {
   const size = (n) => n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n >= 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`;
   const day = (s) => new Date(s * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
@@ -27,7 +27,7 @@
       (album ? `<p>The album <b>${esc(album.title)}</b> by ${esc(album.artist)}${ok.length ? `, ${bad.length ? `${ok.length} of its ${d.songs.length} songs` : one ? "its one song" : `all ${ok.length} songs`}. Covers and other files in its folder stay there` : ""}.</p>` : "") +
       (ok.length ? `<ul class="del-list">${ok.map(line).join("")}</ul>
         <p>${plural(d.files, "file")}, ${size(d.size)}. ${one ? "It goes" : "They go"} to StormAmp's trash${d.keep ? ` for ${d.keep} days, then ${one ? "its file is" : "the files are"} removed for good` : " until you empty it"}.
-          Until then, <b>Put Back</b> is in Settings › StormAmp › Deleted Songs.</p>` +
+          Until then, <b>Put Back</b> is in Settings › Server › Deleted Songs.</p>` +
         (d.playlists.length ? `<p${off}>${they} out of ${d.playlists.length === 1 ? "this playlist" : `${d.playlists.length} of your playlists`}: ${named(d.playlists.map((p) => p.title))}.</p>`
           : `<p class="muted">${one ? "It isn't" : "None are"} in any of your playlists.</p>`) +
         (d.others.playlists ? `<p>${d.others.people === 1 ? "Someone else has" : `${d.others.people} other people have`} ${one ? "it" : "some of them"} in ${plural(d.others.playlists, "playlist")}: Plex takes ${it} out of ${d.others.playlists === 1 ? "that" : "those"} too.</p>` : "") +
@@ -165,7 +165,7 @@
     } catch (e) { toast("Couldn't put back: " + e.message, 9000); return null; }
   }
 
-  // ---- Settings › StormAmp › Deleted Songs
+  // ---- Settings › Server › Deleted Songs
   const OFF = { due: "comes off at its next sync", off: "taken off", absent: "wasn't on it", failed: "couldn't be taken off", left: "stays on it" };
   const tooOld = (d, days) => (days ? d.items.filter((x) => x.state === "trash" && x.at < Date.now() / 1000 - days * 86400) : []);
   // songs deleted together from one album: one row, to put back or remove as one (the songs inside it)

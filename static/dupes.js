@@ -1,5 +1,5 @@
 "use strict";
-// Duplicate songs (Settings › StormAmp › Duplicate songs, the owner's): songs in the Plex
+// Duplicate songs (Settings › Server › Duplicate songs, the owner's): songs in the Plex
 // library more than once, found by the server (dupes.py) from the library as read. Read-only:
 // it lists them to look at, play and compare; any tidying is done in Plex.
 const DUP = { d: null, kind: "same-album", q: "", shown: 0 };

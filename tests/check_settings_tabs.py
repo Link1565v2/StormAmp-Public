@@ -63,6 +63,13 @@ for h in heads:
     words = h.split()
     check(f"tab \"{h}\" is in Title Case", all(w[0].isupper() or (i and w in small) for i, w in enumerate(words)))
 
+# (23 Dec 2026: the server's settings are the owner's tab, and what everyone has is under About)
+check("the Server tab is only there for the owner", '${S.server ? `<h4 class="set-h">Server</h4>' in settings)
+about = settings[settings.index('<h4 class="set-h">About</h4>'):]
+for i in ("dGuide", "dNews"):
+    check(f"#{i} is under About, once", f'id="{i}"' in about and settings.count(f'id="{i}"') == 1)
+check("a tab kept by its old name opens the new one", 'StormAmp: "Server", App: "This App"' in settings)
+
 check("Check For Updates is in Title Case", "Check for Updates</button>" not in player and player.count(">Check For Updates</button>") == 2)
 foot = re.search(r"function setFoot\(\) \{(.*?)\n\}", player, re.S)
 check("the foot has it", bool(foot) and "Check For Updates" in foot.group(1))

@@ -1240,7 +1240,7 @@ from the tray with the window closed, works with the media keys, downloads to a 
 **Music on This PC** (the folders you choose, and **PC Playlists**, none of it sent to the server), shows
 notifications of the server's jobs, can start with Windows, and updates itself from the server.
 It can also show what you're playing on your Discord profile ("Listening to StormAmp", with the song,
-cover and a progress bar) — whether that's playing on the PC itself or on your phone or a TV — **Settings › App › Show On Discord**, off until you turn it on and make a
+cover and a progress bar) — whether that's playing on the PC itself or on your phone or a TV — **Settings › This App › Show On Discord**, off until you turn it on and make a
 free Discord application of your own. Discord fetches the cover itself, so your own library's covers are
 served from your StormAmp at an address it signs for that one cover: your Plex token stays put and the
 library can't be read through it, but the server's address is visible to anyone who looks closely at your
@@ -1338,7 +1338,7 @@ Details: [windows/README.md](windows/README.md).
 - **Settings' own windows** (Accent colour, Tab order, Visualisers, People, Playlist Backups,
   Self-Hosted Services, Folders, Tidarr, Duplicate songs, Deleted Songs, Genres, Restart) have **‹ Settings** at the top, back to Settings
   (as Cancel, then Settings again). `dlgFrom` in `app.js` is set for that window only.
-- **Self-Hosted Services** (the owner): *Settings › StormAmp › Self-Hosted Services* has
+- **Self-Hosted Services** (the owner): *Settings › Server › Self-Hosted Services* has
   Tidarr, Audiobookshelf, the read-along transcriber and the Libation helper together, each
   with whether it's answering (Connected, its version or model, or the error), its address
   (http:// or https:// from a drop-down; one typed or pasted into the box is dropped) and,
@@ -2396,7 +2396,7 @@ From each person's own plays in Plex and Plex's "similar" lists (`foryou.py`; no
   restart carries on and it's never twice a year. Since 11 Dec 2026 it waits for the library after a restart, tries
   anyone whose video failed again on later looks up to the 3rd (3 tries, an hour apart), and **Make Everyone's Now**
   is kept apart from it (pressing it doesn't stand for the 1 December run). Each video file has a name of its own
-  (`<base>.<hex>.mp4`, its `.sig` naming the current one), so a new one never waits on an old one being watched. Settings › StormAmp › **Year Videos For Everyone** (the owner):
+  (`<base>.<hex>.mp4`, its `.sig` naming the current one), so a new one never waits on an old one being watched. Settings › Server › **Year Videos For Everyone** (the owner):
   **Make Them On 1 December** (setting `yearVideosAuto`, on unless switched off), how it went (by numbers only), and
   **Make Everyone's Now** (this year's, each told as it's ready). `GET`/`POST /api/foryou/auto`, the owner's.
   Test: `tests/check_yearvideo_auto.py`.
@@ -2707,7 +2707,7 @@ before continuing. A track matched twice is dropped, since Plex can't hold the s
 
 ## Duplicate songs
 
-**Settings › StormAmp › Duplicate songs › Scan…** (the owner only) lists songs that are in the
+**Settings › Server › Duplicate songs › Scan…** (the owner only) lists songs that are in the
 Plex library more than once. It only looks: nothing in the library changes, and any tidying is
 done in Plex, or by deleting the copy you don't want (see Deleting songs). It's worked out on the server (`dupes.py`) from the library as last read, in a few
 seconds, and kept until the library's read again.
@@ -2756,7 +2756,7 @@ that album's folder again. Plex's own delete isn't used, its trash is never empt
 needn't be on. The song goes from StormAmp at once, even if Plex still lists it. A song playing just then may be in
 use, and is left where it is.
 
-**Settings › StormAmp › Deleted Songs** lists them (and the message after a delete has **Undo**):
+**Settings › Server › Deleted Songs** lists them (and the message after a delete has **Undo**):
 - **Put Back** moves the files back and, once Plex has read them (a minute or so), puts the song back where it was in
   your playlists. It's never written over a file that's there now. Plex gives it a new number, so its play count and
   rating in Plex may start again.
@@ -2785,7 +2785,7 @@ or services.
 
 ## Genres
 
-**Settings › StormAmp › Genres › Open…** (the owner only) lists every genre Plex has on the library's
+**Settings › Server › Genres › Open…** (the owner only) lists every genre Plex has on the library's
 albums, most albums first, with a box to find one. It's read from Plex a genre at a time (every music
 library) and kept a day in `cache/album-genres.json`; **Read Again From
 Plex** reads it now. Tapping a genre lists its albums (artist, year and all their genres), each ticked.
@@ -2900,7 +2900,7 @@ The providers (`infoproviders.py`):
 | Last.fm | an API key | Genres from listeners' tags, short biographies, album covers |
 | Discogs | a personal access token | Years, genres and styles, labels, covers, artist profiles |
 
-Keys are yours: you make them yourself and paste them into **Settings › StormAmp › Information
+Keys are yours: you make them yourself and paste them into **Settings › Server › Information
 Providers**, which also says which providers Look Up uses. Each is kept encrypted on the
 StormAmp PC (Windows DPAPI, like the other keys here), is never sent back to any page, and only
 ever goes to the provider it belongs to. Every request says it's StormAmp and waits its turn —
@@ -2977,7 +2977,7 @@ then left alone for a minute).
 
 ## Dashboard
 
-The server owner's overview, like Plex's own dashboard: *Settings › StormAmp › Dashboard* (its
+The server owner's overview, like Plex's own dashboard: *Settings › Server › Dashboard* (its
 own page, `/dashboard.html`; a new tab on a computer). Only the owner can open it, and it only
 reads (`dashboard.py`, `/api/dashboard`, `/api/dashboard/services`).
 

@@ -5,7 +5,7 @@ Microsoft's WebView2), plus what a browser tab can't do.
 
 - **Close to tray.** The window's ✕ puts it in the tray and the music keeps playing. Click the tray icon
   to bring it back; right-click it for Play / Pause, Next, Previous and Quit. Turn this off in
-  Settings › App › Close to Tray.
+  Settings › This App › Close to Tray.
 - **Full screen.** A full-screen visualiser or music video covers the whole monitor the window's on: no title bar or
   borders, and the taskbar behind it. F11, or the Full Screen button beside Refresh, does the same for the whole app.
   F11 or Esc leaves it, and the window goes back as it was (maximised, filling half the screen, or its own size and
@@ -17,7 +17,7 @@ Microsoft's WebView2), plus what a browser tab can't do.
 - **Media keys.** The keyboard's play/pause, next and previous keys and Windows' own media controls
   (the volume flyout, the lock screen) work as they do for a browser. Windows lists the player there as
   "msedgewebview2".
-- **Downloads to a folder you choose.** Settings › App › Download Folder (Music\StormAmp Downloads to
+- **Downloads to a folder you choose.** Settings › This App › Download Folder (Music\StormAmp Downloads to
   start with). Change… moves the songs already downloaded. **The download folder is StormAmp's own: don't keep
   anything else in it.** Change… only takes an empty folder, or one that was a StormAmp download folder before.
   The app keeps an index of its downloads (downloads.json, beside its settings) and only ever lists, moves or
@@ -45,7 +45,7 @@ Microsoft's WebView2), plus what a browser tab can't do.
   folders, and offers PC Playlists, which mix songs on this PC with songs from the library. None of it
   is sent to StormAmp: names, paths and tags stay on the PC (local.js stops any request that carries
   them).
-- **Home address.** Settings › App › StormAmp Server › Change… also takes a home address (for
+- **Home address.** Settings › This App › StormAmp Server › Change… also takes a home address (for
   example http://192.168.1.10:8765), as the Android app does. The page stays on the web address, but while
   the home address answers, everything comes straight from it over the home network (2026-11-15; it was
   songs and downloads only): the page, what it asks the server (with its sign-in cookie, and any cookie set
@@ -57,7 +57,7 @@ Microsoft's WebView2), plus what a browser tab can't do.
   sign-ins coming back, share links and a YouTube Music sign-in being handed over always use the web address.
 - **Show On Discord.** Your Discord profile can show what you're playing here, the way it does for
   Spotify: "Listening to StormAmp", the song, who it's by, the album cover and a progress bar. Off until
-  you turn it on in Settings › App › Show On Discord. It needs a free Discord application of your own —
+  you turn it on in Settings › This App › Show On Discord. It needs a free Discord application of your own —
   Set Up… in that row says how, and takes the Application ID it gives you (just the number: StormAmp
   never asks for your Discord password or a token). Whatever you name that application is what Discord
   shows after "Listening to".
@@ -108,12 +108,12 @@ Microsoft's WebView2), plus what a browser tab can't do.
 - **Plays from the tray.** In the tray or after starting with Windows, the page is still "visible" to
   WebView2 (KeepPageAwake), so Play from the tray and the next song in the queue start without the window.
 - **One at a time.** Starting it again shows the one that's running.
-- **Start with Windows.** Settings › App › Start with Windows: it opens in the tray when you sign in
+- **Start with Windows.** Settings › This App › Start with Windows: it opens in the tray when you sign in
   (this Windows user only).
 - **Notifications.** While it's open or in the tray, Windows notifications when your jobs on the
   server finish (Tidal downloads, uploads, syncs, backups, Audible, read-along text), new releases
   from artists you follow, and app updates; the jobs still going show on the tray icon's tooltip. Each
-  can be turned off in Settings › App › Notifications. Windows' own notification settings have to
+  can be turned off in Settings › This App › Notifications. Windows' own notification settings have to
   allow them too.
 - **Updates itself.** It asks the server for a newer version two minutes after it starts and every 6
   hours (or Settings › About › Check for Updates), downloads it when you say, and installs it when you

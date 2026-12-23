@@ -886,7 +886,7 @@ function finishFade() {
 }
 
 // a remembered track: start it where it was left once its length is known
-// Settings › App › StormAmp Server in the app: its web address and home one, and which it's using now
+// Settings › This App › StormAmp Server in the app: its web address and home one, and which it's using now
 function srvInfo() {
   let i = null;
   try { i = window.PlaylistsApp?.serverInfo ? JSON.parse(window.PlaylistsApp.serverInfo()) : null; } catch {}
@@ -3712,11 +3712,9 @@ async function playerSettings() {
         `<button type="button" id="dTidalPay">Open…</button>`, "div", "tidarr royalties artist paid streams stream count support") : ""}
     </div>` : ""}
     ${relSettings(net, sw)}
-    <h4 class="set-h">StormAmp</h4>
-    <div class="set-card">
-      ${net("Guide", `How everything works${S.server ? " and how to set it up" : ""}: the README that comes with StormAmp, searchable.`, `<button type="button" id="dGuide">Open</button>`, "div", "help manual readme documentation wiki how")}
-      ${net("What's New", "What's changed in StormAmp lately, newest first, in everyday words.", `<button type="button" id="dNews">Open</button>`, "div", "changelog changes new updates release notes history")}
-      ${S.server ? `${net("Dashboard", "What's playing everywhere, the server's health, the library in numbers and who's been listening to what.", `<button type="button" id="dDash">Open</button>`)}
+    ${S.server ? `<h4 class="set-h">Server</h4>
+    <div class="set-card" data-k="stormamp owner">
+      ${net("Dashboard", "What's playing everywhere, the server's health, the library in numbers and who's been listening to what.", `<button type="button" id="dDash">Open</button>`)}
       ${net("People", "What the others who use StormAmp can do: Books and Audible, Tidal, playlist backups and API keys.", `<button type="button" id="dPeople">Open…</button>`, "div", "permissions users access allow")}
       ${net("Playlist Backups", "Each night, your playlists (and whoever's you allow) as CSV and M3U files: the ones Import offers.", `<button type="button" id="dPbk">Open…</button>`)}
       ${net("Self-Hosted Services", "Where Tidarr, Audiobookshelf, the read-along transcriber and the Libation helper are: their addresses and keys.", `<button type="button" id="dSvc">Open…</button>`)}
@@ -3727,9 +3725,9 @@ async function playerSettings() {
       ${document.body.classList.contains("is-owner") ? net("Genres", "The genres Plex has on your albums: see which albums have one, and take it off them.", `<button type="button" id="dGenres">Open…</button>`) : ""}
       ${document.body.classList.contains("is-owner") ? net("Year Videos For Everyone", "On 1 December, everyone's year so far as a video, and a notification when it's ready.", `<button type="button" id="dYvAuto">Open…</button>`) : ""}
       ${net("Server Updates", `This is StormAmp ${esc(S.server?.version || "")}. New versions: whether and when they're fetched and installed.`, `<button type="button" id="dUpdates">Open…</button>`, "div", "update upgrade version release beta roll back")}
-      ${net("Restart", "Restart StormAmp's server on the PC: after updating it, or if something's stuck.", `<button type="button" id="dRestart">Restart…</button>`, "div", "reboot stuck")}` : ""}
-    </div>
-    ${app ? `<h4 class="set-h">App</h4>
+      ${net("Restart", "Restart StormAmp's server on the PC: after updating it, or if something's stuck.", `<button type="button" id="dRestart">Restart…</button>`, "div", "reboot stuck")}
+    </div>` : ""}
+    ${app ? `<h4 class="set-h">This App</h4>
     <div class="set-card">${row("StormAmp Server", srvInfo(), `<button type="button" id="dApp">Change…</button>`, "div", "server address home web url change")}
       ${window.PlaylistsApp?.notifyPrefs ? row("Notifications", "Downloads, uploads, syncs and backups as they go, new releases and app updates: each can be turned off.", `<button type="button" id="dNotify">Choose…</button>`) : ""}
       ${row("Update on mobile data", "The app updates itself from StormAmp (about 7 MB each time). Off: updates wait for Wi-Fi.", sw("dUpdMobile", PS.updateMobile), "label")}
@@ -3739,7 +3737,7 @@ async function playerSettings() {
       ${window.PlaylistsApp?.localMusic?.() ? row("Search Music on This Phone", "Library search shows songs stored on this phone too, marked Phone. They're found and played on the phone: nothing about them goes to StormAmp. Android asks first. The songs themselves are in Library › On This Phone.", sw("dLocalSearch", window.PlaylistsApp.localSearch()), "label", "local music phone files on this phone offline device storage") : ""}
       ${lendSettings(row)}
     </div>` : ""}` : ""}
-    ${pcs ? `<h4 class="set-h">App</h4>
+    ${pcs ? `<h4 class="set-h">This App</h4>
     <div class="set-card">
       ${row("Download Folder", `Where downloaded songs are kept on this PC: <span id="dPcDl">${esc(pcs.downloadFolder)}</span>`,
         `<span class="set-upd"><button type="button" id="dPcDlOpen">Open</button><button type="button" id="dPcDlChange">Change…</button></span>`, "div", "downloads location where folder drive")}
@@ -3781,7 +3779,10 @@ async function playerSettings() {
         `<button type="button" id="dLogout" class="danger">Log Out</button>`, "div", "sign out logout")}
     </div>` : ""}
     <h4 class="set-h">About</h4>
-    <div class="set-card">${aboutRows(app, pcs, row, net)}</div>
+    <div class="set-card">
+      ${net("Guide", `How everything works${S.server ? " and how to set it up" : ""}: the README that comes with StormAmp, searchable.`, `<button type="button" id="dGuide">Open</button>`, "div", "help manual readme documentation wiki how")}
+      ${net("What's New", "What's changed in StormAmp lately, newest first, in everyday words.", `<button type="button" id="dNews">Open</button>`, "div", "changelog changes new updates release notes history")}
+      ${aboutRows(app, pcs, row, net)}</div>
     <div id="dFindDeep"></div>
     ${setFoot()}</div>`, {
     ok: "Save",
@@ -3894,6 +3895,7 @@ async function playerSettings() {
       strip.innerHTML = names.map((n) => `<button type="button" role="tab" data-tab="${esc(n)}">${esc(n)}</button>`).join("");
       let tab = "";
       try { tab = localStorage.getItem("ppe.setTab") || ""; } catch {}
+      tab = { StormAmp: "Server", App: "This App" }[tab] || tab;     // (their names until 23 Dec 2026)
       if (!names.includes(tab)) tab = names.includes("Playback") ? "Playback" : names[0];
       const showTab = (n) => {
         tab = n;
@@ -3934,7 +3936,7 @@ async function playerSettings() {
           let first = true, shown = 0;
           card.querySelectorAll(":scope > .set-row").forEach((r) => {
             const opts = [...r.querySelectorAll("option")].map((o) => o.textContent).join(" ");
-            const text = TF.hay(r.querySelector(".set-text").textContent, r.dataset.k || "", opts);
+            const text = TF.hay(r.querySelector(".set-text").textContent, r.dataset.k || "", card.dataset.k || "", opts);
             const on = words.every((w) => has(text, w));
             r.hidden = !on;
             r.classList.toggle("set-first", on && first);

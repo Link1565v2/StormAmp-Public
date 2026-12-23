@@ -305,7 +305,7 @@ async function notifyDialog() {
       <div class="sd-list">${jobs.map(row).join("")}</div>` : ""}
     <p class="small"${jobs.length ? ` style="margin-top:14px"` : ""}>Looked for by the app itself, every few hours.</p>
     <div class="sd-list">${own.map(row).join("")}</div>
-    <p class="muted small">${d.pc ? "Only while StormAmp's open or in the tray (Settings › App › Start with Windows keeps it there). Windows' own Settings › System › Notifications can also silence them."
+    <p class="muted small">${d.pc ? "Only while StormAmp's open or in the tray (Settings › This App › Start with Windows keeps it there). Windows' own Settings › System › Notifications can also silence them."
       : "Android's own settings for StormAmp can also silence each kind, or all of them."}</p></div>`, { ok: "", cancel: "Close", onOpen: (b) => {
     b.onchange = (ev) => { const c = ev.target.closest("[data-kind]"); if (c) NA.setNotify(c.dataset.kind, c.checked); };
   } });

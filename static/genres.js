@@ -1,5 +1,5 @@
 "use strict";
-// Genres (Settings › StormAmp › Genres, the owner's; 2026-12-07, the user: take "Religious" off Skillet, Red and the
+// Genres (Settings › Server › Genres, the owner's; 2026-12-07, the user: take "Religious" off Skillet, Red and the
 // rest). Every genre Plex has on the library's albums (app.py genres_read: read from Plex a genre at a time, kept a
 // day), the albums with one, and Remove: that genre taken off the albums ticked (and their artists, if they have it),
 // each one's genres locked so Plex's next refresh doesn't put it back.
