@@ -4213,10 +4213,12 @@ there, folded away, for anyone without a Windows PC.
    If you do hand a session over, it's made in a real browser:
 
    - **Anyone** (the owner included): sign in to music.youtube.com in Chrome or Edge on a
-     computer, press F12 for the developer tools, pick **Network**, click something on the
-     page, open a request to music.youtube.com, and copy the `cookie:` line from its
-     **Request Headers** into **Sign In to YouTube Music** on StormAmp's YouTube Music page. It's
-     checked against YouTube Music before it's kept, protected like every other secret, and
+     computer (or Firefox), press F12 for the developer tools and pick **Network**. Type `browse`
+     in its Filter box, then click **Library** in YouTube Music: a row starting `browse?` appears.
+     Right-click it › **Copy** (**Copy Value** in Firefox) › **Copy request headers**, and paste all
+     of it into the box on StormAmp's YouTube Music page. The page finds the sign-in in it and sends
+     only that (just the `cookie:` line, or a Copy as cURL, works too). With several Google accounts
+     signed in to that browser, it's the first one's that's used. It's checked against YouTube Music before it's kept, protected like every other secret, and
      never shown again.
    - **On an Android phone, with no computer:** install Firefox and its **Cookie-Editor**
      add-on (by cgagnier), sign in to music.youtube.com in Firefox, then Cookie-Editor ›

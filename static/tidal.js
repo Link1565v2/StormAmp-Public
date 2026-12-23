@@ -478,18 +478,19 @@ function tdYtmSetup(st) {
           <summary>Or Copy the Sign-In from a Browser${hereIn || isOwner ? "" : " (without a Windows PC)"}</summary>
           ${isOwner ? `<p class="muted small">You're the owner, so <b>Sign In to YouTube Music</b> above does this for you in a window on the StormAmp PC. This way is for signing in from some other computer's browser instead.</p>` : ""}
           <p class="muted small">Google only takes uploads from a signed-in YouTube Music session, and it won't let an app sign in for you (it answers "This browser or app may not be secure"). So make the sign-in in your own browser and hand it over - once; StormAmp keeps it from lapsing afterwards.</p>
-          <p class="notice small"><b>What you're handing over.</b> That line is your YouTube session: anything holding it can act as you on YouTube - your history, subscriptions, playlists and uploads - so treat it as the account itself, not as permission to upload. It's kept encrypted on ${isOwner ? "this PC" : "the StormAmp PC, which is someone else's machine: whoever runs it could read it"}, used only for your own uploads, and never shown again.
+          <p class="notice small"><b>What you're handing over.</b> What you copy holds your YouTube session: anything holding it can act as you on YouTube - your history, subscriptions, playlists and uploads - so treat it as the account itself, not as permission to upload. It's kept encrypted on ${isOwner ? "this PC" : "the StormAmp PC, which is someone else's machine: whoever runs it could read it"}, used only for your own uploads, and never shown again.
             To end it, sign out of YouTube Music in the browser you copied it from - that stops it everywhere, here included. <b>Forget It</b> here only removes this copy.</p>
           <ol class="small td-steps">
             <li>Open <b>music.youtube.com</b> in your own browser and sign in with the account your uploads should go to.
               <div class="td-row"><a class="btn-link" href="https://music.youtube.com/" target="_blank" rel="noopener">Open YouTube Music ↗</a>
                 <span class="muted small">In your usual browser${tdPcApp() || tdPcOld() ? ", outside this app" : ""} - the sign-in has to be a real browser's.</span></div></li>
-            <li>Open the developer tools and pick the <b>Network</b> tab: press <b>F12</b>, or - if you haven't an F12 key to press, on a tablet or over a remote desktop - use the browser's own menu (⋮ &rsaquo; More tools &rsaquo; Developer tools), or right-click the page and choose <b>Inspect</b>.</li>
-            <li>Click anything on the page (a playlist, say) so a request appears, and pick one going to music.youtube.com.</li>
-            <li>Under <b>Request Headers</b>, find the line starting <code>cookie:</code> and copy everything after it.</li>
-            <li>Paste it here.</li>
+            <li>On that page, open the developer tools and pick the <b>Network</b> tab: press <b>F12</b>, or - if you haven't an F12 key to press, on a tablet or over a remote desktop - use the browser's own menu (⋮ &rsaquo; More tools &rsaquo; Developer tools), or right-click the page and choose <b>Inspect</b>.</li>
+            <li>In the Network tab's <b>Filter</b> box, type <code>browse</code>. That hides everything but the rows you want.</li>
+            <li>In YouTube Music, click <b>Library</b>. A row starting <code>browse?</code> appears; if there are several, any of them will do. (None? Click <b>Home</b>, then <b>Library</b> again.)</li>
+            <li>Right-click that row &rsaquo; <b>Copy</b> (<b>Copy Value</b> in Firefox) &rsaquo; <b>Copy request headers</b>. No need to look for anything in it: StormAmp finds the sign-in itself.</li>
+            <li>Paste all of it here and press <b>Use This Sign-In</b>. Only the sign-in is sent to StormAmp; the rest is dropped.</li>
           </ol>
-          <textarea id="tdCookie" rows="3" spellcheck="false" autocomplete="off" placeholder="cookie: VISITOR_INFO1_LIVE=...; SID=...; SAPISID=...; __Secure-3PAPISID=..."></textarea>
+          <textarea id="tdCookie" rows="3" spellcheck="false" autocomplete="off" placeholder="Paste everything Copy request headers copied (or just the cookie: line)"></textarea>
           <div class="td-row"><button type="button" id="tdCookieGo" class="primary">Use This Sign-In</button>
             <span class="muted small">It's kept like every other secret here, and never shown again. Signing out of YouTube Music in that browser ends it.</span></div>
         </details>`;
@@ -562,6 +563,36 @@ const TD_PHONE = "Signing in to YouTube, and changing where your sign-in is kept
 // computer at all). So on Android, Kept by StormAmp and the paste box are offered, with steps for that.
 const tdAndroid = () => !!window.PlaylistsApp || /Android/i.test(navigator.userAgent);
 const tdPcOld = () => { try { return !!window.StormAmpPC && !window.StormAmpPC.ytmUploads; } catch { return false; } };
+
+// The sign-in out of whatever was pasted (2026-12-23): everything a browser's Copy request headers
+// copies, a Copy as cURL or Copy as fetch (Node.js), the Headers panel selected by hand (a name, then
+// its value on the next line), or just the cookie line. Found here in the page, so nothing else
+// that was pasted (the authorization line, say) is sent anywhere. Throws what to do instead.
+function tdCookieFrom(text, phone) {
+  const t = (text || "").trim(), lines = t.split(/\r?\n/);
+  const again = phone ? "In Firefox, on music.youtube.com, press Export in Cookie-Editor and pick Header String."
+    : "In the Network tab, right-click a row starting browse? and pick Copy, then Copy request headers.";
+  if (!t) throw new Error(phone ? "Paste the sign-in from Cookie-Editor first" : "Paste the request headers from your browser first");
+  const header = (l) => /^\s*:?[a-z][\w-]*:(\s|$)/i.test(l);
+  let got = [], m;
+  if (/^curl\s/i.test(t)) {
+    const c = t.includes('^"') ? t.replace(/\^/g, "") : t;            // (Windows' own cURL: every quote has a ^)
+    m = /\s(?:-b|--cookie)\s+\$?(['"])([\s\S]*?)\1/.exec(c) || /\s-H\s+\$?(['"])cookie:\s*([\s\S]*?)\1/i.exec(c);
+    if (m) got = [m[2]];
+  } else if ((m = /["']cookie["']\s*:\s*("(?:[^"\\]|\\.)*")/i.exec(t))) {
+    try { got = [JSON.parse(m[1])]; } catch { /* (not one after all) */ }
+  } else if (lines.slice(1).some(header) || lines.some((l) => /^\s*:?[a-z][\w-]*:?\s*$/i.test(l)) || /^(GET|POST)\s/.test(t)) {
+    lines.forEach((l, i) => {
+      if (/^\s*cookie:?\s*$/i.test(l)) got.push(lines[i + 1] || "");
+      else if ((m = /^\s*cookie:\s*(.+)$/i.exec(l))) got.push(m[1]);
+    });
+  } else if (!header(t) || /^cookie:/i.test(t)) got = [lines.join("").replace(/^cookie:\s*/i, "")];   // (the line alone, wrapped or not)
+  const cookie = got.map((c) => c.trim().replace(/;$/, "")).filter((c) => c.includes("=")).join("; ");
+  if (!cookie) throw new Error(`There's no sign-in in what was pasted. ${again}`);
+  if (!["SAPISID", "__Secure-3PAPISID"].every((n) => new RegExp(`(^|;)\\s*${n}=[^;\\s]`).test(cookie)))
+    throw new Error(`That isn't from a signed-in YouTube Music page. Check you're signed in there, then copy it again. ${again}`);
+  return cookie;
+}
 
 function tdPcState() {
   if (!tdPcApp()) return null;
@@ -975,8 +1006,7 @@ $("#tdPage").addEventListener("click", async (ev) => {
   // a YouTube Music session from your own browser: handed over once, then kept from lapsing here
   if (el.id === "tdCookieGo") return go(async () => {
     const box = document.querySelector("#tdCookie");
-    const cookie = (box?.value || "").trim().replace(/^cookie:\s*/i, "");
-    if (!cookie) throw new Error("Paste the cookie line from your browser first");
+    const cookie = tdCookieFrom(box?.value, tdPhone());
     await api(tdApi("/session"), { cookie });
     if (box) box.value = "";                       // (not left sitting in the page)
     toast("YouTube Music is ready for uploads");
