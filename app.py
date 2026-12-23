@@ -7734,6 +7734,38 @@ def mv_songs_now():
     return {"songs": mv_songs.songs(), "ready": mv_songs.at > 0}
 
 
+VIDEOS_ALL_PAGE, VIDEOS_ALL_MAX = 1000, 2000
+
+
+def all_videos(uid, offset=0, limit=VIDEOS_ALL_PAGE):
+    """Every music video in the library at once (/api/videos/all, 24 Dec 2026: Marquee VR's own StormAmp screen, a
+    list to pick from for its cinema screen). Only from what's kept: each artist's from artist_videos' cache however
+    old, for the artists mv_songs_build walks (the music videos folder's, and those known to have one), so Plex is
+    never asked here; that walk (at most every MV_SONGS_EVERY) keeps them fresh. "ready": walked at least once, so
+    the list is all of them; "missing": artists not looked at yet. Each as /api/videos/<artistKey> has it, plus
+    artistKey and artist, to play at /api/video/<artistKey>/<ratingKey>; by artist, then title. Someone other
+    than the owner: only the music library's artists (as _music). Pages: `offset`, `limit` (at most VIDEOS_ALL_MAX)."""
+    if _lib["lib"] is None:
+        return {"ready": False, "missing": 0, "total": 0, "offset": 0, "next": None, "videos": []}
+    mv_songs_now()                              # (starts the walk when it's old or never done)
+    sid, have = current_server_id(), browser().artist_by_key
+    out, missing = [], 0
+    for rk in _mv_song_artists():
+        art = have.get(rk)
+        if not art or (uid != OWNER and not in_music(rk)):
+            continue
+        d = video_cache.peek((sid, rk))
+        if d is None:
+            missing += 1
+            continue
+        out += [{"artistKey": rk, "artist": art.get("title") or "", **public_video(v)} for v in d["videos"]]
+    out.sort(key=lambda v: (norm(v["artist"]), norm(v["title"] or ""), v["ratingKey"]))
+    offset, limit = max(0, offset), max(1, min(VIDEOS_ALL_MAX, limit))
+    return {"ready": mv_songs.at > 0 and mv_songs.server == sid, "missing": missing, "total": len(out),
+            "offset": offset, "next": offset + limit if offset + limit < len(out) else None,
+            "videos": out[offset:offset + limit]}
+
+
 def _mv_songs_artist(rk):
     """One artist's videos changed: their part of the set, now."""
     try:
@@ -10553,6 +10585,14 @@ class Handler(BaseHTTPRequestHandler):
         # which of the library's songs have a music video (mv_songs_now): the TV icon in the lists, asked once a page
         return self._send(200, mv_songs_now(), headers={"Cache-Control": "private, no-cache"})
 
+    def _api_videos_all(self, p, q, m):
+        # every music video at once, from what's kept (all_videos): Marquee VR's list to pick from
+        def num(name, default):
+            s = q.get(name, [""])[0]
+            return int(s) if s.isascii() and s.isdigit() and len(s) < 8 else default
+        return self._send(200, all_videos(self.uid, num("offset", 0), num("limit", VIDEOS_ALL_PAGE)),
+                          headers={"Cache-Control": "private, no-cache"})
+
     def _api_video(self, p, q, m):
         # one of them: the file (Range and all), or its picture
         vm = m
@@ -12314,6 +12354,7 @@ API_ROUTES = [
     (None, re.compile(r"/api/vizlevels/(\d+)"), "_api_vizlevels"),
     (None, re.compile(r"/api/stream/(\d+)"), "_api_stream"),
     ("GET", "/api/videos/songs", "_api_video_songs"),
+    ("GET", "/api/videos/all", "_api_videos_all"),
     (None, re.compile(r"/api/videos/(\d+)"), "_api_videos"),
     ("GET", re.compile(r"/api/video/(\d+)/(\d+)/align/(\d+)"), "_api_video_align"),
     (None, re.compile(r"/api/video/(\d+)/(\d+)/hls/(start\.m3u8|stop|session/[\w/.-]{1,120})"), "_api_video_hls"),

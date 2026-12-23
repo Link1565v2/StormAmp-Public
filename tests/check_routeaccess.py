@@ -53,6 +53,7 @@ SAMPLES = [  # (method, path with its query, owner only?): one or more for every
     ("GET", "/api/library/deleted", O), ("POST", "/api/library/deleted", O),
     ("GET", "/api/playlists", False), ("GET", "/api/prefs", False), ("GET", "/api/push/config", False),
     ("POST", "/api/push/register", False), ("POST", "/api/push/forget", False), ("GET", "/api/notify", False),
+    ("GET", "/api/push/setup", O), ("POST", "/api/push/setup", O),   # (Settings › Server › Push Notifications)
     ("GET", "/api/nowart/123", False), ("GET", "/api/sessions", False), ("GET", "/api/owner-pin", True), ("POST", "/api/owner-pin", True), ("GET", "/api/my-pin", False), ("POST", "/api/my-pin", False), ("GET", "/api/tvsetup/waiting", False), ("POST", "/api/tvsetup/claim", False), ("GET", "/api/tvsetup/status", False), ("GET", "/api/apikeys", False),
     ("POST", "/api/apikeys", False), ("POST", "/api/apikeys/revoke", False),
     ("GET", "/api/apikeys/homeassistant.zip", False), ("POST", "/api/sessions/end", False),
@@ -80,7 +81,7 @@ SAMPLES = [  # (method, path with its query, owner only?): one or more for every
     ("DELETE", "/api/lent/abcdefghijklmnopqrstuv", False),
     ("GET", "/api/home/secret", False), ("GET", "/api/stream/abs-1-li_1", False),
     ("GET", "/api/track/abs-1-li_1", False), ("GET", "/api/vizpcm/123", False), ("GET", "/api/vizlevels/123", False),
-    ("GET", "/api/stream/123", False), ("GET", "/api/videos/songs", False), ("GET", "/api/videos/123", False),
+    ("GET", "/api/stream/123", False), ("GET", "/api/videos/songs", False), ("GET", "/api/videos/all", False), ("GET", "/api/videos/123", False),
     ("GET", "/api/video/1/2/hls/start.m3u8", False), ("GET", "/api/video/1/2/align/3", False), ("GET", "/api/video/1/2", False),
     ("GET", "/api/info/123", False), ("POST", "/api/lyrics/123/find", False), ("GET", "/api/track/123", False),
     ("POST", "/api/scrobble", False), ("POST", "/api/diag", False), ("POST", "/api/timeline", False),

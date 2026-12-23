@@ -260,3 +260,9 @@ class Cache:
                 for old in sorted(self.data, key=lambda x: self.data[x][0])[:500]:
                     del self.data[old]
         return val
+
+    def peek(self, k):
+        """What's kept for `k`, however old (None if nothing): for a list of everything, which mustn't ask Plex."""
+        with self.lock:
+            hit = self.data.get(k)
+        return hit[1] if hit else None

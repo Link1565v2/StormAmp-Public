@@ -672,6 +672,22 @@ keeps the Plex sign-in and the yes, so Disconnect signs out all that person's Ma
 can't sign in and everyone signed in from it is signed out (asked twice when any are). Everyone also sees their own
 under Settings › Signed-In Devices.
 
+**Marquee VR's own StormAmp screen** (24 December 2026): Marquee VR can also show StormAmp in a screen of its own
+instead of the web page, sending that sign-in cookie (`ppe_session`) with every request, songs and videos too. The
+sign-in is an ordinary one for that person, so it reaches what their browser reaches and nothing more: browsing and
+searching the music library, playing (with Range), playlists, Made for You, music videos, lyrics, the visualiser's
+levels, and Books if the owner has turned Books on for them and they've signed in to Audiobookshelf in StormAmp once,
+on any device. Owner-only routes stay closed. Writes need the `X-PPE: 1` header, as from the page.
+For its list of videos, `GET /api/videos/all` (`app.py` `all_videos`, signed-in people only; no API key, share link
+or party guest) gives every music video at once:
+`{ready, missing, total, offset, next, videos: [{artistKey, artist, ratingKey, title, song, variant, live, year,
+duration, thumb, container, videoCodec, audioCodec, resolution, width, height}]}`, each as `/api/videos/<artistKey>`
+has it, by artist then title, to play at `/api/video/<artistKey>/<ratingKey>` (its picture at `…/thumb?s=120|240|480`).
+It's made only from what the server already keeps of each artist's videos (the same artists as the songs' TV icon,
+`mv_songs`), so it never asks Plex: `ready` is false until that's been made once (then ask again in a little while),
+and `missing` is how many artists haven't been looked at yet. Pages: `offset` and `limit` (1000 to begin with, at
+most 2000); `next` is the next page's `offset`, or null on the last. Tested by `tests/check_videos_all.py`.
+
 ### Who's listening? (several people on one device)
 
 Like Plex's profiles, several people can stay signed in on one device: a browser, the
