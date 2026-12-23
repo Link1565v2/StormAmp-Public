@@ -7,6 +7,7 @@ page is reloaded. StormAmp's history before 13 November 2026 isn't recorded here
 
 ## 23 December 2026
 
+- **Clearer names for the two servers in Settings:** the StormAmp server an app connects to is now **StormAmp Server** (Settings › App, in the phone and Windows apps; it was Server Address), and the Plex server is **Plex Server** (Settings › Plex; it was Server).
 - **Flow pairs shapes again now and then:** 16 of the round abstract shapes (Halo, Rosette, Yin Yang, Celtic Seal, Meridian Globe and others) can have a scope line come in over them, as the older round shapes do. With so many new abstract shapes, a second shape had become rare. Not yet tried on a real phone or TV.
 - **New releases are checked on both Tidal and YouTube Music:** when one service has a new release, StormAmp now looks for it on the other too and shows both copies, even if the other had it months earlier (FADE by Alesso & Pendulum now shows as on Tidal too). Needs a server restart.
 - **New releases leave out other artists with the same name:** YouTube Music finds artists by name, so a different Pendulum's "Arc no. 8" showed up for Pendulum. Now, when Tidal says a release belongs to someone else of that name, it's left out, and ones already shown are taken off. Needs a server restart.

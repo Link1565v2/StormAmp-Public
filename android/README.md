@@ -125,7 +125,7 @@ against Android 37; it runs on Android 8 and later.
    most) before opening; on mobile data they don't. A request's body is handed over by the page first (`static/boot.js`, as Android
    doesn't show it to the app). Tidal and Spotify sign-ins coming back, share links and a YouTube
    Music sign-in being handed over still go to the web address. Change them later in **Settings › App ›
-   Server address**, which also says which one's in use (`Server.kt` direct/checkHome). Each
+   StormAmp Server**, which also says which one's in use (`Server.kt` direct/checkHome). Each
    address's http:// or https:// is picked from a drop-down beside it (https:// for the web
    address, http:// for the home one, to begin with); one typed or pasted into the box is dropped.
    An http:// address that isn't on a home network (not 192.168.x.x, 10.x.x.x, a bare name like `nas`,

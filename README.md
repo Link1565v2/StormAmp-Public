@@ -100,7 +100,7 @@ case it missed something. **Refresh Library** reads it again now.
   then pick it from the list or type its address (`192.168.1.20`, `192.168.1.20:32400`,
   or a full `http://` / `https://` address), like Tautulli. The first setup only works from
   the home network.
-- To change it later: **Settings > Plex server > Change server…** Only the owner
+- To change it later: **Settings > Plex > Plex Server > Change…** Only the owner
   of the server in use can change it (the setup sign-in must be that Plex account).
   The login page offers it too while the server can't be reached.
 - The app prefers Plex's encrypted address (`*.plex.direct`); if your router blocks

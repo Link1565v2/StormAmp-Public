@@ -45,7 +45,7 @@ Microsoft's WebView2), plus what a browser tab can't do.
   folders, and offers PC Playlists, which mix songs on this PC with songs from the library. None of it
   is sent to StormAmp: names, paths and tags stay on the PC (local.js stops any request that carries
   them).
-- **Home address.** Settings › App › Server Address › Change… also takes a home address (for
+- **Home address.** Settings › App › StormAmp Server › Change… also takes a home address (for
   example http://192.168.1.10:8765), as the Android app does. The page stays on the web address, but while
   the home address answers, everything comes straight from it over the home network (2026-11-15; it was
   songs and downloads only): the page, what it asks the server (with its sign-in cookie, and any cookie set

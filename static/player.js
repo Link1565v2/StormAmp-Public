@@ -886,7 +886,7 @@ function finishFade() {
 }
 
 // a remembered track: start it where it was left once its length is known
-// Settings › Server address in the app: its web address and home one, and which it's using now
+// Settings › App › StormAmp Server in the app: its web address and home one, and which it's using now
 function srvInfo() {
   let i = null;
   try { i = window.PlaylistsApp?.serverInfo ? JSON.parse(window.PlaylistsApp.serverInfo()) : null; } catch {}
@@ -3698,7 +3698,7 @@ async function playerSettings() {
     <h4 class="set-h">Plex</h4>
     <div class="set-card">
       ${net("Report to Plex", `Shows on the Plex dashboard and in Tautulli as “${esc(deviceName())}”, and counts plays once a track is past halfway.`, sw("dReport", PS.report), "label", "tautulli scrobble history")}
-      ${S.server ? net("Server", `${esc(S.server.name)} · ${esc(S.server.url)}${S.server.ok ? "" : `<br><span class="bad">${esc(S.server.error)}</span>`}`, `<button type="button" id="dServer">Change…</button>`) : ""}
+      ${S.server ? net("Plex Server", `${esc(S.server.name)} · ${esc(S.server.url)}${S.server.ok ? "" : `<br><span class="bad">${esc(S.server.error)}</span>`}`, `<button type="button" id="dServer">Change…</button>`) : ""}
     </div>
     ${S.server ? `<h4 class="set-h">Music Services</h4>
     <div class="set-card">
@@ -3730,7 +3730,7 @@ async function playerSettings() {
       ${net("Restart", "Restart StormAmp's server on the PC: after updating it, or if something's stuck.", `<button type="button" id="dRestart">Restart…</button>`, "div", "reboot stuck")}` : ""}
     </div>
     ${app ? `<h4 class="set-h">App</h4>
-    <div class="set-card">${row("Server address", srvInfo(), `<button type="button" id="dApp">Change…</button>`)}
+    <div class="set-card">${row("StormAmp Server", srvInfo(), `<button type="button" id="dApp">Change…</button>`, "div", "server address home web url change")}
       ${window.PlaylistsApp?.notifyPrefs ? row("Notifications", "Downloads, uploads, syncs and backups as they go, new releases and app updates: each can be turned off.", `<button type="button" id="dNotify">Choose…</button>`) : ""}
       ${row("Update on mobile data", "The app updates itself from StormAmp (about 7 MB each time). Off: updates wait for Wi-Fi.", sw("dUpdMobile", PS.updateMobile), "label")}
 </div>
@@ -3748,10 +3748,10 @@ async function playerSettings() {
         "div", "discord rich presence listening to status profile game activity") : ""}
       ${PCA.startWithWindows ? row("Start with Windows", "StormAmp opens in the tray when you sign in to Windows, ready to play and to tell you when downloads finish.", sw("dPcStart", PCA.startWithWindows()), "label", "startup boot login launch automatically") : ""}
       ${PCA.notifyPrefs ? row("Notifications", "Downloads, uploads, syncs and backups when they finish, new releases and app updates, while StormAmp's open (or in the tray): each can be turned off.", `<button type="button" id="dNotify">Choose…</button>`) : ""}
-      ${row("Server address", `Where the app finds StormAmp: ${esc(pcs.server)}` + (pcs.homeServer
+      ${row("StormAmp Server", `Where the app finds StormAmp: ${esc(pcs.server)}` + (pcs.homeServer
         ? `<br>Home Address: ${esc(pcs.homeServer)}, ${pcs.atHome ? "answering: the music comes straight from there now" : "not answering here: the music comes from the address above"}.`
         : "<br>No Home Address: add the server's address on your home network for the music to come straight from there while it answers."),
-        `<button type="button" id="dPcServer">Change…</button>`, "div", "home address local network lan ip")}
+        `<button type="button" id="dPcServer">Change…</button>`, "div", "server address home local network lan ip url change")}
     </div>
     <h4 class="set-h">Local Music</h4>
     <div class="set-card">
