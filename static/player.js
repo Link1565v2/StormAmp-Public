@@ -3302,6 +3302,8 @@ async function accentDialog() {
         <button type="button" class="acc-def ghost">StormAmp's Own</button></div>
     </div></div>`, {
     ok: "Save",
+    check: (b) => b.querySelector(".acc-hex")?.classList.contains("bad")
+      ? "That isn't a colour: six of 0-9 and a-f, like e8a317 (or three, like fa0)." : "",
     onOpen: (b) => {
       const sv = b.querySelector(".acc-sv"), dot = sv.firstElementChild, hue = b.querySelector(".acc-hue"), hex = b.querySelector(".acc-hex");
       const mine = b.querySelector(".acc-mine");
@@ -3361,7 +3363,8 @@ async function accentDialog() {
         hex.classList.toggle("bad", !/^[0-9a-f]{6}$/.test(t));
         if (/^[0-9a-f]{6}$/.test(t)) setHex("#" + t, "hex");
       };
-      hex.onblur = () => { hex.classList.remove("bad"); hex.value = (pick || own).slice(1); };
+      // (left as typed, marked, when it isn't a colour: never put back over what was typed - 23 Dec 2026)
+      hex.onblur = () => { const t = hex.value.trim().replace(/^#/, "").toLowerCase(); if (!t) { hex.classList.remove("bad"); hex.value = (pick || own).slice(1); } };
       hex.onkeydown = (ev) => { if (ev.key === "Enter") { ev.preventDefault(); hex.blur(); } };
       const eye = b.querySelector(".acc-eye");
       if (eye) eye.onclick = async () => {
@@ -3491,38 +3494,42 @@ window.plSectionsDialog = plSectionsDialog;
 
 // Settings › Self-Hosted Services (the owner): each of the services StormAmp works with that run
 // on your own machines, its address (http:// or https:// from a drop-down: one typed or pasted
-// into the box is dropped) and key, saved and checked one at a time (POST /api/services).
+// into the box goes into the drop-down, and a port after the name into the port box, app.js urlBox) and key, saved and
+// checked one at a time (POST /api/services). port: its usual one, said under its name.
 const SELF_HOSTED = [
-  { id: "tidarr", name: "Tidarr", key: "API key", keyHint: "In Tidarr: Settings", addr: "192.168.1.20:8484",
+  { id: "tidarr", name: "Tidarr", key: "API key", keyHint: "In Tidarr: Settings", addr: "192.168.1.20", port: "8484",
     desc: "Your Tidal downloader: songs from your Tidal playlists that aren't in your library, and music videos." },
-  { id: "audiobookshelf", name: "Audiobookshelf", addr: "192.168.1.20:13378",
+  { id: "audiobookshelf", name: "Audiobookshelf", addr: "192.168.1.20", port: "13378",
     desc: "Books: your audiobooks and ebooks. Each person signs in with their own account; another server means everyone signs in again." },
-  { id: "transcriber", name: "Read-along transcriber", key: "Key", keyHint: "The file \"key\" in its folder", addr: "192.168.1.20:9300",
+  { id: "transcriber", name: "Read-along transcriber", key: "Key", keyHint: "The file \"key\" in its folder", addr: "192.168.1.20", port: "9300",
     desc: "Makes audiobooks' read-along text (the transcriber folder), on a computer with an NVIDIA graphics card." },
-  { id: "libation", name: "Libation helper", key: "Key", keyHint: "The file helper-key/key", addr: "192.168.1.30:9310",
+  { id: "libation", name: "Libation helper", key: "Key", keyHint: "The file helper-key/key", addr: "192.168.1.30", port: "9310",
     desc: "Downloads people's Audible books into your audiobooks folder, beside Libation (the libation-helper folder)." },
 ];
 async function servicesDialog() {
-  const scheme = /^\s*https?:\/\//i;
   const card = (s) => `<div class="set-card svc" data-svc="${s.id}">
       <div class="svc-head"><b>${esc(s.name)}</b><span class="svc-st muted small">Checking…</span></div>
-      <small class="muted">${esc(s.desc)}</small>
+      <small class="muted">${esc(s.desc)} Usual port: ${s.port}.</small>
       <div class="svc-line"><select class="svc-sch" aria-label="${esc(s.name)}: http or https"><option>http://</option><option>https://</option></select>
-        <input class="svc-url" placeholder="${esc(s.addr)}" aria-label="${esc(s.name)}: address" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url"></div>
+        <input class="svc-url" data-urlbox="1" placeholder="${esc(s.addr)}" aria-label="${esc(s.name)}: address" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url">${urlPortBox("", "", s.name, s.port)}</div>
       ${s.key ? `<div class="svc-line"><input class="svc-key" type="password" placeholder="${esc(s.keyHint)}" aria-label="${esc(s.name)}: ${esc(s.key)}" autocomplete="off" spellcheck="false"></div>` : ""}
       <p class="svc-warn small bad" hidden></p>
       <div class="svc-btns"><button type="button" class="primary svc-save">Save</button><button type="button" class="danger-ghost svc-forget" hidden>Disconnect</button></div>
       <p class="svc-msg small" hidden></p>
     </div>`;
-  await dialog("Self-Hosted Services", `<p class="muted small">Where StormAmp finds the services that run on your own machines. Each is checked as it's saved.</p>
+  await dialog("Self-Hosted Services", `<p class="muted small">Where StormAmp finds the services that run on your own machines. Each is checked as it's saved. Leave the port empty for an address that has none (like https://books.example.com).</p>
     <div class="svc-list">${SELF_HOSTED.map(card).join("")}</div>`, {
     ok: "", cancel: "Close",
     onOpen: (b) => {
-      const show = (el, st) => {
+      // (saved: the boxes as saved. The first look, up to 15 s: not over anything already typed meanwhile)
+      const show = (el, st, saved) => {
         const s = SELF_HOSTED.find((x) => x.id === el.dataset.svc);
-        const sch = el.querySelector(".svc-sch"), url = el.querySelector(".svc-url"), key = el.querySelector(".svc-key");
-        if (st.url) { sch.value = /^https:/i.test(st.url) ? "https://" : "http://"; url.value = st.url.replace(scheme, ""); }
-        if (key) { key.value = ""; key.placeholder = st.hasKey ? "Saved (paste a new one to change it)" : s.keyHint; }
+        const url = el.querySelector(".svc-url"), key = el.querySelector(".svc-key");
+        const typed = !saved && el.dataset.typed;
+        if (st.url && !typed) urlBoxSet(url, st.url);
+        if (key && !typed) key.value = "";
+        if (key) key.placeholder = st.hasKey ? "Saved (paste a new one to change it)" : s.keyHint;
+        if (saved) delete el.dataset.typed;
         const tag = el.querySelector(".svc-st");
         tag.className = `svc-st small ${st.ok ? "good" : st.url ? "bad" : "muted"}`;
         tag.textContent = st.ok ? `Connected${st.version ? ` · ${st.version}` : st.model ? ` · ${st.model}` : ""}` : st.url ? (st.error || "Not answering") : "Not set up";
@@ -3539,10 +3546,8 @@ async function servicesDialog() {
         p.textContent = w ? `Warning: ${w}${/[.!?]$/.test(w) ? "" : "."}` : "";
       };
       const say = (el, msg, bad) => { const m = el.querySelector(".svc-msg"); m.hidden = !msg; m.textContent = msg || ""; m.classList.toggle("bad", !!bad); };
-      // (an http:// or https:// typed or pasted into the box: dropped, the drop-down's is used)
-      b.querySelectorAll(".svc-url").forEach((i) => i.addEventListener("input", () => {
-        if (scheme.test(i.value)) i.value = i.value.replace(scheme, "");
-      }));
+      // (an http:// or https:// typed or pasted into the box: into the drop-down - app.js, for every data-urlbox)
+      b.addEventListener("input", (ev) => { const el = ev.target.closest(".svc"); if (el) el.dataset.typed = "1"; });
       api("/api/services").then((all) => {
         b.querySelectorAll(".svc").forEach((el) => show(el, all[el.dataset.svc] || {}));
       }).catch((e) => b.querySelectorAll(".svc-st").forEach((t) => { t.textContent = e.message; t.className = "svc-st small bad"; }));
@@ -3557,8 +3562,8 @@ async function servicesDialog() {
         if (!btn) return;
         const el = btn.closest(".svc"), id = el.dataset.svc, s = SELF_HOSTED.find((x) => x.id === id);
         const forget = btn.classList.contains("svc-forget");
-        const rest = el.querySelector(".svc-url").value.trim().replace(scheme, "").replace(/\/+$/, "");
-        if (!forget && !rest) return say(el, "Type its address.", true);
+        const whole = urlBoxValue(el.querySelector(".svc-url"));   // (its drop-down, box and port box, as one address)
+        if (!forget && !whole) return say(el, "Type its address.", true);
         if (forget && !btn.dataset.armed) {          // (a second click to be sure: one dialog at a time here)
           btn.dataset.armed = "1"; btn.textContent = "Click Again to Disconnect";
           say(el, id === "audiobookshelf" ? "Everyone signed in to Books is signed out of it." : "Its address and key are forgotten.");
@@ -3567,11 +3572,11 @@ async function servicesDialog() {
         }
         if (forget) { delete btn.dataset.armed; btn.textContent = "Disconnect"; }
         const body = forget ? { service: id, forget: true }
-          : { service: id, url: el.querySelector(".svc-sch").value + rest, key: el.querySelector(".svc-key")?.value.trim() || "" };
+          : { service: id, url: whole, key: el.querySelector(".svc-key")?.value.trim() || "" };
         btn.disabled = true; say(el, forget ? "Disconnecting…" : "Checking…");
         try {
           const st = await api("/api/services", body);
-          show(el, st); after(id, st);
+          show(el, st, true); after(id, st);
           say(el, forget ? "Disconnected." : "Saved ✓");
           // (the answer to a save doesn't say whether the new address is one to warn about; the list does)
           if (!forget && !("warning" in st)) api("/api/services").then((all) => warn(el, all[id]?.warning)).catch(() => {});
@@ -3611,10 +3616,12 @@ async function discordDialog() {
     </div>
     <p class="muted small">In Discord: <b>User Settings \u203a Activity Privacy</b>, and <b>Share your detected activities with others</b> has to be on.</p>
     <p class="muted small">Covers for songs in your library are looked up by name in Apple's public music search, because Discord has to be able to fetch the picture itself and your own StormAmp isn't open to the internet. The artist, album and title of what's playing go to Apple while this is on, and nothing else. Songs from Tidal, Spotify and YouTube Music use the cover those already provide.</p>`,
-    { ok: "Save" });
+    { ok: "Save",
+      // (said in the window, the ID left as typed to put right: 23 Dec 2026)
+      check: (b) => { const v = (b.querySelector("#dscId").value || "").trim();
+        return v && !/^\d{15,25}$/.test(v) ? "An Application ID is a long number \u2014 copy it from the Discord Developer Portal." : ""; } });
   if (!body) return;
   const id = (body.querySelector("#dscId").value || "").trim();
-  if (id && !/^\d{15,25}$/.test(id)) { toast("An Application ID is a long number \u2014 copy it from the Discord Developer Portal", 7000); return; }
   A.setDiscord(id ? (d.on || !d.hasApp) : false, id);   // (the first ID pasted turns it on; cleared turns it off)
   toast(id ? "Saved. Your Discord shows what you play here." : "Show On Discord is off", 5000);
 }
@@ -3704,8 +3711,8 @@ async function playerSettings() {
     <div class="set-card">
       ${net("Tidal", "Copy playlists to Tidal and keep them in step.", `<button type="button" id="dTidal">Open</button>`)}
       ${net("YouTube Music", "Copy playlists to YouTube Music, and upload songs it doesn't have.", `<button type="button" id="dYtm">Open</button>`)}
-      ${net("Tidarr", S.server.tidarr ? "Connected: download songs from your Tidal playlists that aren't in your library." : "Your Tidal downloader: get songs from your Tidal playlists that aren't in your library.",
-        `<button type="button" id="dTidarr">${S.server.tidarr ? "Change…" : "Set Up…"}</button>`)}
+      ${net("Tidarr", (S.server.tidarr ? "Connected: download songs from your Tidal playlists that aren't in your library." : "Your Tidal downloader: get songs from your Tidal playlists that aren't in your library.") +
+        " Its page is under Services.", `<button type="button" id="dTidarr">Open…</button>`, "div", "tidarr tidal downloader download address api key find network")}
       ${net("YouTube Music Downloads", "Download songs from YouTube Music's search results with yt-dlp, into your music folder.",
         `<button type="button" id="dYtdl">${S.can?.ytmDownload ? "Change…" : "Set Up…"}</button>`, "div", "yt-dlp ytdlp youtube download deno opus")}
       ${document.body.classList.contains("is-owner") ? net("Pay Back on Tidal", "Songs you play from your library also play on Tidal at the same time, muted, on the StormAmp PC: so the artist is paid for songs you downloaded.",
@@ -3723,6 +3730,7 @@ async function playerSettings() {
       ${document.body.classList.contains("is-owner") ? net("Duplicate songs", "Songs in the library more than once: the same artist, title, version and length. Looks only; tidy up in Plex.", `<button type="button" id="dDupes">Scan…</button>`) : ""}
       ${document.body.classList.contains("is-owner") ? net("Deleted Songs", "Songs you deleted from the library: put them back, or remove their files for good.", `<button type="button" id="dDeleted">Open…</button>`, "div", "delete remove trash bin recycle undo restore put back") : ""}
       ${document.body.classList.contains("is-owner") ? net("Genres", "The genres Plex has on your albums: see which albums have one, and take it off them.", `<button type="button" id="dGenres">Open…</button>`) : ""}
+      ${document.body.classList.contains("is-owner") ? net("Push Notifications", "The Firebase project the phone app's job notifications come through: set it up here.", `<button type="button" id="dPushSetup">Open…</button>`, "div", "firebase fcm google push notifications phone android set up service account google-services") : ""}
       ${document.body.classList.contains("is-owner") ? net("Year Videos For Everyone", "On 1 December, everyone's year so far as a video, and a notification when it's ready.", `<button type="button" id="dYvAuto">Open…</button>`) : ""}
       ${net("Server Updates", `This is StormAmp ${esc(S.server?.version || "")}. New versions: whether and when they're fetched and installed.`, `<button type="button" id="dUpdates">Open…</button>`, "div", "update upgrade version release beta roll back")}
       ${net("Restart", "Restart StormAmp's server on the PC: after updating it, or if something's stuck.", `<button type="button" id="dRestart">Restart…</button>`, "div", "reboot stuck")}
@@ -4010,7 +4018,7 @@ async function playerSettings() {
       const yt = b.querySelector("#dYtm");
       if (yt) yt.onclick = () => { $("#dlg").close(); setTimeout(() => tidalDialog("ytm")); };
       const tdr = b.querySelector("#dTidarr");
-      if (tdr) tdr.onclick = sub(tidarrDialog);
+      if (tdr) tdr.onclick = () => { $("#dlg").close(); setTimeout(tidarrDialog); };   // (Services › Tidarr, a page: tidal.js)
       const ytdl = b.querySelector("#dYtdl");
       if (ytdl && window.ytdlDialog) ytdl.onclick = sub(window.ytdlDialog);
       const dup = b.querySelector("#dDupes");
@@ -4021,6 +4029,8 @@ async function playerSettings() {
       if (gen) gen.onclick = sub(genresDialog);
       const yva = b.querySelector("#dYvAuto");
       if (yva) yva.onclick = sub(fyAutoDialog);
+      const psh = b.querySelector("#dPushSetup");
+      if (psh) psh.onclick = sub(pushSetupDialog);
       const tpay = b.querySelector("#dTidalPay");
       if (tpay) tpay.onclick = sub(tidalPayDialog);
       const dash = b.querySelector("#dDash");     // (its own page: a new tab on a computer)

@@ -6,8 +6,10 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.os.Looper
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import com.google.android.gms.tasks.Tasks
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import com.google.firebase.messaging.FirebaseMessaging
@@ -15,6 +17,7 @@ import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.concurrent.TimeUnit
 
 /**
  * Notifications of the server's jobs (2026-11-11): Tidal downloads, YouTube Music uploads, playlist
@@ -68,8 +71,20 @@ object Notify {
         runCatching { firebase(c, JSONObject(cfg)) }.onFailure { Log.w(TAG, "Couldn't start push: $it") }
     }
 
+    /** Firebase with this server's project. Already going with another server's (Saved Servers, or Change
+     *  Server): that one's push address is let go, so its server drops this phone at its next nudge, and
+     *  Firebase starts again with this one (2026-12-23); before, the old address was handed to the new
+     *  server, whose nudges then failed until the app was next started. */
     private fun firebase(c: Context, o: JSONObject) {
-        if (FirebaseApp.getApps(c).isNotEmpty()) return
+        if (FirebaseApp.getApps(c).isNotEmpty()) {
+            val now = FirebaseApp.getInstance()
+            if (now.options.applicationId == o.getString("appId")) return
+            if (Looper.myLooper() != Looper.getMainLooper())
+                runCatching { Tasks.await(FirebaseMessaging.getInstance().deleteToken(), 10, TimeUnit.SECONDS) }
+                    .onFailure { Log.w(TAG, "Couldn't let go of the last server's push address: $it") }
+            now.delete()
+            Log.i(TAG, "The server's Firebase project changed: started again with this one")
+        }
         FirebaseApp.initializeApp(c, FirebaseOptions.Builder()
             .setProjectId(o.getString("projectId")).setApplicationId(o.getString("appId"))
             .setApiKey(o.getString("apiKey")).setGcmSenderId(o.getString("senderId")).build())
@@ -88,10 +103,7 @@ object Notify {
                 prefs(app).edit().putString("allowed", (0 until kinds.length()).joinToString(",") { kinds.optString(it) }).apply()
                 val cfg = r.optJSONObject("config")
                 if (cfg == null) { prefs(app).edit().remove("config").apply(); return@Thread }
-                val was = prefs(app).getString("config", null)
                 prefs(app).edit().putString("config", cfg.toString()).apply()
-                if (was != null && JSONObject(was).optString("appId") != cfg.optString("appId"))
-                    Log.i(TAG, "The server's Firebase project changed: it's used from the app's next start")
                 firebase(app, cfg)
                 FirebaseMessaging.getInstance().token
                     .addOnSuccessListener { t -> Thread { register(app, t) }.start() }

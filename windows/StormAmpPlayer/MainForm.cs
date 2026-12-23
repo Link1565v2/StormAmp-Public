@@ -904,18 +904,18 @@ public sealed class MainForm : Form
             if (h.GetAsync("http://localhost:8765/api/find").Result.IsSuccessStatusCode) guess = "http://localhost:8765";
         }
         catch { }
-        var s = ServerDialog.Ask(this, guess, "");
+        var s = ServerDialog.Ask(this, guess, "", Set);
         if (s == null) return false;
-        (Set.Server, Set.HomeServer) = s.Value; Set.Save();
+        Set.Use(s.Value.web, s.Value.home); Set.Save();
         Home.Check();
         return true;
     }
     public async void AskServer()
     {
-        var s = ServerDialog.Ask(this, Set.Server, Set.HomeServer);
+        var s = ServerDialog.Ask(this, Set.Server, Set.HomeServer, Set);
         if (s == null) return;
         bool webSame = s.Value.web == Set.Server;
-        (Set.Server, Set.HomeServer) = s.Value; Set.Save();
+        Set.Use(s.Value.web, s.Value.home); Set.Save();
         Home.Check();
         if (webSame) { _web.CoreWebView2?.Navigate(_origin + "/"); return; }
         if (_ready) await Open();
@@ -933,7 +933,7 @@ static class ServerDialog
         if (s.Length == 0) return "";
         if (!s.Contains("://")) s = "http://" + s;
         if (!Uri.TryCreate(s, UriKind.Absolute, out var u) || (u.Scheme != "http" && u.Scheme != "https") || string.IsNullOrEmpty(u.Host))
-        { error = "that isn't an address: it starts http:// or https://"; return null; }
+        { error = "that isn't an address, like music.example.com, or 192.168.1.10 with port 8765 (a port is at most 65535)"; return null; }
         return u.GetLeftPart(UriPartial.Authority);
     }
 
@@ -976,35 +976,132 @@ static class ServerDialog
         return TaskDialog.ShowDialog(owner, page) == use;
     }
 
-    public static (string web, string home)? Ask(IWin32Window? owner, string now, string homeNow)
+    public static (string web, string home)? Ask(IWin32Window? owner, string now, string homeNow, Settings set)
     {
         using var f = new Form
         {
             Text = "StormAmp Server", FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false,
             StartPosition = owner == null ? FormStartPosition.CenterScreen : FormStartPosition.CenterParent, ClientSize = new Size(460, 262),
-            Icon = MainForm.AppIcon(), AutoScaleMode = AutoScaleMode.Dpi,
+            Icon = MainForm.AppIcon(),
         };
-        var l = new Label { Text = "The address of your StormAmp server, as in a browser (e.g. https://music.example.com or http://192.168.1.10:8765):", Left = 14, Top = 12, Width = 430, Height = 36 };
-        var t = new TextBox { Text = now, Left = 14, Top = 54, Width = 430 };
-        var lh = new Label { Text = "Home Address (optional): the same server on your home network, e.g. http://192.168.1.10:8765. While it answers, the music comes straight from there. Leave it empty for none.", Left = 14, Top = 90, Width = 430, Height = 52 };
-        var th = new TextBox { Text = homeNow, Left = 14, Top = 146, Width = 430, PlaceholderText = "e.g. http://192.168.1.10:8765" };
+        // (laid out at 100%, then scaled as a whole to the screen's: without the first size it never was, and text was cut off)
+        f.SuspendLayout();
+        f.AutoScaleDimensions = new SizeF(96, 96); f.AutoScaleMode = AutoScaleMode.Dpi;
+        var l = new Label { Text = "The address of your StormAmp server. The usual port is 8765; leave it empty for an address that has none, like music.example.com:", Left = 14, Top = 12, Width = 430, Height = 36 };
+        // each address: http:// or https:// from a drop-down, then the rest typed; one typed or pasted with its
+        // http:// or https:// has that moved into the drop-down (23 Dec 2026, the user's ask), and its port into the
+        // port box, which can be left empty
+        var ts = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Left = 14, Top = 54, Width = 82, AccessibleName = "StormAmp's address: http or https" };
+        var t = new TextBox { Left = 102, Top = 54, Width = 262, AccessibleName = "StormAmp's address" };
+        var tp = new TextBox { Left = 372, Top = 54, Width = 72, MaxLength = 5, PlaceholderText = "Port", AccessibleName = "StormAmp's port (usually 8765; leave it empty for none)" };
+        var lh = new Label { Text = "Home Address (optional): the same server on your home network, e.g. http://, 192.168.1.10 and port 8765. While it answers, the music comes straight from there. Leave it empty for none.", Left = 14, Top = 90, Width = 430, Height = 52 };
+        var ths = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Left = 14, Top = 146, Width = 82, AccessibleName = "Home Address: http or https" };
+        var th = new TextBox { Left = 102, Top = 146, Width = 262, PlaceholderText = "e.g. 192.168.1.10", AccessibleName = "Home Address" };
+        var thp = new TextBox { Left = 372, Top = 146, Width = 72, MaxLength = 5, PlaceholderText = "Port", AccessibleName = "Home Address port (usually 8765; leave it empty for none)" };
+        Scheme(ts, t, tp, now, "https://");
+        Scheme(ths, th, thp, homeNow, "http://");
         var err = new Label { Left = 14, Top = 178, Width = 430, Height = 34, ForeColor = Color.Firebrick };
         var ok = new Button { Text = "Connect", Left = 268, Top = 222, Width = 84, DialogResult = DialogResult.None };
         var cancel = new Button { Text = "Cancel", Left = 360, Top = 222, Width = 84, DialogResult = DialogResult.Cancel };
         (string, string)? got = null;
         ok.Click += (_, _) =>
         {
-            var web = Clean(t.Text, out var e1);
+            var web = Clean(Whole(ts, t, tp), out var e1);
             if (web == null) { err.Text = "StormAmp's address: " + e1; return; }
             if (web.Length == 0) { err.Text = "StormAmp's address is needed (the Home Address is extra)"; return; }
-            var home = Clean(th.Text, out var e2);
+            var home = Clean(Whole(ths, th, thp), out var e2);
             if (home == null) { err.Text = "Home Address: " + e2; return; }
             foreach (var a in new[] { web, home }.Distinct())
                 if (PublicHttp(a) && !UseAnyway(f, a)) { err.Text = "Not encrypted: " + a + " (an https:// address is safer)"; return; }
             got =(web, home == web ? "" : home); f.DialogResult = DialogResult.OK;
         };
-        f.Controls.AddRange([l, t, lh, th, err, ok, cancel]);
+        f.Controls.AddRange([l, ts, t, tp, lh, ths, th, thp, err, ok, cancel]);
+        // the servers used before (not the one in use): picking one fills in its addresses, Connect then goes there
+        List<SavedServer> Others() => (set.Servers ?? new()).Where(s => s != null && !string.Equals(s.Web, set.Server, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (Others().Count > 0)
+        {
+            const int Room = 58;
+            foreach (Control c in f.Controls) c.Top += Room;
+            f.ClientSize = new Size(f.ClientSize.Width, f.ClientSize.Height + Room);
+            var ls = new Label { Text = "Saved Servers:", Left = 14, Top = 12, Width = 430, Height = 18 };
+            var pick = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Left = 14, Top = 32, Width = 338, AccessibleName = "Saved servers" };
+            var forget = new Button { Text = "Forget", Left = 360, Top = 31, Width = 84, Enabled = false };
+            void Fill() { pick.Items.Clear(); pick.Items.Add("Choose…"); foreach (var s in Others()) pick.Items.Add(s.Web); pick.SelectedIndex = 0; }
+            Fill();
+            pick.SelectedIndexChanged += (_, _) =>
+            {
+                var s = Others().ElementAtOrDefault(pick.SelectedIndex - 1);
+                forget.Enabled = pick.SelectedIndex > 0 && s != null;
+                if (pick.SelectedIndex > 0 && s != null) { Put(ts, t, tp, s.Web); Put(ths, th, thp, s.Home); err.Text = ""; }
+            };
+            forget.Click += (_, _) =>
+            {
+                if (pick.SelectedIndex > 0) { set.Forget((string)pick.SelectedItem!); set.Save(); }
+                Put(ts, t, tp, now); Put(ths, th, thp, homeNow);
+                Fill();
+            };
+            f.Controls.AddRange([ls, pick, forget]);
+        }
         f.AcceptButton = ok; f.CancelButton = cancel;
+        f.ResumeLayout(true);
         return f.ShowDialog(owner) == DialogResult.OK ? got : null;
+    }
+
+    static readonly System.Text.RegularExpressions.Regex SchemeAt = new(@"^\s*(https?)://", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+    static readonly System.Text.RegularExpressions.Regex PortAt = new(@"^([^/?#]*[^:/?#]):(\d{1,5})(?=$|[/?#])");
+
+    /// <summary>A whole address put in the three: scheme, name and port (empty if it has none).</summary>
+    static void Put(ComboBox pick, TextBox box, TextBox port, string? value)
+    {
+        box.Text = value ?? "";                              // (its http:// or https:// goes into the drop-down: TextChanged)
+        port.Text = "";
+        PortOut(box, port);
+    }
+
+    /// <summary>A ":port" after the name moved into the port box.</summary>
+    static void PortOut(TextBox box, TextBox port)
+    {
+        var m = PortAt.Match(box.Text.Trim());
+        if (!m.Success) return;
+        port.Text = m.Groups[2].Value;
+        box.Text = m.Groups[1].Value + box.Text.Trim()[m.Length..];
+    }
+
+    /// <summary>A scheme drop-down, its box and its port box: filled from a whole address; an http:// or https:// typed or
+    /// pasted into the box is moved into the drop-down, and a port after the name into the port box once the box is left.</summary>
+    static void Scheme(ComboBox pick, TextBox box, TextBox port, string value, string dflt)
+    {
+        pick.Items.AddRange(["http://", "https://"]);
+        pick.SelectedItem = dflt;
+        box.TextChanged += (_, _) =>
+        {
+            var m = SchemeAt.Match(box.Text);
+            if (!m.Success) return;
+            pick.SelectedItem = m.Groups[1].Value.ToLowerInvariant() + "://";
+            var at = Math.Max(0, box.SelectionStart - m.Length);
+            box.Text = box.Text[m.Length..];
+            box.SelectionStart = Math.Min(at, box.Text.Length);
+        };
+        box.Leave += (_, _) => PortOut(box, port);
+        port.KeyPress += (_, e) => { if (!char.IsControl(e.KeyChar) && !char.IsAsciiDigit(e.KeyChar)) e.Handled = true; };
+        Put(pick, box, port, value);
+    }
+
+    /// <summary>The whole address: the drop-down's scheme, what's typed, and the port if there is one ("" with no name).
+    /// Read without changing the boxes: Enter presses Connect with the address box not left yet.</summary>
+    static string Whole(ComboBox pick, TextBox box, TextBox port)
+    {
+        var rest = SchemeAt.Replace(box.Text.Trim(), "");
+        if (rest.Length == 0) return "";
+        var p = port.Text.Trim();
+        if (p.Length > 0)
+        {
+            var m = PortAt.Match(rest);
+            if (m.Success) rest = m.Groups[1].Value + rest[m.Length..];
+            var cut = rest.IndexOfAny(['/', '?', '#']);
+            rest = cut < 0 ? rest + ":" + p : rest[..cut] + ":" + p + rest[cut..];
+        }
+        return (pick.SelectedItem as string ?? "http://") + rest;
     }
 }

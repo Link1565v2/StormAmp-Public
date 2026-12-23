@@ -1042,6 +1042,13 @@ const Viz = (() => {
       <p><input type="text" id="vzpName" maxlength="40" placeholder="Name, like Chill" style="width:100%" autocomplete="off"></p>`, {
       ok: "Save",
       onOpen: (b) => { const el = b.querySelector("#vzpName"); setTimeout(() => el.focus(), 50); el.onkeydown = (ev) => { if (ev.key === "Enter") { ev.preventDefault(); document.querySelector("#dlgOk").click(); } }; },
+      // (said in the window, the name left as typed: 23 Dec 2026)
+      check: (b) => {
+        const n = b.querySelector("#vzpName").value.trim().slice(0, 40);
+        if (!n) return "It needs a name.";
+        if (!names.includes(n) && names.length >= VIZ_SAVED_MAX) return `${VIZ_SAVED_MAX} lists are kept: delete one first, or save over one by its name.`;
+        return "";
+      },
     }).then((b) => {
       if (!b) return;
       const name = b.querySelector("#vzpName").value.trim().slice(0, 40);

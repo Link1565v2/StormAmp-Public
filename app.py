@@ -72,6 +72,7 @@ import push as pushmod
 import dashboard as dash_mod
 import lyricsfind
 import remuxed
+import plexfile
 import videos
 import converted
 import remote as remote_mod
@@ -261,6 +262,7 @@ VIZ_FFMPEG, VIZ_FFMPEG_WAIT = 3, 20        # visualiser sound pieces made at onc
 _viz_ffmpeg = threading.BoundedSemaphore(VIZ_FFMPEG)
 CONVERTED = os.path.join(DATA, "cache", "converted")  # tracks converted to MP3, kept whole (converted.py)
 REMUXED = os.path.join(DATA, "cache", "remuxed")  # fragmented MP4s copied so they can be seeked in (remuxed.py)
+PLEXFILES = os.path.join(DATA, "cache", "plexfiles")  # songs' files borrowed from Plex when its folder isn't here (plexfile.py)
 SNAPSHOTS = os.path.join(DATA, "backups")  # default for Editor snapshots
 # The nightly playlist backups' folders until others are chosen (Settings), each with a folder
 # per PC: <root>\PlexPlaylistCSVs and <root>\PlexPlaylistM3Us (PPE_BACKUP_ROOT: another root)
@@ -1201,6 +1203,19 @@ def map_path(p):
     return pathmap.clean(own) if own else pathmap.local(p, path_pairs())
 
 
+def file_here(path, part, opener=None):
+    """A file of Plex's to read, never to change: `path` (as Plex says it) if this StormAmp can see it, else a copy
+    borrowed from Plex (plexfile.py: in Docker, or with Plex elsewhere). None if there's neither."""
+    here = map_path(path)
+    if here and os.path.isfile(here):
+        return here
+    try:
+        return plexfile.get(PLEXFILES, part, opener or plex.open_part)
+    except (PlexError, OSError) as e:
+        print(f"Couldn't borrow a song's file from Plex: {e}", flush=True)
+        return None
+
+
 def music_folders():
     """Plex's music folders, and where each one is from here: [{key, name, plex, path, ok}].
     (Plex unreachable: empty, as before.)"""
@@ -1237,8 +1252,9 @@ def folder_settings():
             "pathMap": path_pairs(), "folderFor": f.get("folderFor") or {},
             "music": music, "video": video,
             # (what the pairs and the overrides are for: these are the parts that need the files)
-            "needsFiles": ["the visualiser's spectrum from the server", "the Apple Lossless copy for iPhones",
-                           "moving music videos into place", "making Atmos songs stereo"]}
+            # (what only reads a file borrows it from Plex without them: file_here)
+            "needsFiles": ["making Atmos songs stereo", "moving music videos into place", "downloads into your library",
+                           "deleting songs"]}
 
 
 def save_folders(body):
@@ -2155,7 +2171,7 @@ def tidarr_cfg():
 def tidarr_client():
     c = tidarr_cfg()
     if not c.get("url") or not c.get("key"):
-        raise ApiError(400, "Set up Tidarr first (Settings › Tidarr)")
+        raise ApiError(400, "Set up Tidarr first (Services › Tidarr)")
     return tidarr.Tidarr(c["url"], dpapi.unprotect(c["key"]))
 
 
@@ -2180,6 +2196,48 @@ def tidarr_setup(body):
                                     f"pasted is {len(key)} characters{'' if re.fullmatch(r'[0-9a-fA-F]*', key) else ', with others in it'}. "
                                     "Tidarr's Copy button doesn't work on a plain http:// address: select the key and press Ctrl+C instead.",
                 check=lambda url, key: tidarr.Tidarr(url, key).check(), errors=tidarr.TidarrError)
+
+
+# Services › Tidarr › Find On Network (the owner's, 23 Dec 2026): the Tidarrs on the server's own home network.
+# Only the private IPv4 subnets this server is on (each taken as its /24, at most 4 of them) are looked through,
+# one look at a time, for at most 12 seconds; asked again within 20 seconds, the last answer is given again.
+_tidarr_scan_lock = threading.Lock()
+_tidarr_scan_last = {"at": 0.0, "got": None}
+
+
+def tidarr_scan_subnets():
+    nets = []
+    for a in lan_addresses():
+        try:
+            ip = ipaddress.ip_address(a)
+        except ValueError:
+            continue
+        if ip.version != 4 or not ip.is_private or ip.is_loopback or ip.is_link_local:
+            continue
+        n = ipaddress.ip_network(f"{a}/24", strict=False)
+        if n not in nets:
+            nets.append(n)
+    return nets[:4]
+
+
+def tidarr_scan():
+    if time.time() - _tidarr_scan_last["at"] < 20 and _tidarr_scan_last["got"] is not None:
+        return _tidarr_scan_last["got"]
+    if not _tidarr_scan_lock.acquire(blocking=False):
+        raise ApiError(429, "Already looking: give it a few seconds")
+    try:
+        nets = tidarr_scan_subnets()
+        if not nets:
+            raise ApiError(400, "This server isn't on a home network StormAmp can look through")
+        found = tidarr.find_on_network([str(h) for n in nets for h in n.hosts()])
+        saved = (tidarr_cfg().get("url") or "").rstrip("/").lower()
+        for f in found:
+            f["saved"] = f["url"].lower() == saved
+        got = {"found": found, "looked": [str(n) for n in nets], "ports": list(tidarr.SCAN_PORTS)}
+        _tidarr_scan_last.update(at=time.time(), got=got)
+        return got
+    finally:
+        _tidarr_scan_lock.release()
 
 
 # ---------------------------------------------------------------- self-hosted services, together
@@ -4165,7 +4223,8 @@ def genre_put_back(at=None, genre=None, rid=""):
 def _yv_song(t):
     """The top song's file on this PC and its length (s), or None (the video goes without music)."""
     try:
-        path = map_path(plex.media(t["ratingKey"])[2])
+        _, _, path, part = plex.media(t["ratingKey"])
+        path = file_here(path, part)
     except Exception:  # noqa: BLE001
         return None
     if not path or not os.path.isfile(path):
@@ -4613,8 +4672,8 @@ def atmos_locate():
     """[(Plex music section key, its folder)], as this PC sees them."""
     out = [(f["key"], f["path"]) for f in music_folders() if f["ok"]]
     if not out:
-        raise atmosconv.ConvError("Plex's music folder isn't reachable from here: say where it is in "
-                                  "Settings › Folders")
+        raise atmosconv.ConvError("StormAmp can't see Plex's music folder from here, and making songs stereo changes the "
+                                  "files in it. Playing them isn't affected. Say where the folder is in Settings › Folders")
     return out
 
 
@@ -7979,6 +8038,8 @@ class Handler(BaseHTTPRequestHandler):
             with plex.transcode_mp3(rk, f"ppe-{rk}-{time.time():.0f}", offset, kbps) as r:
                 self._send_unsized(r, {"Content-Type": "audio/mpeg", "Cache-Control": "no-store", **SECURITY_HEADERS})
             return
+        if alac and codec == "flac" and not (path and os.path.isfile(path)):
+            path = file_here(None, part)            # (an iPhone's Apple Lossless copy is made from a file: borrowed)
         if not path or not os.path.isfile(path):
             # not here (Plex elsewhere, a path that doesn't match, a share that's down):
             # Plex sends the file instead, wherever it runs - slower to start, same bytes
@@ -8047,11 +8108,12 @@ class Handler(BaseHTTPRequestHandler):
         if not ff:
             raise ApiError(404, "ffmpeg isn't installed on the StormAmp PC (winget install Gyan.FFmpeg)")
         try:
-            path = map_path(plex.media(rk)[2])
-        except (PlexError, KeyError, IndexError):
+            _, _, path, part = plex.media(rk)
+        except (PlexError, KeyError, IndexError, ValueError):
             raise ApiError(404, "No such song") from None
-        if not path or not os.path.isfile(path):
-            raise ApiError(404, "The song's file isn't on this PC")
+        path = file_here(path, part)
+        if not path:
+            raise ApiError(404, "The song's file isn't here, and Plex couldn't send it")
         # (one ffmpeg a piece, each a few seconds of a song: at most VIZ_FFMPEG at once, so a visualiser asking for
         # many - or several - can't start dozens on the server; one that waits too long is told to ask again. The
         # pieces themselves are kept by the device an hour: Cache-Control. Audit 2026-11-27 L29)
@@ -9950,6 +10012,45 @@ class Handler(BaseHTTPRequestHandler):
         d = self._body().get("device")
         return self._send(200, {"forgot": push.forget(self.uid, device=d if isinstance(d, str) else None)})
 
+    def _api_push_setup(self, p, q, m):
+        # Settings › Server › Push Notifications (the owner's, 2026-12-23): the two Firebase files picked in the
+        # page instead of copied into private/ (push.py set_app/set_key), a check that Google gives the key a
+        # pass, and Turn Off. Only which project each is from comes back, never the key.
+        said = ""
+        if self.command == "POST":
+            b = self._body()
+            try:
+                if isinstance(b.get("app"), str):
+                    said = f"App details saved (project {push.set_app(b['app'][:200000])})"
+                elif isinstance(b.get("key"), str):
+                    pid = push.set_key(b["key"][:200000])
+                    try:
+                        push.check()
+                        said = f"Server key saved (project {pid}), and Google accepts it"
+                    except pushmod.PushError as e:
+                        said = f"Server key saved (project {pid}), but {e}"
+                elif b.get("check") is True:
+                    if not push.configured():
+                        raise ValueError("Both files are needed first")
+                    push.check()
+                    said = "Google accepts the server key"
+                elif b.get("off") is True:
+                    auth.save_setting("firebaseKey", None)
+                    push.forgot_key()
+                    push.remove_app()
+                    said = "Push notifications turned off: both files removed"
+                else:
+                    raise ValueError("What should be done?")
+            except ValueError as e:
+                raise ApiError(400, str(e))
+            except pushmod.PushError as e:
+                raise ApiError(502, str(e))
+            print(f"Push set-up: {said}", flush=True)
+        st = push.setup_state()
+        st["ready"] = bool(push.configured())
+        st["said"] = said
+        return self._send(200, st)
+
     def _api_notify(self, p, q, m):
         # this person's jobs, as their phone shows them (asked when it's nudged)
         s = jobs_snapshot()
@@ -10485,13 +10586,14 @@ class Handler(BaseHTTPRequestHandler):
         ff = mvmove.tool("ffmpeg")
         if not ff:
             raise ApiError(404, "ffmpeg isn't installed on the StormAmp PC (winget install Gyan.FFmpeg)")
-        vpath = map_path(v.get("file"))
         try:
-            spath = map_path(plex.media(srk)[2])
-        except (PlexError, KeyError, IndexError):
+            _, _, spath, spart = plex.media(srk)
+        except (PlexError, KeyError, IndexError, ValueError):
             raise ApiError(404, "No such song") from None
-        if not vpath or not os.path.isfile(vpath) or not spath or not os.path.isfile(spath):
-            raise ApiError(404, "The song's or the video's file isn't on this PC")
+        vpath = file_here(v.get("file"), v.get("part"))
+        spath = vpath and file_here(spath, spart)
+        if not vpath or not spath:
+            raise ApiError(404, "The song's or the video's file isn't here, and Plex couldn't send it")
         try:
             got = mv_maps.get(srk, vrk, spath, vpath, ff)
         except ImportError:
@@ -11240,6 +11342,8 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/api/tidarr/forget" and post:
             auth.save_setting("tidarr", None)
             return self._send(200, tidarr_status())
+        if p == "/api/tidarr/scan" and post:          # (Find On Network: the owner's, as setting up is - need is None)
+            return self._send(200, tidarr_scan())
         if p == "/api/tidarr/download" and post:
             b = self._body()
             items = b.get("items")
@@ -12120,6 +12224,8 @@ API_ROUTES = [
     ("GET", "/api/push/config", "_api_push_config"),
     ("POST", "/api/push/register", "_api_push_register"),
     ("POST", "/api/push/forget", "_api_push_forget"),
+    ("GET", "/api/push/setup", "_api_push_setup", True),
+    ("POST", "/api/push/setup", "_api_push_setup", True),
     ("GET", "/api/notify", "_api_notify"),
     ("GET", re.compile(r"/api/nowart/(\d{1,15})"), "_api_nowart"),
     ("GET", "/api/sessions", "_api_sessions"),

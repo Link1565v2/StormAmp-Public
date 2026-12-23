@@ -1,22 +1,33 @@
-"""Draws the app icons in static/icons/ (standard library only).
+"""Draws the app icons and branding from the vector mark (standard library only).
 
-    python tools\\make_icons.py
+    python tools\\make_icons.py [another folder to write it all to, to look at first]
 
-The design: the "SB" mark (tools/logo-mark.png, cut from the source logo,
-tools/source-logo.png: white letters, the lightning bolt in Plex orange) on a dark rounded square. "maskable"
-versions keep the drawing inside the middle 60% so Android can crop them to any shape.
-Also writes tools/tray/playlists.ico for StormAmp.exe and its tray icon, and the header's
-logo as two stencils (brand-mark.png the letters, brand-bolt.png the bolt), which the page
-colours itself so the letters follow the light or dark theme.
+The design: the "SB" mark (tools/logo-mark.svg: white letters, the lightning bolt in Plex orange) on a
+dark rounded square. "maskable" versions keep the drawing inside the middle 60% so Android can crop them
+to any shape. The mark was traced on 2026-12-23 from a picture whose edges were jagged (the bottom stroke
+made the same height on both sides of the bolt), so every size is drawn at that size from its lines.
+
+Writes static/icons/ (with the header's logo as two stencils, brand-mark.png the letters and brand-bolt.png
+the bolt, which the page colours itself so the letters follow the light or dark theme), branding/, the
+Android and watch launcher icons, the Samsung TV icon and logo, CleanFrame's stormamp.svg, and
+tools/tray/playlists.ico (StormAmp.exe's tray icon) with the Windows app's app.ico. In the logo and
+wordmark only the mark is redrawn: their STORMAMP lettering stays as it is in the file.
+
+By hand after it: tools\\tray\\make_server_icon.ps1 (server.ico, from playlists.ico). Not drawn here: the two
+pictures with a painted background, android's tv_banner.png and tizen/icon-ru7100.png.
 """
 import os
+import re
 import struct
+import sys
 import zlib
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(HERE, "static", "icons")
-MARK = os.path.join(HERE, "tools", "logo-mark.png")
-BG = (0x1C, 0x1A, 0x16)
+TO = os.path.abspath(sys.argv[1]) if __name__ == "__main__" and len(sys.argv) > 1 else HERE
+SVG = os.path.join(HERE, "tools", "logo-mark.svg")
+VW, VH = 403, 457                                # the SVG's viewBox
+BG = (0x1C, 0x1A, 0x16)                          # the icons' square, and the letters on a light background
+WHITE, ORANGE = (255, 255, 255), (0xE5, 0xA0, 0x0D)
 
 
 def png_bytes(w, h, pixels):
@@ -26,13 +37,8 @@ def png_bytes(w, h, pixels):
             + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
 
 
-def png(path, w, h, pixels):
-    with open(path, "wb") as f:
-        f.write(png_bytes(w, h, pixels))
-
-
 def read_png(path):
-    """8-bit RGBA, not interlaced (as logo-mark.png is): (w, h, [(r, g, b, a), ...])."""
+    """8-bit RGBA, not interlaced (as the logos here are): (w, h, [(r, g, b, a), ...])."""
     d = open(path, "rb").read()
     i, idat = 8, b""
     while i < len(d):
@@ -63,86 +69,145 @@ def read_png(path):
     return w, h, out
 
 
-def shrink(src, tw, th):
-    """src (w, h, pixels) scaled to tw x th by averaging (alpha-weighted) the pixels each covers."""
-    w, h, px = src
-    out = []
-    for ty in range(th):
-        y0, y1 = ty * h / th, (ty + 1) * h / th
-        for tx in range(tw):
-            x0, x1 = tx * w / tw, (tx + 1) * w / tw
-            acc, area = [0.0, 0.0, 0.0, 0.0], 0.0
-            for sy in range(int(y0), min(h, int(y1) + 1)):
-                fy = min(y1, sy + 1) - max(y0, sy)
-                if fy <= 0: continue
-                for sx in range(int(x0), min(w, int(x1) + 1)):
-                    f = (min(x1, sx + 1) - max(x0, sx)) * fy
-                    if f <= 0: continue
-                    r, g, b, a = px[sy * w + sx]
-                    acc[0] += r * a * f; acc[1] += g * a * f; acc[2] += b * a * f; acc[3] += a * f
-                    area += f
-            a = acc[3] / area if area else 0
-            out.append((round(acc[0] / acc[3]), round(acc[1] / acc[3]), round(acc[2] / acc[3]), round(a)) if acc[3] else (0, 0, 0, 0))
+def shapes():
+    """{"letters": [polygon, ...], "bolt": [...]}: the SVG's two paths, curves as short lines."""
+    with open(SVG, encoding="utf-8") as f:
+        svg = f.read()
+    out = {}
+    for tag in re.findall(r"<path\b[^>]*>", svg):
+        name = re.search(r'\bid="([^"]+)"', tag).group(1)
+        toks = re.findall(r"[A-Za-z]|-?\d*\.?\d+(?:e-?\d+)?", re.search(r'\bd="([^"]+)"', tag).group(1))
+        polys, cur, i, cmd = [], [], 0, ""
+        while i < len(toks):
+            if toks[i].isalpha():
+                cmd = toks[i]; i += 1
+            if cmd == "Z":
+                polys.append(cur); cur = []; continue
+            n = {"M": 2, "L": 2, "C": 6}[cmd]
+            v = [float(t) for t in toks[i:i + n]]; i += n
+            if cmd == "C":
+                (x0, y0), (x1, y1, x2, y2, x3, y3) = cur[-1], v
+                for k in range(1, 49):
+                    t = k / 48; u = 1 - t
+                    cur.append((u**3 * x0 + 3*u*u*t * x1 + 3*u*t*t * x2 + t**3 * x3,
+                                u**3 * y0 + 3*u*u*t * y1 + 3*u*t*t * y2 + t**3 * y3))
+            else:
+                cur.append((v[0], v[1]))
+                if cmd == "M": cmd = "L"
+        out[name] = polys
     return out
 
 
-def over(top, bottom):
-    """top composited over bottom (both (r, g, b, a))."""
-    ta, ba = top[3] / 255, bottom[3] / 255
-    a = ta + ba * (1 - ta)
-    if not a: return (0, 0, 0, 0)
-    return tuple(round((t * ta + b * ba * (1 - ta)) / a) for t, b in zip(top[:3], bottom[:3])) + (round(a * 255),)
+
+def cover(polys, w, h, sx, sy, ox=0.0, oy=0.0, sub=16):
+    """How much of each pixel of a w x h picture the polygons cover (0-1), drawn at scale sx, sy from ox, oy:
+    exact along each of `sub` lines per pixel row."""
+    out = [0.0] * (w * h)
+    edges = []
+    for p in polys:
+        q = [(x * sx + ox, y * sy + oy) for x, y in p]
+        edges += [(a, b) for a, b in zip(q, q[1:] + q[:1]) if a[1] != b[1]]
+    for y in range(h):
+        near = [e for e in edges if min(e[0][1], e[1][1]) < y + 1 and max(e[0][1], e[1][1]) > y]
+        if not near: continue
+        for k in range(sub):
+            yy = y + (k + .5) / sub
+            xs = sorted(a[0] + (yy - a[1]) * (b[0] - a[0]) / (b[1] - a[1]) for a, b in near if (a[1] <= yy) != (b[1] <= yy))
+            for x0, x1 in zip(xs[::2], xs[1::2]):
+                x0, x1 = max(x0, 0.0), min(x1, float(w))
+                if x1 <= x0: continue
+                i0, i1 = int(x0), min(int(x1), w - 1)
+                if i0 == i1:
+                    out[y * w + i0] += (x1 - x0) / sub
+                else:
+                    out[y * w + i0] += (i0 + 1 - x0) / sub
+                    for i in range(i0 + 1, i1): out[y * w + i] += 1 / sub
+                    out[y * w + i1] += (x1 - i1) / sub
+    return [min(1.0, c) for c in out]
 
 
-def draw(size, maskable, mark=None):
+S = shapes()
+
+
+def mark(w, h, sx, sy, ox, oy, ink=WHITE):
+    L, B = cover(S["letters"], w, h, sx, sy, ox, oy), cover(S["bolt"], w, h, sx, sy, ox, oy)
+    out = []
+    for l, b in zip(L, B):
+        a = min(1.0, l + b)
+        out.append(tuple(round((i * l + o * b) / (l + b)) for i, o in zip(ink, ORANGE)) + (round(255 * a),) if round(255 * a) else (0, 0, 0, 0))
+    return out
+
+
+def icon(n, maskable=False):
     """The icon: the mark centred on a dark rounded square (a full square for maskable)."""
-    mark = mark or read_png(MARK)
-    mw, mh, _ = mark
-    th = round(size * (0.58 if maskable else 0.72))
-    tw = round(th * mw / mh)
-    small = shrink(mark, tw, th)
-    ox, oy = (size - tw) // 2, (size - th) // 2
-    ss, r = 4, 0.2
-    px = []
-    for y in range(size):
-        for x in range(size):
-            if maskable:
-                cov = 1.0
-            else:   # rounded corners, antialiased
-                n = 0
-                for sy in range(ss):
-                    for sx in range(ss):
-                        u, v = (x + (sx + .5) / ss) / size, (y + (sy + .5) / ss) / size
-                        cx, cy = min(max(u, r), 1 - r), min(max(v, r), 1 - r)
-                        n += (u - cx) ** 2 + (v - cy) ** 2 <= r * r
-                cov = n / (ss * ss)
-            base = BG + (round(255 * cov),)
-            mx, my = x - ox, y - oy
-            if cov and 0 <= mx < tw and 0 <= my < th:
-                m = small[my * tw + mx]
-                base = over(m[:3] + (round(m[3] * cov),), base)
-            px.append(base)
-    return px
+    th = round(n * (0.58 if maskable else 0.72)); tw = round(th * VW / VH)
+    m = mark(n, n, tw / VW, th / VH, (n - tw) // 2, (n - th) // 2)
+    r, k = .2 * n, .2 * n * .5522847
+    pts = [(r, 0), (n - r, 0), ("c", n - r + k, 0, n, r - k, n, r), (n, n - r), ("c", n, n - r + k, n - r + k, n, n - r, n),
+           (r, n), ("c", r - k, n, 0, n - r + k, 0, n - r), (0, r), ("c", 0, r - k, r - k, 0, r, 0)]
+    poly = []
+    for p in pts:
+        if p[0] == "c":
+            x0, y0 = poly[-1]; _, x1, y1, x2, y2, x3, y3 = p
+            for i in range(1, 49):
+                t = i / 48; u = 1 - t
+                poly.append((u**3*x0 + 3*u*u*t*x1 + 3*u*t*t*x2 + t**3*x3, u**3*y0 + 3*u*u*t*y1 + 3*u*t*t*y2 + t**3*y3))
+        else: poly.append(p)
+    c = [1.0] * (n * n) if maskable else cover([poly], n, n, 1, 1)
+    out = []
+    for (r_, g, b, a), cv in zip(m, c):
+        a /= 255
+        out.append(tuple(round(v * a + q * (1 - a)) for v, q in zip((r_, g, b), BG)) + (round(255 * cv),) if cv else (0, 0, 0, 0))
+    return out
 
 
-def stencils(mark, height=128):
-    """The header logo: the letters and the bolt as separate white shapes."""
-    mw, mh, px = mark
-    bolt = lambda p: p[0] > p[2] + 60          # orange, as against white
-    letters = (mw, mh, [(255, 255, 255, p[3]) if p[3] and not bolt(p) else (0, 0, 0, 0) for p in px])
-    bolts = (mw, mh, [(255, 255, 255, p[3]) if p[3] and bolt(p) else (0, 0, 0, 0) for p in px])
-    tw = round(height * mw / mh)
-    for name, src in (("brand-mark.png", letters), ("brand-bolt.png", bolts)):
-        png(os.path.join(OUT, name), tw, height, shrink(src, tw, height))
-        print("wrote", name)
+def path(rel):
+    p = os.path.join(TO, *rel.split("/"))
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    return p
 
 
-def ico(path, sizes, mark):
+def save(rel, w, h, px, *copies):
+    data = png_bytes(w, h, px)
+    write(data, rel, *copies)
+
+
+def write(data, *rels):
+    for rel in rels:
+        with open(path(rel), "wb") as f:
+            f.write(data)
+        print("wrote", rel)
+
+
+def splice(rel, ox, oy, ink, *copies):
+    """a logo with the mark at ox, oy (at the SVG's own size) drawn again, the rest left as it is."""
+    w, h, px = read_png(os.path.join(HERE, *rel.split("/")))
+    m = mark(w, h, 1, 1, ox, oy, ink)
+    for y in range(oy - 4, oy + VH + 4):
+        px[y * w + ox - 4:y * w + ox + VW + 4] = m[y * w + ox - 4:y * w + ox + VW + 4]
+    save(rel, w, h, px, *copies)
+
+
+def one_shape():
+    """CleanFrame's StormAmp mark: the letters and the bolt as one shape in a 24 x 24 box."""
+    with open(SVG, encoding="utf-8") as f:
+        d = re.sub(r"\s+", " ", " ".join(re.findall(r'\bd="([^"]+)"', f.read())))
+    k, n = 24 / VH, [0]
+    def num(m):
+        n[0] += 1                                # x, y, x, y...
+        v = float(m[0]) * k + ((24 - VW * k) / 2 if n[0] % 2 else 0)
+        return f"{v:.3f}".rstrip("0").rstrip(".")
+    d = re.sub(r"-?\d+(?:\.\d+)?", num, d)
+    return ('<svg fill="white" fill-rule="evenodd" role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">'
+            f'<title>StormAmp</title><path d="{d}"/></svg>\n').encode()
+
+
+def ico(sizes):
     """Windows icon: small sizes as 32-bit bitmaps (what every Windows API reads),
     256 px as PNG (allowed for that size)."""
     images = []
     for n in sizes:
-        px = draw(n, False, mark)
+        px = icon(n)
         if n >= 256:
             images.append(png_bytes(n, n, px))
             continue
@@ -155,22 +220,24 @@ def ico(path, sizes, mark):
     for n, data in zip(sizes, images):
         out += struct.pack("<BBBBHHII", n % 256, n % 256, 0, 0, 1, 32, len(data), offset)
         offset += len(data)
-    with open(path, "wb") as f:
-        f.write(out + b"".join(images))
+    return out + b"".join(images)
 
 
 if __name__ == "__main__":
-    os.makedirs(OUT, exist_ok=True)
-    mark = read_png(MARK)
-    for name, size, mask in (("icon-192.png", 192, False), ("icon-512.png", 512, False),
-                             ("maskable-512.png", 512, True), ("icon-32.png", 32, False)):
-        png(os.path.join(OUT, name), size, size, draw(size, mask, mark))
-        print("wrote", name)
-    stencils(mark)
-    tray = os.path.join(HERE, "tools", "tray", "playlists.ico")
-    ico(tray, (16, 20, 24, 32, 48, 256), mark)
-    print("wrote", os.path.relpath(tray, HERE))
-    launcher = os.path.join(HERE, "android", "app", "src", "main", "res", "mipmap-xxxhdpi", "ic_launcher.png")
-    with open(os.path.join(OUT, "icon-192.png"), "rb") as a, open(launcher, "wb") as b:
-        b.write(a.read())
-    print("wrote", os.path.relpath(launcher, HERE))
+    save("tools/logo-mark.png", VW, VH, mark(VW, VH, 1, 1, 0, 0), "branding/stormamp-mark.png")
+    save("branding/stormamp-mark-dark.png", VW, VH, mark(VW, VH, 1, 1, 0, 0, BG))
+    save("branding/stormamp-icon-1024.png", 1024, 1024, icon(1024))
+    splice("branding/stormamp-logo.png", 308, 60, WHITE, "static/icons/splash-logo.png", "tizen/logo.png")
+    splice("branding/stormamp-logo-dark.png", 308, 60, BG)
+    splice("branding/stormamp-wordmark.png", 60, 60, WHITE)
+    splice("branding/stormamp-wordmark-dark.png", 60, 60, BG)
+    res = "/src/main/res/mipmap-xxxhdpi/ic_launcher.png"
+    save("static/icons/icon-32.png", 32, 32, icon(32))
+    save("static/icons/icon-192.png", 192, 192, icon(192), "android/app" + res, "android/wear" + res)
+    save("static/icons/icon-512.png", 512, 512, icon(512), "tizen/icon.png")
+    save("static/icons/maskable-512.png", 512, 512, icon(512, True))
+    for part, rel in (("letters", "brand-mark"), ("bolt", "brand-bolt")):       # white shapes: the page colours them
+        c = [round(255 * v) for v in cover(S[part], 113, 128, 113 / VW, 128 / VH)]
+        save(f"static/icons/{rel}.png", 113, 128, [WHITE + (a,) if a else (0, 0, 0, 0) for a in c])
+    write(ico((16, 20, 24, 32, 48, 256)), "tools/tray/playlists.ico", "windows/StormAmpPlayer/app.ico")
+    write(one_shape(), "tizen/cleanframe/stormamp.svg")

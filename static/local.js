@@ -326,13 +326,19 @@
       `<button class="link-btn" data-lm-rename>Rename…</button><button class="link-btn" data-lm-delete>Delete…</button>`) +
       (d.items.length ? `<ul class="results">${rows}</ul>` : `<p class="muted">This playlist is empty. Add songs from a song's ⋮ › Add to Playlist…</p>`) + `</div>`;
   }
-  async function askName(title, was = "") {
+  // act(name): what's done with it, with the window still open - so a name it won't take, or a failure, is said there
+  // and the name stays as typed (23 Dec 2026). The answer is act's (or the name, with none).
+  async function askName(title, was = "", act = null) {
+    let got = null;
     const body = await dialog(title, `<p><input id="dLmName" style="width:100%" maxlength="120" placeholder="Playlist name" value="${esc(was)}"></p>`,
-      { ok: "Save", onOpen: (b) => setTimeout(() => b.querySelector("#dLmName")?.select()) });
-    if (!body) return null;
-    const n = body.querySelector("#dLmName").value.trim();
-    if (!n) { toast("The playlist needs a name"); return null; }
-    return n;
+      { ok: "Save", onOpen: (b) => setTimeout(() => b.querySelector("#dLmName")?.select()),
+        check: async (b) => {
+          const n = b.querySelector("#dLmName").value.trim();
+          if (!n) return "The playlist needs a name.";
+          if (!act) { got = n; return ""; }
+          try { got = await act(n); } catch (e) { return e.message; }
+        } });
+    return body ? got : null;
   }
   const said = (r) => `Added ${plural(r.added, "song")} to “${mark(r.name)}” ✓` + (r.already ? ` (${r.already} already there)` : "") +
     (r.cant ? ` · ${r.cant} can't go in a phone playlist (only songs on the phone or in your library can)` : "");
@@ -350,9 +356,9 @@
     try {
       let r;
       if (id === "new") {
-        name = name || await askName("New Phone Playlist");
-        if (!name) return;
-        r = await call("pl.create", { name, tracks, srv: srv() });
+        r = name ? await call("pl.create", { name, tracks, srv: srv() })
+          : await askName("New Phone Playlist", "", (n) => call("pl.create", { name: n, tracks, srv: srv() }));
+        if (!r) return;
       } else { r = await call("pl.add", { id, tracks, srv: srv() }); dlSync(id); }   // (downloaded: the new library songs fetched)
       toast(r.added || !r.already ? said(r) : tracks.length === 1 ? `Already in “${mark(r.name)}”` : `All of these are already in “${mark(r.name)}”`, 6000);
       S.lastAddTo = "phone:" + r.id;
@@ -498,9 +504,8 @@
       ] : []);
     }
     if (hit("[data-lm-newpl]")) {
-      const name = await askName("New Phone Playlist"); if (!name) return;
-      try { const r = await call("pl.create", { name, tracks: [], srv: srv() }); await loadMine(); return brGo({ view: "lmMine", key: r.id, label: r.name }); }
-      catch (e) { return toast(e.message, 6000); }
+      const r = await askName("New Phone Playlist", "", (n) => call("pl.create", { name: n, tracks: [], srv: srv() })); if (!r) return;
+      await loadMine(); return brGo({ view: "lmMine", key: r.id, label: r.name });
     }
     if (hit("[data-lm-addall]")) return addToPlaylist(L.list.slice());
     if ((b = hit("[data-lm-mrm]"))) {
@@ -515,9 +520,8 @@
     }
     if (hit("[data-lm-rename]")) {
       const cur = S.br.stack[S.br.stack.length - 1];
-      const name = await askName("Rename Playlist", L.mineD?.name || cur.label); if (!name) return;
-      try { const r = await call("pl.rename", { id: cur.key, name }); cur.label = r.name; await loadMine(); return renderBrowse(); }
-      catch (e) { return toast(e.message, 6000); }
+      const r = await askName("Rename Playlist", L.mineD?.name || cur.label, (n) => call("pl.rename", { id: cur.key, name: n })); if (!r) return;
+      cur.label = r.name; await loadMine(); return renderBrowse();
     }
     if (hit("[data-lm-delete]")) {
       const cur = S.br.stack[S.br.stack.length - 1];

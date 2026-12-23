@@ -32,7 +32,12 @@ function open(src, answers) {
   const body = cut(src, "const SELF_HOSTED = [", "// ---------------------------------------------------------------- Show On Discord", "player.js's servicesDialog")
     + "\nreturn { servicesDialog, SELF_HOSTED };";
   const env = { calls: [], html: "", click: null, cards: {} };
+  // (the address boxes' own helpers are app.js's: the real ones, over these stand-in boxes)
+  const appSrc = fs.readFileSync(path.join(ROOT, "static", "app.js"), "utf8");
+  const box = new Function("esc", "document", cut(appSrc, "const URL_SCHEME = ", "// ---------------------------------------------------------------- state", "app.js's address boxes")
+    + "\nreturn { urlPortBox, urlBoxValue, urlBoxSet };")((s) => String(s ?? ""), { addEventListener() {} });
   const glob = {
+    ...box,
     esc: (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])),
     api: async (p, b) => { env.calls.push([p, b]); const a = answers(p, b, env.calls.length); if (a instanceof Error) throw a; return a; },
     S: { server: {}, can: {} }, setTimeout: () => 0,

@@ -106,6 +106,10 @@ function mount(root, opts = {}) {
       const l = lines[i];
       let m;
       if (!l.trim()) { i++; continue; }
+      // (the README's pictures for GitHub, 2026-12-24: a line that's just a picture, ![..](..), or just the HTML that
+      // holds one, <p align>, <picture>, <source>, <img>, is left out here: the files aren't on this server, and as
+      // text they'd show as code. Never let in as HTML either.)
+      if (/^\s*(!\[[^\]]*\]\([^)\s]+\)|<\/?(p|picture|source|img)\b[^<>]*>)\s*$/i.test(l)) { i++; continue; }
       if ((m = /^(#{1,6}) +(.*?)\s*#*\s*$/.exec(l))) {
         const lv = m[1].length, id = slug(m[2].replace(/[`*]/g, ""));
         out.push(`<h${lv} id="${id}">${lv > 1 ? `<a class="anchor" href="#${id}" aria-label="Link to this part">#</a>` : ""}${inline(m[2])}</h${lv}>`);

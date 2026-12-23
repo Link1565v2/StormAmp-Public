@@ -2,10 +2,10 @@
 
 Plex tells StormAmp where a song's file is in *its* world: `D:\\Music\\...` on the same PC,
 but `/data/music/...` from a Plex in Docker, or `/volume1/Music/...` from a NAS. StormAmp
-needs the file itself for the things Plex can't do for it - the visualiser's spectrum, the
-Apple Lossless copy for iPhones, moving a music video into place, making an Atmos song
-stereo - so when the paths don't match, those switch off (playback itself still works: the
-file is passed through from Plex instead, app.py _relay_part).
+needs the folder itself for the things that change files - moving a music video into place,
+making an Atmos song stereo, downloads, deleting - so when the paths don't match, those switch
+off. Playing still works (the file is passed through from Plex: app.py _relay_part), and what
+only reads a file borrows a copy from Plex (plexfile.py).
 
 A prefix pair says "where Plex says /data/music, this PC has M:\\Music". Each path Plex
 reports is checked against the pairs, longest first; the first one that matches at a folder

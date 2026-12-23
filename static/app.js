@@ -116,12 +116,12 @@ async function startSetup() {
 $("#setupBtn").onclick = startSetup;
 function serverPicker(r, err, pick, addr) {
   return `${err ? `<p class="bad small">${esc(err)}</p>` : ""}
-    <p class="muted small">Signed in to Plex as ${esc(r.account)}. Pick your Plex server, or type its address.</p>
+    <p class="muted small">Signed in to Plex as ${esc(r.account)}. Pick your Plex server, or type its address. Plex's usual port is 32400; leave the port empty for an address that has none (like https://plex.example.com).</p>
     ${r.servers.map((s) => `<label><input type="radio" name="srv" value="${esc(s.id)}" ${s.id === pick ? "checked" : ""}>
       <span>${esc(s.name)}${s.thisPC ? " (this PC)" : ""}${s.current ? " · in use now" : ""}<br>
       <span class="muted small">${esc(s.addresses.join(", ") || "no addresses listed")}</span></span></label>`).join("")}
     <label><input type="radio" name="srv" value="" ${pick === "" ? "checked" : ""}> <span>Address</span>
-      <input id="srvAddr" placeholder="192.168.1.20 or 192.168.1.20:32400" value="${esc(addr)}" style="flex:1;min-width:0"></label>
+      ${urlBox("srvAddr", addr, { placeholder: "192.168.1.20", auto: true, label: "Plex server's address", cls: "srv-addr", port: "32400" })}</label>
     <p class="muted small">Choosing a different server signs everyone out (they sign in again with Plex) and reads its library afresh.</p>`;
 }
 async function finishSetup() {
@@ -134,11 +134,13 @@ async function finishSetup() {
   for (;;) {
     const body = await dialog("Choose Your Plex Server", serverPicker(r, err, pick, addr), {
       ok: "Connect",
-      onOpen: (b) => { b.querySelector("#srvAddr").oninput = () => { b.querySelector('input[name=srv][value=""]').checked = true; }; },
+      onOpen: (b) => {
+        b.querySelector("#srvAddr").oninput = b.querySelector("#srvAddrSch").onchange = () => { b.querySelector('input[name=srv][value=""]').checked = true; };
+      },
     });
     if (!body) return true;                        // cancelled: carry on as before
     pick = body.querySelector("input[name=srv]:checked")?.value ?? "";
-    addr = body.querySelector("#srvAddr").value.trim();
+    addr = urlBoxValue(body.querySelector("#srvAddr"));   // (kept, as typed, for the dialog again if it won't do)
     try {
       toast("Connecting…", 20000);
       await api("/api/setup/connect", pick ? { id: pick } : { address: addr });
@@ -178,7 +180,7 @@ async function foldersDialog() {
       <p class="muted small">${f.plexElsewhere ? "Not used: Plex runs on another machine." :
         `Read (never written) to find hidden repeat entries in playlists. Empty: found automatically (shown)${f.plexDbFound ? "." : ", but it isn't there."}`}</p>
       <h4>Where Plex's Files Are</h4>
-      <p class="muted small">Plex says where a song's file is in <i>its</i> world - the same PC, a Docker container (<code>/data/music</code>), a NAS. Where StormAmp sees the same files somewhere else, say so here. It's needed for ${esc((f.needsFiles || []).join(", "))}. Playing doesn't need it: a file StormAmp can't open is passed through from Plex instead.</p>
+      <p class="muted small">Plex says where a song's file is in <i>its</i> world - the same PC, a Docker container (<code>/data/music</code>), a NAS. Where StormAmp sees the same files somewhere else, say so here. It's needed for ${esc((f.needsFiles || []).join(", "))}. Playing and the visualiser don't need it: StormAmp gets those songs from Plex.</p>
       <div id="fPairs">${pairRows()}</div>
       <p><button type="button" id="fAdd" class="ghost">Add a Pair</button></p>
       ${(f.music || []).length || f.video?.plex ? `<h4>Each Folder</h4>
@@ -314,21 +316,20 @@ async function notifyDialog() {
 // set. Once set, someone else on a device where they're signed in (Who's Listening) needs it to switch to them.
 // Changing or turning it off needs the old one.
 async function ownerPinDialog() {
-  let d;
+  let d, r = null;
   try { d = await api("/api/my-pin"); } catch (e) { return toast(e.message, 8000); }
   const box = (id, label) => `<label class="small">${label}<br><input id="${id}" type="password" inputmode="numeric" autocomplete="off" maxlength="12" pattern="[0-9]*"></label>`;
   const b = await dialog("Profile PIN", `<div class="td-page">
     <p class="small">${d.set ? "A PIN is set: switching to you on a shared device asks for it." : "No PIN: anyone on a device where you're signed in can switch to you."}
     4 to 12 digits.${d.set ? " Leave the new PIN empty to turn it off." : ""}</p>
     ${d.set ? box("opCur", "Current PIN") + "<br>" : ""}${box("opNew", d.set ? "New PIN" : "PIN")}</div>`,
-    { ok: d.set ? "Save" : "Set PIN", onOpen: enterIsOk });
-  if (!b) return;
-  const cur = b.querySelector("#opCur")?.value.trim() || "", pin = b.querySelector("#opNew").value.trim();
-  if (!d.set && !pin) return;
-  try {
-    const r = await api("/api/my-pin", { current: cur, pin });
-    toast(r.set ? "PIN saved" : "PIN turned off", 5000);
-  } catch (e) { toast(e.message, 8000); }
+    { ok: d.set ? "Save" : "Set PIN", onOpen: enterIsOk,
+      check: async (x) => {                        // (a wrong PIN: said in the window, what's typed left in it)
+        const cur = x.querySelector("#opCur")?.value.trim() || "", pin = x.querySelector("#opNew").value.trim();
+        if (!d.set && !pin) return "";
+        try { r = await api("/api/my-pin", { current: cur, pin }); } catch (e) { return e.message; }
+      } });
+  if (b && r) toast(r.set ? "PIN saved" : "PIN turned off", 5000);
 }
 // Setting up a TV from this phone (audit 2026-11-27, M15; tizen/launcher.js, app.py TV_CODE_CHARS). The TV shows a
 // code (ABC-DEF-GHJ); typed in here (Settings › Account › Set Up a TV, or the box that comes up by itself while a
@@ -352,7 +353,7 @@ async function tvSetupDialog(code = "", tv = null, say = "") {
   if (!tvCodeOk(typed)) return tvSetupDialog(typed, tv, "A TV's code is nine letters and numbers, like ABC-DEF-GHJ.");
   let r;
   try { r = await api("/api/tvsetup/claim", { code: typed }); }
-  catch (e) { return e.status === 429 ? toast(e.message, 8000) : tvSetupDialog(typed, tv, e.message); }
+  catch (e) { return tvSetupDialog(typed, tv, e.message); }   // (too many tries too: said with the code as typed)
   W.tvSkip.add(r.id);
   toast(`Setting up ${r.name || "the TV"}…`, 20000);
   for (let i = 0; i < 40; i++) {                   // (the TV checks every couple of seconds: a minute or so at most)
@@ -422,6 +423,83 @@ async function sessionsDialog() {
     };
   } });
 }
+// Settings › Server › Push Notifications (the owner's, 2026-12-23): the Firebase project the phone apps' job
+// notifications come through, set up here instead of by copying two files into the server's private folder
+// (push.py set_app/set_key, app.py _api_push_setup). The key goes to the server once and is never shown back:
+// only which project each file is from.
+async function pushSetupDialog() {
+  let st;
+  try { st = await api("/api/push/setup"); } catch (e) { return toast(e.message, 8000); }
+  const words = (s) => {
+    const both = s.app && s.key;
+    return {
+      app: s.app ? `Saved: Firebase project ${esc(s.app)}.` : s.appProblem ? `<span class="bad">${esc(s.appProblem)}.</span>` : "Not chosen yet.",
+      key: s.key ? `Saved and kept protected: Firebase project ${esc(s.key)}.` : "Not chosen yet.",
+      state: s.ready ? (both && s.app !== s.key ? `<span class="bad">The two files are from different Firebase projects (${esc(s.app)} and ${esc(s.key)}): choose both from the same one.</span>`
+          : `Ready. ${s.phones === 1 ? "1 phone has" : `${s.phones} phones have`} signed up for notifications; each phone signs up when the app's next opened.`)
+        : "Not set up: the phone apps' job notifications won't arrive until both files are chosen.",
+    };
+  };
+  await dialog("Push Notifications", `<div class="td-page psh-page">
+    <p class="small">The StormAmp phone app can show your server's downloads, uploads, syncs and backups as they go, even while it's closed. They come through Google's push service (Firebase Cloud Messaging), with a Firebase project of your own (free). Only a blank nudge goes through Google: the app then asks this server what's changed, so no song, book or playlist name leaves it.</p>
+    <p class="small" id="pshState" aria-live="polite"></p>
+    <ol class="small">
+      <li>At <a href="https://console.firebase.google.com" target="_blank" rel="noopener">console.firebase.google.com</a>, <b>Create a project</b> (any name; Google Analytics isn't needed).</li>
+      <li>In the project, <b>Add app › Android</b>, with the package name <code>${esc(st.package)}</code>. Download <b>google-services.json</b>. The rest of that page's steps (adding Firebase to the app's build) aren't needed.</li>
+      <li><b>Project settings › Service accounts › Generate new private key</b>. It downloads the server key.</li>
+      <li>Choose the two files below, then open the StormAmp app once on each phone.</li>
+    </ol>
+    <div class="set-row"><span class="set-text"><b>App Details</b><span class="small">google-services.json: not secret; the app is handed it. <span id="pshApp"></span></span></span>
+      <button type="button" id="pshAppPick">Choose File…</button></div>
+    <div class="set-row"><span class="set-text"><b>Server Key</b><span class="small">The private key file: it stays on this server, protected, and isn't shown again. Delete the downloaded copy once it's saved. <span id="pshKey"></span></span></span>
+      <button type="button" id="pshKeyPick">Choose File…</button></div>
+    <input type="file" id="pshFile" accept=".json,application/json" hidden>
+    <p class="small" id="pshSaid" aria-live="polite"></p>
+    <div class="row"><button type="button" id="pshCheck">Check</button><button type="button" id="pshOff" class="danger">Turn Off</button></div></div>`, {
+    ok: "", cancel: "Close",
+    onOpen: (b) => {
+      const $b = (s) => b.querySelector(s), file = $b("#pshFile"), said = $b("#pshSaid");
+      const show = (s) => {
+        st = s; const w = words(s);
+        $b("#pshApp").innerHTML = w.app; $b("#pshKey").innerHTML = w.key; $b("#pshState").innerHTML = w.state;
+        $b("#pshCheck").disabled = !s.ready; $b("#pshOff").disabled = !s.app && !s.key && !s.appProblem;
+        if (s.said) said.textContent = s.said;
+      };
+      const send = async (body, btn) => {
+        btn.disabled = true; said.textContent = "A moment…";
+        try { show(await api("/api/push/setup", body)); }
+        catch (e) { said.textContent = e.message; }
+        finally { btn.disabled = false; show(st); }
+      };
+      let which = "", whichBtn = null;
+      const pick = (kind, btn) => () => { which = kind; whichBtn = btn; file.value = ""; file.click(); };
+      $b("#pshAppPick").onclick = pick("app", $b("#pshAppPick"));
+      $b("#pshKeyPick").onclick = pick("key", $b("#pshKeyPick"));
+      file.onchange = async () => {
+        const f = file.files?.[0];
+        if (!f || !which) return;
+        if (f.size > 200000) { said.textContent = "That file's too big to be a Firebase file."; return; }
+        let text;
+        try { text = await f.text(); } catch { said.textContent = "That file couldn't be read."; return; }
+        await send({ [which]: text }, whichBtn);
+      };
+      $b("#pshCheck").onclick = (ev) => send({ check: true }, ev.currentTarget);
+      let sure = false;
+      $b("#pshOff").onclick = (ev) => {
+        const btn = ev.currentTarget;
+        if (!sure) {
+          sure = true; btn.textContent = "Yes, Turn Off";
+          said.textContent = "Turn push notifications off? Both files are removed from the server, and phones stop getting job notifications.";
+          return;
+        }
+        sure = false; btn.textContent = "Turn Off";
+        send({ off: true }, btn);
+      };
+      show(st);
+    },
+  });
+}
+
 // Settings › API Keys (2026-11-12): keys for Home Assistant and the like (the server's auth.py and API_KEY_PATHS):
 // each person's own, named, "play" (control, and choose what plays: playlists, songs by name), "control" (see and
 // control their players) or "read" (see what's playing only);
@@ -673,16 +751,13 @@ async function whoSwitch(slot) {
   // is let go of - `check` changes nothing on the server: it was asked once their music had been stopped and their
   // queue put away, so a wrong tile and Cancel cost them both, deep review 2026-11-21)
   let pin;
-  for (;;) {
-    try { await api("/api/profiles/switch", { slot, check: true, ...(pin ? { pin } : {}) }); break; }
-    catch (e) {
-      if (e.status === 403 && e.data?.pin) {
-        pin = await askPin(pin ? e.message : `${u ? u.name + "'s" : "Their"} PIN, to listen as them:`);
-        if (pin) continue;
-        return showWho();                          // (changed their mind: nothing's been touched)
-      }
-      return switchFailed(e);
-    }
+  try { await api("/api/profiles/switch", { slot, check: true }); }
+  catch (e) {
+    if (!(e.status === 403 && e.data?.pin)) return switchFailed(e);
+    // (a wrong PIN: said in the window, the PIN as typed - 23 Dec 2026)
+    pin = await askPin(`${u ? u.name + "'s" : "Their"} PIN, to listen as them:`,
+      (p) => api("/api/profiles/switch", { slot, check: true, pin: p }).then(() => "", (e2) => e2.message));
+    if (!pin) return showWho();                    // (changed their mind: nothing's been touched)
   }
   if (!(await leavePerson())) return;
   toast(`Switching to ${u ? u.name : "them"}…`, 10000);
@@ -693,16 +768,17 @@ async function whoSwitch(slot) {
   window.PlaylistsApp?.userChanged?.();               // (Android Auto shows their playlists)
   location.replace(location.pathname);                // a fresh start as them
 }
-async function askPin(say) {
+async function askPin(say, check) {
   const b = await dialog("PIN", `<p>${esc(say)}</p>
     <input id="pinIn" type="password" inputmode="numeric" autocomplete="off" maxlength="12" pattern="[0-9]*">`,
-    { ok: "Switch", onOpen: (x) => { enterIsOk(x); setTimeout(() => x.querySelector("#pinIn")?.focus(), 50); } });
+    { ok: "Switch", onOpen: (x) => { enterIsOk(x); setTimeout(() => x.querySelector("#pinIn")?.focus(), 50); },
+      check: check && ((x) => check(x.querySelector("#pinIn").value.trim())) });
   return b ? b.querySelector("#pinIn").value.trim() : null;
 }
 // Enter in a dialog's box presses its OK (the form's first button is Cancel, which is what Enter pressed).
 function enterIsOk(body) {
   body.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && e.target.tagName === "INPUT") { e.preventDefault(); $("#dlg").close("ok"); }
+    if (e.key === "Enter" && e.target.tagName === "INPUT") { e.preventDefault(); $("#dlg form").requestSubmit($("#dlgOk")); }   // (as OK: its check, if it has one)
   });
 }
 async function switchFailed(e) {
@@ -859,8 +935,11 @@ function toast(msg, ms = 3500, act) {
 // A window opened from Settings (dlgFrom, set by player.js's settings menu for the next
 // dialog only, and only for a few seconds, in case that window never comes) has "‹ Settings",
 // which closes it as Cancel would and opens Settings again.
+// check(body): run when OK is pressed, with the window still open. It answers what's wrong (words, or it throws), and
+// the window stays as it is, everything typed in it kept, with that said under it; nothing (or "") and it closes as OK
+// did. The user's rule (23 Dec 2026): a box is never emptied, or put back as it was, because what's in it won't do.
 let dlgFrom = null;   // { back, until }
-function dialog(title, html, { ok = "OK", cancel = "Cancel", onOpen } = {}) {
+function dialog(title, html, { ok = "OK", cancel = "Cancel", onOpen, check } = {}) {
   const from = dlgFrom && Date.now() < dlgFrom.until ? dlgFrom.back : null, fromName = (from && dlgFrom.label) || "Settings";
   dlgFrom = null;
   return new Promise((resolve) => {
@@ -880,6 +959,35 @@ function dialog(title, html, { ok = "OK", cancel = "Cancel", onOpen } = {}) {
     $("#dlgOk").hidden = !ok;
     $("#dlgCancel").textContent = cancel || "Close";
     if (onOpen) onOpen($("#dlgBody"));
+    const form = d.querySelector("form"), okBtn = $("#dlgOk");
+    okBtn.disabled = false;
+    // (with a check, Enter in a box is OK, as enterIsOk makes it: the form's first button, which Enter would press, is
+    // Cancel - and that would close it, with what was typed)
+    if (check) fresh.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.defaultPrevented && e.target.tagName === "INPUT" && !["checkbox", "radio", "button"].includes(e.target.type)) {
+        e.preventDefault(); form.requestSubmit(okBtn);
+      }
+    });
+    form.onsubmit = !check ? null : async (ev) => {
+      if (ev.submitter && ev.submitter !== okBtn) return;          // (Cancel: as ever)
+      ev.preventDefault();
+      if (okBtn.disabled) return;
+      const body = $("#dlgBody");
+      okBtn.disabled = true;
+      let err;
+      try { err = await check(body); } catch (e) { err = e?.message || String(e); }
+      okBtn.disabled = false;
+      if (!d.open || $("#dlgBody") !== body) return;               // (closed, or another window, meanwhile)
+      let p = body.querySelector(":scope > .dlg-err");
+      if (err) {
+        if (!p) { p = document.createElement("p"); p.className = "dlg-err notice bad small"; p.setAttribute("role", "alert"); body.append(p); }
+        p.textContent = err;
+        p.scrollIntoView({ block: "nearest" });
+        return;
+      }
+      p?.remove();
+      d.close("ok");
+    };
     // (not a late close event of the dialog before, come once this one is open)
     d.onclose = () => { if (!d.open) { navOver(null); resolve(d.returnValue === "ok" ? $("#dlgBody") : null); } };
     d.returnValue = "";
@@ -887,6 +995,88 @@ function dialog(title, html, { ok = "OK", cancel = "Cancel", onOpen } = {}) {
     navOver(title === "Settings" || from ? "settings" : null);   // (a refresh opens Settings again: navRestore)
   });
 }
+
+// ---------------------------------------------------------------- address boxes
+// An address that has to start http:// or https:// (the user's ask, 23 Dec 2026): the scheme is a drop-down in front
+// of the box, never typed. A whole address typed or pasted in has its http:// or https:// moved into the drop-down
+// (the listener below, for any input with data-urlbox and the drop-down just before it). What's saved is still the
+// whole address (urlBoxValue), so every address saved before reads back as it was.
+// The port has its own box after it (the user's ask, 23 Dec 2026), which can be left empty: then the address is used as
+// typed, so a whole address with its port, or one with none (https://music.example.com), still works. A port pasted or
+// typed after the name (":8484") moves into the port box; typing ":" at the end of the name goes to the port box.
+const URL_SCHEME = /^\s*(https?):\/\//i;
+const URL_PORT = /^(|.*[^:]):(\d{1,5})$/;           // (the name's own ":port" - not IPv6's colons, which are in [ ])
+// an address split up: scheme ("http://", or "" with none), the name (and any path), the port ("" with none)
+function urlSplit(value) {
+  const v = String(value || "").trim(), m = URL_SCHEME.exec(v);
+  const rest = v.replace(URL_SCHEME, ""), cut = rest.search(/[/?#]/);
+  const host = cut < 0 ? rest : rest.slice(0, cut), path = cut < 0 ? "" : rest.slice(cut);
+  const p = URL_PORT.exec(host);
+  return { sch: m ? `${m[1].toLowerCase()}://` : "", name: (p ? p[1] : host) + path, port: p ? p[2] : "" };
+}
+// (auto: a first choice, "Either", for an address the server tries both ways - the Plex server's)
+// (port: the service's usual port, said beside the box by each caller's own text. Never shown in the empty box: empty
+// means no port, and the number there in grey would look filled in)
+function urlBox(id, value = "", { placeholder = "", dflt = "http://", label = "Address", cls = "", auto = false, port = "" } = {}) {
+  const u = urlSplit(value), sch = u.sch || (auto ? "" : dflt);
+  return `<span class="url-box${cls ? ` ${cls}` : ""}"><select id="${id}Sch" class="url-sch" aria-label="${esc(label)}: http or https">` +
+    (auto ? `<option value=""${sch ? "" : " selected"}>Either</option>` : "") +
+    ["http://", "https://"].map((o) => `<option${o === sch ? " selected" : ""}>${o}</option>`).join("") + `</select>` +
+    `<input id="${id}" class="url-rest" data-urlbox="1" value="${esc(u.name)}" ` +
+    `placeholder="${esc(urlSplit(placeholder).name)}" aria-label="${esc(label)}" autocomplete="off" autocapitalize="off" ` +
+    `spellcheck="false" inputmode="url">` + urlPortBox(`${id}Port`, u.port, label, port) + `</span>`;
+}
+// the port box itself (Self-Hosted Services draws its rows without urlBox, so it's on its own)
+function urlPortBox(id, value, label, port) {
+  return `<span class="url-colon" aria-hidden="true">:</span><input${id ? ` id="${id}"` : ""} class="url-port" value="${esc(value || "")}" ` +
+    `placeholder="Port" aria-label="${esc(label)}: port${port ? ` (usually ${esc(port)}; leave empty for none)` : " (leave empty for none)"}" ` +
+    `inputmode="numeric" maxlength="5" autocomplete="off" spellcheck="false">`;
+}
+const urlPortOf = (input) => (input?.parentElement?.querySelector(".url-port") || null);
+// the whole address from an urlBox's input (its drop-down's scheme, what's typed, and the port box if it has one);
+// "" when nothing is. A port in the port box wins over one typed after the name.
+function urlBoxValue(input) {
+  const u = urlSplit((input?.value || "").trim().replace(/\/+$/, ""));
+  if (!u.name) return "";
+  const sel = input?.previousElementSibling, pb = urlPortOf(input);
+  const port = (pb?.value || "").trim().replace(/^:/, "") || u.port;
+  const cut = u.name.search(/[/?#]/), host = cut < 0 ? u.name : u.name.slice(0, cut), path = cut < 0 ? "" : u.name.slice(cut);
+  return (sel?.tagName === "SELECT" ? sel.value : "http://") + host + (port ? `:${port}` : "") + path;
+}
+// (just what's in the three, even half filled: to draw them again as they were typed)
+function urlBoxRaw(input) {
+  const sel = input?.previousElementSibling, port = (urlPortOf(input)?.value || "").trim();
+  return (sel?.tagName === "SELECT" ? sel.value : "") + (input?.value || "").trim() + (port ? `:${port}` : "");
+}
+// (set from code, e.g. Find On Network's pick: the drop-down, the box and the port box)
+function urlBoxSet(input, value) {
+  const u = urlSplit(value), sel = input?.previousElementSibling, pb = urlPortOf(input);
+  if (u.sch && sel?.tagName === "SELECT") sel.value = u.sch;
+  if (pb) { input.value = u.name; pb.value = u.port; }
+  else input.value = u.name + (u.port ? `:${u.port}` : "");
+}
+// typed or pasted: the scheme into the drop-down; a ":port" after the name into the port box once it's whole
+// (pasted, or the box left), so typing "192.168.1.20:8484" a key at a time isn't pulled apart half way
+function urlBoxTidy(i, whole) {
+  const m = URL_SCHEME.exec(i.value), sel = i.previousElementSibling;
+  if (m) { if (sel?.tagName === "SELECT") sel.value = `${m[1].toLowerCase()}://`; i.value = i.value.slice(m[0].length); }
+  const pb = urlPortOf(i);
+  if (!pb || !whole) return;
+  const u = urlSplit(i.value);
+  if (u.port) { i.value = u.name; pb.value = u.port; }
+}
+document.addEventListener("input", (ev) => {
+  const i = ev.target;
+  if (i?.classList?.contains("url-port")) { const d = i.value.replace(/\D/g, ""); if (d !== i.value) i.value = d; return; }
+  if (!i?.dataset?.urlbox) return;
+  const pb = urlPortOf(i);
+  // (":" typed at the end of the name: on to the port box, the ":" being the one shown between them)
+  if (pb && ev.data === ":" && i.selectionStart === i.value.length && !/[/?#\[]/.test(i.value)) {
+    i.value = i.value.slice(0, -1); pb.focus(); pb.select?.(); return;
+  }
+  urlBoxTidy(i, ev.inputType === "insertFromPaste" || ev.inputType === "insertReplacementText" || ev.inputType === "insertFromDrop");
+}, true);
+document.addEventListener("change", (ev) => { if (ev.target?.dataset?.urlbox) urlBoxTidy(ev.target, true); }, true);
 
 // ---------------------------------------------------------------- state
 // (S.offline with S.plexOff: StormAmp answers but Plex doesn't. Plex's music is as it is offline, the downloads; what
@@ -1397,8 +1587,8 @@ function renderApp() {
 async function setApp(mode, keepView) {
   if (mode === S.app) return;
   if (!(await confirmLeave())) return;
-  // (Services › Marquee VR's page isn't a playlist: not carried to the mode switched to. tidal.js MQ_PID)
-  const pid = S.app === "edit" ? S.ed?.pid : isSvc(S.app) ? (S.tdPid === MQ_PID ? null : S.tdPid) : S.pv?.pid;
+  // (Services › Marquee VR's and Tidarr's pages aren't playlists: not carried to the mode switched to. tidal.js OWN_PIDS)
+  const pid = S.app === "edit" ? S.ed?.pid : isSvc(S.app) ? (OWN_PIDS.includes(S.tdPid) ? null : S.tdPid) : S.pv?.pid;
   S.app = mode;
   try { localStorage.setItem("ppe.app", mode); if (isSvc(mode)) localStorage.setItem("ppe.svc", mode); } catch {}
   renderApp();
@@ -2597,15 +2787,17 @@ function plMenu(btn, id) {
   };
   const del = async () => {
     const t = await plTracks(id); if (!t) return;
-    const body = await dialog("Delete Playlist?", `<p>Delete <strong>${esc(p.title)}</strong> (${plural(t.length, "track")}) from Plex.</p><p class="muted small">Its track list is saved to the editor's backups folder first, so you can import it back.</p><p>Type the playlist name to confirm:</p><input id="dConfirm" style="width:100%">`, { ok: "Delete" });
-    if (!body) return;
-    if (body.querySelector("#dConfirm").value.trim() !== p.title) return toast("Name didn't match, nothing deleted");
-    try {
-      const r = await api("/api/playlists/delete", { playlistId: String(id) });
-      if (S.pv?.pid === String(id) || S.ed?.pid === String(id)) { S.pv = null; S.ed = null; setView("viewEmpty"); }
-      await loadPlaylists();
-      toast(`Deleted. Backup saved: ${r.snapshot}`, 8000);
-    } catch (err) { toast("Couldn't delete: " + err.message, 6000); }
+    let r = null;
+    const body = await dialog("Delete Playlist?", `<p>Delete <strong>${esc(p.title)}</strong> (${plural(t.length, "track")}) from Plex.</p><p class="muted small">Its track list is saved to the editor's backups folder first, so you can import it back.</p><p>Type the playlist name to confirm:</p><input id="dConfirm" style="width:100%">`, { ok: "Delete",
+      // (in the window, which stays open with the name as typed: the user's rule, 23 Dec 2026)
+      check: async (b) => {
+        if (b.querySelector("#dConfirm").value.trim() !== p.title) return "That isn't its name: nothing's deleted. Type it exactly as shown.";
+        try { r = await api("/api/playlists/delete", { playlistId: String(id) }); } catch (err) { return "Couldn't delete: " + err.message; }
+      } });
+    if (!body || !r) return;
+    if (S.pv?.pid === String(id) || S.ed?.pid === String(id)) { S.pv = null; S.ed = null; setView("viewEmpty"); }
+    await loadPlaylists();
+    toast(`Deleted. Backup saved: ${r.snapshot}`, 8000);
   };
   popMenu(btn, [
     ["Play", () => play(false)],
@@ -3196,6 +3388,7 @@ async function editDetails(pid) {
   try { info = (await api(`/api/playlists/${pid}`)).playlist; }
   catch (e) { return toast("Couldn't open playlist: " + e.message); }
   let poster = null, collage = false, crop = null, last = null;   // (last: the picture last cropped, {url, name, view})
+  let saved = null;                                                 // (Plex's answer to Save: its check)
   const urls = [];                                                  // (chosen files' object URLs, let go when it closes)
   const body = await dialog("Poster & Blurb", `<p class="muted small">For “${esc(info.title)}”. Changes go to Plex as soon as you save.</p>` +
     `<div class="pd-row" id="dPosterRow"><img id="dPoster" class="pd-poster" alt=""><div class="pd-btns">` +
@@ -3209,6 +3402,17 @@ async function editDetails(pid) {
     `<div class="pd-cropbtns"><button type="button" id="dCropOk">Use This Crop</button><button type="button" id="dCropNo" class="ghost">Cancel Crop</button></div></div>` +
     `<label class="small" for="dBlurb">Description</label><textarea id="dBlurb" class="pd-blurb" rows="6" maxlength="10000"></textarea>`, {
     ok: "Save",
+    // (sent with the window open: if Plex won't take it, the blurb and the picture stay to try again. 23 Dec 2026)
+    check: async (b) => {
+      if (crop) { try { poster = crop.jpeg(1000); collage = false; } catch {} }   // (Save with the crop still open: as it's shown)
+      const summary = b.querySelector("#dBlurb").value.replace(/\r\n/g, "\n");
+      const req = { playlistId: pid };
+      if (summary !== (info.summary || "")) req.summary = summary;
+      if (poster) req.poster = poster;
+      else if (collage) req.collage = true;
+      if (Object.keys(req).length === 1) return "";
+      try { saved = await api("/api/playlists/details", req); } catch (e) { return "Couldn't save: " + e.message; }
+    },
     onOpen: (b) => {
       const img = b.querySelector("#dPoster"), note = b.querySelector("#dPosterNote");
       const src = posterSrc(info, 240);
@@ -3265,25 +3469,15 @@ async function editDetails(pid) {
     },
   });
   setTimeout(() => urls.forEach((u) => URL.revokeObjectURL(u)), 0);
-  if (!body) return;
-  if (crop) { try { poster = crop.jpeg(1000); collage = false; } catch {} }   // (Save with the crop still open: as it's shown)
-  const summary = body.querySelector("#dBlurb").value.replace(/\r\n/g, "\n");
-  const req = { playlistId: pid };
-  if (summary !== (info.summary || "")) req.summary = summary;
-  if (poster) req.poster = poster;
-  else if (collage) req.collage = true;
-  if (Object.keys(req).length === 1) return;
-  toast("Saving to Plex…", 60000);
-  try {
-    const r = await api("/api/playlists/details", req);
-    toast(r.verified ? "Saved to Plex" : "Plex took it, but reading it back didn't match: check the playlist in Plex", r.verified ? 3500 : 8000);
-    const p = r.playlist;
-    const pl = S.playlists.find((x) => x.id === p.id);
-    if (pl) Object.assign(pl, { thumb: p.thumb, summary: p.summary });
-    if (S.pv?.pid === p.id) { Object.assign(S.pv, { thumb: p.thumb, summary: p.summary }); renderPv(); }
-    if (S.ed?.pid === p.id) { S.ed.thumb = p.thumb; renderEdArt(); }
-    renderPlaylists();
-  } catch (e) { toast("Couldn't save: " + e.message, 8000); }
+  if (!body || !saved) return;
+  const r = saved;
+  toast(r.verified ? "Saved to Plex" : "Plex took it, but reading it back didn't match: check the playlist in Plex", r.verified ? 3500 : 8000);
+  const p = r.playlist;
+  const pl = S.playlists.find((x) => x.id === p.id);
+  if (pl) Object.assign(pl, { thumb: p.thumb, summary: p.summary });
+  if (S.pv?.pid === p.id) { Object.assign(S.pv, { thumb: p.thumb, summary: p.summary }); renderPv(); }
+  if (S.ed?.pid === p.id) { S.ed.thumb = p.thumb; renderEdArt(); }
+  renderPlaylists();
 }
 // A square crop of the picture at `url` in `frame` (a square box, its <img> `pic`): dragged with a mouse, a finger or the
 // arrow keys; zoomed with `zoom` (a range, 1 = the picture's short side fills the square, its min the whole picture at
@@ -4009,19 +4203,21 @@ $("#btnSelTop").onclick =() => edit((e) => { const s = selected(); e.rows = s.co
 $("#btnSelBottom").onclick = () => edit((e) => { const s = selected(); e.rows = e.rows.filter((r) => !e.sel.has(r.uid)).concat(s); });
 $("#btnSelNew").onclick = async () => {
   const s = selected(); if (!s.length) return;
+  let name = "", r = null;
   const body = await dialog("Copy to a New Playlist", `<p>${plural(s.length, "selected track")} will go into a new playlist in Plex.</p>
     <p><input id="dNewName" style="width:100%" value="${esc(S.ed.title)} (part)"></p>
-    <label><input type="checkbox" id="dMove" ${S.ed.smart ? "disabled" : ""}> Also remove them from “${esc(S.ed.title)}” (as an unsaved change you can still undo)</label>`, { ok: "Create Playlist" });
-  if (!body) return;
-  const name = body.querySelector("#dNewName").value.trim();
-  if (!name) return toast("The new playlist needs a name");
+    <label><input type="checkbox" id="dMove" ${S.ed.smart ? "disabled" : ""}> Also remove them from “${esc(S.ed.title)}” (as an unsaved change you can still undo)</label>`, { ok: "Create Playlist",
+    check: async (b) => {                          // (made with the window open: a failure leaves the name as typed)
+      name = b.querySelector("#dNewName").value.trim();
+      if (!name) return "The new playlist needs a name.";
+      try { r = await api("/api/apply", { playlistId: null, title: name, desired: s.map((x) => ({ ratingKey: x.t.ratingKey })) }); }
+      catch (e) { return "Couldn't create the playlist: " + e.message; }
+    } });
+  if (!body || !r) return;
   const move = body.querySelector("#dMove").checked;
-  try {
-    const r = await api("/api/apply", { playlistId: null, title: name, desired: s.map((x) => ({ ratingKey: x.t.ratingKey })) });
-    toast(r.verified ? `Created “${name}” with ${plural(r.liveCount, "track")} ✓` : `Created “${name}” but the read-back didn't match. Please check it.`, 6000);
-    await loadPlaylists();
-    if (move) removeSelected();
-  } catch (e) { toast("Couldn't create playlist: " + e.message, 6000); }
+  toast(r.verified ? `Created “${name}” with ${plural(r.liveCount, "track")} ✓` : `Created “${name}” but the read-back didn't match. Please check it.`, 6000);
+  await loadPlaylists();
+  if (move) removeSelected();
 };
 
 // keyboard
@@ -4268,24 +4464,27 @@ const stripItem = (t) => { const { itemId, ...rest } = t; if (itemId != null) IT
 $("#btnSplit").onclick = async () => {
   const e = S.ed;
   if (!e.rows.length) return;
+  let list = [];
   const body = await dialog("Split Into New Playlists", `<p class="muted small">Creates new playlists in Plex. “${esc(e.title)}” itself isn't changed.</p>
     <label><input type="radio" name="how" value="artist" checked> One playlist per artist</label>
     <label><input type="radio" name="how" value="album"> One playlist per album</label>
     <label><input type="radio" name="how" value="chunk"> Chunks of <input id="dChunk" type="number" min="1" value="100" style="width:80px"> tracks</label>
     <label><input type="radio" name="how" value="year"> One playlist per decade</label>
-    <p><label>Skip groups smaller than <input id="dMin" type="number" min="1" value="1" style="width:70px"> tracks</label></p>`, { ok: "Preview" });
-  if (!body) return;
-  const how = body.querySelector("input[name=how]:checked").value;
-  const size = Math.max(1, +body.querySelector("#dChunk").value || 100);
-  const min = Math.max(1, +body.querySelector("#dMin").value || 1);
-  const groups = new Map();
-  e.rows.forEach((r, i) => {
-    const k = how === "artist" ? r.t.artist || "Unknown artist" : how === "album" ? `${r.t.album || "Unknown album"}` :
-      how === "year" ? (r.t.year ? `${Math.floor(r.t.year / 10) * 10}s` : "Unknown year") : `Part ${Math.floor(i / size) + 1}`;
-    if (!groups.has(k)) groups.set(k, []); groups.get(k).push(r);
-  });
-  const list = [...groups].filter(([, rs]) => rs.length >= min).map(([k, rs]) => ({ name: `${e.title} – ${k}`, rows: rs }));
-  if (!list.length) return toast("No groups that size");
+    <p><label>Skip groups smaller than <input id="dMin" type="number" min="1" value="1" style="width:70px"> tracks</label></p>`, { ok: "Preview",
+    check: (b) => {                                // (none that size: said with the numbers left as typed)
+      const how = b.querySelector("input[name=how]:checked").value;
+      const size = Math.max(1, +b.querySelector("#dChunk").value || 100);
+      const min = Math.max(1, +b.querySelector("#dMin").value || 1);
+      const groups = new Map();
+      e.rows.forEach((r, i) => {
+        const k = how === "artist" ? r.t.artist || "Unknown artist" : how === "album" ? `${r.t.album || "Unknown album"}` :
+          how === "year" ? (r.t.year ? `${Math.floor(r.t.year / 10) * 10}s` : "Unknown year") : `Part ${Math.floor(i / size) + 1}`;
+        if (!groups.has(k)) groups.set(k, []); groups.get(k).push(r);
+      });
+      list = [...groups].filter(([, rs]) => rs.length >= min).map(([k, rs]) => ({ name: `${e.title} – ${k}`, rows: rs }));
+      return list.length ? "" : "No groups that size: try a smaller number.";
+    } });
+  if (!body || !list.length) return;
   const existing = new Set(S.playlists.map((p) => p.title));
   const ok = await dialog(`Create ${list.length} ${list.length === 1 ? "Playlist" : "Playlists"}?`, `<ul>${list.slice(0, 60).map((g) => `<li>${esc(g.name)} <span class="muted">${g.rows.length}</span>${existing.has(g.name) ? ' <span class="bad">(name already exists)</span>' : ""}</li>`).join("")}${list.length > 60 ? `<li>…and ${list.length - 60} more</li>` : ""}</ul>`, { ok: `Create ${list.length}` });
   if (!ok) return;
@@ -4455,9 +4654,19 @@ async function quickAdd(tracks) {
   if (!phoneOnly(tracks) && !S.offline) return addChecks(tracks);
   const opts = plexChoices(tracks);
   const what = tracks.length === 1 ? `“${esc(tracks[0].title)}”` : plural(tracks.length, "track");
+  const uniq = tracks.filter((t, i) => tracks.findIndex((x) => x.ratingKey === t.ratingKey) === i);
+  let made = null;
   const body = await dialog("Add to Playlist", `<p>Add ${what} to the end of:</p><select id="dTarget" style="width:100%">${opts}</select>` +
     `<p id="dNewWrap" hidden><input id="dNew" style="width:100%" placeholder="New playlist name"></p>`, {
     ok: "Add",
+    check: async (b) => {                          // (said in the window, the name as typed: 23 Dec 2026)
+      const id = b.querySelector("#dTarget").value, nm = b.querySelector("#dNew").value.trim();
+      if ((id === "new" || id === "phone:new") && !nm) return "The new playlist needs a name.";
+      if (id !== "new") return "";
+      if (S.offline) return "A new playlist needs a connection.";
+      try { made = await api("/api/apply", { playlistId: null, title: nm, desired: uniq.map((t) => ({ ratingKey: t.ratingKey })) }); }
+      catch (e) { return "Couldn't make the playlist: " + e.message; }
+    },
     onOpen: (b) => {
       const sel = b.querySelector("#dTarget");
       if (S.lastAddTo && [...sel.options].some((o) => o.value === S.lastAddTo)) sel.value = S.lastAddTo;
@@ -4467,11 +4676,9 @@ async function quickAdd(tracks) {
   });
   if (!body) return;
   const id = body.querySelector("#dTarget").value;
-  if (id === "phone:new" && !body.querySelector("#dNew").value.trim()) return toast("The new playlist needs a name");
   if (id.startsWith("phone:")) return window.lmAddTo(id, tracks, body.querySelector("#dNew").value.trim());
   const svc = id.match(/^(tidal|ytm|spotify):(.+)$/);
   if (svc) return extAdd(svc[1], svc[2], tracks);
-  const uniq = tracks.filter((t, i) => tracks.findIndex((x) => x.ratingKey === t.ratingKey) === i);
   if (S.offline) {                                 // (kept for later; on the page now if it's open)
     if (id === "new") return toast("A new playlist needs a connection");
     const name = plInfo(id)?.title || "the playlist";
@@ -4488,8 +4695,7 @@ async function quickAdd(tracks) {
     let r, name, added = uniq.length;
     if (id === "new") {
       name = body.querySelector("#dNew").value.trim();
-      if (!name) return toast("The new playlist needs a name");
-      r = await api("/api/apply", { playlistId: null, title: name, desired: uniq.map((t) => ({ ratingKey: t.ratingKey })) });
+      r = made;                                    // (made in the window: its check)
     } else {
       const d = await api(`/api/playlists/${id}`);
       name = d.playlist.title;
@@ -5579,9 +5785,9 @@ $("#btnDeletePl").onclick = async () => {
   const also = linked.length ? `<p class="small" style="margin:10px 0 4px">Also delete it on:</p>` + linked.map(([k, x]) =>
     `<label class="td-check"><input type="checkbox" name="dAlso" value="${esc(k)}"> ${esc(SVC[k]?.name || k)} <span class="muted small">(${esc(PLS_WAY[x.orig.mode](SVC[k]?.name || k))}${x.orig.mode === "copy" && !(x.st?.results?.[e.pid]?.at) ? ", not copied yet" : ""})</span></label>`).join("") +
     `<p class="muted small">Ticked: its playlist there is deleted${linked.some(([k]) => k === "spotify") ? " (on Spotify: taken out of your library)" : ""} and it stops syncing. Not ticked: it's left as it is there, and stops syncing. There's no backup of the service's copy.</p>` : "";
-  const body = await dialog("Delete Playlist?", `<p>Delete <strong>${esc(e.origTitle)}</strong> (${plural(e.origRows.length, "track")}) from Plex.</p><p class="muted small">Its track list is saved to the editor's backups folder first, so you can import it back.</p>${also}<p>Type the playlist name to confirm:</p><input id="dConfirm" style="width:100%">`, { ok: "Delete" });
+  const body = await dialog("Delete Playlist?", `<p>Delete <strong>${esc(e.origTitle)}</strong> (${plural(e.origRows.length, "track")}) from Plex.</p><p class="muted small">Its track list is saved to the editor's backups folder first, so you can import it back.</p>${also}<p>Type the playlist name to confirm:</p><input id="dConfirm" style="width:100%">`, { ok: "Delete",
+    check: (b) => b.querySelector("#dConfirm").value.trim() !== e.origTitle ? "That isn't its name: nothing's deleted. Type it exactly as shown." : "" });
   if (!body) return;
-  if (body.querySelector("#dConfirm").value.trim() !== e.origTitle) return toast("Name didn't match, nothing deleted");
   const services = [...body.querySelectorAll("input[name=dAlso]:checked")].map((x) => x.value);
   const where = services.map((k) => SVC[k]?.name || k);
   try {
@@ -5770,13 +5976,15 @@ $("#btnImpContinue").onclick = async () => {
          <p><label class="inline"><input type="radio" name="impClash" value="add" ${missing === 0 ? "" : "checked"}>
            Add the missing songs to “${esc(clash.title)}” (the songs already in it stay as they are)</label></p>
          <p><label class="inline"><input type="radio" name="impClash" value="new" ${missing === 0 ? "checked" : ""}>
-           Import as a new playlist called</label> <input id="impAltName" value="${esc(alt)}"></p>`, { ok: "Continue" });
+           Import as a new playlist called</label> <input id="impAltName" value="${esc(alt)}"></p>`, { ok: "Continue",
+        check: (b) => {                            // (that one taken too: said, the name left to change)
+          if (b.querySelector("input[name=impClash]:checked").value === "add") return "";
+          const n = b.querySelector("#impAltName").value.trim() || alt;
+          return impClash(n) ? `There's already a playlist called “${n}”: choose another name.` : "";
+        } });
       if (!body) return;
       if (body.querySelector("input[name=impClash]:checked").value === "add") { mode = "append"; pid = clash.id; }
-      else {
-        name = body.querySelector("#impAltName").value.trim() || alt;
-        if (impClash(name)) return toast(`There's already a playlist called “${name}”: choose another name`, 6000);
-      }
+      else name = body.querySelector("#impAltName").value.trim() || alt;
     }
   }
   if (mode === "new") {
@@ -5978,8 +6186,16 @@ async function watchInstallDialog() {
     const key = JSON.stringify(ws.map((w) => [w.id, w.host, w.pair, w.connect, w.paired])) + busy(s.phase);
     if (key !== drawn) {
       drawn = key;
-      b.querySelector("#wiList").innerHTML = ws.length ? ws.map((w) => row(w, s)).join("")
+      // (codes being typed carried over: pairing starting, or failing, draws the list again - and emptied them. 23 Dec 2026)
+      const list = b.querySelector("#wiList"), typed = {};
+      for (const i of list.querySelectorAll("input[data-code]")) typed[i.dataset.code] = i.value;
+      const had = document.activeElement?.dataset?.code;
+      list.innerHTML = ws.length ? ws.map((w) => row(w, s)).join("")
         : `<p class="muted">Looking for watches with Wireless debugging on…</p>`;
+      for (const i of list.querySelectorAll("input[data-code]")) {
+        if (typed[i.dataset.code]) i.value = typed[i.dataset.code];
+        if (had && i.dataset.code === had) i.focus();
+      }
     }
     let msg = s.phase === "error" ? `<span class="bad">${esc(s.error)}</span>`
       : s.phase === "done" ? `StormAmp ${esc(s.detail)} is on ${esc(s.watch || "the watch")} ✓ It's in the watch's app list.` +

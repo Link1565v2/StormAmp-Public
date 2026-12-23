@@ -396,15 +396,17 @@ const EditInfo = (() => {
       <p class="muted small">Where Edit Info's Look Up gets its details, besides Plex's own agents. MusicBrainz, the Cover Art Archive and Wikipedia need no key; Tidal uses your own sign-in. The others want a key you make yourself and paste in here — it's kept encrypted on this PC and only ever sent to the provider it belongs to.</p>
       ${d.providers.map(card).join("")}
       <p class="muted small">Every request says it's StormAmp and waits its turn, so a look-up takes a moment rather than troubling a free service.</p></div>`,
-      { ok: "Save" });
+      { ok: "Save",
+        check: async (b) => {                      // (saved with the window open: a key it won't take stays to put right, 23 Dec 2026)
+          const keys = {}, on = [];
+          for (const el of b.querySelectorAll("[data-pid]")) {
+            const pid = el.dataset.pid, k = el.querySelector(".ei-key");
+            if (k && k.value.trim()) keys[pid] = k.value.trim();
+            if (el.querySelector(".ei-use")?.checked) on.push(pid);
+          }
+          try { P = await api("/api/edit/providers", { keys, on }); } catch (e) { return "Couldn't save: " + e.message; }
+        } });
     if (!body) return;
-    const keys = {}, on = [];
-    for (const el of body.querySelectorAll("[data-pid]")) {
-      const pid = el.dataset.pid, k = el.querySelector(".ei-key");
-      if (k && k.value.trim()) keys[pid] = k.value.trim();
-      if (el.querySelector(".ei-use")?.checked) on.push(pid);
-    }
-    try { P = await api("/api/edit/providers", { keys, on }); } catch (e) { return toast("Couldn't save: " + e.message, 8000); }
     toast("Information providers saved ✓", 4000);
   }
 

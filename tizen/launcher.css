@@ -40,6 +40,12 @@ body { background: #121211; color: #f0efea; font-family: "Samsung One", "Samsung
   background: #1d1d1b; color: inherit; margin: 0 0 1rem; box-sizing: border-box; }
 .form button { font: inherit; font-size: 1.2rem; padding: .7rem 1.6rem; margin: .4rem; border-radius: 2rem; border: 0;
   background: #2a2a27; color: inherit; }
+/* the address: its http:// or https:// button, then the box (launcher.js setAddr) */
+.form .addr-row { display: flex; gap: .6rem; justify-content: center; align-items: center; }
+.form .addr-row input { width: 23rem; }
+.form .addr-row input.port { width: 6rem; }
+.form .hint { margin: .7rem 0; font-size: 1rem; color: #a3a29b; }
+.form button.sch { margin: 0; min-width: 7.5rem; border-radius: .5rem; }
 .form input:focus, .form button:focus { outline: none; box-shadow: 0 0 0 .2rem #e5a00d; }
 
 /* setting up from a phone (launcher.js setUp): the QR code, and the code to type */
@@ -53,3 +59,4 @@ body { background: #121211; color: #f0efea; font-family: "Samsung One", "Samsung
 .setup button { font: inherit; font-size: 1.1rem; padding: .6rem 1.4rem; margin: .4rem .8rem 0 0; border-radius: 2rem; border: 0;
   background: #2a2a27; color: inherit; }
 .setup button:focus { outline: none; box-shadow: 0 0 0 .2rem #e5a00d; }
+

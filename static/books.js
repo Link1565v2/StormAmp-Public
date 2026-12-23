@@ -202,9 +202,9 @@ function bkNote() {
 function bkSetupPage() {
   if (!S.bk.st.owner) return `<div class="bk-page-in"><h2>${bkName()}</h2><p>Audiobooks from Audiobookshelf aren't set up on this StormAmp yet: ask whoever runs it.</p></div>`;
   return `<div class="bk-page-in"><h2>${bkName()}</h2>${bkNote()}
-    <p>Play your audiobooks from <a href="https://www.audiobookshelf.org" target="_blank" rel="noopener">Audiobookshelf</a> here, on any of your players, and carry on where you left off in its own apps. Give StormAmp your Audiobookshelf server's address; then everyone signs in with their own Audiobookshelf account.</p>
+    <p>Play your audiobooks from <a href="https://www.audiobookshelf.org" target="_blank" rel="noopener">Audiobookshelf</a> here, on any of your players, and carry on where you left off in its own apps. Give StormAmp your Audiobookshelf server's address (its usual port is 13378; leave the port empty for an address that has none, like https://books.example.com); then everyone signs in with their own Audiobookshelf account.</p>
     <form class="bk-form" data-bkform="setup">
-      <div class="td-row"><label for="bkUrl">Address</label><input id="bkUrl" class="td-grow" placeholder="http://192.168.1.20:13378" autocomplete="off" spellcheck="false" required></div>
+      <div class="td-row"><label for="bkUrl">Address</label>${urlBox("bkUrl", "", { placeholder: "192.168.1.20", label: "Audiobookshelf's address", cls: "td-grow", port: "13378" })}</div>
       <p><button class="primary" type="submit">Connect</button></p></form></div>`;
 }
 function bkSigninPage() {
@@ -224,14 +224,24 @@ $("#bkPage").addEventListener("submit", async (ev) => {
   const btn = f.querySelector("button[type=submit]"); btn.disabled = true;
   try {
     if (f.dataset.bkform === "setup") {
-      await api("/api/books/setup", { url: f.querySelector("#bkUrl").value });
+      const url = urlBoxValue(f.querySelector("#bkUrl"));
+      if (!url) throw new Error("Type Audiobookshelf's address");
+      await api("/api/books/setup", { url });
       S.bk.note = "Connected to Audiobookshelf ✓ Now sign in with your Audiobookshelf account.";
     } else {
       const pass = f.querySelector("#bkPass");
       await api("/api/books/signin", { username: f.querySelector("#bkUser").value, password: pass.value });
       pass.value = "";
     }
-  } catch (e) { S.bk.note = "!" + e.message; }
+  } catch (e) {
+    // (said in the form, which stays as it was typed: drawing the page again emptied it. The user's rule, 23 Dec 2026)
+    btn.disabled = false;
+    if (!f.isConnected) return;
+    let p = f.querySelector(".bk-err");
+    if (!p) { p = document.createElement("p"); p.className = "notice bad bk-err"; f.prepend(p); }
+    p.textContent = e.message;
+    return;
+  }
   btn.disabled = false;
   booksRender();
 });
@@ -472,20 +482,20 @@ async function bkTranscriber(again) {
   let st;
   try { st = await api("/api/books/transcriber"); } catch (e) { return toast(e.message, 7000); }
   const saved = st.url;
-  if (again) st = { ...st, url: again.url, ok: false, error: again.error, allowed: again.allow };    // (refused: asked again, with why)
+  if (again) st = { ...st, url: again.url, ok: false, error: again.error, allowed: again.allow };    // (refused: asked again, with why, as typed)
   const people = st.people || [], allowed = new Set(st.allowed || []);
   const who = people.length
     ? people.map((u) => `<label class="tr-who"><input type="checkbox" value="${esc(u.id)}"${allowed.has(u.id) ? " checked" : ""}> ${esc(u.name)}</label>`).join("")
     : `<span class="muted small">No one else has signed in to StormAmp yet.</span>`;
-  const body = await dialog("Read-along text", `<p>Read-along text is made by StormAmp's transcriber (the <code>transcriber</code> folder, with how to set it up), on a computer with an NVIDIA graphics card. Give its address and its key.</p>
-    <div class="td-row"><label for="trUrl">Address</label><input id="trUrl" class="td-grow" placeholder="http://192.168.1.20:9300" value="${esc(st.url)}" autocomplete="off" spellcheck="false"></div>
-    <div class="td-row"><label for="trKey">Key</label><input id="trKey" class="td-grow" type="password" autocomplete="off" spellcheck="false" placeholder="${st.hasKey ? "Kept (paste a new one to change it)" : "The file “key” in its folder"}"></div>
+  const body = await dialog("Read-along text", `<p>Read-along text is made by StormAmp's transcriber (the <code>transcriber</code> folder, with how to set it up), on a computer with an NVIDIA graphics card. Give its address (its usual port is 9300) and its key.</p>
+    <div class="td-row"><label for="trUrl">Address</label>${urlBox("trUrl", st.url, { placeholder: "192.168.1.20", label: "The transcriber's address", cls: "td-grow", port: "9300" })}</div>
+    <div class="td-row"><label for="trKey">Key</label><input id="trKey" class="td-grow" type="password" autocomplete="off" spellcheck="false" value="${esc(again?.key || "")}" placeholder="${st.hasKey ? "Kept (paste a new one to change it)" : "The file “key” in its folder"}"></div>
     <p class="small ${st.error ? "bad" : "muted"}">${st.ok ? `Connected ✓${st.model ? ` (${esc(st.model)})` : ""}` : esc(st.error || "")}</p>
     <h4 class="tr-h">Who else can make it</h4>
     <p class="muted small">For books in their own Audiobookshelf. They can stop what they started; only you can remove text.</p>
     <div class="tr-people">${who}</div>`, { ok: "Save" });
   if (!body) return;
-  const url = body.querySelector("#trUrl").value.trim(), key = body.querySelector("#trKey").value;
+  const url = urlBoxValue(body.querySelector("#trUrl")), key = body.querySelector("#trKey").value;
   const allow = [...body.querySelectorAll(".tr-people input:checked")].map((c) => c.value);
   try {
     if (people.length) await api("/api/books/transcriber", { allow });
@@ -493,7 +503,7 @@ async function bkTranscriber(again) {
       await api("/api/books/transcriber", { url, key });
       toast("Transcriber connected ✓");
     } else toast("Saved ✓");
-  } catch (e) { return bkTranscriber({ url, error: e.message, allow }); }
+  } catch (e) { return bkTranscriber({ url, key, error: e.message, allow }); }
   if (S.bk.page === "book") bkReadFill(S.bk.id);
 }
 
@@ -695,21 +705,23 @@ function auLinkPart(a) {
     <p><b>1.</b> <a href="${esc(lg.url)}" target="_blank" rel="noopener noreferrer" class="au-open">Open Amazon's sign-in page ↗</a></p>
     <p><b>2.</b> Sign in to Audible there (as ${esc(lg.account)}).</p>
     <p><b>3.</b> It ends on a page that may say it doesn't exist: that's right. Copy the whole address from the address bar, and paste it here.</p>
-    <form class="bk-form" data-bkform="au-finish"><div class="td-row"><input id="auUrl" class="td-grow" placeholder="https://www.amazon…/ap/maplanding?…" autocomplete="off" spellcheck="false" required></div>
+    <form class="bk-form" data-bkform="au-finish"><div class="td-row"><input id="auUrl" class="td-grow" placeholder="https://www.amazon…/ap/maplanding?…" autocomplete="off" spellcheck="false" required value="${esc(S.bk.auTyped?.url || "")}"></div>
     <p><button class="primary" type="submit">Finish Linking</button> <button type="button" data-bkau="cancel">Cancel</button></p></form>
     <p class="muted small">The address goes to Libation, which keeps Audible's sign-in. StormAmp never sees your password.</p></div>`;
   if (lg?.waiting) return `<p class="muted">${esc(lg.waiting)}</p><p><button type="button" data-bkau="cancel">Cancel</button></p>`;
-  const locs = Object.entries(a.locales).map(([k, v]) => `<option value="${esc(k)}"${k === "au" ? " selected" : ""}>${esc(v)}</option>`).join("");
+  // (what was typed, back as it was after an error: S.bk.auTyped, 23 Dec 2026)
+  const typed = S.bk.auTyped || {}, loc = typed.loc && a.locales[typed.loc] ? typed.loc : "au";
+  const locs = Object.entries(a.locales).map(([k, v]) => `<option value="${esc(k)}"${k === loc ? " selected" : ""}>${esc(v)}</option>`).join("");
   return `<div class="bk-page-in"><p>Link your own Audible account: your Audible books then download into the library here (into ${esc(bkName())}, for everyone), and new ones as you buy them. You sign in on Amazon's own page.</p>
     <form class="bk-form" data-bkform="au-start">
-      <div class="td-row"><label for="auAcct">Audible email</label><input id="auAcct" class="td-grow" type="email" autocomplete="email" spellcheck="false" required></div>
+      <div class="td-row"><label for="auAcct">Audible email</label><input id="auAcct" class="td-grow" type="email" autocomplete="email" spellcheck="false" required value="${esc(typed.acct || "")}"></div>
       <div class="td-row"><label for="auLoc">Store</label><select id="auLoc">${locs}</select></div>
       <p><button class="primary" type="submit">Link</button></p></form></div>`;
 }
 async function auStart(account, locale, tries = 0) {
   try {
     const r = await api("/api/books/audible/link", { do: "start", account, locale });
-    if (r.done) { S.bk.auLogin = null; S.bk.note = "Linked ✓ Your Audible books will start downloading."; }
+    if (r.done) { S.bk.auLogin = null; S.bk.auTyped = null; S.bk.note = "Linked ✓ Your Audible books will start downloading."; }
     else S.bk.auLogin = { ...r, account };
   } catch (e) {
     if (e.status === 409 && e.data?.busy && tries < 40 && S.bk.page === "audible" && S.bk.auLogin) {
@@ -727,17 +739,17 @@ async function auSetup(again) {
   let a;
   try { a = await api("/api/books/audible?helper=1"); } catch (e) { return toast(e.message, 7000); }
   const st = again ? { ...(a.helper || {}), url: again.url, ok: false, error: again.error } : (a.helper || {});
-  const body = await dialog("Libation helper", `<p>Audible books are downloaded by StormAmp's Libation helper, running in Libation's Docker image (the <code>libation-helper</code> folder, with how to set it up). Give its address and its key.</p>
-    <div class="td-row"><label for="auHUrl">Address</label><input id="auHUrl" class="td-grow" placeholder="http://192.168.1.30:9310" value="${esc(st.url || "")}" autocomplete="off" spellcheck="false"></div>
-    <div class="td-row"><label for="auHKey">Key</label><input id="auHKey" class="td-grow" type="password" autocomplete="off" spellcheck="false" placeholder="${st.hasKey ? "Kept (paste a new one to change it)" : "The file helper-key/key"}"></div>
+  const body = await dialog("Libation helper", `<p>Audible books are downloaded by StormAmp's Libation helper, running in Libation's Docker image (the <code>libation-helper</code> folder, with how to set it up). Give its address (its usual port is 9310) and its key.</p>
+    <div class="td-row"><label for="auHUrl">Address</label>${urlBox("auHUrl", st.url || "", { placeholder: "192.168.1.30", label: "The Libation helper's address", cls: "td-grow", port: "9310" })}</div>
+    <div class="td-row"><label for="auHKey">Key</label><input id="auHKey" class="td-grow" type="password" autocomplete="off" spellcheck="false" value="${esc(again?.key || "")}" placeholder="${st.hasKey ? "Kept (paste a new one to change it)" : "The file helper-key/key"}"></div>
     <p class="small ${st.error ? "bad" : "muted"}">${st.ok ? `Connected ✓${st.version ? ` (${esc(st.version)})` : ""}` : esc(st.error || "")}</p>
     ${st.hasKey ? `<p class="small"><label><input type="checkbox" id="auHForget"> Disconnect (links are kept; downloads stop)</label></p>` : ""}`, { ok: "Save" });
   if (!body) return;
-  const url = body.querySelector("#auHUrl").value.trim(), key = body.querySelector("#auHKey").value;
+  const url = urlBoxValue(body.querySelector("#auHUrl")), key = body.querySelector("#auHKey").value;
   try {
     if (body.querySelector("#auHForget")?.checked) { await api("/api/books/audible", { forget: true }); toast("Disconnected"); }
     else { await api("/api/books/audible", { url, key }); toast("Libation helper connected ✓"); }
-  } catch (e) { return auSetup({ url, error: e.message }); }
+  } catch (e) { return auSetup({ url, key, error: e.message }); }   // (asked again as typed, key too)
   booksRender();
 }
 $("#bkPage").addEventListener("click", async (ev) => {
@@ -785,13 +797,15 @@ $("#bkPage").addEventListener("submit", async (ev) => {
   ev.preventDefault(); ev.stopImmediatePropagation();
   const btn = f.querySelector("button[type=submit]"); btn.disabled = true;
   if (f.dataset.bkform === "au-start") {
+    S.bk.auTyped = { acct: f.querySelector("#auAcct").value.trim(), loc: f.querySelector("#auLoc").value };
     S.bk.auLogin = { waiting: "Asking Libation for Amazon's sign-in page…" };
     booksRender();
-    return auStart(f.querySelector("#auAcct").value.trim(), f.querySelector("#auLoc").value);
+    return auStart(S.bk.auTyped.acct, S.bk.auTyped.loc);
   }
   try {
-    await api("/api/books/audible/link", { do: "finish", id: S.bk.auLogin?.id, url: f.querySelector("#auUrl").value.trim() });
-    S.bk.auLogin = null; S.bk.note = "Linked ✓ Your Audible books will start downloading.";
+    S.bk.auTyped = { ...(S.bk.auTyped || {}), url: f.querySelector("#auUrl").value.trim() };
+    await api("/api/books/audible/link", { do: "finish", id: S.bk.auLogin?.id, url: S.bk.auTyped.url });
+    S.bk.auLogin = null; S.bk.auTyped = null; S.bk.note = "Linked ✓ Your Audible books will start downloading.";
   } catch (e) {
     S.bk.note = "!" + e.message;
     if (e.status === 404 || /didn't take/.test(e.message)) S.bk.auLogin = null;     // (that sign-in's over: start again)

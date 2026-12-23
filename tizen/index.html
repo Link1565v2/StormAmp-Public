@@ -28,7 +28,8 @@
       </div>
     </div>
     <div class="form" id="form" hidden>
-      <input id="addr" type="url" spellcheck="false">
+      <div class="addr-row"><button id="addrSch" class="sch" aria-label="http or https">http://</button><input id="addr" type="text" spellcheck="false" autocapitalize="off" placeholder="192.168.1.10" aria-label="StormAmp's address"><span>:</span><input id="addrPort" class="port" type="text" inputmode="numeric" maxlength="5" placeholder="Port" aria-label="Port (usually 8765; leave it empty for none)"></div>
+      <p class="hint">StormAmp's usual port is 8765. Leave the port empty for an address that has none (like https://music.example.com).</p>
       <div>
         <button id="go">Connect</button>
         <button id="find">Find on Network</button>

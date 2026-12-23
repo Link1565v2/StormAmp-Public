@@ -2,6 +2,9 @@ using System.Text.Json;
 
 namespace StormAmpPlayer;
 
+/// <summary>A server used before: its web address, and its home one ("" for none).</summary>
+public sealed class SavedServer { public string Web { get; set; } = ""; public string Home { get; set; } = ""; }
+
 /// <summary>The app's own settings (not StormAmp's: those are the person's, on the server), kept in
 /// %LOCALAPPDATA%\StormAmp Player\settings.json, written whole to a new file and then put in place.</summary>
 public sealed class Settings
@@ -11,6 +14,24 @@ public sealed class Settings
     /// <summary>The same server at home, e.g. http://192.168.1.10:8765: the music comes from there while it answers
     /// (Home.cs). Empty: none.</summary>
     public string HomeServer { get; set; } = "";
+    /// <summary>The servers used before (and this one), the last used first, for the drop-down in Settings › This App ›
+    /// StormAmp Server. Only addresses: a sign-in stays with its own address in the web view.</summary>
+    public List<SavedServer> Servers { get; set; } = new();
+    public const int MaxServers = 8;
+    /// <summary>This server from now on, the one before it remembered.</summary>
+    public void Use(string web, string home)
+    {
+        Remember(Server, HomeServer); Remember(web, home);
+        (Server, HomeServer) = (web, home);
+    }
+    void Remember(string web, string home)
+    {
+        if (string.IsNullOrWhiteSpace(web)) return;
+        Forget(web);
+        Servers.Insert(0, new SavedServer { Web = web, Home = home ?? "" });
+        if (Servers.Count > MaxServers) Servers.RemoveRange(MaxServers, Servers.Count - MaxServers);
+    }
+    public void Forget(string web) => (Servers ??= new()).RemoveAll(s => s == null || string.Equals(s.Web, web, StringComparison.OrdinalIgnoreCase));
     /// <summary>What the home address is checked with before it's sent the sign-in (Home.cs IsOurs): the sign-in's
     /// name and its secret, as the web address (HomeSecretFor) gave them.</summary>
     public string HomeSid { get; set; } = "";

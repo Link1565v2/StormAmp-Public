@@ -12,7 +12,7 @@
     <RootNamespace>StormAmpPlayer</RootNamespace>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <Product>StormAmp Player</Product>
-    <Version>1.0.29</Version>
+    <Version>1.0.30</Version>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <NoWarn>$(NoWarn);IDE1006;CA1416</NoWarn>
   </PropertyGroup>

@@ -91,6 +91,85 @@ class Push:
     def configured(self):
         return bool(self.app_config() and self._account())
 
+    # ---------------------------------------------------------------- set-up from the page (2026-12-23)
+    # Settings › Server › Push Notifications: the owner picks the two files there instead of copying them
+    # into private/. Nothing secret is ever sent back: only which project each is from.
+    def setup_state(self):
+        """{"app": project id or None, "appProblem", "key": project id or None, "phones": how many}."""
+        app, problem = None, ""
+        path = os.path.join(self.private, "google-services.json")
+        if os.path.isfile(path):
+            cfg = self.app_config()
+            if cfg:
+                app = cfg["projectId"]
+            else:
+                problem = f"google-services.json is there but has no Android app called {self.package}"
+        a = self._account()
+        with self._lock:
+            phones = sum(len(d) for d in self._dev.values())
+        return {"app": app, "appProblem": problem, "key": (a or {}).get("project_id"), "phones": phones,
+                "package": self.package}
+
+    def set_app(self, text):
+        """google-services.json's text: checked, then kept in private/ (ValueError if it won't do)."""
+        try:
+            g = json.loads(text)
+            info = g["project_info"]
+            pid, num = info["project_id"], str(info["project_number"])
+            clients = g.get("client") or []
+        except (ValueError, KeyError, TypeError):
+            raise ValueError("That isn't a google-services.json file") from None
+        mine = [c for c in clients if ((c.get("client_info") or {}).get("android_client_info") or {}).get("package_name") == self.package]
+        if not mine:
+            raise ValueError(f"That file has no Android app called {self.package}: add one with that package name in the Firebase console, then download the file again")
+        try:
+            mine[0]["client_info"]["mobilesdk_app_id"] and mine[0]["api_key"][0]["current_key"]
+        except (KeyError, IndexError, TypeError):
+            raise ValueError("That file's Android app is missing its app ID or API key: download it again") from None
+        if not (re.fullmatch(r"[a-z0-9-]{4,40}", pid) and num.isdigit()):
+            raise ValueError("That file's project ID doesn't look right")
+        os.makedirs(self.private, exist_ok=True)
+        path = os.path.join(self.private, "google-services.json")
+        tmp = path + ".new"
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(text)
+        os.replace(tmp, path)
+        return pid
+
+    def set_key(self, text):
+        """The service account key's text: checked, then kept protected (ValueError if it won't do)."""
+        try:
+            a = json.loads(text)
+            ok = a.get("type") == "service_account" and a.get("private_key") and a.get("client_email") and a.get("project_id")
+        except (ValueError, AttributeError):
+            ok = False
+        if not ok:
+            raise ValueError("That isn't a Firebase service account key (Project settings › Service accounts › Generate new private key)")
+        try:
+            from cryptography.hazmat.primitives import serialization
+            serialization.load_pem_private_key(a["private_key"].encode(), None)
+        except Exception:
+            raise ValueError("That key file's private key can't be read: generate a new one") from None
+        self.save_key(text)
+        self._access = (None, 0)
+        return a["project_id"]
+
+    def check(self):
+        """Asks Google for a pass with the key: True, or PushError saying why not."""
+        self._access = (None, 0)
+        self._token()
+        return True
+
+    def forgot_key(self):
+        """After the key's been taken away (app.py): no pass kept from it."""
+        self._access = (None, 0)
+
+    def remove_app(self):
+        try:
+            os.remove(os.path.join(self.private, "google-services.json"))
+        except FileNotFoundError:
+            pass
+
     # ---------------------------------------------------------------- the phones
     def _save(self):
         jsonstore.save(self.path, self._dev, indent=1)

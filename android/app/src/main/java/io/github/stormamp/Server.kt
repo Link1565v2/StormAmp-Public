@@ -64,6 +64,17 @@ object Server {
         get() = prefs.getString("home", "") ?: ""
         set(v) { prefs.edit().putString("home", v.trimEnd('/')).apply(); atHome = false; checkHome() }
 
+    /** The servers used before (and this one), the last used first: SavedServers. */
+    val saved: List<SavedServers.Saved> get() = SavedServers.read(prefs.getString("servers", null))
+    private fun keep(l: List<SavedServers.Saved>) = prefs.edit().putString("servers", SavedServers.write(l)).apply()
+    /** This server from now on, the one before it remembered. */
+    fun use(web: String, homeAddr: String) {
+        keep(SavedServers.used(SavedServers.used(saved, base, home), web, homeAddr))
+        base = web
+        home = homeAddr
+    }
+    fun forget(web: String) = keep(SavedServers.without(saved, web))
+
     /** The home address answered last time it was checked (on this connection). */
     @Volatile var atHome = false
         private set(v) {

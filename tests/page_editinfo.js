@@ -88,7 +88,10 @@ function load({ owner = true, offline = false, server = {} } = {}) {
     opt.onOpen?.(b);
     const step = env.script.shift();
     if (step) await step(d, b);
-    return d.closed || !step || d.cancel ? null : b;
+    if (d.closed || !step || d.cancel) return null;
+    // like the real dialog: OK runs the check with the window open; a reason back keeps it open
+    if (opt.check) { d.err = await opt.check(b); if (d.err) return null; }
+    return b;
   };
   env.toast = (m) => env.toasts.push(m);
   env.esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);

@@ -73,14 +73,26 @@ function tdUploadNote(u) {
 // person has. Just its name when there's only the one.
 // (Services › Marquee VR's page: S.tdPid, as a playlist's page has, though no playlist's id looks like it. 22 Dec 2026)
 const MQ_PID = "marquee";
+// (Services › Tidarr's page, the owner's, the same way: 23 Dec 2026, the user's ask. Before, a window from Settings)
+const TDR_PID = "tidarr";
+const OWN_PIDS = [MQ_PID, TDR_PID];
 
 function tdSvcTabs() {
-  const keys = svcKeys(), mq = S.tdPid === MQ_PID;
-  if (keys.length < 2) return `<div class="ed-head"><h2>${TD_HOME[sv().key]}</h2></div>`;
+  const keys = svcKeys(), own = OWN_PIDS.includes(S.tdPid);
+  if (keys.length < 2 && !S.server) return `<div class="ed-head"><h2>${TD_HOME[sv().key]}</h2></div>`;
   return `<nav class="svc-tabs" role="tablist" aria-label="Services">${keys.map((k) =>
-    `<button type="button" role="tab" data-svc-tab="${k}" aria-selected="${k === sv().key && !mq}">${esc(TD_HOME[k])}</button>`).join("")}` +
-    // (the owner's: Marquee VR, the VR cinema, signed in with people's own Plex sign-in; a page of its own)
-    `${S.server ? `<button type="button" role="tab" data-marquee-tab="1" aria-selected="${mq}">Marquee VR</button>` : ""}</nav>`;
+    `<button type="button" role="tab" data-svc-tab="${k}" aria-selected="${k === sv().key && !own}">${esc(TD_HOME[k])}</button>`).join("")}` +
+    // (the owner's: Tidarr, the Tidal downloader; Marquee VR, the VR cinema, signed in with people's own Plex sign-in;
+    // each a page of its own. Never anyone else's: the server keeps their set-up to the owner too)
+    `${S.server ? `<button type="button" role="tab" data-tidarr-tab="1" aria-selected="${S.tdPid === TDR_PID}">Tidarr</button>` +
+      `<button type="button" role="tab" data-marquee-tab="1" aria-selected="${S.tdPid === MQ_PID}">Marquee VR</button>` : ""}</nav>`;
+}
+// (a phone's tab row scrolls sideways: the selected tab scrolled into it)
+function tdTabShown(page) {
+  const nav = page.querySelector(".svc-tabs"), tab = nav?.querySelector('[aria-selected="true"]');
+  if (!tab) return;
+  if (tab.offsetLeft + tab.offsetWidth > nav.scrollLeft + nav.clientWidth) nav.scrollLeft = tab.offsetLeft + tab.offsetWidth - nav.clientWidth;
+  else if (tab.offsetLeft < nav.scrollLeft) nav.scrollLeft = tab.offsetLeft;
 }
 
 // Services › Marquee VR (the owner, 2026-12-22; a page of its own, not a window, the same day): Marquee VR, the Plex
@@ -125,9 +137,7 @@ async function marqueePage() {
       Disconnect signs that person out of Marquee VR and keeps them out until you choose Allow Again.</p>
       <div id="mqBody">${body(d)}</div>
     </div>`;
-  // (a phone's tab row scrolls sideways, and this tab is its last: scrolled so it shows)
-  const nav = page.querySelector(".svc-tabs"), tab = nav?.querySelector("[data-marquee-tab]");
-  if (tab && tab.offsetLeft + tab.offsetWidth > nav.clientWidth) nav.scrollLeft = tab.offsetLeft + tab.offsetWidth - nav.clientWidth;
+  tdTabShown(page);
   const b = page.querySelector(".mq-page");
   const show = (r) => { d = r; if (b.isConnected) b.querySelector("#mqBody").innerHTML = body(r); };
   b.addEventListener("change", async (ev) => {
@@ -208,6 +218,7 @@ async function tidalRender() {
   const pid = S.tdPid, svc = sv().key;
   if (pid || S.tdHold?.svc !== svc) { tdHoldDone(false); page.innerHTML = `<p class="muted">Loading…</p>`; }   // (held: see tdRefresh)
   if (pid === MQ_PID) return marqueePage();          // (Services › Marquee VR: its own page, not a service's)
+  if (pid === TDR_PID) return tidarrPage();          // (Services › Tidarr: the same)
   try {
     const st = await api(tdApi());
     if (!S.playlists.length) S.playlists = await api("/api/playlists");
@@ -256,9 +267,28 @@ function tdHoldDone(back = true) {
 // the page brought up to date where it stands (after uploads, a sync, a pick): a playlist's
 // songs redrawn in place, so the scroll, filter, search and an open song all stay; the
 // overview drawn again at the same scroll
+// (what's typed in the page's boxes and not saved is put into the new ones: 23 Dec 2026. What calls this is mostly
+// something in the background, a sync ending or coming back to the window, and it wiped a pasted sign-in or key)
 async function tdRefresh(note) {
+  const was = [...$("#tdPage").querySelectorAll("input[id]:not([type=checkbox]):not([type=radio]):not([type=search]), textarea[id]")];
+  const on = document.activeElement;
+  await tdRefresh1(note);
+  for (const o of was) {
+    if (o.isConnected || o.value === o.defaultValue) continue;     // (not drawn again, or nothing typed)
+    const n = document.getElementById(o.id);
+    if (!n || n.value !== n.defaultValue) continue;
+    n.value = o.value;
+    for (let d = n.closest("details"); d; d = d.parentElement?.closest("details")) d.open = true;
+    if (o === on && document.activeElement === document.body) n.focus({ preventScroll: true });
+  }
+}
+async function tdRefresh1(note) {
   if (note) S.tdNote = note;
   if (S.tdPid === MQ_PID) return marqueePage();
+  // (Services › Tidarr: never drawn again from here. Coming back to the window after copying Tidarr's key, with a
+  // sync going, drew the page again and emptied its boxes: the user's report, 23 Dec 2026. Its own Save and
+  // Disconnect draw it again themselves)
+  if (S.tdPid === TDR_PID) return;
   if (!S.tdPid || !S.td?.songs) {
     S.tdScroll = $("#viewTidal").scrollTop;
     // (2026-12-08, the user's ask: a playlist's sync changed on the overview used to jump the page to the top - it was
@@ -866,7 +896,7 @@ function tdWatch() {
   if (!S.td || !busy(S.td.st)) return;
   const svc = S.td.svc, was = S.td.st;
   let fails = 0, asking = false;
-  const gone = () => S.app !== svc || $("#viewTidal").hidden || S.td?.svc !== svc;
+  const gone = () => S.app !== svc || $("#viewTidal").hidden || S.td?.svc !== svc || OWN_PIDS.includes(S.tdPid);
   const poll = (tdPoll = setInterval(async () => {
     if (gone()) return clearInterval(poll);
     if (asking) return;                            // (the last check's still out: a slow phone, say)
@@ -901,6 +931,7 @@ function tdWatch() {
 // meanwhile, and followed again if it's still going
 document.addEventListener("visibilitychange", async () => {
   if (document.hidden || !S.td || S.app !== S.td.svc || $("#viewTidal").hidden || !tdBusy(S.td.st)) return;
+  if (OWN_PIDS.includes(S.tdPid)) return;          // (Tidarr's or Marquee VR's page: no service's sync shown on it)
   const svc = S.td.svc, was = S.td.st;
   let s;
   try { s = await api(tdApi()); } catch { return tdWatch(); }
@@ -965,14 +996,15 @@ async function tdCopy(btn, text, el) {
 $("#tdPage").addEventListener("click", async (ev) => {
   let el = ev.target.closest("button, a#tdHome, a#tdRetry");
   if (el?.dataset.svcTab) {                                                     // (the Services tab's own tabs)
-    if (S.tdPid === MQ_PID) {                    // (from Marquee VR's page: that service's own page, not Marquee VR's again)
+    if (OWN_PIDS.includes(S.tdPid)) {            // (from Marquee VR's or Tidarr's page: that service's own page, not it again)
       S.tdPid = null;
       if (el.dataset.svcTab === S.app) { setView("viewTidal"); return renderPlaylists(); }
     }
     return el.dataset.svcTab === S.app ? null : setApp(el.dataset.svcTab);
   }
   if (el?.dataset.marqueeTab) return S.tdPid === MQ_PID ? null : openTidalSongs(MQ_PID);
-  if (el?.closest(".mq-page")) return;           // (its own buttons: marqueePage)
+  if (el?.dataset.tidarrTab) return S.tdPid === TDR_PID ? null : openTidalSongs(TDR_PID);
+  if (ev.target.closest(".mq-page, .tdr-own")) return;   // (their own buttons and boxes: marqueePage, tidarrPage)
   // a click on a song's line, away from its links: as its Change / Find button (not when
   // it ends a text selection)
   if (!el && !ev.target.closest("a, input, label, select") && !getSelection()?.toString())
@@ -1295,7 +1327,7 @@ async function peopleDialog() {
     PEOPLE_GROUPS.map((grp) => `<div class="pp-grp">${grp.name}</div><div class="pp-opts">${grp.grants.map((x) => box(u, x)).join("")}</div>`).join("") +
     `</div><div class="pp-keybox" data-u="${esc(u.id)}">${ppKeys(u)}</div></div>`;
   const warn = [d.libation ? "" : "Audible does nothing until the Libation helper is set up (Books › Audible).",
-    d.tidarr ? "" : "Tidal's Search, Play and Download do nothing until Tidarr is connected (Settings › Tidarr)."].filter(Boolean);
+    d.tidarr ? "" : "Tidal's Search, Play and Download do nothing until Tidarr is connected (Services › Tidarr)."].filter(Boolean);
   const body = await dialog("People", `<div class="td-page pp-page">
     <p class="small">What the others who sign in to StormAmp can do, besides playing your library and their own playlists. You can always do everything.</p>
     <details class="pp-key"><summary class="small">What Each One Does</summary>
@@ -1361,25 +1393,44 @@ document.addEventListener("toggle", (ev) => {
   if (!d?.dataset?.tdrsec) return;
   try { const o = JSON.parse(localStorage.getItem(TD_SECS) || "{}"); o[`tidarr.${d.dataset.tdrsec}`] = d.open; localStorage.setItem(TD_SECS, JSON.stringify(o)); } catch {}
 }, true);
-async function tidarrDialog(err = "") {
+// Services › Tidarr (the owner's page, 23 Dec 2026: before, a window from Settings). Drawn by tidalRender and
+// tdRefresh when S.tdPid is TDR_PID. What's typed is never cleared or put back as it was saved when it won't do:
+// the reason shows under the boxes and the text stays to be put right (the user's rule, the same day).
+async function tidarrPage() {
+  const page = $("#tdPage");
+  clearInterval(tdPoll);                           // (no service's sync watched from here)
+  if (!S.server) { S.tdPid = null; return tidalRender(); }
   let st;
-  try { st = await api("/api/tidarr"); } catch (e) { return toast(e.message, 8000); }
-  let forget = false;
+  try { st = await api("/api/tidarr"); } catch (e) {
+    if (S.tdPid === TDR_PID) page.innerHTML = `${tdSvcTabs()}<p class="bad">${esc(e.message)}</p><p><button id="tdRetry">Try Again</button></p>`;
+    return;
+  }
+  if (S.tdPid !== TDR_PID || !isSvc(S.app)) return;    // moved on meanwhile
+  // (what's typed and not saved yet: kept, so the page drawn again for any reason - another tab and back - shows it
+  // as it was typed. Let go once it's saved, or Tidarr is disconnected)
+  const typed = S.tdrTyped || {};
   // (4 Dec 2026, tidied: three sections that fold away, each with one line saying what it's for and the longer
   // explanation folded under More; Disconnect apart at the end. atmosSection fills Dolby Atmos.)
   const sec = (id, title, html) => `<details class="td-sec tdr-sec" data-tdrsec="${id}" ${tdrSecOpen(id) ? "open" : ""}><summary><h3>${title}</h3></summary>${html}</details>`;
-  const conn = err ? `<p class="notice bad">${esc(err)}</p>` : st.ok ? `<p class="tdr-conn good">● Connected</p>`
+  const conn = st.ok ? `<p class="tdr-conn good">● Connected</p>`
     : st.error ? `<p class="notice bad">${esc(st.error)}</p>` : `<p class="tdr-conn muted">Not connected</p>`;
-  const body = await dialog("Tidarr", `<div class="td-page tdr-page">
+  page.innerHTML = `${tdSvcTabs()}<div class="td-page tdr-page tdr-own">
     ${sec("conn", "Connection", `${conn}
       <p class="small td-lead">Songs and albums you haven't got download through <a href="https://github.com/cstaelen/tidarr" target="_blank" rel="noopener">Tidarr</a> into your music folder, and play here once Plex has them.</p>
+      <p class="small muted">Tidarr's usual port is 8484. Leave the port empty for an address that has none (like https://tidarr.example.com).</p>
       <div class="tdr-fields">
         <label for="dTdrUrl">Address</label>
-        <input id="dTdrUrl" value="${esc(st.url)}" placeholder="http://192.168.1.20:8484" autocomplete="off" spellcheck="false">
+        <div class="tdr-addr">${urlBox("dTdrUrl", typed.url ?? st.url, { placeholder: "192.168.1.20", label: "Tidarr's address", port: "8484" })}
+          <button type="button" id="dTdrScan" class="ghost">Find On Network</button></div>
         <label for="dTdrKey">API Key</label>
-        <input id="dTdrKey" type="password" autocomplete="off" spellcheck="false" placeholder="${st.hasKey ? "Saved (paste a new one to change it)" : "In Tidarr: Settings"}">
+        <input id="dTdrKey" type="password" autocomplete="off" spellcheck="false" value="${esc(typed.key || "")}" placeholder="${st.hasKey ? "Saved (paste a new one to change it)" : "In Tidarr: Settings"}">
       </div>
-      ${tdFold("More", `<p class="muted small">Set Tidarr's own Plex settings (PLEX_URL, PLEX_TOKEN, PLEX_LIBRARY) so Plex scans as soon as a download finishes; otherwise new songs appear at Plex's next scheduled scan.</p>`)}`)}
+      <div id="dTdrFound" class="tdr-found" hidden></div>
+      <p id="dTdrMsg" class="small tdr-msg" hidden></p>
+      <p class="tdr-btns"><button type="button" id="dTdrSave" class="primary">Save</button>
+        ${st.hasKey || st.url ? `<button type="button" id="dTdrForget" class="danger-ghost">Disconnect Tidarr</button>` : ""}</p>
+      ${tdFold("More", `<p class="muted small">Set Tidarr's own Plex settings (PLEX_URL, PLEX_TOKEN, PLEX_LIBRARY) so Plex scans as soon as a download finishes; otherwise new songs appear at Plex's next scheduled scan.</p>
+        <p class="muted small">Find On Network looks for Tidarr on its usual port, 8484, of each machine on this server's own home network, and lists only those that answer as Tidarr does.</p>`)}`)}
     ${st.hasKey ? `${sec("videos", "Music Videos", `<p class="small td-lead">Find videos on an artist's page or in a song's ⋮ menu. They're moved to Plex's music videos folder as they arrive.</p>
       <p class="tdr-btns"><button type="button" id="dTdrVideos" class="ghost">Music Videos…</button></p>`)}
     ${sec("atmos", "Dolby Atmos", `<p class="small td-lead">Releases Tidal has only in Dolby Atmos (when Tidarr's tiddl has <code>atmos_filter = "allow"</code>) can't be played by browsers or most phones, so StormAmp makes each a stereo FLAC as it arrives.</p>
@@ -1393,32 +1444,87 @@ async function tidarrDialog(err = "") {
       <div id="dTdrAtmosSt"></div>
       <p class="tdr-btns"><button type="button" id="dTdrAtmosRun" class="ghost">Convert Now</button></p>
       <div id="dTdrAtmosAsk" class="notice" hidden><p class="small">Every Dolby Atmos song in your music folder is made a stereo FLAC, and the Atmos file goes to the Recycle Bin (or, on a network drive or one whose Recycle Bin is off or too small, into .atmos-originals for 30 days). Plex takes each stereo copy as a new song: ratings, plays and playlist places of the Atmos ones don't carry over.</p>
-        <p class="tdr-btns"><button type="button" id="dTdrAtmosGo" class="primary">Convert</button> <button type="button" id="dTdrAtmosNo" class="ghost">Not Now</button></p></div>`)}
-    <p class="tdr-foot"><button type="button" id="dTdrForget" class="danger-ghost">Disconnect Tidarr</button></p>` : ""}</div>`, {
-    ok: "Save",
-    onOpen: (b) => {
-      const f = b.querySelector("#dTdrForget");
-      if (f) f.onclick = () => { forget = true; $("#dlg").close("ok"); };
-      const v = b.querySelector("#dTdrVideos");
-      if (v) v.onclick = () => { $("#dlg").close(); setTimeout(MVDL.settings); };
-      if (b.querySelector("#dTdrAtmos")) atmosSection(b);
-    },
-  });
-  if (!body) return;
-  try {
-    if (forget) {
-      await api("/api/tidarr/forget", {});
-      S.server.tidarr = false;
-      Object.assign(S.can, { tidalSearch: false, tidalPlay: false, tidalDownload: false, tidalAtmos: false });
-      toast("Tidarr disconnected");
-    } else {
-      await api("/api/tidarr/setup", { url: body.querySelector("#dTdrUrl").value, key: body.querySelector("#dTdrKey").value });
-      S.server.tidarr = true;
-      Object.assign(S.can, { tidalSearch: true, tidalPlay: true, tidalDownload: true, tidalAtmos: true });
-      toast("Connected to Tidarr ✓");
-    }
+        <p class="tdr-btns"><button type="button" id="dTdrAtmosGo" class="primary">Convert</button> <button type="button" id="dTdrAtmosNo" class="ghost">Not Now</button></p></div>`)}` : ""}</div>`;
+  tdTabShown(page);
+  const b = page.querySelector(".tdr-own");
+  const urlIn = b.querySelector("#dTdrUrl"), keyIn = b.querySelector("#dTdrKey");
+  const keep = () => { S.tdrTyped = { url: urlBoxRaw(urlIn), key: keyIn.value }; };
+  b.querySelector(".tdr-fields").addEventListener("input", keep);
+  b.querySelector(".tdr-fields").addEventListener("change", keep);
+  const say = (msg, bad) => { const m = b.querySelector("#dTdrMsg"); m.hidden = !msg; m.textContent = msg || ""; m.classList.toggle("bad", !!bad); };
+  const can = (on) => {                            // (the rest of the app, as it was with the window)
+    S.server.tidarr = on;
+    Object.assign(S.can || {}, { tidalSearch: on, tidalPlay: on, tidalDownload: on, tidalAtmos: on });
     if (S.pv?.kind === "ext") renderPv();
-  } catch (e) { return tidarrDialog(e.message); }
+  };
+  b.querySelector("#dTdrSave").onclick = async (ev) => {
+    const url = urlBoxValue(urlIn);
+    if (!url) { say("Type Tidarr's address, or use Find On Network.", true); return urlIn.focus(); }
+    ev.target.disabled = true; say("Checking…");
+    try {
+      await api("/api/tidarr/setup", { url, key: keyIn.value.trim() });
+      S.tdrTyped = null;
+      can(true);
+      toast("Connected to Tidarr ✓");
+      if (b.isConnected) return tidarrPage();      // (drawn again: Music Videos and Dolby Atmos show once it has a key)
+    } catch (e) { if (b.isConnected) say(e.message, true); }   // (the address and key stay as typed)
+    ev.target.disabled = false;
+  };
+  for (const i of [urlIn, keyIn]) i.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); b.querySelector("#dTdrSave").click(); } });
+  const f = b.querySelector("#dTdrForget");
+  if (f) f.onclick = async () => {
+    if (!f.dataset.sure) {                         // (asked twice, as Self-Hosted Services' Disconnect is)
+      f.dataset.sure = "1"; f.textContent = "Click Again to Disconnect";
+      setTimeout(() => { if (f.isConnected) { delete f.dataset.sure; f.textContent = "Disconnect Tidarr"; } }, 5000);
+      return;
+    }
+    f.disabled = true;
+    try {
+      await api("/api/tidarr/forget", {});
+      S.tdrTyped = null;
+      can(false);
+      toast("Tidarr disconnected");
+      if (b.isConnected) return tidarrPage();
+    } catch (e) { if (b.isConnected) say(e.message, true); f.disabled = false; }
+  };
+  // Find On Network (POST /api/tidarr/scan): the Tidarrs on this server's home network, one to pick
+  const found = b.querySelector("#dTdrFound"), scan = b.querySelector("#dTdrScan");
+  scan.onclick = async () => {
+    scan.disabled = true;
+    found.hidden = false;
+    found.innerHTML = `<p class="tdr-now busy small">Looking for Tidarr on your network…</p>`;
+    try {
+      const r = await api("/api/tidarr/scan", {});
+      if (!b.isConnected) return;
+      const where = `${r.looked.join(", ")}, port ${r.ports.join(", ")}`;
+      found.innerHTML = r.found.length
+        ? `<p class="small">${r.found.length === 1 ? "Found one Tidarr" : `Found ${r.found.length} Tidarrs`} (looked on ${esc(where)}):</p>
+          <ul class="tdr-pick">${r.found.map((x) => `<li><span><b>${esc(x.url.replace(URL_SCHEME, ""))}</b>
+            <span class="muted small">${x.saved ? "the one saved now" : x.auth ? "has a password set" : "no password set"}</span></span>
+            <button type="button" class="ghost" data-tdr-use="${esc(x.url)}">Use This</button></li>`).join("")}</ul>`
+        : `<p class="small bad">No Tidarr answered on ${esc(where)}. Type its address instead.</p>`;
+    } catch (e) { if (b.isConnected) found.innerHTML = `<p class="small bad">${esc(e.message)}</p>`; }
+    scan.disabled = false;
+  };
+  found.onclick = (ev) => {
+    const use = ev.target.closest("[data-tdr-use]");
+    if (!use) return;
+    urlBoxSet(urlIn, use.dataset.tdrUse);
+    keep();
+    found.hidden = true;
+    say(st.hasKey && urlBoxValue(urlIn).toLowerCase() !== (st.url || "").toLowerCase()
+      ? "Paste Tidarr's API key too (a new address isn't sent the saved one), then Save." : "Now paste Tidarr's API key (in Tidarr: Settings), then Save.");
+    keyIn.focus();
+  };
+  const v = b.querySelector("#dTdrVideos");
+  if (v) v.onclick = () => MVDL.settings();
+  if (b.querySelector("#dTdrAtmos")) atmosSection(b);
+}
+// (Settings' Tidarr row, and anything else that used to open the window: Services › Tidarr)
+async function tidarrDialog() {
+  if (!S.server) return;
+  if (!isSvc(S.app)) await setApp(lastSvc(), true);
+  if (isSvc(S.app)) openTidalSongs(TDR_PID);
 }
 
 // Settings › Tidarr › Dolby Atmos (atmosconv.py): the switch, what's been made stereo, and

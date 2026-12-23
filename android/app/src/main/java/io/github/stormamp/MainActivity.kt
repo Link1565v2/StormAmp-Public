@@ -461,40 +461,69 @@ class MainActivity : ComponentActivity() {
         val d = resources.displayMetrics.density
         fun label(s: String) = android.widget.TextView(this).apply { text = s; setPadding(0, (12 * d).toInt(), 0, 0) }
         // each address: http:// or https:// picked from a drop-down, then the rest typed (an
-        // http:// or https:// typed or pasted into the box is dropped: the drop-down's is used)
+        // http:// or https:// typed or pasted into the box goes into the drop-down: 23 Dec 2026), then the
+        // port in its own box, which can be left empty; a ":port" after the name moves there once it's whole
         val schemes = listOf("https://", "http://")
         val scheme = Regex("^\\s*https?://", RegexOption.IGNORE_CASE)
         class Row(v: String, def: String, hint: String) {
+            private val start = AddressPort.split(v.replace(scheme, ""))
             val pick = android.widget.Spinner(this@MainActivity).apply {
-                adapter = android.widget.ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, schemes)
+                // (the closed drop-down as narrow as it goes: the address beside it needs the width)
+                adapter = android.widget.ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_item, schemes)
+                    .apply { setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
                 setSelection(schemes.indexOf(if (v.startsWith("http://")) "http://" else if (v.startsWith("https://")) "https://" else def))
             }
             val text = EditText(this@MainActivity).apply {
                 inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
-                setText(v.replace(scheme, "")); this.hint = hint
+                setText(start.first); this.hint = hint
                 setSelectAllOnFocus(true)
+                setOnFocusChangeListener { _, on -> if (!on) tidy() }
                 addTextChangedListener(object : android.text.TextWatcher {
                     override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
                     override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
                     override fun afterTextChanged(s: android.text.Editable) {
-                        scheme.find(s)?.let { s.delete(0, it.range.last + 1) }
+                        scheme.find(s)?.let {
+                            pick.setSelection(if (it.value.trim().startsWith("https", true)) 0 else 1)
+                            s.delete(0, it.range.last + 1)
+                        }
                     }
                 })
+            }
+            val port: EditText = EditText(this@MainActivity).apply {
+                inputType = InputType.TYPE_CLASS_NUMBER
+                filters = arrayOf(android.text.InputFilter.LengthFilter(5))
+                setText(start.second); this.hint = "Port"
+                setSelectAllOnFocus(true)
+                contentDescription = "Port (usually ${Find.PORT}; leave it empty for none)"
             }
             val view = android.widget.LinearLayout(this@MainActivity).apply {
                 orientation = android.widget.LinearLayout.HORIZONTAL
                 gravity = android.view.Gravity.CENTER_VERTICAL
                 addView(pick)
                 addView(text, android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                addView(android.widget.TextView(this@MainActivity).apply { this.text = ":" })
+                addView(port, android.widget.LinearLayout.LayoutParams((60 * d).toInt(), ViewGroup.LayoutParams.WRAP_CONTENT))
             }
-            /** The address: the drop-down's scheme and what's typed (empty if nothing is). */
+            private fun tidy() {
+                val (n, p) = AddressPort.split(text.text.toString().trim())
+                if (p.isNotEmpty()) { text.setText(n); port.setText(p) }
+            }
+            fun set(v: String) {
+                if (v.isNotEmpty()) pick.setSelection(if (v.startsWith("http://")) 1 else 0)
+                val (n, p) = AddressPort.split(v.replace(scheme, ""))
+                text.setText(n); port.setText(p)
+            }
+            /** The address: the drop-down's scheme, what's typed and the port, if there is one (empty if no name is). */
             fun value(): String {
-                val a = text.text.toString().replace(scheme, "").trim().trimEnd('/')
-                return if (a.isEmpty()) "" else schemes[pick.selectedItemPosition] + a
+                val (n, p) = AddressPort.split(text.text.toString().replace(scheme, "").trim().trimEnd('/'))
+                return if (n.isEmpty()) "" else schemes[pick.selectedItemPosition] + AddressPort.join(n, port.text.toString().ifEmpty { p })
             }
         }
+        // (to ask again with just what was in the boxes: a port with no name yet, or the drop-down moved, is kept too)
+        fun Row.raw() = schemes[pick.selectedItemPosition] + AddressPort.split(text.text.toString().replace(scheme, "").trim())
+            .let { (n, p) -> AddressPort.join(n, port.text.toString().ifEmpty { p }) }
         val web = Row(webNow, "https://", "e.g. ${Server.EXAMPLE.substringAfter("://")}")
-        val home = Row(homeNow, "http://", "e.g. 192.168.1.10:8765")
+        val home = Row(homeNow, "http://", "e.g. 192.168.1.10")
         // a TV: a QR code to a set-up page of its own (SetupPage), to type on a phone instead
         var page: SetupPage? = null
         var dialog: AlertDialog? = null
@@ -506,6 +535,39 @@ class MainActivity : ComponentActivity() {
             orientation = android.widget.LinearLayout.VERTICAL
             setPadding((22 * d).toInt(), (4 * d).toInt(), (22 * d).toInt(), 0)
             if (note.isNotEmpty()) addView(label(note))
+            // the servers used before (not the one in use): picking one fills in its addresses, Open then goes there
+            fun others() = Server.saved.filterNot { it.web.equals(Server.base, true) }
+            if (others().isNotEmpty()) {
+                val list = android.widget.LinearLayout(this@MainActivity).apply { orientation = android.widget.LinearLayout.VERTICAL }
+                val spin = android.widget.Spinner(this@MainActivity)
+                val forget = android.widget.Button(this@MainActivity).apply { text = "Forget"; isAllCaps = false; isEnabled = false }
+                fun fill() {
+                    spin.adapter = android.widget.ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
+                        listOf("Choose…") + others().map { it.web.substringAfter("://") })
+                }
+                fill()
+                spin.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+                    override fun onItemSelected(p: android.widget.AdapterView<*>?, v: android.view.View?, at: Int, id: Long) {
+                        val s = others().getOrNull(at - 1)
+                        forget.isEnabled = s != null
+                        if (s != null) { web.set(s.web); home.set(s.home) }
+                    }
+                    override fun onNothingSelected(p: android.widget.AdapterView<*>?) {}
+                }
+                forget.setOnClickListener {
+                    others().getOrNull(spin.selectedItemPosition - 1)?.let { Server.forget(it.web) }
+                    web.set(webNow); home.set(homeNow)
+                    if (others().isEmpty()) list.visibility = android.view.View.GONE else fill()
+                }
+                list.addView(label("Saved Servers"))
+                list.addView(android.widget.LinearLayout(this@MainActivity).apply {
+                    orientation = android.widget.LinearLayout.HORIZONTAL
+                    gravity = android.view.Gravity.CENTER_VERTICAL
+                    addView(spin, android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                    addView(forget)
+                })
+                addView(list)
+            }
             page?.let { p ->
                 val url = "http://$ip:${p.port}/${p.key}"
                 val qr = android.widget.ImageView(this@MainActivity).apply { setImageBitmap(qrCode(url, (180 * d).toInt())) }
@@ -521,6 +583,7 @@ class MainActivity : ComponentActivity() {
                 })
                 addView(label("Or type them here:"))
             }
+            addView(label("StormAmp's usual port is ${Find.PORT}. Leave the port empty for an address that has none (like https://music.example.com)."))
             addView(label("Web Address: anywhere, the screens open here")); addView(web.view)
             addView(label("Home Address: used instead while it answers (on your Wi-Fi), for faster music. Leave it empty for none.")); addView(home.view)
         }
@@ -530,10 +593,10 @@ class MainActivity : ComponentActivity() {
             .setCancelable(!first)
             .setPositiveButton("Open") { _, _ ->
                 val a = web.value()
-                if (a.isEmpty()) { askServer(first, a, home.value()); return@setPositiveButton }   // (the web address is needed)
+                if (a.isEmpty()) { askServer(first, web.raw(), home.raw(), "Type the web address: it's needed (the home one is extra)."); return@setPositiveButton }
                 checkServer(first, a, home.value())
             }
-            .setNeutralButton("Find on Network") { _, _ -> findServer(first) }
+            .setNeutralButton("Find on Network") { _, _ -> findServer(first, typedWeb = web.raw(), typedHome = home.raw()) }   // (what's typed comes back if nothing's found)
             .apply { if (!first) setNegativeButton("Cancel", null) }
             .setOnDismissListener { page?.close() }
             .show()
@@ -558,17 +621,16 @@ class MainActivity : ComponentActivity() {
     /** These addresses from now on, and the screens opened there. */
     private fun useServer(webAddr: String, homeAddr: String) {
         if (webAddr != Server.base) Hub.command("stop", "")  // another server's queue means nothing here
-        Server.base = webAddr
-        Server.home = homeAddr
+        Server.use(webAddr, homeAddr)
         open()
     }
 
     /** Looks for StormAmp on the home network (Find): on a TV's first start, found, it's used
      *  straight away; otherwise (a phone's, to check first) the server dialog, filled in with
      *  what was found, or as it was. Not on Wi-Fi or Ethernet, there's nowhere to look. */
-    private fun findServer(first: Boolean, auto: Boolean = false) {
+    private fun findServer(first: Boolean, auto: Boolean = false, typedWeb: String = Server.base, typedHome: String = Server.home) {
         if (Find.ownIp(this) == null) {   // (asked for, it says why; on its own at the first start, it just asks)
-            askServer(first, note = if (auto) "" else "Connect to your home Wi-Fi to look for StormAmp there.")
+            askServer(first, typedWeb, typedHome, note = if (auto) "" else "Connect to your home Wi-Fi to look for StormAmp there.")
             return
         }
         val wait = AlertDialog.Builder(this).setTitle("StormAmp Server")
@@ -577,7 +639,7 @@ class MainActivity : ComponentActivity() {
             runOnUiThread {
                 wait.dismiss()
                 when {
-                    f == null -> askServer(first, note = "StormAmp wasn't found on this network (it looks for port ${Find.PORT}). Type its addresses" + (if (tv) ", or set up on your phone." else "."))
+                    f == null -> askServer(first, typedWeb, typedHome, "StormAmp wasn't found on this network (it looks for port ${Find.PORT}). Type its addresses" + (if (tv) ", or set up on your phone." else "."))
                     first && tv -> { useServer(f.web.ifEmpty { f.home }, if (f.web.isEmpty()) "" else f.home); toast("Found StormAmp at ${f.home}") }
                     else -> askServer(first, f.web.ifEmpty { f.home }, if (f.web.isEmpty()) "" else f.home, "Found StormAmp at ${f.home}. Check the addresses, then Open.")
                 }
@@ -587,10 +649,11 @@ class MainActivity : ComponentActivity() {
 
     /** A TV with no server yet: the set-up screen (a code and QR code for a phone, or the address typed), as on
      *  the Samsung TVs. It ends by opening a server's /tv.html, and that server is kept (shouldOverrideUrlLoading). */
-    private fun setUpTv() {
+    private fun setUpTv(change: Boolean = false) {
         settingUp = true
         web.keepScreenOn = true     // (the code stays up while it's typed: the screensaver would hide it)
-        web.loadUrl(TV_SETUP + "index.html")
+        // (Change Server, from the TV screens: the same page as a list of the servers used before, launcher.js)
+        web.loadUrl(TV_SETUP + "index.html" + if (change) "?change=${Uri.encode(Server.base)}#change" else "")
     }
 
     /** The set-up screen's files, from the APK. Its "Samsung only" script (webapis.js) is a few lines of our own:
@@ -650,8 +713,7 @@ class MainActivity : ComponentActivity() {
                 && (u.scheme == "http" || u.scheme == "https") && !u.authority.isNullOrEmpty()) {
                 settingUp = false
                 web.keepScreenOn = false    // (the TV page keeps it on while it plays: tvAwake)
-                Server.base = "${u.scheme}://${u.authority}"
-                Server.home = ""
+                Server.use("${u.scheme}://${u.authority}", "")
                 return false
             }
             val home = Uri.parse(Server.base)
@@ -745,6 +807,7 @@ class MainActivity : ComponentActivity() {
         // screen's kept on while it plays (the screensaver would hide the app, which pauses it);
         // the box's name for Play on… (e.g. "Acme TV Box")
         @JavascriptInterface fun tvLeave() { runOnUiThread { moveTaskToBack(true) } }
+        @JavascriptInterface fun tvChangeServer() { runOnUiThread { if (tv) setUpTv(change = true) } }
         @JavascriptInterface fun tvAwake(on: Boolean) { runOnUiThread { web.keepScreenOn = on } }
         /** The box's own address on its network (the TV set-up screen looks for StormAmp there), or "". */
         @JavascriptInterface fun tvIp(): String = if (tv) Find.ownIp(this@MainActivity) ?: "" else ""

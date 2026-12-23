@@ -27,7 +27,7 @@ function connect(url) {
   turn++;
   stopSetUp();
   url = String(url || "").trim().replace(/\/+$/, "");
-  if (!/^https?:\/\/[^\s\/]+$/.test(url)) { return ask("That isn't a server address (like http://192.168.1.10:8765)."); }
+  if (!/^https?:\/\/[^\s\/]+$/.test(url)) { return ask("That isn't a server address (like 192.168.1.10:8765)."); }
   msg.className = "msg"; msg.textContent = ""; form.hidden = true; splash.className = "splash";
   // (quiet for the first moment: usually it's connected before there's anything to say)
   var say = setTimeout(function () { msg.textContent = "Connecting to " + url + "…"; }, 1500);
@@ -293,6 +293,30 @@ function pollSetUp() {
   });
 }
 
+// The address: http:// or https:// on the button before the box (OK swaps them), then the rest typed. One typed or
+// pasted whole has its http:// or https:// moved onto the button (23 Dec 2026, the user's ask). The port has its own
+// box, which can be left empty; one typed after the name goes there when the address is next put in the boxes
+var portBox = document.getElementById("addrPort"), PORT_AT = /^([^\/?#]*[^:\/?#]):(\d{1,5})$/;
+var sch = document.getElementById("addrSch"), SCH = /^\s*(https?):\/\//i;
+var typedLast = null;                   // (what was in the box when Connect or Find on Network was pressed: given back if it fails)
+function setAddr(v) {
+  var m = SCH.exec(v || "");
+  if (m) sch.textContent = m[1].toLowerCase() + "://";
+  var r = String(v || "").replace(SCH, ""), p = PORT_AT.exec(r);
+  addr.value = p ? p[1] : r;
+  portBox.value = p ? p[2] : "";
+}
+function typedAddr() {
+  var r = addr.value.trim().replace(SCH, "").replace(/\/+$/, "");
+  var p = PORT_AT.exec(r), n = String(portBox.value || "").replace(/\D/g, "");
+  return r ? sch.textContent + (n ? (p ? p[1] : r) + ":" + n : r) : "";
+}
+sch.onclick = function () { sch.textContent = sch.textContent === "https://" ? "http://" : "https://"; };
+addr.oninput = function () {
+  var m = SCH.exec(addr.value);
+  if (m) { sch.textContent = m[1].toLowerCase() + "://"; addr.value = addr.value.replace(SCH, ""); }
+};
+// (the box: as it was typed, if something typed didn't work; never the saved address over it)
 function ask(why) {
   var any = false;
   [].forEach.call(document.querySelectorAll(".pick"), function (b) {
@@ -301,15 +325,15 @@ function ask(why) {
   });
   msg.className = "msg err"; msg.textContent = why + (any ? " Check the address, or choose At Home or Away." : "");
   splash.className = "splash asking";
-  addr.value = stored();
+  setAddr(typedLast != null ? typedLast : stored());
   form.hidden = false;
   document.getElementById("go").focus();
 }
-document.getElementById("go").onclick = function () { connect(addr.value); };
-document.getElementById("find").onclick = look;
+document.getElementById("go").onclick = function () { typedLast = typedAddr(); connect(typedLast); };
+document.getElementById("find").onclick = function () { typedLast = typedAddr(); look(); };
 document.getElementById("typeAddr").onclick = function () { turn++; stopSetUp(); ask("Type StormAmp's address."); };
 document.getElementById("lookAgain").onclick = look;
-[].forEach.call(document.querySelectorAll(".pick"), function (b) { b.onclick = function () { connect(b.getAttribute("data-url")); }; });
+[].forEach.call(document.querySelectorAll(".pick"), function (b) { b.onclick = function () { typedLast = b.getAttribute("data-url"); connect(typedLast); }; });
 // the remote's arrows move between the address and the buttons
 document.addEventListener("keydown", function (ev) {
   if (ev.keyCode === 10009) { ev.preventDefault(); return exitApp(); }
@@ -319,6 +343,16 @@ document.addEventListener("keydown", function (ev) {
       var b = [document.getElementById("typeAddr"), document.getElementById("lookAgain")], at = b.indexOf(document.activeElement);
       ev.preventDefault(); b[at === 0 ? 1 : 0].focus();
     }
+    return;
+  }
+  // (the address row: http/https, the address, its port. In a box the arrows move through the text: left at its
+  // start or right at its end goes to the one beside it)
+  var row = [sch, addr, portBox], on = document.activeElement, x = row.indexOf(on), k = ev.keyCode;
+  if (x >= 0) {
+    var to = null;
+    if (k === 40) to = document.getElementById("go");
+    else if ((k === 37 || k === 39) && (on === sch || (k === 37 ? !on.selectionEnd : on.selectionStart === on.value.length))) to = row[k === 37 ? x - 1 : x + 1];
+    if (to) { ev.preventDefault(); to.focus(); }
     return;
   }
   var order = [addr, document.getElementById("go"), document.getElementById("find")].concat([].slice.call(document.querySelectorAll(".pick")).filter(function (b) { return !b.hidden; }));

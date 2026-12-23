@@ -56,6 +56,15 @@ console.log("Nothing in the README gets in as HTML");
   ok(G.render("Use `<b>**not bold**</b>` here").includes("<code>&lt;b&gt;**not bold**&lt;/b&gt;</code>"), "`code` is shown as text: no bold made in it");
 }
 
+console.log("The README's pictures (for GitHub) are left out");
+{
+  const h = G.render('<p align="center">\n<picture>\n<source media="(prefers-color-scheme: dark)" srcset="branding/a.png">\n' +
+    '<img src="branding/b.png" alt="StormAmp" width="360">\n</picture>\n</p>\n\n# StormAmp\n\nText.\n\n![Now Playing](docs/screenshots/np.png)\n\nMore.');
+  ok(h === '<h1 id="stormamp">StormAmp</h1>\n<p>Text.</p>\n<p>More.</p>', "a banner's HTML lines and a picture line leave nothing behind");
+  ok(!G.render("<img src=x onerror=alert(1)> and words").includes("<img"), "...but HTML with words on the line is still text");
+  ok(G.render("Look at ![this](x.png) here").includes("Look at"), "...and a picture inside a sentence keeps the sentence");
+}
+
 console.log("Links");
 {
   const a = G.render("[Plex](https://plex.tv/a?x=1&y=2)");

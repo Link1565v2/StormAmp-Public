@@ -154,7 +154,7 @@ const MVDL = (() => {
     if (!paths.length) return toast("Nothing ticked");
     try {
       await api("/api/tidarr/videos/move", { paths });
-      toast(`Moving ${plural(paths.length, "video")} (each is checked as it goes): Settings › Tidarr › Music videos shows how it's going`, 8000);
+      toast(`Moving ${plural(paths.length, "video")} (each is checked as it goes): Services › Tidarr › Music Videos shows how it's going`, 8000);
     } catch (e) { toast(e.message, 8000); }
   }
 

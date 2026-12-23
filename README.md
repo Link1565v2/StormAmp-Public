@@ -1,3 +1,10 @@
+<p align="center">
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="branding/stormamp-logo.png">
+<img src="branding/stormamp-logo-dark.png" alt="StormAmp" width="360">
+</picture>
+</p>
+
 # StormAmp (Plex player and playlist editor)
 
 **A music player and playlist editor for your own Plex server**: an alternative to Plexamp that you host yourself,
@@ -12,6 +19,8 @@ on a Windows PC, for you and the people you share your music with.
   and audiobooks from Audiobookshelf.
 - **For a household:** each person signs in with their own Plex account and has their own playlists, with shared
   playlists, listening parties, and Home Assistant control.
+
+![Now Playing: the Flow visualiser over the album cover, with Up Next beside it](docs/screenshots/now-playing.png)
 
 **Download:** [StormAmp Server for Windows](https://github.com/Link1565v2/StormAmp-Public/releases/latest) (Windows 10 or 11,
 64-bit). Everything it needs is inside: no Python or anything else to install. Once it's running, your StormAmp
@@ -91,10 +100,12 @@ case it missed something. **Refresh Library** reads it again now.
 - **Plex elsewhere works too.** On another machine or in Docker its paths are its own
   (`/data/music`), so **Settings > Folders > Where Plex's Files Are** takes pairs -
   `/data/music` to `M:\Music` - and lets any folder be pointed somewhere by hand.
-  Playing never depends on it: a file StormAmp can't open is passed through from Plex.
-  Only the visualiser's spectrum from the server, the Apple Lossless copy for iPhones,
-  moving Tidarr's music videos and making Atmos songs stereo need the files themselves,
-  and the Plex database (hidden repeat entries) is read only where Plex is on this PC.
+  Playing never depends on it: a file StormAmp can't open is passed through from Plex, and
+  what only reads one (the visualiser's sound, the Apple Lossless copy for iPhones, a year
+  video's songs, lining a video up with its song) borrows a copy from Plex, kept in
+  `cache\plexfiles` up to 2 GB, the longest unused out first (`plexfile.py`, 24 Dec 2026).
+  Only what changes files needs the folder itself: making Atmos songs stereo, moving
+  Tidarr's music videos, downloads into the library and deleting songs. And the Plex database (hidden repeat entries) is read only where Plex is on this PC.
 - Plex on another machine (a NAS, another PC), or no Plex here: open the app and choose
   **Set up: choose your Plex server**. Sign in with the Plex account that owns the server,
   then pick it from the list or type its address (`192.168.1.20`, `192.168.1.20:32400`,
@@ -389,6 +400,8 @@ builds with names of their own, in `dist\StormAmpServerSetup-test.exe`, so they 
 installer (`tests\check_updates.py` tests the server's part offline, `tests\check_installer.py` the installer's).
 
 ## Settings
+
+![Settings in tabs, here Playback: crossfade, Keep Playing, queue size and more](docs/screenshots/settings.png)
 
 **Settings** (the gear at the top, or on the player) is in tabs, one for each part, in A to Z order: About,
 Account, Android Auto, App, Local Music, Logging, Look, Music Services, Playback, Plex, StormAmp, Streaming and
@@ -1012,10 +1025,11 @@ On Windows, the StormAmp Player app (see Windows app) does the same, with notifi
   FLAC, so the server sends those songs as Apple Lossless instead (see **FLAC on an iPhone or
   iPad** under Player).
 
-Icons are drawn by `python tools\make_icons.py` from `tools\logo-mark.png` (the
-SB mark, cut from `tools\source-logo.png` by `tools\make_logo_mark.py`; bolt in Plex orange): the web app's icons, the header logo, the Android launcher icon
-and the tray icon. After running it, rebuild StormAmp.exe (`tools\build_tray.bat`, with
-StormAmp quit) and the Android app.
+Icons are drawn by `python tools\make_icons.py` from `tools\logo-mark.svg` (the
+SB mark, bolt in Plex orange, traced from `tools\source-logo.png`): the web app's icons, the header logo, the logos in
+`branding`, the Android and watch launcher icons, the Samsung TV icon, and the Windows app's and tray's icons. After running it, run
+`tools\tray\make_server_icon.ps1` (the server's icon), then rebuild StormAmp.exe (`tools\build_tray.bat`, with
+StormAmp quit) and the apps. The Android TV banner and the 2019 Samsung TV's icon aren't drawn by it.
 
 ## Away from home
 
@@ -1053,6 +1067,8 @@ answer the voice assistant. Setting it up: [homeassistant/README.md](homeassista
 
 ## Phones
 
+![On a phone: the playlist list, and Now Playing with the Waves visualiser](docs/screenshots/phones.png)
+
 Below 820 px wide, the playlist list and the editor become separate screens (the amber list
 button at the top left goes back to the playlists), and tracks show as two-line cards. Tap tracks to select them; the selection bar
 (Up / Down / To top / To bottom / Remove …) sits at the bottom of the screen. Reorder by
@@ -1060,6 +1076,8 @@ dragging the ≡ handle, which works with a finger as well as a mouse (with a fi
 a moment first, so scrolling past the handles never moves anything).
 
 ## Samsung TVs
+
+![The TV app's Home: the playlists as big tiles, for the remote](docs/screenshots/tv.png)
 
 `tizen/` is a Samsung TV app, sideloaded in the TVs' developer mode. It opens `static/tv.html`:
 a player made for the TV remote (favourite, pinned and all playlists, the library, Now Playing),
@@ -1182,7 +1200,8 @@ Also in the Android app (details in [android/README.md](android/README.md)):
 
 - **Notifications** of the server's jobs (Tidal downloads, uploads, syncs, backups, Audible, read-along text),
   each with a switch in **Settings › Notifications**, through Google's push with no names sent through
-  Google (`push.py`, `Notify.kt`). The owner sets up a Firebase project once.
+  Google (`push.py`, `Notify.kt`). The owner sets up a Firebase project once, in **Settings › Server ›
+  Push Notifications**.
 - **A home-screen widget** (the song, its cover, previous, play/pause, next) and a **quick-settings tile**
   that plays or pauses.
 - **The equaliser** (see Player), in the app's own player.
@@ -1265,6 +1284,10 @@ Details: [windows/README.md](windows/README.md).
 
 ## Player
 
+![The library: an artist's page with Play, Shuffle and Radio, their top tracks and albums, and the playlists on the left](docs/screenshots/artist.png)
+
+![The Waves visualiser full screen, with the song in the corner](docs/screenshots/visualiser.png)
+
 - **Artist and album links** in song lists: a song's artist and album are links to their pages,
   in playlists, the library's search results and album pages, the queue, and Tidal's search,
   artist and album pages (a Tidal song's go to its pages on Tidal). Inside the library they
@@ -1336,17 +1359,30 @@ Details: [windows/README.md](windows/README.md).
   moment later, as a folding phone settles). On a computer (wider
   than 820 px) the search box comes before the tabs, just after back and forward.
 - **Settings' own windows** (Accent colour, Tab order, Visualisers, People, Playlist Backups,
-  Self-Hosted Services, Folders, Tidarr, Duplicate songs, Deleted Songs, Genres, Restart) have **‹ Settings** at the top, back to Settings
+  Self-Hosted Services, Folders, Duplicate songs, Deleted Songs, Genres, Restart) have **‹ Settings** at the top, back to Settings
   (as Cancel, then Settings again). `dlgFrom` in `app.js` is set for that window only.
 - **Self-Hosted Services** (the owner): *Settings › Server › Self-Hosted Services* has
   Tidarr, Audiobookshelf, the read-along transcriber and the Libation helper together, each
   with whether it's answering (Connected, its version or model, or the error), its address
-  (http:// or https:// from a drop-down; one typed or pasted into the box is dropped) and,
+  (http:// or https:// from a drop-down; one typed or pasted into the box moves into the drop-down) and,
   but for Audiobookshelf, its key (left empty, the saved one is kept). **Save** checks it
   the same way that service's own set-up does before keeping it; **Disconnect** (click it
   twice) forgets it, and for Audiobookshelf signs everyone out of Books, as another
   Audiobookshelf address does. `GET`/`POST /api/services` in `app.py`
   (`services_status`, `services_change`).
+- **Text boxes keep what's typed** (23 Dec 2026): when what's in a box won't do, or what it was for fails, the box
+  keeps it, with why beside it. A window that checks what's typed does it with the window still open (`dialog`'s
+  `check` in `app.js`: the reason under it, everything left as it was; Enter in a box is OK there, not Cancel); a page
+  says it in place rather than drawing itself again. Every address that needs http:// or https:// has them in a
+  drop-down in front of the box (`urlBox` in `app.js`; Tidarr, the Plex server, where Plex's own choice is **Either**,
+  Audiobookshelf, the transcriber, the Libation helper, Self-Hosted Services, and the apps' StormAmp server). A whole
+  address typed or pasted in has its scheme moved into the drop-down; what's saved is still the whole address, so
+  nothing saved before changes. The port has its own box after the name, with the service's usual one said beside it
+  (Tidarr 8484, Plex 32400, Audiobookshelf 13378, the transcriber 9300, the Libation helper 9310, StormAmp 8765);
+  empty means no port, so `https://music.example.com` works, and one pasted with the address moves into it. A page
+  drawn again behind the person's back (a sync ending, coming back to the window) keeps what's typed too: `tdRefresh`
+  in `tidal.js` puts it into the new boxes, and Services › Tidarr isn't drawn again by either.
+  `tests/check_keep_typed.py` fails if any of it comes back.
 - **Tabs**: *Settings › Look › Tabs › Change…* lists the tabs you have, first on the left,
   with ↑ and ↓ to move each and **Show** to untick one you don't use, which hides it in the
   header (one at least stays showing; Show All in the Usual Order resets both). The usual
@@ -2591,6 +2627,8 @@ can pick up where the first left off: the same queue, from the same song, at the
 
 ## Editor
 
+![A playlist open in the editor: its poster, Play, Shuffle, Add Songs and Select, and the songs to reorder](docs/screenshots/playlist.png)
+
 - **Edit**: drag to reorder, multi-select (Shift/Ctrl), move to top/bottom, Delete key,
   add tracks (from a library search or by browsing), rename, sort (artist/album/title/year/duration/
   date added/reverse/shuffle), undo/redo.
@@ -3708,10 +3746,20 @@ says which songs Tidal doesn't have or won't play here.
 With [Tidarr](https://github.com/cstaelen/tidarr) (a self-hosted Tidal downloader) connected,
 songs in your **On Tidal** playlists that aren't in your library can be downloaded (by you, and
 anyone you let in Settings › People).
-Set it up in **Settings › Music Services › Tidarr**: Tidarr's address (e.g. `http://192.168.1.20:8484`)
-and its API key (in Tidarr's settings dialog). The key is checked, then kept DPAPI-encrypted in
-`settings.json`. Give Tidarr its own Plex settings (`PLEX_URL`, `PLEX_TOKEN`, `PLEX_LIBRARY`)
-so Plex scans as soon as a download finishes; otherwise new songs wait for Plex's next scan.
+Set it up in **Services › Tidarr**, the owner's page of its own (a tab after the services' own and before
+Marquee VR; nobody else sees it, and the server keeps `/api/tidarr`, `/api/tidarr/setup`, `/api/tidarr/forget` and
+`/api/tidarr/scan` to the owner). *Settings › Music Services › Tidarr › Open…* goes there too. Tidarr's address
+(**http://** or **https://** from the drop-down, then e.g. `192.168.1.20` and port `8484`, its usual one) and its API key (in Tidarr's settings
+dialog). **Save** checks the key, then keeps it DPAPI-encrypted in `settings.json`; if it won't do, why is said under
+the boxes and the address and key stay as typed. Give Tidarr its own Plex settings (`PLEX_URL`, `PLEX_TOKEN`,
+`PLEX_LIBRARY`) so Plex scans as soon as a download finishes; otherwise new songs wait for Plex's next scan.
+
+- **Find On Network** (beside the address) looks for Tidarr on this server's own home network and lists each one
+  found, with **Use This** to fill in its address. It asks port 8484 (Tidarr's default) of every machine on each
+  private IPv4 network the server is on (each taken as its /24, at most four), and a machine counts only if it answers
+  Tidarr's own sign-in check (`GET /api/is-auth-active`, which needs no key, with `{"isAuthActive": …}`), not just for an
+  open port. One look at a time, 12 seconds at most; asked again within 20 seconds, the last answer is given again.
+  Nothing else is sent, no key included. `POST /api/tidarr/scan` (`tidarr_scan` in `app.py`, `tidarr.find_on_network`).
 
 - A greyed-out song has **⬇** beside its ↗: **Download This Song** or **Download the Album**.
   The playlist's header has **⬇ Download missing (n)**: just the songs, or their whole albums.
@@ -3886,13 +3934,13 @@ comes down as Dolby Digital Plus (E-AC-3, about 768 kbps, a 5.1 bed with the obj
 - **Tags on Tidal results:** songs and albums Tidal has in Dolby Atmos as well as stereo show a
   *Dolby Atmos* tag (`hasAtmos`, from Tidal's mediaTags), and Atmos editions *Dolby Atmos only*
   (`atmos`), each explaining itself on hover. StormAmp asks Tidarr for tiddl's `atmos_filter`
-  (`GET /api/tiddl/config`, every 10 minutes in the background and when Settings › Tidarr opens;
+  (`GET /api/tiddl/config`, every 10 minutes in the background and when Services › Tidarr opens;
   only that one value is read from the TOML) and sends it to the pages with whether the
   converter is on (`/api/session` `atmos`). An Atmos edition gets ⬇ only when Tidarr allows Atmos
   (`allow` or `only`); playing one through Tidarr's player stays off either way.
 - AC-4 Atmos (which ffmpeg can't decode), a song whose .flac is there already, and anything that fails
   the check are left as they are and listed. State is in `atmos.json` beside the settings.
-- **Settings › Tidarr › Dolby Atmos**: the switch (*Make Dolby Atmos downloads stereo*, on unless turned
+- **Services › Tidarr › Dolby Atmos**: the switch (*Make Dolby Atmos downloads stereo*, on unless turned
   off: settings `atmosStereo`), what's been made stereo lately and what couldn't be (two scrolling lists:
   each song's title, artist · album, when, and how far it was raised), and **Convert Now**:
   the whole music folder, Atmos songs from before too. Those aren't converted otherwise (the first start
@@ -3941,7 +3989,7 @@ The owner can download music videos from Tidal with Tidarr too:
   until it has stopped changing for 90 s. ffmpeg comes from the PATH or winget's folder.
 - Each .nfo has the title and artist, plus the album and year of the library's song the video
   is of. That's the artist's song with that title from its first release (`mv_song_info`).
-  **Settings › Tidarr › Music videos…** lists the videos in the music videos folder that have
+  **Services › Tidarr › Music Videos…** lists the videos in the music videos folder that have
   no .nfo, plus any .nfo StormAmp wrote without an album, and **Write them** writes those. The
   title comes from the file name without the artist and the "(Official Video)"-type words, or
   the library's own title when the song is found. Plex itself doesn't read .nfo files; they're
@@ -3972,7 +4020,7 @@ The owner can download music videos from Tidal with Tidarr too:
   turns up by itself: within 15 s for the owner (Activity), a minute for others. The
   browser doesn't keep its own copy of the list. Tested with scratch folders and a stand-in Plex: one refresh per change, none
   repeated, a failed refresh retried, and an artist added later picked up.
-- **Settings › Tidarr › Music videos…** also shows what's on the way, what was moved lately and what
+- **Services › Tidarr › Music Videos…** also shows what's on the way, what was moved lately and what
   couldn't be (with why). **Look through the music folder for videos** finds every video in the
   music folder, including the album videos that were there before this (they're left for you, not
   moved by themselves). Duplicates of videos the artist has come unticked, and **Move ticked**

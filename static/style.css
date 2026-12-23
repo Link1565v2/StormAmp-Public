@@ -1743,14 +1743,35 @@ body.no-books [data-app="books"] { display: none !important; }
 .td-page h3 { margin-top: 6px; font-size: 15px; }
 .td-text { margin: 0; }
 .td-card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
-/* Settings › Tidarr (tidal.js tidarrDialog, 4 Dec 2026): sections that fold, the fields in a grid, the Atmos lists scroll */
+/* Services › Tidarr (tidal.js tidarrPage; a window from Settings till 23 Dec 2026): sections that fold, the fields in a grid, the Atmos lists scroll */
 .tdr-page { gap: 0; max-width: 640px; }
+.tdr-page.tdr-own { max-width: 720px; }
+.tdr-addr { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; }
+.tdr-addr .url-box { flex: 1 1 240px; }
+.tdr-msg { margin: 8px 0 0; }
+.tdr-found { margin: 10px 0 0; }
+.tdr-found p { margin: 0 0 6px; }
+.tdr-pick { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.tdr-pick li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; }
+.tdr-pick li + li { border-top: 1px solid var(--line); }
+.tdr-pick li > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+/* An address box (app.js urlBox, 23 Dec 2026): http:// or https:// from a drop-down, then the rest typed */
+.url-box { display: flex; gap: 6px; align-items: center; min-width: 0; }
+.url-box .url-sch { flex: none; width: auto; }
+.url-box .url-rest { flex: 1; min-width: 0; width: auto; }
+.url-colon { flex: none; color: var(--muted); align-self: center; }
+input.url-port, .url-box .url-port, .svc-line .url-port, .tdr-fields .url-box input.url-port { flex: none; width: 5.2em; min-width: 0; }
+.url-box.td-grow { flex: 1; }
+.url-box.srv-addr { flex: 1; }
+/* a dialog's own complaint about what's typed (app.js dialog's check): the window stays open, the text with it */
+.dlg-err { margin: 10px 0 0; }
 .tdr-page .td-sec > summary h3 { margin: 14px 0; font-size: 16px; }
 .tdr-conn { margin: 0; font-size: .92rem; font-weight: 600; }
 .tdr-conn.good { color: #2e9d57; }
-.tdr-fields { display: grid; grid-template-columns: auto minmax(0, 360px); gap: 8px 12px; align-items: center; }
+.tdr-fields { display: grid; grid-template-columns: auto minmax(0, 520px); gap: 8px 12px; align-items: center; }
 .tdr-fields label { color: var(--muted); font-size: .92rem; }
 .tdr-fields input { width: 100%; min-width: 0; box-sizing: border-box; }
+.tdr-fields .url-box input { width: auto; }
 .tdr-btns { margin: 0; display: flex; flex-wrap: wrap; gap: 8px; }
 .tdr-switch { display: flex; align-items: center; gap: 10px; font-weight: 600; cursor: pointer; }
 .tdr-choice { border: 1px solid var(--line); border-radius: 10px; padding: 4px; margin: 0; display: flex; flex-direction: column; }
@@ -2220,6 +2241,13 @@ html:has(> body > #boot), body:has(> #boot) { overflow: hidden; }
 .svc-st.good { color: var(--accent); }
 .svc-line { display: flex; gap: 6px; }
 .svc-line .svc-url, .svc-line .svc-key { flex: 1; min-width: 0; }
+/* (a phone: the port under the address, which needs the width) */
+@media (max-width: 600px) {
+  .url-box, .svc-line { flex-wrap: wrap; }
+  .url-box .url-rest, .svc-line .svc-url, .svc-line .svc-key { flex: 1 1 8em; width: 8em; }
+  .url-colon { display: none; }
+  .tdr-fields { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+}
 .svc-btns { display: flex; gap: 8px; flex-wrap: wrap; }
 .svc-msg { margin: 0; }
 

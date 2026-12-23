@@ -973,13 +973,20 @@ const Remote = (() => {
   async function rename(id, old) {
     closePanel();
     if (!id) return;
+    let sent = false;
     const body = await dialog("Rename player", `<input id="devName" maxlength="60" style="width:100%" value="${esc(old)}" aria-label="Name">`, {
-      ok: "Rename", onOpen: (b) => setTimeout(() => { const i = b.querySelector("#devName"); i.focus(); i.select(); }) });
+      ok: "Rename", onOpen: (b) => setTimeout(() => { const i = b.querySelector("#devName"); i.focus(); i.select(); }),
+      // (another player's: told with the window open, so if it can't be, the name stays as typed - 23 Dec 2026)
+      check: async (b) => {
+        const n = b.querySelector("#devName").value.trim();
+        if (!n || n === old || (id === me && isPlayer)) return "";
+        try { await api("/api/remote/command", { to: id, cmd: "name", arg: n }); sent = true; }
+        catch (e) { return e.status === 404 ? "That player has gone (closed, or asleep)." : e.message; }
+      } });
     const name = body?.querySelector("#devName").value.trim();
     if (!name || name === old) return;
     if (id === me && isPlayer) { try { localStorage.setItem("ppe.deviceName", name); } catch {} changed(); return; }
-    try { await api("/api/remote/command", { to: id, cmd: "name", arg: name }); toast(`Renamed to “${name}”`); }
-    catch (e) { toast(e.status === 404 ? "That player has gone (closed, or asleep)." : e.message); }
+    if (sent) toast(`Renamed to “${name}”`);
   }
   // Settings while another player's controlled (2026-12-19, the user's: "can there be a section to the remote device
   // settings"): a tab of its own, "On <its name>", first in Settings (player.js playerSettings). Only what that player says
@@ -1016,6 +1023,7 @@ const Remote = (() => {
     const card = b.querySelector("[data-farcard]"), head = b.querySelector("[data-farid]");
     if (!card || !head) return;
     const id = head.dataset.farid, sent = new Map();     // (what was just changed here: not put back by what it said before it heard)
+    const held = new Set();                               // (a name it couldn't be told: left as typed till it's changed again, 23 Dec 2026)
     const dev = () => R.devices.find((d) => d.id === id) || null;
     const said = (d) => {
       const st = d.state || {}, v = st.viz || {}, p = st.prefs || {};
@@ -1040,6 +1048,7 @@ const Remote = (() => {
         el.disabled = !d;                                 // (gone: closed, or asleep)
         if (!d || now_[k] === undefined) continue;
         if (sent.has(k) && performance.now() - sent.get(k) < 4000) continue;
+        if (held.has(k)) continue;
         if (el === document.activeElement && (k === "name" || el.tagName === "SELECT" || el.matches(":active"))) continue;
         if (el.type === "checkbox") el.checked = !!now_[k]; else if (el.value !== String(now_[k])) el.value = String(now_[k]);
         words(el);
@@ -1048,10 +1057,12 @@ const Remote = (() => {
     const tell = async (k, cmd, arg) => {
       const d = dev(); if (!d) return;
       sent.set(k, performance.now());
+      held.delete(k);
       try { await api("/api/remote/command", { to: id, cmd, arg }); }
       catch (e) {
         sent.delete(k);
         toast(e.status === 404 ? `${d.name} has gone (closed, or asleep).` : e.status === 400 ? "StormAmp Server needs restarting first (to know this one)." : `Couldn't reach ${d.name}: ${e.message}`);
+        if (k === "name") { held.add(k); return; }       // (the name as typed stays, to send again)
         if (document.activeElement && card.contains(document.activeElement)) document.activeElement.blur();
         fill();
       }

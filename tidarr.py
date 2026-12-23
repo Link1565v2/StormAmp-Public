@@ -250,3 +250,61 @@ class Tidarr:
 
 
 NOT_SIGNED_IN = "Tidarr isn't signed in to Tidal: sign in under Tidarr's settings"
+
+
+# ---------------------------------------------------------------- Find On Network (the owner's, 23 Dec 2026)
+# Settings › Services › Tidarr's Find On Network: Tidarr's own port on each machine of the server's home
+# subnet(s), and a machine counts only if it answers as Tidarr does - its sign-in check, which needs no key
+# ({"isAuthActive": true/false, ...}) - not just for an open port. Nothing is sent but that one GET.
+SCAN_PORTS = (8484,)            # (Tidarr's default, in its docs and Docker image)
+
+
+def _is_tidarr(host, port, timeout=2.5):
+    """{"url", "auth"} if http://host:port answers as Tidarr, else None."""
+    url = f"http://{host}:{port}"
+    try:
+        r = urllib.request.Request(url + "/api/is-auth-active", headers={"Accept": "application/json", "User-Agent": "StormAmp"})
+        with urllib.request.urlopen(r, timeout=timeout) as resp:
+            d = json.loads(resp.read(2000) or b"null")
+    except (urllib.error.URLError, OSError, ValueError):
+        return None
+    if not isinstance(d, dict) or not isinstance(d.get("isAuthActive"), bool):
+        return None
+    return {"url": url, "auth": d["isAuthActive"]}
+
+
+def find_on_network(hosts, ports=SCAN_PORTS, seconds=12.0, workers=64):
+    """The Tidarrs among `hosts` (IPv4 addresses, as text), looked for at once, for at most `seconds`:
+    [{"url", "auth"}], in address order. A port is first tried with a short connect, so the many machines
+    with nothing there cost little; only those that take it are asked if they're Tidarr."""
+    import ipaddress
+    import socket
+    from concurrent.futures import ThreadPoolExecutor
+    end = time.monotonic() + seconds
+    found, lock = [], threading.Lock()
+
+    def one(hp):
+        host, port = hp
+        left = end - time.monotonic()
+        if left <= 0.3:
+            return
+        try:
+            with socket.create_connection((host, port), timeout=min(0.6, left)):
+                pass
+        except OSError:
+            return
+        left = end - time.monotonic()
+        if left <= 0.3:
+            return
+        got = _is_tidarr(host, port, timeout=min(2.5, left))
+        if got:
+            with lock:
+                found.append(got)
+
+    jobs = [(h, p) for h in hosts for p in ports]
+    pool = ThreadPoolExecutor(max_workers=max(1, min(workers, len(jobs) or 1)))
+    try:
+        list(pool.map(one, jobs))
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
+    return sorted(found, key=lambda x: (ipaddress.ip_address(x["url"].split("//")[1].rsplit(":", 1)[0]), x["url"]))

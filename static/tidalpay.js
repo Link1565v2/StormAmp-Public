@@ -158,10 +158,11 @@ async function tidalPayDialog() {
         b.querySelector("#tpResume").hidden = !(s.on && s.held);
         put(b.querySelector("#tpLfm"), lfmLine(s));
         b.querySelector("#tpLfmCheck").disabled = !s.lastfm?.user || !!s.lastfm?.busy;
+        // (one refused - data-held - stays as typed till it's changed and saved: 23 Dec 2026, the user's rule)
         const lu = b.querySelector("#tpLfmUser");
-        if (document.activeElement !== lu) lu.value = s.lastfm?.user || "";
+        if (document.activeElement !== lu && !lu.dataset.held) lu.value = s.lastfm?.user || "";
         const after = b.querySelector("#tpAfter");
-        if (document.activeElement !== after) after.value = s.resumeAfter ?? 120;
+        if (document.activeElement !== after && !after.dataset.held) after.value = s.resumeAfter ?? 120;
         put(b.querySelector("#tpHelper"), helperLine(s));
         put(b.querySelector("#tpNow"), nowLine(s));
         putList(b.querySelector("#tpList"), list(s), true);
@@ -183,15 +184,17 @@ async function tidalPayDialog() {
         try { redraw(await api("/api/tidalmirror", { standin: ev.target.checked })); }
         catch (e) { ev.target.checked = !ev.target.checked; toast(e.message, 8000); }
       };
+      const hold = (el, on) => { if (on) el.dataset.held = "1"; else delete el.dataset.held; el.classList.toggle("bad", on); };
       b.querySelector("#tpAfter").onchange = async (ev) => {
-        const n = Math.round(Number(ev.target.value));
-        if (ev.target.value === "" || !Number.isFinite(n)) { ev.target.value = st.resumeAfter ?? 120; return toast("Resume After needs a number of minutes", 5000); }
-        try { redraw(await api("/api/tidalmirror", { resumeAfter: Math.max(0, Math.min(1440, n)) })); toast(st.resumeAfter ? `Takes Tidal back ${st.resumeAfter} minutes after another device took it` : "Waits for Resume Now", 4000); }
-        catch (e) { ev.target.value = st.resumeAfter ?? 120; toast(e.message, 8000); }
+        const el = ev.target, n = Math.round(Number(el.value));
+        if (el.value === "" || !Number.isFinite(n)) { hold(el, true); return toast("Resume After needs a number of minutes", 5000); }
+        try { hold(el, false); redraw(await api("/api/tidalmirror", { resumeAfter: Math.max(0, Math.min(1440, n)) })); toast(st.resumeAfter ? `Takes Tidal back ${st.resumeAfter} minutes after another device took it` : "Waits for Resume Now", 4000); }
+        catch (e) { hold(el, true); toast(e.message, 8000); }
       };
       b.querySelector("#tpLfmUser").onchange = async (ev) => {
-        try { redraw(await api("/api/tidalmirror", { lastfmUser: ev.target.value.trim() })); toast(st.lastfm?.user ? "Checking your Last.fm…" : "Check on Last.fm is off", 4000); }
-        catch (e) { ev.target.value = st.lastfm?.user || ""; toast(e.message, 8000); }
+        const el = ev.target;
+        try { hold(el, false); redraw(await api("/api/tidalmirror", { lastfmUser: el.value.trim() })); toast(st.lastfm?.user ? "Checking your Last.fm…" : "Check on Last.fm is off", 4000); }
+        catch (e) { hold(el, true); toast(e.message, 8000); }
       };
       b.querySelector("#tpLfmCheck").onclick = async () => {
         try { redraw(await api("/api/tidalmirror", { lastfmCheck: true })); setTimeout(async () => { try { if (b.isConnected) redraw(await api("/api/tidalmirror")); } catch {} }, 2500); }

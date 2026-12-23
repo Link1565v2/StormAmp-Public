@@ -851,13 +851,20 @@ $("#tdPage").addEventListener("click", async (ev) => {
   if (el.id === "bwSync") return go(async () => { await api(tdApi("/both/sync"), {}); await bwAgain("Syncing…"); });
   if (el.id === "bwNew") {
     const N = sv().name;
+    let made = null;
     const body = await dialog("New Playlist In Both", `<p class="muted small">Made empty in Plex and on ${esc(N)}, then kept as one.</p>
       <input id="bwNewName" maxlength="200" placeholder="Playlist name" aria-label="New playlist name" autocomplete="off" style="width:100%">`,
-      { ok: "Make It", onOpen: (b) => setTimeout(() => b.querySelector("#bwNewName")?.focus(), 50) });
+      { ok: "Make It", onOpen: (b) => setTimeout(() => b.querySelector("#bwNewName")?.focus(), 50),
+        // (made with the window open: a failure is said there, the name as typed - 23 Dec 2026)
+        check: async (b) => {
+          const n = b.querySelector("#bwNewName").value.trim();
+          if (!n) return "Give the new playlist a name.";
+          try { made = await api(tdApi("/both/new"), { name: n }); } catch (e) { return e.message; }
+        } });
     const name = body?.querySelector("#bwNewName")?.value.trim();
-    if (!name) { if (body) toast("Give the new playlist a name"); return; }
+    if (!body || !made) return;
+    const r = made;
     return go(async () => {
-      const r = await api(tdApi("/both/new"), { name });
       S.playlists = await api("/api/playlists");      // (the new Plex one, in the list)
       if (typeof renderPlaylists === "function") renderPlaylists();
       toast(`“${name}” made in Plex and on ${N}: add songs on either side`);
