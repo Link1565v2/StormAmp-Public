@@ -228,8 +228,7 @@ y2 += [yc(51, "Arc no. 7", "UC_OTHER", kind="EP", name="Pendulum"), yc(52, "Real
 asked.clear()
 f2.check_ytm("555")
 titles = sorted(x["title"] for x in f2.get("me")["news"])
-check("their own channel's release: told, not looked up", "Real New" in titles and not any("Real New" in q for q in asked),
-      (titles, asked))
+check("their own channel's release: told", "Real New" in titles, (titles, asked))
 check("another artist of that name (Tidal credits someone else): not news", "Arc no. 7" not in titles, titles)
 check("... one told of before by them is taken off", "Arc no. 8" not in titles, titles)
 check("... one told of before by theirs stays", "Old Real" in titles, titles)
@@ -260,6 +259,75 @@ f2.check_ytm("y:tie")
 y2.append({**y_album(71, "Tie New"), "artist": "Tie", "artists": ["Tie"]})
 f2.check_ytm("y:tie")
 check("rows without credits: told as before", [x["title"] for x in f2.get("me")["news"] if x["artistId"] == "y:tie"] == ["Tie New"])
+
+# ---- (2026-12-23, the user: "If YT music sees it as a new release, make sure it checks against tidal as well, and
+# vice-versa. Even if one service isn't 'new'") each service's new release is looked up on the other, and the other's
+# copy put with it however old it is there (FADE: out on Tidal in February, news from YouTube Music in December)
+t3, y3, tsearch, ysearch = [], [], {}, {}
+f3 = follows.Follows(os.path.join(tmp, "follows3.json"), fetch=lambda aid: list(t3), can=lambda uid: True,
+                     ytm_fetch=lambda name: list(y3), can_ytm=lambda uid: True,
+                     tidal_find=lambda q: next((v for k, v in tsearch.items() if q.endswith(" " + k)), []),
+                     ytm_find=lambda q: next((v for k, v in ysearch.items() if q.endswith(" " + k)), []))
+for uid in ("tf", "yf"):
+    f3.follow(uid, AID, NAME, True)
+f3.set_services("yf", ["ytm"])
+OLD = time.strftime("%Y-%m-%d", time.localtime(time.time() - 200 * 86400))
+fade_t = {"id": "T90", "title": "Fade", "artist": "Alesso, " + NAME, "artistId": "999", "artistIds": ["999", AID],
+          "date": OLD, "type": "SINGLE", "tracks": 1}
+t3[:] = [t_album(89, "Ancient"), fade_t]
+y3[:] = [y_album(89, "Ancient", year=YEAR - 5)]
+f3.check_one(AID)
+f3.check_ytm(AID)
+check("cross: first look, nothing news", not f3.get("tf")["news"] and not f3.get("yf")["news"])
+fade_y = {"id": "MPREb_90", "title": "Fade", "artist": "Alesso & " + NAME, "artists": ["Alesso", NAME], "year": YEAR,
+          "type": "Single"}
+y3.append(fade_y)
+tsearch["Fade"] = [fade_t]
+f3.check_ytm(AID)
+n3 = lambda uid, t: [x for x in f3.get(uid)["news"] if x["title"] == t]
+a = n3("tf", "Fade")
+check("new on YouTube Music, old on Tidal: told, Tidal's copy first for Tidal-first",
+      [x["src"] for x in a] == ["tidal"] and a[0].get("also") == [{"src": "ytm", "id": "MPREb_90"}] and not a[0].get("nowOn"), a)
+a = n3("yf", "Fade")
+check("... YouTube Music's first for YouTube-Music-first, Tidal's as also",
+      [x["src"] for x in a] == ["ytm"] and a[0].get("also") == [{"src": "tidal", "id": "T90"}] and not a[0].get("nowOn"), a)
+# (told from YouTube Music before this change: Tidal's next check puts Tidal's copy with it, though Tidal knew it)
+for uid in ("tf", "yf"):
+    f3._d["people"][uid]["news"] = [dict(x, also=[]) if x.get("src") == "ytm" else x
+                                    for x in f3._d["people"][uid]["news"] if x.get("src") == "ytm" or x["title"] != "Fade"]
+f3._d["people"]["tf"]["news"].append({**follows._ytm_row(fade_y, a[0]["key"], AID, NAME, time.time() - 9, "x"), "told": True})
+f3.check_one(AID)
+a = n3("tf", "Fade")
+check("told from YouTube Music before: Now on Tidal at Tidal's next check",
+      [x["src"] for x in a] == ["tidal"] and a[0].get("nowOn") and a[0].get("also") == [{"src": "ytm", "id": "MPREb_90"}], a)
+a = n3("yf", "Fade")
+check("... Tidal's named in also for YouTube-Music-first", [x["src"] for x in a] == ["ytm"] and
+      a[0].get("also") == [{"src": "tidal", "id": "T90"}], a)
+# (vice versa: new on Tidal, YouTube Music's copy looked up)
+zeta_y = {**y_album(91, "Zeta", kind="Single"), "credits": [{"name": NAME, "id": "UC_Z"}]}
+ysearch["Zeta"] = [zeta_y]
+t3.append(t_album(91, "Zeta", "SINGLE"))
+f3.check_one(AID)
+a = n3("tf", "Zeta")
+check("new on Tidal: YouTube Music's copy found and named in also",
+      [x["src"] for x in a] == ["tidal"] and a[0].get("also") == [{"src": "ytm", "id": "MPREb_91"}], a)
+a = n3("yf", "Zeta")
+check("... YouTube-Music-first see its copy, Tidal's as also, not 'Now on'",
+      [x["src"] for x in a] == ["ytm"] and a[0].get("also") == [{"src": "tidal", "id": "T91"}] and not a[0].get("nowOn"), a)
+y3.append(zeta_y)
+f3.check_ytm(AID)
+check("... YouTube Music's own check doesn't tell it again", len(n3("tf", "Zeta")) == 1 and len(n3("yf", "Zeta")) == 1)
+# (Tidal's told of before, YouTube Music's search couldn't find it then; its own check links it, though not new there)
+t3.append(t_album(92, "Eta"))
+f3.check_one(AID)
+f3._d["known"]["ytm|" + AID]["keys"].append(follows.release_key({"title": "Eta", "artist": NAME}))
+y3.append(y_album(92, "Eta"))
+f3.check_ytm(AID)
+a = n3("tf", "Eta")
+check("Tidal's from before: YouTube Music's own check names its copy, not new there",
+      [x["src"] for x in a] == ["tidal"] and a[0].get("also") == [{"src": "ytm", "id": "MPREb_92"}], a)
+a = n3("yf", "Eta")
+check("... YouTube-Music-first: Now on YouTube Music", [x["src"] for x in a] == ["ytm"] and a[0].get("nowOn"), a)
 
 # ---- an old entry with no "src" is Tidal's
 me = f._d["people"]["ytmfirst"]

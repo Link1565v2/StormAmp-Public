@@ -19,9 +19,11 @@ YouTube Music too (2026-12-09, the owner's: "one follow both, preference for Tid
 artist is also looked up on YouTube Music by their name (ytmfind, signed out), every CHECK_SECS, for
 anyone who may search YouTube Music. An artist Tidal hasn't got, or followed by someone who may search
 YouTube Music but not Tidal, is followed by name alone: their id is "y:" + ytmfind.artist_key(name).
-Tidal comes first: a release on both is news from Tidal (Tidal is asked first, and a release Tidal
-already knows isn't news from YouTube Music for anyone who may browse Tidal), and one YouTube Music
-told of first is swapped for Tidal's once Tidal has it (keeping whether it was seen or told).
+Tidal comes first: a release on both is news from Tidal, and one YouTube Music told of first is
+swapped for Tidal's once Tidal has it. Each service's new release is looked up on the other (2026-12-23:
+Tidal's search, YouTube Music's search), and the other's copy put with it however old it is there; a
+release on Tidal months before it turns up on YouTube Music is news, with Tidal's copy (until then one
+Tidal knew already wasn't news from YouTube Music).
 YouTube Music gives only a release's year: one is news if it wasn't there before and is from the
 year RECENT_DAYS ago or later.
 
@@ -120,9 +122,39 @@ def _ytm_release(r, name):
             "type": YTM_TYPES.get(str(r.get("type") or "").lower(), "ALBUM")}
 
 
+def _tidal_row(a, k, aid, name, now):
+    """A New Releases row for Tidal's release a (tidal.albums()'s)."""
+    return {"id": a["id"], "title": a.get("title") or "", "artist": a.get("artist") or name, "artistId": aid,
+            "artistName": name, "date": a.get("date") or "", "year": (a.get("date") or "")[:4],
+            "type": a.get("type") or "", "tracks": a.get("tracks") or 0, "explicit": bool(a.get("explicit")),
+            "atmos": bool(a.get("atmos")), "hasAtmos": bool(a.get("hasAtmos")),   # (its own section, tidal.js)
+            "image": a.get("image"), "found": now, "seen": False, "key": k, "src": "tidal"}
+
+
+def _ytm_row(r, k, aid, name, now, want):
+    """A New Releases row for YouTube Music's release r (ytmfind.album_row's)."""
+    a = _ytm_release(r, name)
+    return {"id": r["id"], "title": a["title"] or "", "artist": a["artist"], "artistId": aid, "artistName": name,
+            "date": "", "year": str(r.get("year") or ""), "type": a["type"], "tracks": 0,
+            "explicit": bool(r.get("explicit")), "atmos": False, "hasAtmos": False, "image": r.get("image"),
+            "found": now, "seen": False, "key": k, "src": "ytm", "ych": sorted(_chans_of(r, want))}
+
+
+def _best(albums):
+    """Of one release's Tidal editions, the one to get, as the artist's page shows it (Dolby Atmos, then explicit)."""
+    return min(albums, key=lambda a: (not a.get("atmos"), not a.get("explicit")))
+
+
+def _has_copy(me, aid, k, src):
+    """Is the release (key k) of artist aid in their New Releases from src already, as a row or named in one's also?"""
+    return any(y.get("artistId") == aid and y.get("key") == k and
+               (_src(y) == src or any(isinstance(t, dict) and t.get("src") == src for t in y.get("also") or []))
+               for y in me.get("news") or [])
+
+
 class Follows:
     def __init__(self, path, fetch, can=lambda uid: True, ytm_fetch=None, can_ytm=lambda uid: False,
-                 ytm_owned=lambda r: False, ytm_credits=None, tidal_find=None):
+                 ytm_owned=lambda r: False, ytm_credits=None, tidal_find=None, ytm_find=None):
         """fetch(tidal artist id) -> their releases (tidal.Tidal.artist()'s "albums"), or None
         when Tidal hasn't got them; it raises when Tidal can't be asked (not signed in...).
         can(uid): may they still follow (browse Tidal)? Others' follows wait, unchecked.
@@ -131,10 +163,11 @@ class Follows:
         ytm_owned(release): does the library have it already? Then it's noted but isn't news (2026-12-15).
         ytm_credits(YouTube Music album id) -> its credits ([{"name", "id"}], ytmfind's), for New Releases from before
         those were kept (2026-12-23); None: not asked. tidal_find(query) -> Tidal's albums for a search (tidal.albums()'s,
-        with "artistIds"), to tell whose a YouTube Music release is (check_ytm); None: not asked."""
+        with "artistIds"), to tell whose a YouTube Music release is (check_ytm) and find Tidal's copy of one; ytm_find(query)
+        -> YouTube Music's albums for a search (ytmfind.album_row's), to find its copy of a Tidal release; None: not asked."""
         self.path, self.fetch, self.can = path, fetch, can
         self.ytm_fetch, self.can_ytm, self.ytm_owned, self.ytm_credits = ytm_fetch, can_ytm, ytm_owned, ytm_credits
-        self.tidal_find = tidal_find
+        self.tidal_find, self.ytm_find = tidal_find, ytm_find
         self._lock = threading.Lock()
         d = _read(path)
         self._d = {"people": d.get("people") or {}, "known": d.get("known") or {}}
@@ -234,7 +267,8 @@ class Follows:
             for y in lower:
                 also += [{"src": _src(y), "id": y.get("id")}] + [a for a in y.get("also") or [] if isinstance(a, dict)]
             x["also"] = [dict(t) for t in {(a["src"], a["id"]): a for a in also}.values()]
-            if any(sv["on"].get(_src(y)) for y in lower):     # (one they could see: told again, found now)
+            if any(sv["on"].get(_src(y)) and (y.get("found") or 0) < now for y in lower):
+                # (one they could see: told again, found now - not one found in this same check, its other copy)
                 x["nowOn"] = True
                 x["found"] = now
             me["news"] = news = [y for y in news if y not in lower]
@@ -366,25 +400,85 @@ class Follows:
             known["keys"] = sorted(have | {release_key(a) for a in own})
             known["v"] = 2
             known["checked"] = now
+            # (each release of theirs here, any date, seen before or not: one YouTube Music told of gets Tidal's copy
+            # too - 2026-12-23, the user: "If YT music sees it as a new release, make sure it checks against tidal as
+            # well, and vice-versa. Even if one service isn't 'new'". FADE, out on Tidal in February, was news from
+            # YouTube Music in December, which gives only a year, and Tidal's copy, too old to be news, was never told.)
+            eds = {}
+            for a in own:
+                eds.setdefault(release_key(a), []).append(a)
             for uid, me in self._d["people"].items():
                 if aid not in (me.get("artists") or {}) or not self.can(uid):    # (Tidal's: only for who may browse it)
                     continue
                 name = me["artists"][aid]["name"]
                 for k, a in fresh.items():
-                    x = {
-                        "id": a["id"], "title": a.get("title") or "", "artist": a.get("artist") or name, "artistId": aid,
-                        "artistName": name, "date": a.get("date") or "", "year": (a.get("date") or "")[:4],
-                        "type": a.get("type") or "", "tracks": a.get("tracks") or 0, "explicit": bool(a.get("explicit")),
-                        "atmos": bool(a.get("atmos")), "hasAtmos": bool(a.get("hasAtmos")),   # (its own section, tidal.js)
-                        "image": a.get("image"), "found": now, "seen": False, "key": k, "src": "tidal"}
-                    # (YouTube Music told of it first: told again as "Now on Tidal" if they put Tidal first; not at
-                    # all if they put YouTube Music first - their services, _place. Before 2026-12-18 it took the
-                    # YouTube Music one's place quietly, as it was seen or told.)
-                    self._place(me, x, now)
+                    # (YouTube Music told of it first: told again as "Now on Tidal" if they put Tidal first; named in
+                    # its "also" if they put YouTube Music first - their services, _place. Before 2026-12-18 it took
+                    # the YouTube Music one's place quietly, as it was seen or told.)
+                    self._link(me, _tidal_row(a, k, aid, name, now), now)
+                for k in {y["key"] for y in me.get("news") or []
+                          if y.get("artistId") == aid and y.get("key") in eds and _src(y) != "tidal"} - set(fresh):
+                    if not _has_copy(me, aid, k, "tidal"):
+                        self._link(me, _tidal_row(_best(eds[k]), k, aid, name, now), now)
                 me["news"] = sorted(me.get("news") or [], key=lambda x: (_sort_date(x), x.get("found") or 0),
                                     reverse=True)[:NEWS_MAX]
             self._save()
+        if fresh:
+            self._ytm_copies(aid, fresh, now)
         return len(fresh)
+
+    @classmethod
+    def _link(cls, me, x, now):
+        """x into their New Releases (_place); when it isn't put in because the same release from a service they put
+        first is there, named in that one's "also", so each service's copy is there to open. True if it went in."""
+        if cls._place(me, x, now):
+            return True
+        if services_of(me)["on"].get(x["src"]) and not _has_copy(me, x["artistId"], x["key"], x["src"]):
+            for y in me.get("news") or []:
+                if y.get("artistId") == x["artistId"] and y.get("key") == x["key"]:
+                    y["also"] = [*(y.get("also") or []), {"src": x["src"], "id": x["id"]}]
+                    break
+        return False
+
+    def _ytm_copies(self, aid, fresh, now):
+        """Tidal's new releases of theirs (fresh: {key: release}) looked up on YouTube Music too, so its copy is in New
+        Releases with Tidal's for whoever may search it, whether or not YouTube Music would count it new (2026-12-23)."""
+        if not self.ytm_find:
+            return
+        with self._lock:
+            name = next((me["artists"][aid]["name"] for uid, me in self._d["people"].items()
+                         if aid in (me.get("artists") or {}) and self.can_ytm(uid)), None)
+            others = set((self._d["known"].get("ytm|" + aid) or {}).get("others") or [])
+        if not name:
+            return
+        want = ytmfind.artist_key(name)
+        found = {}
+        for k, a in list(fresh.items())[:5]:
+            try:
+                rows = self.ytm_find(f"{name} {a.get('title') or ''}") or []
+            except Exception:               # (YouTube Music out of reach: its own check finds it later)
+                continue
+            for r in rows:
+                ch = _chans_of(r, want)
+                if r.get("id") and any(ytmfind.artist_key(n) == want for n in r.get("artists") or [r.get("artist")]) \
+                        and release_key(_ytm_release(r, name)) == k and not (ch and ch <= others):
+                    found[k] = r
+                    break
+        if not found:
+            return
+        with self._lock:
+            yk = self._d["known"].get("ytm|" + aid)
+            if yk and yk.get("keys") is not None:
+                yk["keys"] = sorted(set(yk["keys"]) | set(found))
+            for uid, me in self._d["people"].items():
+                if aid not in (me.get("artists") or {}) or not self.can_ytm(uid):
+                    continue
+                aname = me["artists"][aid]["name"]
+                for k, r in found.items():
+                    self._link(me, _ytm_row(r, k, aid, aname, now, want), now)
+                me["news"] = sorted(me.get("news") or [], key=lambda x: (_sort_date(x), x.get("found") or 0),
+                                    reverse=True)[:NEWS_MAX]
+            self._save()
 
     @staticmethod
     def _channels(known, rows, name, want, sure):
@@ -452,30 +546,40 @@ class Follows:
                 if "ych" not in x and (x.get("id") in here or x.get("id") in older):
                     x["ych"] = here.get(x["id"], older.get(x["id"]))
             unsure = lambda ch: ch and not ch & chans and not ch <= others
-            ask = {}
+            ask, cross = {}, {}
             if AID.fullmatch(aid) and self.tidal_find and known.get("keys") is not None:
                 have = set(known.get("keys") or [])
                 for r in rows:
                     a, ch = _ytm_release(r, name), _chans_of(r, want)
                     k = release_key(a)
-                    if unsure(ch) and k not in have and k not in owned and (r.get("year") or 0) >= cut:
-                        ask.setdefault(r["id"], (a, ch))
+                    if k not in have and k not in owned and (r.get("year") or 0) >= cut:
+                        if unsure(ch):
+                            ask.setdefault(r["id"], (a, ch))
+                        # (new here: Tidal's copy looked up too, whether or not Tidal would count it new - 2026-12-23,
+                        # the user: "make sure it checks against tidal as well ... Even if one service isn't 'new'")
+                        if not (ch and ch <= others):
+                            cross.setdefault(r["id"], (a, ch))
                 for x in mine_news:
                     if unsure(set(x.get("ych") or [])):
                         ask.setdefault(x["id"], ({"title": x.get("title"), "artist": x.get("artist") or name,
                                                   "type": x.get("type") or "ALBUM"}, set(x["ych"])))
-        whose = {}
-        for rid, (a, ch) in list(ask.items())[:10]:
+        whose, tcopy = {}, {}
+        for rid, (a, ch) in list({**cross, **ask}.items())[:10]:
             try:
                 found = self.tidal_find(f"{name} {a['title']}") or []
             except Exception:               # (Tidal not signed in...: kept, asked again next time)
                 continue
-            k, ids = release_key(a), set()
+            k, ids, eds = release_key(a), set(), []
             for t in found:
                 if release_key(t) == k:
-                    ids |= set(t.get("artistIds") or [t.get("artistId")]) - {None}
-            if ids:                         # (Tidal hasn't got it: can't tell, so kept)
+                    tids = set(t.get("artistIds") or [t.get("artistId")]) - {None}
+                    ids |= tids
+                    if aid in tids and t.get("id"):
+                        eds.append(t)
+            if ids and rid in ask:          # (Tidal hasn't got it: can't tell, so kept)
                 whose[rid] = (aid in ids, ch)
+            if eds:
+                tcopy[k] = _best(eds)
         with self._lock:
             known = self._d["known"].setdefault("ytm|" + aid, {"keys": None})
             chans = set(known.get("channels") or [])
@@ -512,23 +616,34 @@ class Follows:
                                                         "type": YTM_TYPES.get(str(r.get("type") or "").lower(), "ALBUM")})
                                            for r in rows})
             known["checked"] = now
+            tcopy = {k: t for k, t in tcopy.items() if k in fresh}
+            tk = self._d["known"].get(aid)
+            if tcopy and tk and tk.get("keys") is not None:
+                tk["keys"] = sorted(set(tk["keys"]) | set(tcopy))
+            byk = {}
+            for r in rows:
+                byk.setdefault(release_key(_ytm_release(r, name)), r)
             told = 0
             for uid, me in self._d["people"].items():
                 if aid not in (me.get("artists") or {}) or not self.can_ytm(uid):
                     continue
                 aname = me["artists"][aid]["name"]
-                # (Tidal knew it already and it isn't in their New Releases: out on Tidal before, so not news - unless
-                # Tidal's switched off for them, when Tidal's knowing says nothing about what they've been told)
-                tidal_too = AID.fullmatch(aid) and self.can(uid) and services_of(me)["on"]["tidal"]
+                # (new here: told, with Tidal's copy when Tidal has it, though Tidal knew it before - out on Tidal months
+                # ago, as FADE was; before 2026-12-23 one Tidal knew already wasn't news. The service they put first
+                # goes in first, the other named in its "also".)
+                rank = {s: i for i, s in enumerate(services_of(me)["order"])}
                 for k, a in fresh.items():
-                    if tidal_too and k in tkeys and not any(y.get("key") == k for y in me.get("news") or []):
-                        continue
-                    if self._place(me, {
-                            "id": a["id"], "title": a.get("title") or "", "artist": a.get("artist") or aname, "artistId": aid,
-                            "artistName": aname, "date": "", "year": str(a.get("year") or ""), "type": a["type"], "tracks": 0,
-                            "explicit": bool(a.get("explicit")), "atmos": False, "hasAtmos": False, "image": a.get("image"),
-                            "found": now, "seen": False, "key": k, "src": "ytm", "ych": sorted(_chans_of(a, want))}, now):
-                        told += 1
+                    xs = [_ytm_row(a, k, aid, aname, now, want)]
+                    if k in tcopy and self.can(uid):
+                        xs.append(_tidal_row(tcopy[k], k, aid, aname, now))
+                    for x in sorted(xs, key=lambda x: rank.get(x["src"], 99)):
+                        if self._link(me, x, now):
+                            told += 1
+                # (and Tidal's told of before, any of theirs here, seen here before or not: YouTube Music's copy too)
+                for k in {y["key"] for y in me.get("news") or []
+                          if y.get("artistId") == aid and y.get("key") in byk and _src(y) != "ytm"} - set(fresh):
+                    if not _has_copy(me, aid, k, "ytm"):
+                        self._link(me, _ytm_row(byk[k], k, aid, aname, now, want), now)
                 me["news"] = sorted(me.get("news") or [], key=lambda x: (_sort_date(x), x.get("found") or 0),
                                     reverse=True)[:NEWS_MAX]
             self._save()

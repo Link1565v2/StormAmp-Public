@@ -3641,6 +3641,13 @@ compilation that only has a song of theirs isn't.
   another artist's (`"others"`), so its releases are left out without asking again, and New Releases it told of
   before are taken off (each row keeps its channels, `ych`). Tidal not knowing a release, a release with no channel,
   or an artist followed by name only: kept, as before.
+- **Each service checked against the other** (2026-12-23, the owner's: "If YT music sees it as a new release, make sure
+  it checks against tidal as well, and vice-versa. Even if one service isn't 'new'"): a new release from YouTube Music
+  is looked up on Tidal (`tidal_find`) and a new one from Tidal on YouTube Music (`ytm_find`, a handful each check),
+  and the other's copy goes with it however old it is there: the one from the service they put first is shown, the
+  other under *Also on*. Alesso & Pendulum's FADE was out on Tidal in February and news from YouTube Music (which
+  gives only a year) in December; Tidal's copy, too old to be news, was never told. Each check also puts its copy
+  with any release the other service told of before, so ones told before this get theirs at the next check.
 - **Settings › New Releases** (2026-12-18, the owner's: "I do want to avoid double ups. But I have a preference
   for tidal as it's higher quality"): each person chooses which services tell them (*From Tidal*, *From YouTube
   Music*, each on or off; only the ones they may use show) and *Tell Me First From*. Tidal first and both on until
