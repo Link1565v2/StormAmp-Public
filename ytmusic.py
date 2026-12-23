@@ -215,7 +215,33 @@ KEEP = ("SID", "HSID", "SSID", "APISID", "SAPISID", "LOGIN_INFO",
 def only_needed(header):
     """The sign-in cookies out of a whole browser's worth, in the order they came."""
     got = cookies_of(header)
-    return "; ".join(f"{k}={v}" for k, v in got.items() if k in KEEP)
+    # (and any newer __Secure-1P/3P...SID... one: Google adds to those, and a sign-in without it is refused)
+    return "; ".join(f"{k}={v}" for k, v in got.items()
+                     if k in KEEP or (k.startswith(("__Secure-1P", "__Secure-3P")) and "SID" in k))
+
+
+# Which of the browser's Google accounts a session is for (2026-12-23): its place among them, and the
+# channel's id if it's a channel of its own (a brand account). YouTube Music's own requests say so in
+# headers, and without them it answers for the first account, or as signed out. Kept in the one saved
+# string with the cookies, under names no cookie can have, and taken out again before anything's sent.
+ACCOUNT = {"@authuser": "x-goog-authuser", "@pageid": "x-goog-pageid"}
+
+
+def for_account(cookie, authuser=None, pageid=None):
+    """The session's string, marked as for that account (0 and no channel: as it is)."""
+    user, page = str(authuser if authuser is not None else ""), str(pageid or "")
+    marks = ([f"@authuser={user}"] if re.fullmatch(r"[1-9]\d?", user) else []) \
+        + ([f"@pageid={page}"] if re.fullmatch(r"\d{5,30}", page) else [])
+    return "; ".join([cookie, *marks])
+
+
+def split_account(cookie):
+    """(the cookies alone, the headers saying which account they're for)"""
+    got = cookies_of(cookie)
+    if not any(k in got for k in ACCOUNT):
+        return cookie, {"x-goog-authuser": "0"}
+    return ("; ".join(f"{k}={v}" for k, v in got.items() if k not in ACCOUNT),
+            {"x-goog-authuser": "0", **{h: got[k] for k, h in ACCOUNT.items() if k in got}})
 
 
 def cookies_of(header):
@@ -247,7 +273,7 @@ def renew_fetch(cookie, timeout=30):
     import requests
     s = requests.Session()
     try:
-        r = s.get(ORIGIN + "/", headers={"cookie": cookie, "user-agent": AGENT,
+        r = s.get(ORIGIN + "/", headers={"cookie": split_account(cookie)[0], "user-agent": AGENT,
                                          "accept-language": "en-US,en;q=0.9"}, timeout=timeout)
     except requests.RequestException as e:
         raise TidalError(f"Couldn't reach YouTube Music to renew the sign-in: {e}", 502) from None
@@ -263,7 +289,8 @@ def session_headers(cookie):
     """The request headers ytmusicapi uses for a signed-in web session, from its cookies."""
     from ytmusicapi.helpers import initialize_headers
     h = dict(initialize_headers())
-    h.update({"cookie": cookie, "x-goog-authuser": "0", "origin": ORIGIN, "x-origin": ORIGIN,
+    cookie, account = split_account(cookie)
+    h.update({"cookie": cookie, **account, "origin": ORIGIN, "x-origin": ORIGIN,
               "authorization": "SAPISIDHASH 0_0"})  # worked out afresh for each request
     return h
 

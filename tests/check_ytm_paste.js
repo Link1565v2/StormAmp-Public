@@ -77,8 +77,19 @@ refuses("signed out", colons([...bare, ["cookie", "VISITOR_INFO1_LIVE=fakeV; YSC
 refuses("SAPISID empty", "cookie: SAPISID=; __Secure-3PAPISID=fake", /signed-in/);
 refuses("on a phone", colons(bare, "\n"), /Cookie-Editor/, true);
 
+// which account it was for: read from every shape that says, never guessed, never out of the cookie
+const cutA = /^function tdAccountFrom\([\s\S]*?^}\r?$/m.exec(src);
+const acc = new Function(`${cutA[0]}; return tdAccountFrom;`)();
+const A = [["accept", "*/*"], ["cookie", C], ["x-goog-authuser", "1"], ["x-goog-pageid", "123456789012345678901"], ["x-goog-visitor-id", "fake99"]];
+for (const [name, text] of Object.entries({
+  "cmd": A.map(([n, v]) => `-H ^"${n}: ${v}^"`).join(" ^\r\n"), "bash": A.map(([n, v]) => `-H '${n}: ${v}'`).join(" \\\n"),
+  "headers": colons(A, "\n"), "panel": A.map(([n, v]) => `${n}\n${v}`).join("\n"), "Firefox": colons(A.map(([n, v]) => [cap(n), v]), "\n"),
+  "fetch": JSON.stringify(Object.fromEntries(A), null, 2),
+})) ok(JSON.stringify(acc(text)) === '{"authuser":"1","pageid":"123456789012345678901"}', `the account, ${name}: ${JSON.stringify(acc(text))}`);
+ok(JSON.stringify(acc(C)) === "{}" && JSON.stringify(acc("")) === "{}", "a cookie line alone doesn't say which account");
+
 // the steps say which row, and the box and handler use it
 ok(/type <code>browse<\/code>/.test(src) && /<b>Copy as cURL<\/b>/.test(src), "the steps name the row and the menu item");
-ok(/const cookie = tdCookieFrom\(box\?\.value, tdPhone\(\)\);\s*await api\(tdApi\("\/session"\), \{ cookie \}\)/.test(src), "Use This Sign-In sends only what was found");
+ok(/const cookie = tdCookieFrom\(box\?\.value, tdPhone\(\)\);\s*await api\(tdApi\("\/session"\), \{ cookie, \.\.\.tdAccountFrom\(box\?\.value\) \}\)/.test(src), "Use This Sign-In sends only what was found");
 console.log(`${passes} passed, ${fails} failed`);
 process.exit(fails ? 1 : 0);

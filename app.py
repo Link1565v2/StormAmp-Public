@@ -11684,7 +11684,8 @@ class Handler(BaseHTTPRequestHandler):
                 # (DPAPI) and never printed or sent back.
                 if not (self.owner or may(self.uid, "ytm.upload")):
                     raise ApiError(403, "The owner hasn't let you upload songs to YouTube Music")
-                return self._send(200, svc.take_session(self._body().get("cookie")))
+                b = self._body()
+                return self._send(200, svc.take_session(b.get("cookie"), b.get("authuser"), b.get("pageid")))
             if p == "/upload" and post:
                 added = svc.upload(self._body().get("ratingKeys") or [])
                 return self._send(202, {**svc.status_for(), "added": added})

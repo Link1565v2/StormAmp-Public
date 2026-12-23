@@ -601,6 +601,13 @@ function tdCookieFrom(text, phone) {
   return cookie;
 }
 
+// Which of the browser's Google accounts (and which channel) the pasted request was for: without it
+// YouTube Music answers for the first one, or as signed out
+function tdAccountFrom(text) {
+  const t = (text || "").replace(/\^/g, ""), is = (name, digits) => new RegExp(`${name}["']?\\s*:?\\s*["']?(${digits})\\b`, "i").exec(t)?.[1];
+  return { authuser: is("x-goog-authuser", "\\d{1,2}"), pageid: is("x-goog-pageid", "\\d{5,30}") };
+}
+
 function tdPcState() {
   if (!tdPcApp()) return null;
   if (!S.pcYtm) { try { S.pcYtm = JSON.parse(window.StormAmpPC.ytmStatus()); } catch { return null; } }
@@ -1014,7 +1021,7 @@ $("#tdPage").addEventListener("click", async (ev) => {
   if (el.id === "tdCookieGo") return go(async () => {
     const box = document.querySelector("#tdCookie");
     const cookie = tdCookieFrom(box?.value, tdPhone());
-    await api(tdApi("/session"), { cookie });
+    await api(tdApi("/session"), { cookie, ...tdAccountFrom(box?.value) });
     if (box) box.value = "";                       // (not left sitting in the page)
     toast("YouTube Music is ready for uploads");
     tidalRender();

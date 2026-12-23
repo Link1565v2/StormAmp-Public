@@ -44,6 +44,15 @@ is_("what keeps it alive too", [kept.get(k) for k in ("SIDCC", "__Secure-1PSIDTS
 is_("their settings are not", "PREF" in kept, False)
 is_("nor whatever else the browser had", [k for k in ("wide", "ST-xuwub9", "__Secure-YNID") if k in kept], [])
 is_("the order they came in", list(kept)[:3], ["VISITOR_INFO1_LIVE", "SID", "HSID"])
+is_("a newer Google sign-in cookie is kept too", ytmusic.only_needed("SID=1; __Secure-3PSIDRTS=r; __Secure-3PX=x"),
+    "SID=1; __Secure-3PSIDRTS=r")
+
+# ---------------------------------------------------------------- which account it's for
+is_("the first account: the string as it was", ytmusic.for_account("SID=1", "0"), "SID=1")
+is_("another, and a channel", ytmusic.split_account(ytmusic.for_account("SID=1", "1", "12345678")),
+    ("SID=1", {"x-goog-authuser": "1", "x-goog-pageid": "12345678"}))
+is_("one kept from before: the first", ytmusic.split_account("SID=1; HSID=2"), ("SID=1; HSID=2", {"x-goog-authuser": "0"}))
+is_("a pasted mark can't get in", ytmusic.only_needed("SID=1; @pageid=99999999"), "SID=1")
 
 # ---------------------------------------------------------------- the fetch itself
 class Fake(http.server.BaseHTTPRequestHandler):

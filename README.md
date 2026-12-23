@@ -4218,7 +4218,8 @@ there, folded away, for anyone without a Windows PC.
      Right-click it › **Copy** (**Copy Value** in Firefox) › **Copy as cURL** (cmd or bash, either
      will do), and paste all of it into the box on StormAmp's YouTube Music page. The page finds the
      sign-in in it and sends only that (just the `cookie:` line, or all the request headers, works
-     too). With several Google accounts signed in to that browser, it's the first one's that's used.
+     too). With several Google accounts signed in to that browser, it's the one YouTube Music was showing
+     that's used (a cookie line alone doesn't say which: then it's the first that's signed in).
      It's checked against YouTube Music before it's kept, protected like every other secret, and
      never shown again.
    - **On an Android phone, with no computer:** install Firefox and its **Cookie-Editor**

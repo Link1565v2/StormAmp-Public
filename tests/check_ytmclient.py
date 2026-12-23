@@ -407,6 +407,63 @@ finally:
     ytmusic.YTMusic = real_client
     ytmusic.session_headers = real_headers
 
+# ---------------------------------------------------------------- which of the browser's accounts (2026-12-23)
+# A pasted request says which account YouTube Music was showing; asked for the first one instead, it answers
+# as signed out. The client here is signed in only for the account named in `signed`.
+asked, signed = [], {}
+
+
+class Accounts:
+    def __init__(self, session=None, **k):
+        self.h = session
+
+    def check(self):
+        return {}
+
+    def session_me(self):
+        asked.append((self.h["x-goog-authuser"], self.h.get("x-goog-pageid")))
+        if "@" in self.h["cookie"]:
+            raise AssertionError("the account's mark went out in the cookie")
+        if asked[-1] != signed.get("as"):
+            raise tidal.TidalError(*signed.get("error", ("YouTube Music sent back an empty page: its sign-in has lapsed", 401)))
+        return {"name": "Them", "handle": "@them"}
+
+
+if ytmusic.available() is None:
+    COOKIE = "SAPISID=fake; __Secure-3PAPISID=fake; SID=fake; __Secure-3PSIDRTS=fake"
+    ytmusic.YTMusic = Accounts
+    try:
+        svc = service("plex:2")
+        svc.set_way("server")
+
+        def take(want, *a):
+            asked.clear()
+            signed["as"] = want
+            svc.save(session=None)
+            try:
+                svc.take_session(COOKIE, *a)
+                return "taken"
+            except app.ApiError as e:
+                return str(e)
+        is_("the account the request was for is the one asked", (take(("1", None), "1", None), asked), ("taken", [("1", None)]))
+        kept = musicservices.dpapi.unprotect(svc.cfg()["session"])
+        is_("and it stays so for every later call", ytmusic.session_headers(kept)["x-goog-authuser"], "1")
+        is_("after a renewal too", ytmusic.session_headers(ytmusic.merge_cookies(kept, {"SID": "new"}))["x-goog-authuser"], "1")
+        is_("a channel of its own", (take(("0", "123456789"), "0", "123456789"), asked), ("taken", [("0", "123456789")]))
+        is_("a cookie line alone: the first that's signed in", (take(("2", None)), [a for a, _ in asked]), ("taken", ["0", "1", "2"]))
+        no = take(None, "1", None)
+        is_("the request's own account only, never another's", asked, [("1", None)])
+        is_("a refusal says what to do, and what wasn't copied", ("signed out" in no, "LOGIN_INFO" in no, "fake" in no), (True, True, False))
+        is_("and nothing is kept", svc.cfg().get("session"), None)
+        take(None)
+        is_("no account signed in: four are asked, then it stops", len(asked), 4)
+        signed["error"] = ("YouTube Music: HTTP 503", 503)
+        is_("YouTube Music in trouble isn't called signed out", ("503" in take(None), len(asked)), (True, 1))
+        signed.pop("error")
+        is_("nonsense for an account is left out", (take(("0", None), "x; SID=evil", "1\r\nX: y"), asked[0]), ("taken", ("0", None)))
+    finally:
+        ytmusic.YTMusic = real_client
+
 # ---------------------------------------------------------------- a Google sign-in is never used
 # YouTube Music refuses one from StormAmp (HTTP 400, since August 2025): one kept from before
 # counts for nothing, and a new one can't be started

@@ -1527,9 +1527,11 @@ class YTMusicService(Service):
             print(f"YouTube Music: renewed the sign-in ({why}; {'new cookies' if cookie != old else 'cookies unchanged'})")
             return ytmusic.session_headers(cookie)
 
-    def take_session(self, cookie):
+    def take_session(self, cookie, authuser=None, pageid=None):
         """A web session signed in in a StormAmp app: checked, then kept (uploads need one).
-        The cookies themselves are never printed, logged or sent back."""
+        The cookies themselves are never printed, logged or sent back.
+        authuser, pageid: which of the browser's accounts it's for, from the request it was copied
+        out of. Not known (only a cookie line): the first that's signed in."""
         if self.own_pc():
             # they chose to upload from their own computer, so this server holds no sign-in for
             # them. Taking one here would quietly undo that choice
@@ -1545,10 +1547,31 @@ class YTMusicService(Service):
         if missing:
             raise app.ApiError(400, "That sign-in is missing what YouTube Music needs "
                                     f"({', '.join(missing)}): sign in to YouTube Music again in the app")
+        known = re.fullmatch(r"\d{1,2}", str(authuser)) is not None
+        plain, who = cookie, None
         try:
-            who = ytmusic.YTMusic(session=ytmusic.session_headers(cookie)).session_me()
+            for n in ([authuser] if known else range(4)):
+                cookie = ytmusic.for_account(plain, n, pageid if known else None)
+                try:
+                    who = ytmusic.YTMusic(session=ytmusic.session_headers(cookie)).session_me()
+                    break
+                except tidal.TidalError as e:
+                    if e.status != 401:
+                        raise
+                    if not known and n < 3:
+                        continue
+                    # (names only, never values: what a refusal can be worked out from)
+                    names = ytmusic.cookies_of(plain)
+                    gone = [x for x in ("SID", "HSID", "SSID", "LOGIN_INFO", "__Secure-3PSID", "__Secure-3PSIDTS") if x not in names]
+                    print(f"YouTube Music: a handed-over sign-in was treated as signed out (account {authuser if known else 'not given'}"
+                          f"{', a channel' if known and pageid else ''}; not in it: {', '.join(gone) or 'nothing'})", flush=True)
+                    raise app.ApiError(400, "YouTube Music treated that sign-in as signed out. In the browser, reload "
+                                            "music.youtube.com, check your picture is at the top right, then copy a new "
+                                            f"browse? row.{' (Not in what was copied: ' + ', '.join(gone) + '.)' if gone else ''}") from None
         except tidal.TidalError as e:
             raise app.ApiError(400, f"YouTube Music didn't take that sign-in: {e}") from None
+        except app.ApiError:
+            raise
         except Exception as e:       # (ytmusicapi has its own complaints about a cookie)
             raise app.ApiError(400, f"YouTube Music didn't take that sign-in ({type(e).__name__})") from None
         if not who:
