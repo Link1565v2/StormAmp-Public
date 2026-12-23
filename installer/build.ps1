@@ -145,6 +145,12 @@ if (-not $SkipTests) {
     if ($LASTEXITCODE) { throw "The tests didn't pass with the bundled Python" }
 }
 
+# --- nothing of the PC it was built on (2026-12-23): Python's caches, made by the checks above (each names this stage's
+# folder), and pip's launchers in site-packages\bin (each names this PC's own Python, so they'd work nowhere else; unused)
+Get-ChildItem $stage -Recurse -Directory -Filter "__pycache__" | Remove-Item -Recurse -Force
+$pipBin = Join-Path $py "Lib\site-packages\bin"
+if (Test-Path $pipBin) { Remove-Item $pipBin -Recurse -Force }
+
 # --- the installer
 $iscc = @("$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe", "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $iscc) { throw "Inno Setup 6 isn't installed (winget install JRSoftware.InnoSetup)" }
