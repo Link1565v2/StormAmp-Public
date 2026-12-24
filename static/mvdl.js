@@ -70,7 +70,7 @@ const MVDL = (() => {
   function foundList(st, el) {
     const sc = st.scan;
     if (sc.running) return `<p class="muted small">Looking through the music folder… (a minute or two)</p>`;
-    if (sc.error) return `<p class="notice bad">${esc(sc.error)}</p>`;
+    if (sc.error) return `<p class="notice bad">${sayHtml(sc.error)}</p>`;
     if (!sc.found) return "";
     if (!sc.found.length) return `<p class="small">No videos in the music folder.</p>`;
     return `<p class="small">${plural(sc.found.length, "video")} in the music folder. Ticked ones move when you press Move (ones the artist has a video of already aren't ticked):</p>
@@ -83,7 +83,7 @@ const MVDL = (() => {
   }
   function statusHtml(st) {
     return [
-      st.problem ? `<p class="notice bad">${esc(st.problem)}</p>` : "",
+      st.problem ? `<p class="notice bad">${sayHtml(st.problem)}</p>` : "",
       !st.ffmpeg ? `<p class="notice bad">ffmpeg isn't installed on this PC: Tidal's videos (.ts) can't be made .mp4 to move. Install it (winget install Gyan.FFmpeg) and restart StormAmp.</p>` : "",
       st.busy ? `<p class="small">Moving ${esc(st.busy)}…</p>` : "",
       st.expected ? `<p class="small">${plural(st.expected, "video")} on the way: each moves once Tidarr has it in the music folder.</p>` : "",

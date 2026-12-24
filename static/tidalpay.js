@@ -21,7 +21,7 @@ async function tidalPayDialog() {
   const lfmLine = (s) => {
     const l = s.lastfm || {}, w = l.week || {};
     if (!l.user) return "Off: type your Last.fm username to turn it on.";
-    if (!l.hasKey) return `<span class="bad">Add a Last.fm API key in Settings › Information Providers first</span> (it's free from Last.fm).`;
+    if (!l.hasKey) return `<span class="bad">${sayHtml("Add a Last.fm API key in Settings › Information Providers first (it's free from Last.fm).", "tidalPayDialog", "Pay Back on Tidal")}</span>`;
     if (l.error) return `<span class="bad">${esc(l.error)}</span>`;
     if (!l.checked) return "Checking…";
     const counted = (w.seen || 0) + (w.notSeen || 0);

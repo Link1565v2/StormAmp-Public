@@ -866,6 +866,8 @@ body.offline:not(.has-local) .mode-switch > button[data-app="lib"] { display: no
 .pv-links { display: flex; gap: 4px 0; align-items: baseline; flex-wrap: wrap; }
 /* a dot between the links (any shown after one already shown) */
 .pv-links > :not([hidden]):not(:empty) ~ :not([hidden]):not(:empty)::before { content: "\00b7"; display: inline-block; padding: 0 8px; color: var(--muted); text-decoration: none; }
+/* (a message's button that opens the setting it names: app.js sayHtml) */
+.set-go { display: block; margin-top: 8px; color: var(--text); }
 button.link-btn { border: 0; background: none; padding: 0; color: var(--accent); font: inherit; }
 /* (2026-11-21: the links under a page's title - Add to Playlist, Get Info, Edit Album, Share, Find On
    Tidal, Open on Tidal - are buttons, as the ones beside them, rather than links with dots between) */

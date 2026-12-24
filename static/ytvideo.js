@@ -49,7 +49,7 @@ const YTV = (() => {
       const ok = $("#dlgOk"); if (ok) { ok.disabled = !k; ok.textContent = k ? `Download ${k}` : "Download"; }
     };
     const body = await dialog(title, `<div class="td-page mvd-page ytv-page">
-      ${d.problem ? `<p class="notice bad small">${esc(d.problem)}</p>` : ""}
+      ${d.problem ? `<p class="notice bad small">${sayHtml(d.problem)}</p>` : ""}
       <p class="small">${intro}</p>
       ${n ? `<p class="row small ytv-bar"><b data-ytv-count></b><span class="ytv-sp"></span>
           ${vids.some(isLive) ? `<label class="small" title="Leave live performances unticked (kept on this device)"><input type="checkbox" data-ytv-nolive ${noLive() ? "checked" : ""}> Untick Live Videos</label>` : ""}
@@ -170,7 +170,7 @@ const YTV = (() => {
     }
     return { t: t.value, y: y.value, tv, yv, tErr: t.status === "rejected" ? t.reason?.message : null, yErr: y.status === "rejected" ? y.reason?.message : null };
   }
-  const errs = (r) => [r.tErr && `Tidal: ${esc(r.tErr)}`, r.yErr && `YouTube Music: ${esc(r.yErr)}`, r.y?.problem && esc(r.y.problem)].filter(Boolean);
+  const errs = (r) => [r.tErr && `Tidal: ${esc(r.tErr)}`, r.yErr && `YouTube Music: ${esc(r.yErr)}`, r.y?.problem && sayHtml(r.y.problem)].filter(Boolean);
   const tickedSay = (vids) => { const k = vids.filter(ticks).length; return k ? `Ticked: the ${k === 1 ? "one" : k} you haven't got${noLive() && vids.some(isLive) ? ", not live" : ""}${vids.some(isT) && vids.some((v) => !isT(v)) ? " (Tidal's copy where both have it)" : ""}.` : "Ticked: none (you have them all, or they're on their way)."; };
   async function forArtistAll(key, name) {
     if (!both()) return on() ? forArtistKey(key, name) : tOn() ? MVDL.forArtist(key, name) : null;

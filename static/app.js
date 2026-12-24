@@ -152,18 +152,21 @@ async function finishSetup() {
 // The owner's folders: where Editor snapshots go, the Plex database (read for hidden repeat
 // entries), and where Plex's own files are from here - the prefix pairs and any folder pointed
 // somewhere by hand (paths.py). Empty means the default.
-async function foldersDialog() {
+// at "files": opened from a message that Plex's folder can't be seen, so straight to where it's said. Saving tells the
+// page (ppe-folders), so that message goes once it's put right.
+async function foldersDialog(at) {
   let f;
   try { f = await api("/api/folders"); } catch (e) { return toast(e.message, 8000); }
   let err = "", v = { snapshots: f.snapshots, plexDb: f.plexDb };
   let pairs = (f.pathMap || []).map((x) => ({ ...x }));
   const over = { ...(f.folderFor || {}) };
+  const linux = (f.defaults?.snapshots || "").startsWith("/");      // (a Linux server's own paths)
   const mark = (ok) => ok ? `<span class="f-ok" title="StormAmp can see it">✓</span>`
     : `<span class="f-no" title="StormAmp can't see it from here">✗</span>`;
   const pairRows = () => pairs.map((x, i) => `<div class="f-pair" data-i="${i}">
       <input class="f-from" placeholder="Plex says, e.g. /data/music" value="${esc(x.from || "")}">
       <span class="muted">→</span>
-      <input class="f-to" placeholder="here, e.g. M:\\Music" value="${esc(x.to || "")}">
+      <input class="f-to" placeholder="here, e.g. ${linux ? "/music" : "M:\\Music"}" value="${esc(x.to || "")}">
       <button type="button" class="ghost icon f-rm" aria-label="Remove" title="Remove">✕</button></div>`).join("")
     || `<p class="muted small f-none">None: Plex's paths are this PC's paths.</p>`;
   const folderRow = (x, key) => `<div class="f-folder">
@@ -184,7 +187,8 @@ async function foldersDialog() {
       <div id="fPairs">${pairRows()}</div>
       <p><button type="button" id="fAdd" class="ghost">Add a Pair</button></p>
       ${(f.music || []).length || f.video?.plex ? `<h4>Each Folder</h4>
-      <p class="muted small">What the pairs work out to. Type a path to point one somewhere else; empty uses the pairs. Network paths (<code>\\\\server\\Music</code>) are fine.</p>
+      <p class="muted small">What the pairs work out to. Type a path to point one somewhere else; empty uses the pairs. ${linux ? "This server runs on Linux, so it has to be a folder on that machine (in Docker, one its container was given), like <code>/music</code>. A network path (<code>\\\\server\\Music</code>) won't work here."
+        : "Network paths (<code>\\\\server\\Music</code>) are fine."}</p>
       ${(f.music || []).map((x) => folderRow(x, x.plex)).join("")}
       ${f.video?.plex ? folderRow({ ...f.video, name: "Music videos" }, f.video.plex) : ""}` : ""}`,
       { ok: "Save", onOpen: (b) => {
@@ -199,6 +203,11 @@ async function foldersDialog() {
         const redraw = () => { b.querySelector("#fPairs").innerHTML = pairRows(); wire(); };
         b.querySelector("#fAdd").onclick = () => { pairs.push({ from: "", to: "" }); redraw(); };
         wire();
+        if (at === "files") setTimeout(() => {                 // (once it's open: the first folder StormAmp can't see)
+          const box = b.querySelector(".f-folder:has(.f-no) input");
+          (box?.closest(".f-folder") || b.querySelector("#fPairs")).scrollIntoView({ block: "center" });
+          box?.focus({ preventScroll: true });
+        });
       } });
     if (!body) return;
     v = { snapshots: body.querySelector("#fSnaps").value.trim(), plexDb: body.querySelector("#fDb").value.trim() };
@@ -210,6 +219,7 @@ async function foldersDialog() {
     try {
       f = await api("/api/folders", { snapshots: v.snapshots, plexDb: v.plexDb, pathMap: pairs, folderFor: over });
       S.backups = null;                            // Import reads the folders afresh
+      document.dispatchEvent(new Event("ppe-folders"));
       return toast("Folders saved");
     } catch (e) { err = e.message; }
   }
@@ -857,6 +867,34 @@ $("#whoPlex").onclick = async () => {
   catch (e) { $("#whoAddNote").textContent = e.message; }
 };
 
+// ---------------------------------------------------------------- a message that names a setting opens it
+// The user's rule (24 Dec 2026): never just say "it's in Settings › Folders"; put a button there that opens it.
+// sayHtml(msg): the message as HTML, with that button after it (back: the name of the window it's in, on window, to
+// come back to). A toast gets its button by itself. These are all the owner's, so only the owner sees the button.
+const SET_GO = {
+  "Folders": () => foldersDialog("files"),
+  "Information Providers": () => window.EditInfo.providersDialog(),
+  "People": () => peopleDialog(),
+  "Deleted Songs": () => LibDel.page(),
+};
+const SET_GO_RE = new RegExp(`Settings › (?:Server › )?(${Object.keys(SET_GO).join("|")})`);
+const setGoIn = (msg) => document.body.classList.contains("is-owner") ? SET_GO_RE.exec(String(msg ?? ""))?.[1] : undefined;
+function sayHtml(msg, back = "", label = "") {
+  const go = setGoIn(msg);
+  return esc(msg) + (go ? `<button type="button" class="set-go" data-setgo="${esc(go)}" data-setback="${esc(back)}" data-setlabel="${esc(label)}">Open ${esc(go)}</button>` : "");
+}
+function setGoOpen(name, back, label) {
+  if ($("#dlg").open) $("#dlg").close();
+  setTimeout(async () => {
+    if (back) dlgFrom = { back, until: Date.now() + 20000, label };
+    try { await SET_GO[name](); } finally { dlgFrom = null; }
+  });
+}
+document.addEventListener("click", (ev) => {
+  const b = ev.target.closest?.("[data-setgo]");
+  if (b) setGoOpen(b.dataset.setgo, window[b.dataset.setback], b.dataset.setlabel);
+});
+
 let toastTimer;
 // act: [label, fn], a button on it (Undo, say)
 // act: a button [label, fn], or a list of them
@@ -869,6 +907,8 @@ function toastHide() {
   const t = $("#toast"); t.hidden = true; t.style.transform = t.style.opacity = ""; t.classList.remove("toast-drag");
 }
 function toast(msg, ms = 3500, act) {
+  const go = act ? null : setGoIn(msg);               // (it says to change a setting: a button that opens it)
+  if (go) { act = [`Open ${go}`, () => setGoOpen(go)]; ms = Math.max(ms, 10000); }
   const t = $("#toast"), acts = !act ? [] : Array.isArray(act[0]) ? act : [act];
   t.textContent = ""; t.style.transform = t.style.opacity = ""; t.classList.remove("toast-drag"); toastSwiped = false;
   const m = document.createElement("span");

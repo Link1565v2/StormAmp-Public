@@ -1549,9 +1549,9 @@ function atmosSection(b) {
     for (const r of b.querySelectorAll("input[name=dTdrLoud]")) { r.checked = r.value === (s.loud || "match"); r.disabled = !s.on; }
     const notes = [];
     if (!s.ffmpeg) notes.push(`<p class="notice bad small">ffmpeg isn't installed on this PC, so nothing can be converted.</p>`);
-    if (s.problem) notes.push(`<p class="notice bad small">${esc(s.problem)}</p>`);
+    if (s.problem) notes.push(`<p class="notice bad small">${sayHtml(s.problem)}</p>`);
     const now = s.busy ? `Converting ${esc(song(s.busy).title || s.busy)}…` : s.run.running ? "Looking through the music folder…"
-      : s.run.error ? `Convert Now failed: ${esc(s.run.error)}`
+      : s.run.error ? `Convert Now failed: ${sayHtml(s.run.error)}`
       : s.run.result ? `Last Convert Now: ${plural(s.run.result.done, "song")} made stereo${s.run.result.failed ? `, ${s.run.result.failed} couldn't be` : ""}${s.run.result.waiting ? `, ${s.run.result.waiting} still downloading` : ""}.` : "";
     if (now) notes.push(`<p class="tdr-now small${s.busy || s.run.running ? " busy" : ""}">${now}</p>`);
     // (each list folds away, kept per device: what's been made stereo starts folded, what couldn't be starts open)
@@ -1578,6 +1578,8 @@ function atmosSection(b) {
     ask.hidden = true;
     try { paint(await api("/api/tidarr/atmos/run", {})); } catch (e) { toast(e.message, 8000); }
   };
+  const again = () => { if (box.isConnected) load(); else document.removeEventListener("ppe-folders", again); };
+  document.addEventListener("ppe-folders", again);             // (Folders saved: can it see the folder now?)
   load();
 }
 

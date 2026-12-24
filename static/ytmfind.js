@@ -528,7 +528,7 @@
       ${radio("ytdlFmt", "original", "Keep the original (Opus, or AAC in .m4a, as YouTube sends it: nothing lost, smaller)", x.settings.format)}
       ${radio("ytdlFmt", "flac", "Convert to FLAC (to match the library: bigger files, no better sound)", x.settings.format)}
       ${x.folders.length > 1 ? `<h3>Folder</h3><select id="dYtdlFolder" style="width:100%">${x.folders.map((f) => `<option value="${esc(f.path)}" ${(x.settings.folder || x.folders[0].path) === f.path ? "selected" : ""}>${esc(f.path)} (${esc(f.name)})</option>`).join("")}</select>`
-        : `<p class="small">Saved in: <b>${esc(x.folders[0]?.path || "Plex's music folder isn't reachable from here (Settings › Folders)")}</b></p>`}
+        : `<p class="small">${x.folders[0]?.path ? `Saved in: <b>${esc(x.folders[0].path)}</b>` : sayHtml("StormAmp can't see Plex's music folder from here, so there's nowhere to save songs. Say where it is in Settings › Folders.", "ytdlDialog", "YouTube Music Downloads")}</p>`}
       <h3>Music Videos</h3>
       <p class="small">Music videos (the search's <b>Videos</b>, a song's ⋮ <i>Find Music Video…</i>, or <b>Download All Videos</b> on an artist's page) go in Plex's music videos folder as “Artist - Title” with an .nfo, like Tidal's.</p>
       ${radio("ytdlVid", "h264", "Plays everywhere: H.264 up to 1080p, in an .mp4 (every TV plays it as it is, the 2019 Samsung too, which can't play AV1)", x.settings.video || "h264")}
