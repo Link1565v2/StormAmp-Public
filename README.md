@@ -442,7 +442,14 @@ about setting the server up are there for whoever runs it, and the settings they
 
 ## Folders
 
-The owner sets these in **Settings > Folders** (saved in `settings.json`):
+The owner sets these in **Settings > Folders** (saved in `settings.json`). For Plex's music on another computer or a
+NAS, **Find My Music Folder** there does it for you: it finds the computers sharing folders at home, signs in to the
+one you choose, finds the folder Plex's songs are in and links it. **Let StormAmp Change Files** is off until you turn
+it on; the password is kept encrypted (`netfolder.py`, `netfs.py`, 24 Dec 2026). On Windows, every feature that changes
+files then works there. On a Linux server, making Dolby Atmos songs stereo does; moving music videos, downloads, CD rips
+and deleting songs still need the folder given to the server itself (`docker/README.md`).
+
+By hand:
 
 - **Editor snapshots**: where a playlist is saved before each change or delete. Empty: the
   data folder's `backups`. Snapshots already saved stay where they were.

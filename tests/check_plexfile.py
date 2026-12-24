@@ -88,7 +88,7 @@ os.utime(got[0], (time.time() - 5000, 1700000000)); os.utime(new, (time.time() -
 app.file_here(None, "/library/parts/11/1700000000/file.flac", opener)
 check("...later: the longest unused go", not os.path.exists(got[0]) and not os.path.exists(new) and len(os.listdir(app.PLEXFILES)) == 1)
 
-app.music_folders = lambda: [{"key": "1", "name": "Music", "plex": r"L:\Music", "path": r"L:\Music", "ok": False}]
+app.music_folders = lambda: [{"key": "1", "name": "Music", "plex": r"L:\Music", "path": r"L:\Music", "ok": False, "seen": False, "write": True, "net": False}]
 try:
     app.atmos_locate()
     said = ""

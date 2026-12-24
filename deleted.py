@@ -267,7 +267,7 @@ class Deleted:
             root = f["plex"].replace("\\", "/").rstrip("/")
             if want.lower().startswith(root.lower() + "/"):
                 if not f["ok"]:
-                    raise DeleteError(409, f"Its music folder ({f['path']}) can't be reached from here just now")
+                    raise DeleteError(409, app.folder_trouble(f"Its music folder ({f['path']}) can't be reached from here just now", [{"seen": False, **f}]))
                 here = os.path.join(f["path"], *want[len(root) + 1:].split("/"))
                 if not os.path.isfile(here):
                     raise DeleteError(409, "Its file isn't where Plex says it is")

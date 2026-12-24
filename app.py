@@ -95,6 +95,8 @@ import ytvideo
 import ripcd
 import mvalign
 import atmosconv
+import netfs
+import netfolder as netfolder_mod
 import paths as pathmap
 import ytmpeople
 import infoproviders
@@ -481,6 +483,7 @@ def _mark_atmos(tracks):
     except Exception:
         return
     done.discard(os.path.normcase(""))
+    done |= {os.path.normcase(plex_path(p)) for p in done}      # (the songs' paths are Plex's, these are this server's)
     for t in tracks:
         if done and os.path.normcase(t.get("file") or "") in done:
             t["atmos"] = "stereo"     # (made from Atmos: the page says so)
@@ -1199,8 +1202,16 @@ def map_path(p):
     owner has pointed somewhere by hand (folderFor, keyed by Plex's own path)."""
     if not p:
         return p
-    own = (_folders().get("folderFor") or {}).get(p)
-    return pathmap.clean(own) if own else pathmap.local(p, path_pairs())
+    # (what's in such a folder goes there too, 24 Dec 2026: only the folder itself did)
+    own = pathmap.pairs_from([{"from": k, "to": v} for k, v in (_folders().get("folderFor") or {}).items()])
+    here = pathmap.local(p, own)
+    return here if here != p else pathmap.local(p, path_pairs())
+
+
+def plex_path(here):
+    """The other way: a path as this StormAmp has it, as Plex knows it (what Plex is asked to look at)."""
+    back = [{"from": v, "to": k} for k, v in (_folders().get("folderFor") or {}).items()] + [{"from": x["to"], "to": x["from"]} for x in path_pairs()]
+    return pathmap.local(here, pathmap.pairs_from(back))
 
 
 def file_here(path, part, opener=None):
@@ -1217,7 +1228,9 @@ def file_here(path, part, opener=None):
 
 
 def music_folders():
-    """Plex's music folders, and where each one is from here: [{key, name, plex, path, ok}].
+    """Plex's music folders, and where each one is from here: [{key, name, plex, path, ok, seen, write, net}].
+    ok: any feature may use it as an ordinary folder. seen: it's there from here. write: its files may be changed (False
+    only for a network folder the owner hasn't allowed it for). net: only netfs.py's functions can use it (Linux).
     (Plex unreachable: empty, as before.)"""
     out = []
     try:
@@ -1227,9 +1240,30 @@ def music_folders():
     for s in sections:
         for p in s.get("paths") or []:
             here = map_path(p)
-            out.append({"key": s.get("key"), "name": s.get("title") or "", "plex": p, "path": here,
-                        "ok": pathmap.reachable(here, True)})
+            out.append({"key": s.get("key"), "name": s.get("title") or "", "plex": p, "path": here, **folder_state(here)})
     return out
+
+
+def folder_state(here):
+    write, net = netfs.may_change(here), netfs.is_net(here)
+    seen = netfs.seen(pathmap.clean(here)) if net or netfs.ours(here) else pathmap.reachable(here, True)
+    return {"ok": seen and write and not net, "seen": seen, "write": write, "net": net}
+
+
+def folder_trouble(otherwise, folders=None):
+    """Why Plex's folder can't be used by something that changes files, when the reason's known (Settings › Folders ›
+    Network Folder); else `otherwise`. Each says where to put it right, which the page makes a button."""
+    where = "Settings › Folders › Network Folder"
+    for f in music_folders() if folders is None else folders:
+        if f["ok"]:
+            continue
+        if f["seen"] and not f["write"]:
+            return f"StormAmp can see that folder, but isn't allowed to change files in it yet. Turn on Let StormAmp Change Files in {where}"
+        if f["seen"] and f["net"]:
+            return "That doesn't work in a network folder on a Linux server yet. The folder has to be given to the server itself (docker/README.md)"
+        if not f["seen"] and netfs.ours(f["path"]):
+            return f"StormAmp can't get to that folder just now: {netfs.trouble(f['path'])}. See {where}"
+    return otherwise
 
 
 def video_folder():
@@ -1239,7 +1273,7 @@ def video_folder():
     except (PlexError, ApiError, OSError):
         v = ""
     here = map_path(v) if v else ""
-    return {"plex": v, "path": here, "ok": bool(here) and pathmap.reachable(here, True)}
+    return {"plex": v, "path": here, **folder_state(here)}
 
 
 def folder_settings():
@@ -1314,6 +1348,7 @@ def save_folders(body):
 # Each night, the owner's playlists and those of whoever they allow ("backups"), as CSV and
 # M3U files in <folder>\<person> (playlistbackup.py: the nightly backups).
 pbk = None                  # playlistbackup.Backups (made in main)
+netfold = netfolder_mod.NetFolders(sys.modules[__name__], os.path.join(DATA, "cache", "network"))   # (Settings › Folders › Network Folder)
 dsongs = None               # deleted.Deleted: songs the owner deleted from the library, and their files' trash (made in main)
 pw = None                   # playlistwatch.Watch: songs Plex drops from playlists by itself (made in main)
 top_kept = None             # topcache.TopCache: each library artist's Top Tracks from Tidal, found in the background (made in main)
@@ -3552,12 +3587,12 @@ def mv_locate():
         raise mvmove.MoveError("Plex has no music videos folder: set one in Plex (Settings › Extras, "
                                "“Global music videos path”)")
     if not video["ok"]:
-        raise mvmove.MoveError(f"Plex's music videos folder ({_where_says(video)}) isn't reachable from here: "
-                               "say where it is in Settings › Folders")
+        raise mvmove.MoveError(folder_trouble(f"Plex's music videos folder ({_where_says(video)}) isn't reachable from here: "
+                                              "say where it is in Settings › Folders", [video]))
     roots = [f["path"] for f in music_folders() if f["ok"]]
     if not roots:
-        raise mvmove.MoveError("Plex's music folder isn't reachable from here: say where it is in "
-                               "Settings › Folders")
+        raise mvmove.MoveError(folder_trouble("Plex's music folder isn't reachable from here: find it in "
+                                              "Settings › Folders › Network Folder"))
     return roots, video["path"]
 
 
@@ -4670,10 +4705,12 @@ _atmos_run = {"running": False, "at": None, "result": None, "error": None}
 
 def atmos_locate():
     """[(Plex music section key, its folder)], as this PC sees them."""
-    out = [(f["key"], f["path"]) for f in music_folders() if f["ok"]]
+    folders = music_folders()
+    out = [(f["key"], f["path"]) for f in folders if f["seen"] and f["write"]]      # (a network folder too: netfs.py)
     if not out:
-        raise atmosconv.ConvError("StormAmp can't see Plex's music folder from here, and making songs stereo changes the "
-                                  "files in it. Playing them isn't affected. Say where the folder is in Settings › Folders")
+        raise atmosconv.ConvError(folder_trouble(
+            "StormAmp can't see Plex's music folder from here, and making songs stereo changes the files in it. Playing them "
+            "isn't affected. Find the folder in Settings › Folders › Network Folder", folders))
     return out
 
 
@@ -4735,7 +4772,7 @@ def ytdl_root():
     """The music folder downloads go in: the one chosen, else Plex's first that's reachable from here."""
     folders = [f for f in music_folders() if f["ok"]]
     if not folders:
-        raise ytdl.DownloadError("Plex's music folder isn't reachable from here: say where it is in Settings › Folders", 409)
+        raise ytdl.DownloadError(folder_trouble("Plex's music folder isn't reachable from here: find it in Settings › Folders › Network Folder"), 409)
     want = ytdl_settings()["folder"]
     return next((f for f in folders if want and os.path.normcase(f["path"]) == os.path.normcase(want)), folders[0])["path"]
 
@@ -4744,7 +4781,7 @@ def ytdl_refresh(path):
     """Have Plex look at a new download's folder now (rather than at its next scan)."""
     for f in music_folders():
         if f["ok"] and os.path.normcase(path).startswith(os.path.normcase(f["path"].rstrip("\\/")) + os.sep):
-            owner_plex().scan_folder(f["key"], os.path.dirname(path))
+            owner_plex().scan_folder(f["key"], plex_path(os.path.dirname(path)))
             return
 
 
@@ -5064,7 +5101,7 @@ def atmos_run_start():
     def go():
         try:
             r = _atmos.run(full=True)
-            _atmos_run.update(result={"done": len(r["done"]), "failed": len(r["failed"]), "waiting": r["waiting"]}, error=None)
+            _atmos_run.update(result={"done": len(r["done"]), "failed": len(r["failed"]), "waiting": r["waiting"]}, error=r["cut"])
         except Exception as e:
             _atmos_run.update(result=None, error=str(e))
         finally:
@@ -10272,6 +10309,10 @@ class Handler(BaseHTTPRequestHandler):
     def _api_folders(self, p, q, m):
         return self._send(200, save_folders(self._body()) if self.command == "POST" else folder_settings())
 
+    def _api_netfolder(self, p, q, m):
+        # Settings › Folders › Network Folder (netfolder.py): the owner's. The password's never in an answer.
+        return self._send(200, netfold.do(self._body()) if self.command == "POST" else netfold.status())
+
     def _api_playlist_backups(self, p, q, m):
         return self._send(200, pbk_save(self._body()) if self.command == "POST" else pbk_settings())
 
@@ -12319,6 +12360,7 @@ API_ROUTES = [
     (None, "/api/search", "_api_search"),
     ("POST", "/api/duplicates", "_api_duplicates"),
     (None, "/api/folders", "_api_folders", True),
+    (None, "/api/netfolder", "_api_netfolder", True),
     (None, "/api/playlist-backups", "_api_playlist_backups", True),
     ("POST", "/api/playlist-backups/run", "_api_playlist_backups_run", True),
     (None, "/api/backups", "_api_backups"),
@@ -12488,6 +12530,8 @@ def main():
     if a.log or sys.stderr is None:  # pythonw has no console at all
         sys.stdout = sys.stderr = _Log(LOG)
     auth = Auth(a.settings)
+    shutil.rmtree(netfold.work, ignore_errors=True)     # (copies ffmpeg was working on when StormAmp last stopped)
+    netfold.load()
     users = Users(os.path.join(os.path.dirname(os.path.abspath(a.settings)), "users.json"))
     prefs = Prefs(os.path.join(os.path.dirname(os.path.abspath(a.settings)), "prefs.json"))
     shares = sharesmod.Shares(os.path.join(os.path.dirname(os.path.abspath(a.settings)), "shares.json"))
@@ -12600,7 +12644,7 @@ def main():
     _ytv.start()
     global _atmos
     _atmos = atmosconv.Converter(os.path.join(os.path.dirname(os.path.abspath(a.settings)), "atmos.json"),
-                                 atmos_locate, lambda k, f: owner_plex().scan_folder(k, f),
+                                 atmos_locate, lambda k, f: owner_plex().scan_folder(k, plex_path(f)),
                                  lambda: plex is not None and atmos_on(), log=lambda m: print(m, flush=True), loud=atmos_loud)
     threading.Thread(target=_atmos.watch, daemon=True).start()
     print(f"StormAmp{'' if a.log else ' (Ctrl+C to stop)'}\n  this PC:  http://127.0.0.1:{PORT}")

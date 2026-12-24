@@ -159,7 +159,24 @@ async function foldersDialog(at) {
   try { f = await api("/api/folders"); } catch (e) { return toast(e.message, 8000); }
   let err = "", v = { snapshots: f.snapshots, plexDb: f.plexDb };
   let pairs = (f.pathMap || []).map((x) => ({ ...x }));
-  const over = { ...(f.folderFor || {}) };
+  let over = { ...(f.folderFor || {}) };
+  // (back from Network Folder: what was typed here and not saved yet, with what that window changed since)
+  const was = S.foldersTyped;
+  S.foldersTyped = null;
+  if (was && at === "back") {
+    const from = (x) => (x.from || "").trim().toLowerCase(), same = (x, y) => x.from === y.from && x.to === y.to;
+    const now = (f.pathMap || []).filter((y) => !was.base.some((z) => same(y, z)));
+    const gone = was.base.filter((z) => !(f.pathMap || []).some((y) => same(y, z)));
+    pairs = [...was.pairs.filter((x) => !gone.some((z) => same(x, z)) && !now.some((y) => from(y) === from(x))), ...now];
+    v = was.v; over = was.over;
+  }
+  const read = (b) => {                               // (what's in the boxes now)
+    v = { snapshots: b.querySelector("#fSnaps").value.trim(), plexDb: b.querySelector("#fDb").value.trim() };
+    for (const el of b.querySelectorAll("[data-for]")) {
+      const k = el.dataset.for, val = el.value.trim();
+      if (val) over[k] = val; else delete over[k];
+    }
+  };
   const linux = (f.defaults?.snapshots || "").startsWith("/");      // (a Linux server's own paths)
   const mark = (ok) => ok ? `<span class="f-ok" title="StormAmp can see it">✓</span>`
     : `<span class="f-no" title="StormAmp can't see it from here">✗</span>`;
@@ -171,7 +188,7 @@ async function foldersDialog(at) {
     || `<p class="muted small f-none">None: Plex's paths are this PC's paths.</p>`;
   const folderRow = (x, key) => `<div class="f-folder">
       <div class="small"><b>${esc(x.name || "Music videos")}</b> <span class="muted">${esc(x.plex || "not set in Plex")}</span></div>
-      <div class="f-folder-in"><input data-for="${esc(key)}" placeholder="${esc(x.path || "")}" value="${esc(over[key] || "")}">${mark(x.ok)}</div></div>`;
+      <div class="f-folder-in"><input data-for="${esc(key)}" placeholder="${esc(x.path || "")}" value="${esc(over[key] || "")}">${mark(x.seen ?? x.ok)}</div></div>`;
   for (;;) {
     const body = await dialog("Folders", `${err ? `<p class="bad small">${esc(err)}</p>` : ""}
       <p class="muted small">The backups Import offers are the ones in the Playlist Backups folders (Settings › Playlist Backups).</p>
@@ -183,11 +200,13 @@ async function foldersDialog(at) {
       <p class="muted small">${f.plexElsewhere ? "Not used: Plex runs on another machine." :
         `Read (never written) to find hidden repeat entries in playlists. Empty: found automatically (shown)${f.plexDbFound ? "." : ", but it isn't there."}`}</p>
       <h4>Where Plex's Files Are</h4>
+      <p><button type="button" id="fNet">${[...(f.music || []), f.video?.plex ? f.video : { seen: true }].some((x) => !(x.seen ?? x.ok)) ? "Find My Music Folder" : "Network Folder…"}</button>
+        <span class="muted small">On another computer or a NAS? This finds it and signs in to it for you.</span></p>
       <p class="muted small">Plex says where a song's file is in <i>its</i> world - the same PC, a Docker container (<code>/data/music</code>), a NAS. Where StormAmp sees the same files somewhere else, say so here. It's needed for ${esc((f.needsFiles || []).join(", "))}. Playing and the visualiser don't need it: StormAmp gets those songs from Plex.</p>
       <div id="fPairs">${pairRows()}</div>
       <p><button type="button" id="fAdd" class="ghost">Add a Pair</button></p>
       ${(f.music || []).length || f.video?.plex ? `<h4>Each Folder</h4>
-      <p class="muted small">What the pairs work out to. Type a path to point one somewhere else; empty uses the pairs. ${linux ? "This server runs on Linux, so it has to be a folder on that machine (in Docker, one its container was given), like <code>/music</code>. A network path (<code>\\\\server\\Music</code>) won't work here."
+      <p class="muted small">What the pairs work out to. Type a path to point one somewhere else; empty uses the pairs. ${linux ? "This server runs on Linux, so it has to be a folder on that machine (in Docker, one its container was given), like <code>/music</code>. For a folder on another computer, use the button above instead."
         : "Network paths (<code>\\\\server\\Music</code>) are fine."}</p>
       ${(f.music || []).map((x) => folderRow(x, x.plex)).join("")}
       ${f.video?.plex ? folderRow({ ...f.video, name: "Music videos" }, f.video.plex) : ""}` : ""}`,
@@ -203,6 +222,11 @@ async function foldersDialog(at) {
         const redraw = () => { b.querySelector("#fPairs").innerHTML = pairRows(); wire(); };
         b.querySelector("#fAdd").onclick = () => { pairs.push({ from: "", to: "" }); redraw(); };
         wire();
+        b.querySelector("#fNet").onclick = () => {
+          read(b);
+          S.foldersTyped = { v, over, pairs: pairs.map((x) => ({ ...x })), base: (f.pathMap || []).map((x) => ({ ...x })) };
+          setGoOpen("Folders › Network Folder", () => foldersDialog("back"), "Folders");
+        };
         if (at === "files") setTimeout(() => {                 // (once it's open: the first folder StormAmp can't see)
           const box = b.querySelector(".f-folder:has(.f-no) input");
           (box?.closest(".f-folder") || b.querySelector("#fPairs")).scrollIntoView({ block: "center" });
@@ -210,11 +234,7 @@ async function foldersDialog(at) {
         });
       } });
     if (!body) return;
-    v = { snapshots: body.querySelector("#fSnaps").value.trim(), plexDb: body.querySelector("#fDb").value.trim() };
-    for (const el of body.querySelectorAll("[data-for]")) {
-      const k = el.dataset.for, val = el.value.trim();
-      if (val) over[k] = val; else delete over[k];
-    }
+    read(body);
     pairs = pairs.filter((x) => (x.from || "").trim() || (x.to || "").trim());
     try {
       f = await api("/api/folders", { snapshots: v.snapshots, plexDb: v.plexDb, pathMap: pairs, folderFor: over });
@@ -872,6 +892,7 @@ $("#whoPlex").onclick = async () => {
 // sayHtml(msg): the message as HTML, with that button after it (back: the name of the window it's in, on window, to
 // come back to). A toast gets its button by itself. These are all the owner's, so only the owner sees the button.
 const SET_GO = {
+  "Folders › Network Folder": () => netFolderDialog(),
   "Folders": () => foldersDialog("files"),
   "Information Providers": () => window.EditInfo.providersDialog(),
   "People": () => peopleDialog(),
@@ -879,10 +900,12 @@ const SET_GO = {
 };
 const SET_GO_RE = new RegExp(`Settings › (?:Server › )?(${Object.keys(SET_GO).join("|")})`);
 const setGoIn = (msg) => document.body.classList.contains("is-owner") ? SET_GO_RE.exec(String(msg ?? ""))?.[1] : undefined;
+const setGoLabel = (go, msg) => go !== "Folders › Network Folder" ? `Open ${go}` : /\bfind\b/i.test(msg) ? "Find My Music Folder" : "Open Network Folder";
 function sayHtml(msg, back = "", label = "") {
   const go = setGoIn(msg);
-  return esc(msg) + (go ? `<button type="button" class="set-go" data-setgo="${esc(go)}" data-setback="${esc(back)}" data-setlabel="${esc(label)}">Open ${esc(go)}</button>` : "");
+  return esc(msg) + (go ? `<button type="button" class="set-go" data-setgo="${esc(go)}" data-setback="${esc(back)}" data-setlabel="${esc(label)}">${esc(setGoLabel(go, msg))}</button>` : "");
 }
+// (back: the window to come back to, with "‹ label" at its top)
 function setGoOpen(name, back, label) {
   if ($("#dlg").open) $("#dlg").close();
   setTimeout(async () => {
@@ -908,7 +931,7 @@ function toastHide() {
 }
 function toast(msg, ms = 3500, act) {
   const go = act ? null : setGoIn(msg);               // (it says to change a setting: a button that opens it)
-  if (go) { act = [`Open ${go}`, () => setGoOpen(go)]; ms = Math.max(ms, 10000); }
+  if (go) { act = [setGoLabel(go, msg), () => setGoOpen(go)]; ms = Math.max(ms, 10000); }
   const t = $("#toast"), acts = !act ? [] : Array.isArray(act[0]) ? act : [act];
   t.textContent = ""; t.style.transform = t.style.opacity = ""; t.classList.remove("toast-drag"); toastSwiped = false;
   const m = document.createElement("span");

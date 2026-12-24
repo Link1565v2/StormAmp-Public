@@ -31,12 +31,14 @@ after that only artist and album folders changed since the last look.
 """
 import jsonstore
 import ctypes
+import errno
 import json
 import os
 import subprocess
 import threading
 import time
 
+import netfs as fs      # (os's own functions, that also work in a network folder)
 from mvmove import tool, NO_WINDOW
 
 EXT = {".m4a", ".mp4"}
@@ -60,13 +62,9 @@ class ConvError(Exception):
 def peek(path):
     """"eac3", "ac4" or None: the codec named in the file's sample description (a quick look)."""
     try:
-        with open(path, "rb") as f:
-            head = f.read(PEEK)
-            size = os.fstat(f.fileno()).st_size
-            tail = b""
-            if size > PEEK and b"moov" not in head:    # (its header's at the end: look there too)
-                f.seek(max(PEEK, size - PEEK))
-                tail = f.read(PEEK)
+        head, tail = fs.ends(path, PEEK, lambda head: b"moov" not in head)    # (its header's at the end: look there too)
+    except fs.NetError:                         # (the other computer's gone: not "it isn't Atmos")
+        raise
     except OSError:
         return None
     # (only in the sample description, stsd: size, "stsd", version and flags, how many, then
@@ -196,12 +194,12 @@ def put_aside(path, root=None):
     if rel.startswith(".."):
         base, rel = os.path.dirname(path), os.path.basename(path)
     dest = os.path.join(base, HOLD, rel)
-    if os.path.exists(dest):
+    if fs.exists(dest):
         stem, ext = os.path.splitext(dest)
         dest = f"{stem} ({time.strftime('%Y-%m-%d %H%M%S')}){ext}"
     try:
-        os.makedirs(os.path.dirname(dest), exist_ok=True)
-        os.rename(path, dest)
+        fs.makedirs(os.path.dirname(dest))
+        fs.rename(path, dest)
     except OSError as e:
         raise ConvError(f"couldn't move {os.path.basename(path)} into {HOLD} ({e})") from None
     return dest
@@ -213,9 +211,11 @@ def measure(path):
     ff = tool("ffmpeg")
     if not ff:
         raise ConvError("ffmpeg isn't installed on this PC")
-    r = subprocess.run([ff, "-nostdin", "-hide_banner", "-nostats", "-downmix", "stereo", "-i", path, "-map", "0:a:0",
-                        "-ac", "2", "-af", "ebur128=peak=sample", "-f", "null", "-"],
-                       capture_output=True, timeout=1800, creationflags=NO_WINDOW)
+    with fs.near(path) as here:
+        r = subprocess.run([ff, "-nostdin", "-hide_banner", "-nostats", "-downmix", "stereo", "-i", here, "-map", "0:a:0",
+                            "-ac", "2", "-af", "ebur128=peak=sample", "-f", "null", "-"],
+                           capture_output=True, timeout=1800, creationflags=NO_WINDOW)
+        secs = probe(here)["duration"]
     text = r.stderr.decode("utf-8", "replace")
     summary = text[text.rfind("Summary:"):] if "Summary:" in text else ""
     import re
@@ -224,7 +224,7 @@ def measure(path):
     if r.returncode or not i or not pk:
         raise ConvError(f"ffmpeg couldn't measure {os.path.basename(path)}")
     lufs, peak = float(i.group(1)), float(pk.group(1))
-    return {"lufs": lufs, "peak": peak, "secs": probe(path)["duration"]}
+    return {"lufs": lufs, "peak": peak, "secs": secs}
 
 
 def album_gain(levels, mode):
@@ -241,10 +241,17 @@ def album_gain(levels, mode):
 def convert(path, log=print, root=None, aside=None, gain=0.0):
     """Make one Atmos file a stereo FLAC beside it, check it, put the original aside (put_aside;
     where it went is appended to `aside`: a path, or BIN / GONE / SENT): -> the new path. `gain` (dB, album_gain's):
-    raised by that, a limiter holding the peaks to PEAK_DB."""
-    if peek(path) == "ac4":                     # (ffmpeg can't decode AC-4, nor always read such a file)
+    raised by that, a limiter holding the peaks to PEAK_DB. In a network folder ffmpeg works on a copy here, and what it
+    made is put there once it's checked (netfs.store)."""
+    fs.must_change(path)
+    with fs.near(path) as here:
+        return _convert(path, here, root, aside, gain)
+
+
+def _convert(path, here, root, aside, gain):
+    if peek(here) == "ac4":                     # (ffmpeg can't decode AC-4, nor always read such a file)
         raise ConvError(f"{os.path.basename(path)} is AC-4 Atmos, which ffmpeg can't decode: left as it is")
-    src = probe(path)
+    src = probe(here)
     if src["codec"] == "ac4":
         raise ConvError(f"{os.path.basename(path)} is AC-4 Atmos, which ffmpeg can't decode: left as it is")
     if src["codec"] != "eac3":
@@ -252,17 +259,18 @@ def convert(path, log=print, root=None, aside=None, gain=0.0):
     if src["duration"] < 5:
         raise ConvError(f"{os.path.basename(path)} doesn't look like a whole song ({src['duration']:.1f}s)")
     dst = os.path.splitext(path)[0] + ".flac"
-    if os.path.exists(dst):
+    if fs.exists(dst):
         raise ConvError(f"{os.path.basename(dst)} is there already: left both as they are")
     ff = tool("ffmpeg")
     if not ff:
         raise ConvError("ffmpeg isn't installed on this PC")
-    tmp = dst + ".part.flac"
+    away = here != path
+    tmp = (os.path.join(os.path.dirname(here), "out") if away else dst) + ".part.flac"
     try:
         # (-downmix: the E-AC-3 decoder folds it to stereo itself, with the mix levels in the stream)
         lim = 10 ** (PEAK_DB / 20)
         louder = ["-af", f"volume={gain:.2f}dB,alimiter=limit={lim:.4f}:level=disabled:attack=5:release=80:latency=1"] if gain > 0 else []
-        r = subprocess.run([ff, "-nostdin", "-v", "error", "-y", "-downmix", "stereo", "-i", path,
+        r = subprocess.run([ff, "-nostdin", "-v", "error", "-y", "-downmix", "stereo", "-i", here,
                             "-map", "0:a:0", "-map", "0:v?", "-map_metadata", "0", "-ac", "2", *louder,
                             "-c:a", "flac", "-sample_fmt", "s32", "-bits_per_raw_sample", "24",
                             "-c:v", "copy", "-disposition:v", "attached_pic", "-f", "flac", tmp],
@@ -276,7 +284,10 @@ def convert(path, log=print, root=None, aside=None, gain=0.0):
                else "its cover was lost" if src["cover"] and not got["cover"] else None)
         if bad:
             raise ConvError(f"the stereo copy of {os.path.basename(path)} didn't check out ({bad})")
-        os.replace(tmp, dst)
+        if away:
+            fs.store(tmp, dst)
+        else:
+            os.replace(tmp, dst)
     except BaseException:
         try:
             os.remove(tmp)
@@ -288,8 +299,9 @@ def convert(path, log=print, root=None, aside=None, gain=0.0):
         if aside is not None:
             aside.append(held)
     except ConvError:
-        try:                    # (not both: Plex would list the song twice)
-            os.remove(dst)
+        try:                    # (not both: Plex would list the song twice. Only once the original's seen to be there still)
+            if fs.exists(path):
+                fs.remove(dst, made=True)
         except OSError:
             pass
         raise
@@ -319,7 +331,9 @@ class Converter:
         """.m4a/.mp4 files in the music folder (since: only in artist or album folders changed since)."""
         out = []
         try:
-            tops = list(os.scandir(root))
+            tops = list(fs.scandir(root))
+        except fs.NetError:                     # (the other computer's gone: not an empty folder)
+            raise
         except OSError:
             return out
         for e in tops:
@@ -331,11 +345,13 @@ class Converter:
                 if not e.is_dir() or e.name.startswith(("$", ".")) or e.name == "System Volume Information":
                     continue
                 if since and e.stat().st_mtime < since and not any(
-                        x.is_dir() and x.stat().st_mtime >= since for x in os.scandir(e.path)):
+                        x.is_dir() and x.stat().st_mtime >= since for x in fs.scandir(e.path)):
                     continue
+            except fs.NetError:
+                raise
             except OSError:
                 continue
-            for d, dirs, files in os.walk(e.path):
+            for d, dirs, files in fs.walk(e.path):
                 dirs[:] = [x for x in dirs if not x.startswith(".")]
                 out += [os.path.join(d, f) for f in files if os.path.splitext(f)[1].lower() in EXT]
         return out
@@ -345,7 +361,7 @@ class Converter:
         """Whether a song-like file in this folder (audio, or a part-written one) changed in the last STEADY seconds."""
         now = time.time()
         try:
-            for e in os.scandir(folder):
+            for e in fs.scandir(folder):
                 n = e.name.lower()
                 if not (os.path.splitext(n)[1] in ARRIVING_EXT or n.endswith(PARTIAL)):
                     continue
@@ -370,6 +386,8 @@ class Converter:
             return g["gain"]
         try:
             levels = [measure(p) for p in ready if peek(p) == "eac3"]
+        except fs.NetError:
+            raise
         except (ConvError, OSError, subprocess.SubprocessError) as e:
             self.log(f"Dolby Atmos: couldn't measure {folder} ({e}): made stereo as it is")
             return 0.0
@@ -388,85 +406,24 @@ class Converter:
 
     def run(self, full=False):
         """Convert what's ready: in folders changed since the last look, or (full) the whole music
-        folder, songs that failed before too. -> {"done": [...], "failed": [...], "waiting": n, "looked": n}"""
+        folder, songs that failed before too. -> {"done": [...], "failed": [...], "waiting": n, "looked": n, "cut": why it stopped part way
+        (a network folder's computer went away), or None}"""
         with self.run_lock:
             self.purge()
             places = self.locate()
             since = 0 if full else self.state.get("scanned") or 0
             started = time.time()
             done, failed, waiting, looked, folders = [], [], 0, 0, set()
+            cut = None
             for key, root in places:
-                ready, settling = [], set()
-                for p in self._files(root, since - 300 if since else 0):
-                    looked += 1
-                    if not peek(p):
-                        continue
-                    try:
-                        if time.time() - os.path.getmtime(p) < STEADY:
-                            waiting += 1
-                            settling.add(os.path.dirname(p))
-                            continue
-                    except OSError:
-                        continue
-                    if p in self.state["failed"] and not full:
-                        continue
-                    ready.append(p)
-                # (an album still arriving waits whole: its one gain was measured from whichever songs had landed and
-                # kept for the rest, so a loud song after quiet ones was pushed into the limiter, and the originals
-                # are gone by then: audit 4 Dec. A song still being written may not read as Atmos yet - its sample
-                # description comes last - so any song-like file in the folder changed in the last STEADY seconds
-                # holds it too, the stereo copies made here aside: audit 2026-12-11 L15)
-                with self.lock:
-                    mine = {os.path.normcase(x) for x in self.state.get("made") or []}
-                for d in {os.path.dirname(p) for p in ready} - settling:
-                    if self._arriving(d, mine):
-                        settling.add(d)
-                waiting += sum(1 for p in ready if os.path.dirname(p) in settling)
-                ready = [p for p in ready if os.path.dirname(p) not in settling]
-                by_folder = {}
-                for p in ready:
-                    by_folder.setdefault(os.path.dirname(p), []).append(p)
-                for p in ready:
-                    self.busy = os.path.basename(p)
-                    gain = self.gain_for(os.path.dirname(p), by_folder[os.path.dirname(p)])
-                    aside = []
-                    try:
-                        dst = convert(p, self.log, root, aside, gain)
-                    except (ConvError, OSError, subprocess.SubprocessError) as e:
-                        msg = str(e)
-                        self.log(f"Dolby Atmos: {msg}")
-                        with self.lock:
-                            self.state["failed"][p] = msg
-                            self.save()
-                        failed.append({"path": p, "error": msg})
-                        continue
-                    finally:
-                        self.busy = None
-                    went = aside[0] if aside else SENT
-                    held = went if went not in (BIN, GONE, SENT) else None
-                    # (said as it is: "in the Recycle Bin" only when it was seen to go there, audit 2026-12-11 L14)
-                    self.log(f"Dolby Atmos: made {p} stereo -> {dst} " + (
-                        f"(the original is kept in {held} for {KEEP_DAYS} days: this drive has no Recycle Bin, or it's "
-                        "turned off or too small)" if held else
-                        "(the original is in the Recycle Bin)" if went == BIN else
-                        "(the Recycle Bin didn't take the original: Windows deleted it for good)" if went == GONE else
-                        "(the original was sent to the Recycle Bin)"))
-                    rec = {"from": p, "to": dst, "at": time.time(), **({"held": held} if held else {}), **({"gain": gain} if gain else {}),
-                           **({"original": "deleted"} if went == GONE else {})}
-                    with self.lock:
-                        if held:
-                            self.state.setdefault("held", []).append({"path": held, "at": rec["at"]})
-                        self.state["done"] = (self.state["done"] + [rec])[-300:]
-                        # (every stereo copy made, kept far longer than the list the page shows: the "made from Atmos"
-                        # tag went from a song once 300 more had been converted, audit 4 Dec)
-                        self.state["made"] = (list(self.state.get("made") or []) + [dst])[-20000:]
-                        self.state["failed"].pop(p, None)
-                        self.save()
-                    done.append(rec)
-                    folders.add((key, os.path.dirname(p)))
+                try:
+                    waiting, looked = self._place(key, root, since, full, done, failed, folders, waiting, looked)
+                except fs.NetError as e:        # (nothing's marked as failed for it: the same look again next time)
+                    cut = str(e)
+                    self.log(f"Dolby Atmos: stopped looking in {root} ({cut})")
             with self.lock:
                 # (one still being written: the same look again next time, as its folder may not change again)
-                if not waiting:
+                if not waiting and not cut:
                     self.state["scanned"] = started
                 self.save()
             for key, folder in sorted(folders):
@@ -474,7 +431,84 @@ class Converter:
                     self.rescan(key, folder)
                 except Exception as e:      # (Plex finds it at its next scan anyway)
                     self.log(f"Dolby Atmos: couldn't ask Plex to look at {folder} again ({e})")
-            return {"done": done, "failed": failed, "waiting": waiting, "looked": looked}
+            return {"done": done, "failed": failed, "waiting": waiting, "looked": looked, "cut": cut}
+
+    def _place(self, key, root, since, full, done, failed, folders, waiting, looked):
+        """run()'s look through one music folder. -> (waiting, looked) so far."""
+        ready, settling = [], set()
+        for p in self._files(root, since - 300 if since else 0):
+            looked += 1
+            if not peek(p):
+                continue
+            try:
+                if time.time() - fs.getmtime(p) < STEADY:
+                    waiting += 1
+                    settling.add(os.path.dirname(p))
+                    continue
+            except fs.NetError:
+                raise
+            except OSError:
+                continue
+            if p in self.state["failed"] and not full:
+                continue
+            ready.append(p)
+        # (an album still arriving waits whole: its one gain was measured from whichever songs had landed and
+        # kept for the rest, so a loud song after quiet ones was pushed into the limiter, and the originals
+        # are gone by then: audit 4 Dec. A song still being written may not read as Atmos yet - its sample
+        # description comes last - so any song-like file in the folder changed in the last STEADY seconds
+        # holds it too, the stereo copies made here aside: audit 2026-12-11 L15)
+        with self.lock:
+            mine = {os.path.normcase(x) for x in self.state.get("made") or []}
+        for d in {os.path.dirname(p) for p in ready} - settling:
+            if self._arriving(d, mine):
+                settling.add(d)
+        waiting += sum(1 for p in ready if os.path.dirname(p) in settling)
+        ready = [p for p in ready if os.path.dirname(p) not in settling]
+        by_folder = {}
+        for p in ready:
+            by_folder.setdefault(os.path.dirname(p), []).append(p)
+        for p in ready:
+            self.busy = os.path.basename(p)
+            gain = self.gain_for(os.path.dirname(p), by_folder[os.path.dirname(p)])
+            aside = []
+            try:
+                dst = convert(p, self.log, root, aside, gain)
+            except fs.NetError:
+                self.busy = None
+                raise
+            except (ConvError, OSError, subprocess.SubprocessError) as e:
+                msg = str(e)
+                self.log(f"Dolby Atmos: {msg}")
+                with self.lock:
+                    self.state["failed"][p] = msg
+                    self.save()
+                failed.append({"path": p, "error": msg})
+                continue
+            finally:
+                self.busy = None
+            went = aside[0] if aside else SENT
+            held = went if went not in (BIN, GONE, SENT) else None
+            # (said as it is: "in the Recycle Bin" only when it was seen to go there, audit 2026-12-11 L14)
+            self.log(f"Dolby Atmos: made {p} stereo -> {dst} " + (
+                f"(the original is kept in {held} for {KEEP_DAYS} days: this drive has no Recycle Bin, or it's "
+                "turned off or too small)" if held else
+                "(the original is in the Recycle Bin)" if went == BIN else
+                "(the Recycle Bin didn't take the original: Windows deleted it for good)" if went == GONE else
+                "(the original was sent to the Recycle Bin)"))
+            rec = {"from": p, "to": dst, "at": time.time(), **({"held": held} if held else {}), **({"gain": gain} if gain else {}),
+                   **({"original": "deleted"} if went == GONE else {})}
+            with self.lock:
+                if held:
+                    self.state.setdefault("held", []).append({"path": held, "at": rec["at"]})
+                self.state["done"] = (self.state["done"] + [rec])[-300:]
+                # (every stereo copy made, kept far longer than the list the page shows: the "made from Atmos"
+                # tag went from a song once 300 more had been converted, audit 4 Dec)
+                self.state["made"] = (list(self.state.get("made") or []) + [dst])[-20000:]
+                self.state["failed"].pop(p, None)
+                self.save()
+            done.append(rec)
+            folders.add((key, os.path.dirname(p)))
+        return waiting, looked
 
     def atmos_since(self, since):
         """How many Dolby Atmos songs came into the music folder since then: still Atmos (in folders changed since),
@@ -484,7 +518,7 @@ class Converter:
         for key, root in self.locate():
             for p in self._files(root, since - 60):
                 try:
-                    if os.path.getmtime(p) >= since - 60 and peek(p):
+                    if fs.getmtime(p) >= since - 60 and peek(p):
                         n += 1
                 except OSError:
                     continue
@@ -503,11 +537,13 @@ class Converter:
                     keep.append(h)
                     continue
                 try:
-                    os.remove(h["path"])
+                    fs.remove(h["path"])
                     self.log(f"Dolby Atmos: deleted the original {h['path']} ({KEEP_DAYS} days after it was made stereo)")
-                except FileNotFoundError:
-                    pass
+                except fs.NetError:         # (its computer's away, or the folder's not used any more: another time)
+                    keep.append(h)
                 except OSError as e:
+                    if e.errno == errno.ENOENT:
+                        continue
                     keep.append(h)          # (tried again next time)
                     self.log(f"Dolby Atmos: couldn't delete the original {h['path']} yet ({e})")
             if len(keep) != len(held):
