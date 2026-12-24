@@ -708,7 +708,10 @@ albumKey, positionMs, durationMs, playing})`, at each change and about once a se
 `prev()` change visualiser, which that browser remembers (`ppe.vizStyle`). `document.title` is the visualiser's name, or
 *Not Signed In* (with no `stormViz`). The levels come from `/api/vizlevels`, which only library songs have: for a Tidal
 song or a book the picture moves as in silence. Song Info In Full Screen, your own words and Saved Looks In Turn aren't
-shown there. Tested by `tests/check_vizpage.py` (Edge or Chrome, with no window).
+shown there. The web page's visualiser menu is there for the player to draw itself: `stormViz.menu(id)` gives one page of
+it (`{id, title, parent, rows}`), `pick(id)` picks a row or ticks its box, and `show(id)` shows a shape or scene now
+without ticking it. What's picked is kept in that browser only (`ppe.vizPicks`), over the person's own settings, until
+the menu's Reset All. Tested by `tests/check_vizpage.py` (Edge or Chrome, with no window).
 
 ### Who's listening? (several people on one device)
 

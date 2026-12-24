@@ -7,6 +7,9 @@
 // - The settings, themes and accent colour are the person's (/api/prefs), read when it opens and again at a new song if
 //   that's a minute ago or more. Nothing is ever saved to the server from here. Which visualiser is up is this browser's own
 //   (ppe.vizStyle, as everywhere), or Default Visualiser when it opens.
+// - The web app's visualiser menu (vizpick.js) is handed over a page at a time for that player to draw (stormViz.menu, pick,
+//   show); nothing of it is drawn here. What's picked in it is kept in this browser only (ppe.vizPicks), over the settings
+//   from the server, until its Reset All.
 // - document.title is the visualiser's name. Signed out, it's "Not Signed In", and there's no window.stormViz.
 (() => {
   const BANDS = 64, FPS = 50, PIECE_S = 20, PER = PIECE_S * FPS;      // (levels: app.py viz_levels, as viz.js)
@@ -101,6 +104,18 @@
     gl[s].cv.addEventListener("webglcontextrestored", () => { try { gl[s].v && gl[s].v.free && gl[s].v.free(); } catch (e) {} gl[s].v = undefined; gl[s].lost = false; });
   }
   const works = (s) => vizOn(s) && (!gl[s] || !!glOf(s));
+  // (for the menu, which asks of them all: whether there's WebGL, not each one made to see; one that failed is left out)
+  let webgl;
+  const able = (s) => {
+    if (!gl[s]) return true;
+    if (gl[s].v !== undefined) return !!gl[s].v;
+    if (webgl === undefined) {
+      const x = document.createElement("canvas").getContext("webgl"), e = x && x.getExtension("WEBGL_lose_context");
+      webgl = !!x;
+      if (e) e.loseContext();
+    }
+    return webgl;
+  };
   function show(s) {
     if (s !== style) { style = s; titled = null; }
     put("ppe.vizStyle", s);
@@ -181,8 +196,103 @@
     VizClassic.draw(VizClassic.styles.includes(style) ? style : "bars", g, cv, { lite: Q.lite, cheap: Q.cheap, rich: Q.rich, W: cv.width, H: cv.height, dpr: Q.scale, lv, pk, beat, energy, t: now / 1000, dt, n, step: BANDS / n });
   }
 
+  // ---- the menu, for the player to draw: the web app's own (vizPickTree), a page at a time. A row's id is the way to it from
+  // the top. Left out: Cover, Save A Picture and Open As Window (that player's own business, or no use there), and saving,
+  // saving over and deleting a Saved List (they're the person's, on the server)
+  let tree = null;
+  if (typeof window.esc !== "function") window.esc = (s) => String(s).replace(/[&<>"]/g, (c) => "&#" + c.charCodeAt(0) + ";");   // (app.js's, which vizSettings' lists use)
+  const LEFT_OUT = ["off", "shot", "panel", "save", "resave", "unsave"];
+  const RESET = { id: "r:all", label: "Reset All", note: "Asks First", kids: [
+    { id: "say", label: "Put everything picked here back to your own StormAmp settings, and the theme and Picture Quality to Auto?", say: true },
+    { id: "yes", label: "Reset All", pick: { kind: "resetall" } }] };
+  function trim(items) {
+    const out = [];
+    for (const it of items) {
+      if (it.sep) { if (out.length && !out[out.length - 1].sep) out.push(it); continue; }
+      if (it.pick && LEFT_OUT.includes(it.pick.kind)) continue;
+      if (it.id === "r:all") { out.push(RESET); continue; }
+      const kids = it.kids && trim(it.kids);
+      if (kids && !kids.length && !it.pick) continue;      // (Saved Lists, with none saved)
+      out.push(kids ? Object.assign({}, it, { kids: kids.length ? kids : undefined }) : it);
+    }
+    while (out.length && out[out.length - 1].sep) out.pop();
+    return out;
+  }
+  function showingNow() {
+    const g = { storm: VizScene.storm, vapor: VizVapor, psalm: VizPsalm, maze: VizMaze }[style] || (gl[style] && gl[style].v);
+    try { return g && g.showing ? { [style]: g.showing() } : {}; } catch (e) { return {}; }
+  }
+  const build = () => (tree = trim(vizPickTree({ on: true, style, works: able, cfg: VizCfg.c, pinned: VizTheme.pinned(), none: VizTheme.none(), auto: VizTheme.onNow(),
+    showing: showingNow(), quality: VizQual.mode() })));
+  const way = (id) => (id == null || id === "" ? [] : String(id).split("/"));
+  const seg = (it) => String(it.id).replace(/[%/]/g, encodeURIComponent);   // (a list's name can have a "/" in it)
+  // the page at a way (or the nearest above it still there), as plain data
+  function menu(id) {
+    let items = build(), title = "Visualiser", at = [];
+    for (const s of way(id)) {
+      const it = items.find((x) => !x.sep && seg(x) === s);
+      if (!it || !it.kids) break;
+      items = it.kids; title = it.label; at.push(s);
+    }
+    const out = { id: at.join("/"), title, rows: items.map((it) => {
+      if (it.sep) return { kind: "line" };
+      const r = { id: at.concat(seg(it)).join("/"), label: String(it.label), kind: it.say ? "heading" : it.box ? "check" : it.pick ? "pick" : "more" };
+      if (it.checked) r.on = true;
+      if (it.some) r.some = true;
+      if (it.off) r.off = true;
+      if (it.note) r.note = String(it.note);
+      if (it.kids && it.pick) r.more = true;
+      if (it.show) r.show = true;
+      return r;
+    }) };
+    if (at.length) out.parent = at.slice(0, -1).join("/");
+    return out;
+  }
+  // a row picked, or its box ticked (name: its name instead, for one that has "show"); its page after. From the tree last
+  // handed over, so a tick does what the row said
+  function choose(id, byName) {
+    const w = way(id);
+    let items = tree || build(), it = null;
+    for (const s of w) { it = (items || []).find((x) => !x.sep && seg(x) === s); if (!it) break; items = it.kids; }
+    const p = it && !it.off && (byName ? it.show : it.pick);
+    if (p) { act(p); name(); }
+    return menu(it && !it.pick && it.kids ? id : p && p.kind === "resetall" ? "" : w.slice(0, -1).join("/"));
+  }
+  // (as viz.js's choose)
+  function act(p) {
+    const C = VizCfg.c;
+    if (p.kind === "viz") return show(p.v);
+    if (p.kind === "theme") return p.vals ? VizTheme.toggleMany(p.vals, p.on) : p.val ? VizTheme.toggle(p.val) : VizTheme.pin(null);
+    if (p.kind === "quality") return VizQual.set(p.val);
+    if (p.kind === "show") { VizVisit.ask(p.v, p.val); return show(p.v); }
+    if (p.kind === "resetall") {
+      picks = {}; put("ppe.vizPicks", "{}");
+      VizCfg.reset(); if (mine) VizCfg.take(mine);         // (the defaults first, for any the server's copy doesn't have)
+      VizTheme.pin(null); VizQual.set("auto");
+      return;
+    }
+    const was = JSON.parse(JSON.stringify(C)), go = vizPickApply(C, p, C), differs = (a, b) => JSON.stringify(a) !== JSON.stringify(b);
+    for (const k of Object.keys(C)) {
+      if (!C[k] || typeof C[k] !== "object") { if (differs(C[k], was[k])) picks[k] = C[k]; continue; }
+      for (const f of Object.keys(C[k])) if (differs(C[k][f], (was[k] || {})[f])) (picks[k] = picks[k] || {})[f] = C[k][f];
+    }
+    put("ppe.vizPicks", JSON.stringify(picks));
+    VizCfg.save();                                         // (kept in this browser: with no app.js here there's nothing to send it with)
+    if (go) show(p.v);
+  }
+
   // ---- the person's settings, then on
-  let prefsAt = 0, prefsWas = "";
+  // picks: what was picked in the menu here, by setting; mine: the settings as the server last gave them, without those
+  let prefsAt = 0, prefsWas = "", mine = null, picks = {};
+  try { const x = JSON.parse(get("ppe.vizPicks")); if (x && typeof x === "object" && !Array.isArray(x)) picks = x; } catch (e) {}
+  function withPicks(s) {
+    const out = Object.assign({}, s);
+    for (const k of Object.keys(picks)) {
+      const x = picks[k];
+      out[k] = x && typeof x === "object" ? Object.assign({}, s[k], x) : x;
+    }
+    return out;
+  }
   async function prefs() {
     prefsAt = Date.now();
     const r = await fetch("/api/prefs");
@@ -190,7 +300,7 @@
     const p = await r.json(), m = /^#?([0-9a-f]{6})$/i.exec(p.accent || ""), n = m ? parseInt(m[1], 16) : 0xe5a00d;
     VizPal.setAccent([n >> 16, (n >> 8) & 255, n & 255]);
     const s = JSON.stringify(p.viz || null);
-    if (s !== prefsWas) { prefsWas = s; if (p.viz) VizCfg.take(p.viz); }
+    if (s !== prefsWas) { prefsWas = s; if (p.viz) { mine = p.viz; VizCfg.take(withPicks(mine)); } }
   }
   async function start() {
     try { await prefs(); } catch (e) {
@@ -208,7 +318,7 @@
       if (document.hidden) { for (const s of ["flow", "waves"]) { const x = gl[s].v; if (x && x.songAway) x.songAway(); } return; }
       lastT = 0; qual.rest(); raf = requestAnimationFrame(frame);
     });
-    window.stormViz = { set, next: () => step(1), prev: () => step(-1) };
+    window.stormViz = { set, next: () => step(1), prev: () => step(-1), menu, pick: (id) => choose(id, false), show: (id) => choose(id, true) };
   }
   start();
 })();
