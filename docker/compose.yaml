@@ -1,0 +1,31 @@
+# StormAmp's server in Docker: an example compose file (23 Dec 2026), run from this folder. See README.md beside it.
+# Change the folders on the left of each ":" to yours, then: docker compose up -d --build
+# Then open http://<this machine>:8765 and sign in with the Plex account that owns the Plex server.
+services:
+  stormamp:
+    image: stormamp
+    build: ..                            # the folder with StormAmp's Dockerfile
+    container_name: stormamp
+    restart: unless-stopped
+    user: "1000:1000"                    # the account that owns the folders below
+    environment:
+      - TZ=Etc/UTC                       # your time zone, e.g. Australia/Brisbane
+      # - STORMAMP_PLEX_DATA=/plexdata   # with Plex's data folder mounted below (optional)
+      # - STORMAMP_PLEX_URL=http://192.168.1.10:32400   # with that too: this server's Plex is used without setup
+      # If you change the port below, or use a machine name StormAmp doesn't know ("Bad host"), say so here:
+      # - STORMAMP_HOST_PORTS=9000
+      # - STORMAMP_HOST_NAMES=nas,nas.local
+    ports:
+      - "8765:8765"
+    volumes:
+      - ./data:/data                     # StormAmp's settings, sign-ins, caches and secret key: back this up
+      # A folder of your own for playlist backups: then choose /backups in Settings › Playlist Backups.
+      # - /path/to/backups:/backups
+      # Your music, so StormAmp can read the files (visualiser sound, iPhone copies, Atmos, downloads).
+      # Mount it at the same path Plex uses, or add the pair in Settings › Folders. Without it, playback still
+      # works (through Plex), and the features that need the files themselves switch off.
+      # - /path/to/music:/music
+      # - /path/to/music-videos:/videos
+      # Plex's own data folder, read-only (the folder that holds "Plex Media Server"), for the features that
+      # read Plex's database:
+      # - "/path/to/plex/Library/Application Support:/plexdata:ro"

@@ -15,9 +15,15 @@ import socket
 import urllib.error
 import urllib.parse
 import urllib.request
-import winreg
+try:
+    import winreg
+except ImportError:     # (not Windows: Linux, the Docker image - no Plex in this PC's registry)
+    winreg = None
 
 PLEX_URL = "http://127.0.0.1:32400"
+if winreg is None and os.environ.get("STORMAMP_PLEX_URL"):
+    PLEX_URL = os.environ["STORMAMP_PLEX_URL"].rstrip("/")     # (Docker: 127.0.0.1 is the container itself)
+LINUX_PLEX = "/var/lib/plexmediaserver/Library/Application Support"   # (where Plex's own Linux package keeps its data)
 ADD_CHUNK = 150  # ratingKeys per add request, keeps URLs well under length limits
 
 
@@ -33,7 +39,25 @@ def _why(e):
     return getattr(e, "reason", None) or e
 
 
+def _linux_token():
+    """The token in Plex's own settings file (Preferences.xml), when Plex is on this machine and StormAmp may read
+    it: from STORMAMP_PLEX_DATA (the folder holding "Plex Media Server"), else its Linux package's folder. In the
+    Docker image only with STORMAMP_PLEX_URL as well: without it the server would be looked for inside the
+    container, and setup, which finds it properly, would never be offered. OSError when there's none."""
+    if os.environ.get("STORMAMP_DOCKER") == "1" and not os.environ.get("STORMAMP_PLEX_URL"):
+        raise FileNotFoundError("STORMAMP_PLEX_URL isn't set")
+    path = os.path.join(os.environ.get("STORMAMP_PLEX_DATA") or LINUX_PLEX, "Plex Media Server", "Preferences.xml")
+    with open(path, encoding="utf-8") as f:
+        text = f.read(1 << 20)
+    m = re.search(r'\bPlexOnlineToken="([^"]+)"', text)
+    if not m:
+        raise FileNotFoundError("Plex isn't signed in on this machine")
+    return m.group(1)
+
+
 def read_token():
+    if winreg is None:
+        return _linux_token()
     key = winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Plex, Inc.\Plex Media Server")
     try:
         return winreg.QueryValueEx(key, "PlexOnlineToken")[0]
@@ -58,6 +82,11 @@ def identity(url, timeout=5):
 def database_path():
     """Plex's library database on this PC: in Plex's own data folder (moved, if that was
     set in Plex's settings), else under %LOCALAPPDATA%."""
+    if winreg is None:
+        # (not Windows: Plex's data folder if it's mounted where STORMAMP_PLEX_DATA says - the folder holding
+        # "Plex Media Server" - else where Plex's own Linux package keeps it)
+        base = os.environ.get("STORMAMP_PLEX_DATA") or LINUX_PLEX
+        return os.path.join(base, "Plex Media Server", "Plug-in Support", "Databases", "com.plexapp.plugins.library.db")
     base = None
     try:
         key = winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Plex, Inc.\Plex Media Server")

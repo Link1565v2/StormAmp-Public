@@ -117,6 +117,10 @@ const target = (attrs) => ({ closest: (sel) => { const m = sel.match(/^\[data-(\
     ok(/also: <span[^>]*>same folder<\/span> <span[^>]*>formats<\/span>/.test(h) && !/also:[^<]*<span[^>]*>same album/.test(h), "\"also:\" names its other tabs, not the one showing");
     ok(/disc 2, track 3/.test(rows[0]) && /1999/.test(rows[0]) && /· Band feat\. X/.test(rows[2]) && !/· Band</.test(rows[0]), "disc and track, the year, and the artist only where it differs from the group's");
     ok(!/data-reveal/.test(h), "a server that can't show files (not the StormAmp PC): no Show in File Explorer");
+    ok(!/data-copypath/.test(h), "...and on Windows no Copy Path either");
+    E.X.DUP.d.copyPath = true;
+    ok((E.X.dupGroup(g, 0).match(/data-copypath=/g) || []).length === 3, "a Linux server: Copy Path on each file");
+    E.X.DUP.d.copyPath = false;
     E.X.DUP.d.reveal = true;
     ok((E.X.dupGroup(g, 0).match(/data-reveal=/g) || []).length === 3, "...one that can: each file can be shown");
     const same = E.X.dupGroup(group(["same-file"], [t({ file: "M:\\A\\x.flac" }), t({ file: "m:\\a\\X.FLAC" })]), 0);

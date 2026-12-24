@@ -134,6 +134,8 @@ class Watch:
                 self._save()
 
     def check_all(self):
+        if self.server and not self.server():
+            return                                  # (no Plex server chosen, or it can't be reached: nothing to compare)
         for uid, name in self.people():
             try:
                 self.check_person(uid)

@@ -74,6 +74,7 @@ app.auth = FakeAuth()
 app.ytm_people = ytmpeople.People(os.path.join(d, "ytm-people.json"))
 app.plex = object()
 app.library = lambda: LIB
+app.ytm_plain_http = lambda: None
 app.ApiError = ApiError
 app.plex_for = lambda uid, force=False: object()
 GRANTS = {"plex:2": {"ytm", "ytm.upload"}}          # what the owner lets each person do

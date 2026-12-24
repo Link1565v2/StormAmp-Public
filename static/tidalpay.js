@@ -5,6 +5,8 @@
 async function tidalPayDialog() {
   let st;
   try { st = await api("/api/tidalmirror"); } catch (e) { return toast(e.message, 8000); }
+  if (st.supported === false) return dialog("Pay Back on Tidal", `<p>This needs StormAmp's server on a Windows PC. It plays along in a
+    hidden Tidal player, which is a Windows program, and this server runs on Linux.</p>`, { ok: "", cancel: "Close" });
   const when = (t) => new Date(t * 1000).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
   const helperLine = (s) => {
     const h = s.helper || {};

@@ -1,0 +1,32 @@
+# What goes into the Docker image: nothing, except what's let back in below (so private/, audit notes,
+# screenshots, test kits, the Windows and Android sources and anyone's settings never go in).
+*
+
+!*.py
+!VERSION
+!LICENSE
+!requirements-linux.txt
+# (the guide page shows these: app.py GUIDE_DOCS)
+!README.md
+!CHANGELOG.md
+!docker/README.md
+!linux-installer/README.md
+!android/README.md
+!android/wear/README.md
+!windows/README.md
+!tizen/README.md
+!ytmclient/README.md
+!libation-helper/README.md
+!transcriber/README.md
+!static/
+!homeassistant/
+!apk/
+!pcapp/
+
+# (and even then, not these)
+**/.venv
+homeassistant/tests
+**/__pycache__
+**/*.pyc
+settings.json
+data-folder.txt

@@ -245,6 +245,13 @@ leaves a copy of itself waiting, with no window, which deploys as soon as the up
 commit is by then, so one waiter covers every commit made meanwhile) and writes how it went to
 `logs\deploy-after-update.log` in the data folder; it gives up after 30 minutes and says so there.
 
+## Linux and Docker
+
+StormAmp's server also runs on Linux, in Docker: see [Linux and Docker](docker/README.md) for
+setting it up and what works differently there.
+[StormAmp Server Setup](linux-installer/README.md) is an app for Debian, Ubuntu and Arch that does it for you:
+it installs Docker, asks for your folders, mounts them and starts the server.
+
 ## Run as a Windows service
 
 Normally the tray app runs the server, so it runs while you're signed in to Windows. If you'd rather it started with

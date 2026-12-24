@@ -1496,8 +1496,10 @@ class YTMusicService(Service):
                     who = ytmusic.YTMusic(session=ytmusic.session_headers(cookie)).session_me()
                 except (tidal.TidalError, OSError):
                     cookie = None               # (renewed cookies that still aren't signed in: rescue below)
-            if not cookie and self.uid is not None:
-                self.renew_error = ("YouTube Music treats the sign-in as lapsed: sign in to YouTube Music again "
+            # (Linux with no browser installed, the Docker image: there's no sign-in window to rescue the owner's)
+            alone = self.uid is None and os.name != "nt" and ytmusic.pick_browser()[0] is None
+            if not cookie and (self.uid is not None or alone):
+                self.renew_error = ("YouTube Music treats the sign-in as lapsed: copy a new one from your browser" if alone else "YouTube Music treats the sign-in as lapsed: sign in to YouTube Music again "
                                     "in the StormAmp app")
                 print(f"YouTube Music: the sign-in has lapsed ({why})")
                 self.save(sessionLapsed=time.time())
@@ -1716,7 +1718,10 @@ class YTMusicService(Service):
         c = self.cfg()
         self.check()
         lapsed = lambda k: {"at": time.strftime("%Y-%m-%d %H:%M", time.localtime(c[k]["at"])), "error": c[k].get("error")} if c.get(k) else None
-        return {**self.status(), "missing": ytmusic.available(),
+        return {**self.status(), "missing": ytmusic.available(), "plainHttp": app.ytm_plain_http(),
+                # (no browser or no screen for one, as in Docker: the sign-in window can't open there)
+                "noWindow": os.name != "nt" and (ytmusic.pick_browser()[0] is None or
+                                                 not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))),
                 # ("uploads" is what the page's upload buttons hang off, so it also goes false
                 #  the moment the owner takes someone's permission away, session or no session:
                 #  a button that only answers 403 is worse than no button)

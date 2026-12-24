@@ -166,6 +166,48 @@ try:
     cv.purge(time.time() + 86400 * (atmosconv.KEEP_DAYS + 1))
     check(not os.path.exists(kept) and not cv.state.get("held"), "then deleted")
 
+    # ---- Put Back (23 Dec 2026): the kept original in its album again, its stereo copy kept in its place
+    pb, pbs = os.path.join(lib, "Net Artist", "Back", "01 - Back.m4a"), os.path.join(lib, "Net Artist", "Back", "01 - Back.flac")
+    make(pb, title="Back")
+    with open(pb, "rb") as f:
+        was = f.read()
+    seen = []
+    cv7 = atmosconv.Converter(os.path.join(root, "atmos7.json"), lambda: [("3", lib)], lambda k, f: seen.append((k, f)), lambda: True,
+                              log=lambda m: print("  log:", m))
+    atmosconv.has_bin = lambda p: False
+    try:
+        cv7.run(full=True)
+        k = next(x for x in cv7.status()["kept"] if x["from"] == pb)
+        check(k["to"] == pbs and k["until"] > time.time() + 86400 * 29 and not os.path.exists(pb), "a kept original is listed, with where it was and until when")
+        with open(pb, "wb") as f:
+            f.write(b"someone else's")
+        try:
+            cv7.put_back(k["path"])
+            check(False, "a file already there is never written over")
+        except atmosconv.ConvError:
+            check(open(pb, "rb").read() == b"someone else's" and os.path.exists(k["path"]) and os.path.exists(pbs), "a file already there is never written over")
+        os.remove(pb)
+        try:
+            cv7.put_back(os.path.join(lib, "Test Artist", "Atmos Album", "01 - Song One.flac"))
+            check(False, "only an original it kept, never another path")
+        except atmosconv.ConvError:
+            check(True, "only an original it kept, never another path")
+        seen.clear()
+        cv7.put_back(k["path"])
+        aside = [h["path"] for h in cv7.state["held"] if "(stereo " in h["path"]]
+        check(os.path.exists(pb) and open(pb, "rb").read() == was and not os.path.exists(pbs), "Put Back: the original is back, byte for byte, the stereo copy out of the album")
+        check(len(aside) == 1 and os.path.exists(aside[0]) and atmosconv.HOLD in aside[0], "...which is kept, not lost")
+        check(seen == [("3", os.path.dirname(pb))], f"...and Plex looks at the album again ({seen})")
+        os.utime(pb, (old, old))
+        cv7.run()
+        check(os.path.exists(pb) and not os.path.exists(pbs), "...and it isn't made stereo again by itself")
+        cv7.run(full=True)
+        check(not os.path.exists(pb) and os.path.exists(pbs), "...only by Convert Now")
+        cv7.purge(time.time() + 86400 * (atmosconv.KEEP_DAYS + 1))
+        check(not os.path.exists(aside[0]) and not cv7.state["held"] and cv7.status()["kept"] == [], "the copies kept are deleted once their days are up")
+    finally:
+        atmosconv.has_bin = real_bin
+
     # ---- Louder (4 Dec 2026): one gain per album, measured from the whole album
     mode = ["peak"]
     cv3 = atmosconv.Converter(os.path.join(root, "atmos3.json"), lambda: [("3", lib)], lambda k, f: None, lambda: True,

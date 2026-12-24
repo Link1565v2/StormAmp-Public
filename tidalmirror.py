@@ -49,6 +49,7 @@ STALE = 40         # s with no report from a playing player: taken as stopped (p
 HELPER_GONE = 70    # s with no word from the helper: shown as not running (it polls every POLL_WAIT s)
 POLL_WAIT = 25      # s a poll waits for a new order before answering with the same one
 RECENT = 30         # plays Settings shows
+SUPPORTED = os.name == "nt"     # (its Tidal player, windows/TidalMirror, is a Windows program: never on a Linux server)
 PLAYS_KEEP = 14 * 86400   # s the plays are kept (tidalmirror-plays.json), for Seen on Last.fm and its count
 PLAYS_MOST = 3000
 WEEK = 7 * 86400    # s of plays the Last.fm count covers, and that are checked
@@ -214,7 +215,7 @@ class Mirror:
         try:
             with open(self.path, encoding="utf-8") as f:
                 saved = json.load(f)
-            self.on, self.standin = bool(saved.get("on")), bool(saved.get("standin"))
+            self.on, self.standin = bool(saved.get("on")) and SUPPORTED, bool(saved.get("standin"))
             self.held = saved.get("held") if isinstance(saved.get("held"), (int, float)) else None
             self.resume_after = _minutes(saved.get("resumeAfter", RESUME_AFTER))
             u = saved.get("lastfmUser")
@@ -256,7 +257,7 @@ class Mirror:
 
     # ---- the owner's switch
     def set_on(self, on):
-        on = bool(on)
+        on = bool(on) and SUPPORTED
         with self._cv:
             self.on = on
             if not on:
@@ -795,7 +796,7 @@ class Mirror:
             t = self.target
             state, why = self._live(now)
             tr = self._trouble
-            return {"on": self.on, "standin": self.standin, "held": self.held, "resumeAfter": self.resume_after,
+            return {"on": self.on, "supported": SUPPORTED, "standin": self.standin, "held": self.held, "resumeAfter": self.resume_after,
                     "notify": self.notify,
                     "helper": {"running": bool(h.get("seen")) and now - h["seen"] < HELPER_GONE,
                                "state": h.get("state"), "msg": h.get("msg"), "beats": self._beats},

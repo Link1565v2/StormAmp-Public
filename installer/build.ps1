@@ -56,8 +56,8 @@ if ($TestTray) { $Define += @('TrayMutex=Local\StormAmpTestTray', 'RunValue=Stor
 # --- the server's own files: exactly what's committed (git), less what only building and testing need
 $dirty = git -C $root status --porcelain
 if ($dirty) { Write-Warning "Uncommitted changes in $root are not in the installer (it takes what's committed):`n$($dirty -join "`n")" }
-$skip = '^(android|windows|tizen|tests|tools|transcriber|libation-helper|branding|installer|ytmclient|homeassistant/tests)/|^homeassistant/pytest\.ini$|^\.git|^run\.bat$|^CLAUDE\.md$'
-$guideDocs = '^(android|android/wear|windows|tizen|ytmclient|libation-helper|transcriber)/README\.md$'      # (kept: the guide page shows them, app.py GUIDE_DOCS)
+$skip = '^(android|windows|tizen|tests|tools|transcriber|libation-helper|branding|installer|linux-installer|ytmclient|homeassistant/tests)/|^homeassistant/pytest\.ini$|^\.git|^run\.bat$|^CLAUDE\.md$'
+$guideDocs = '^(android|android/wear|windows|tizen|ytmclient|libation-helper|transcriber|linux-installer)/README\.md$'      # (kept: the guide page shows them, app.py GUIDE_DOCS)
 $files = @(git -C $root ls-tree -r --name-only HEAD | Where-Object { $_ -notmatch $skip -or $_ -match $guideDocs })
 $arch = Join-Path $cache "server-files.zip"
 git -C $root archive --format=zip -o $arch HEAD -- @files     # (the committed bytes, not the working copies; listed from HEAD too, so a

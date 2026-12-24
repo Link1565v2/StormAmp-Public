@@ -414,10 +414,11 @@ class Converter:
             since = 0 if full else self.state.get("scanned") or 0
             started = time.time()
             done, failed, waiting, looked, folders = [], [], 0, 0, set()
+            as_atmos = set(self.state.get("asAtmos") or [])     # (put back by the owner: put_back)
             cut = None
             for key, root in places:
                 try:
-                    waiting, looked = self._place(key, root, since, full, done, failed, folders, waiting, looked)
+                    waiting, looked = self._place(key, root, since, full, as_atmos, done, failed, folders, waiting, looked)
                 except fs.NetError as e:        # (nothing's marked as failed for it: the same look again next time)
                     cut = str(e)
                     self.log(f"Dolby Atmos: stopped looking in {root} ({cut})")
@@ -433,7 +434,7 @@ class Converter:
                     self.log(f"Dolby Atmos: couldn't ask Plex to look at {folder} again ({e})")
             return {"done": done, "failed": failed, "waiting": waiting, "looked": looked, "cut": cut}
 
-    def _place(self, key, root, since, full, done, failed, folders, waiting, looked):
+    def _place(self, key, root, since, full, as_atmos, done, failed, folders, waiting, looked):
         """run()'s look through one music folder. -> (waiting, looked) so far."""
         ready, settling = [], set()
         for p in self._files(root, since - 300 if since else 0):
@@ -449,7 +450,7 @@ class Converter:
                 raise
             except OSError:
                 continue
-            if p in self.state["failed"] and not full:
+            if (p in self.state["failed"] or p in as_atmos) and not full:
                 continue
             ready.append(p)
         # (an album still arriving waits whole: its one gain was measured from whichever songs had landed and
@@ -500,11 +501,16 @@ class Converter:
             with self.lock:
                 if held:
                     self.state.setdefault("held", []).append({"path": held, "at": rec["at"]})
-                self.state["done"] = (self.state["done"] + [rec])[-300:]
+                # (the last 300, and any whose original is still kept: Put Back needs to know where it came from)
+                keep = {h["path"] for h in self.state.get("held") or []}
+                done_ = self.state["done"] + [rec]
+                self.state["done"] = [d for d in done_[:-300] if d.get("held") in keep] + done_[-300:]
                 # (every stereo copy made, kept far longer than the list the page shows: the "made from Atmos"
                 # tag went from a song once 300 more had been converted, audit 4 Dec)
                 self.state["made"] = (list(self.state.get("made") or []) + [dst])[-20000:]
                 self.state["failed"].pop(p, None)
+                if p in as_atmos:
+                    self.state["asAtmos"] = [x for x in self.state["asAtmos"] if x != p]
                 self.save()
             done.append(rec)
             folders.add((key, os.path.dirname(p)))
@@ -525,6 +531,61 @@ class Converter:
         with self.lock:
             n += sum(1 for d in self.state["done"] if (d.get("at") or 0) >= since)
         return n
+
+    def kept(self):
+        """(holding the lock) The Atmos originals that can be put back: [{"path", "to", "from", "at", "until"}], newest first."""
+        when = {h["path"]: h.get("at") or 0 for h in self.state.get("held") or []}
+        out = [{"path": d["held"], "to": d["to"], "from": d["from"], "at": when[d["held"]],
+                "until": when[d["held"]] + KEEP_DAYS * 86400} for d in self.state["done"] if d.get("held") in when]
+        return out[::-1]
+
+    def put_back(self, held):
+        """One original kept in .atmos-originals goes back where it was, and the stereo copy made from it takes its
+        place there (deleted KEEP_DAYS days on, as the original would have been). It's then left as Atmos, until
+        Convert Now. -> the original's path."""
+        if not self.run_lock.acquire(blocking=False):
+            raise ConvError("Atmos songs are being looked at just now: try again in a moment")
+        try:
+            with self.lock:
+                rec = next((d for d in self.state["done"] if d.get("held") and d["held"] == held), None)
+                known = any(h["path"] == held for h in self.state.get("held") or [])
+            if not rec or not known:
+                raise ConvError("That original isn't kept any more")
+            src, stereo = rec["from"], rec["to"]
+            if not fs.isfile(held):
+                raise ConvError(f"{os.path.basename(held)} isn't in {HOLD} any more")
+            if fs.exists(src):
+                raise ConvError(f"There's a {os.path.basename(src)} in the album already: left both as they are")
+            aside = None
+            try:
+                if fs.isfile(stereo):               # (first, so the album never has the song twice)
+                    aside = os.path.splitext(held)[0] + f" (stereo {time.strftime('%Y-%m-%d %H%M%S')})" + os.path.splitext(stereo)[1]
+                    fs.rename(stereo, aside)
+                fs.makedirs(os.path.dirname(src))
+                fs.rename(held, src)
+            except OSError as e:
+                try:
+                    if aside and fs.exists(aside) and not fs.exists(stereo):
+                        fs.rename(aside, stereo)
+                except OSError:
+                    pass
+                raise ConvError(f"couldn't put {os.path.basename(src)} back ({e})") from None
+            with self.lock:
+                self.state["held"] = [h for h in self.state["held"] if h["path"] != held] + ([{"path": aside, "at": time.time()}] if aside else [])
+                self.state["done"] = [d for d in self.state["done"] if d is not rec]
+                self.state["made"] = [m for m in self.state.get("made") or [] if m != stereo]
+                self.state["asAtmos"] = ([x for x in self.state.get("asAtmos") or [] if x != src] + [src])[-5000:]
+                self.save()
+            self.log(f"Dolby Atmos: put the original {src} back" + (f" (its stereo copy is kept in {aside} for {KEEP_DAYS} days)" if aside else ""))
+            try:
+                key = next((k for k, root in self.locate() if os.path.normcase(src).startswith(os.path.normcase(os.path.join(root, "")))), None)
+                if key is not None:
+                    self.rescan(key, os.path.dirname(src))
+            except Exception as e:              # (Plex finds it at its next scan anyway)
+                self.log(f"Dolby Atmos: couldn't ask Plex to look at {os.path.dirname(src)} again ({e})")
+            return src
+        finally:
+            self.run_lock.release()
 
     def purge(self, now=None):
         """Originals kept aside (a drive with no Recycle Bin) for KEEP_DAYS days: deleted now."""
@@ -553,7 +614,8 @@ class Converter:
     def status(self):
         with self.lock:
             return {"done": self.state["done"][-20:][::-1], "failed": [{"path": k, "error": v} for k, v in self.state["failed"].items()],
-                    "busy": self.busy, "scanned": self.state.get("scanned") or None, "loud": self.loud()}
+                    "busy": self.busy, "scanned": self.state.get("scanned") or None, "loud": self.loud(),
+                    "kept": self.kept()[:300], "keepDays": KEEP_DAYS}
 
     def watch(self, every=600, first=90):
         """In the background: look every 10 minutes at what's changed since the last look."""

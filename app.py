@@ -141,6 +141,7 @@ def _data_dir():
 
 DATA = _data_dir()
 os.makedirs(DATA, exist_ok=True)
+dpapi.use_folder(DATA)      # (Linux keeps its secret key here: keyfile.py; nothing on Windows)
 APK_DIR = os.path.join(HERE, "apk")   # the Android app, as `gradlew publishApk` left it (android/app/build.gradle.kts)
 _apk_seen = [None, None]
 
@@ -1353,7 +1354,9 @@ dsongs = None               # deleted.Deleted: songs the owner deleted from the 
 pw = None                   # playlistwatch.Watch: songs Plex drops from playlists by itself (made in main)
 top_kept = None             # topcache.TopCache: each library artist's Top Tracks from Tidal, found in the background (made in main)
 fol = None                  # followsmod.Follows: artists each person follows, their new releases (made in main)
-PBK_DEFAULTS = [os.path.join(d, os.environ.get("COMPUTERNAME") or socket.gethostname()) for d in DEFAULT_BACKUPS]
+# (in Docker the machine's name is the container's id, another one after every update: one fixed name instead)
+IN_DOCKER = os.name != "nt" and os.environ.get("STORMAMP_DOCKER") == "1"
+PBK_DEFAULTS = [os.path.join(d, "StormAmp" if IN_DOCKER else os.environ.get("COMPUTERNAME") or socket.gethostname()) for d in DEFAULT_BACKUPS]
 
 
 def pbk_cfg():
@@ -1396,11 +1399,13 @@ def pbk_save(body):
             if p:
                 p = os.path.normpath(os.path.expandvars(p))
                 if not os.path.isabs(p):
-                    raise ApiError(400, f"{what}: use a full path, like D:\\Backups (not {p})")
+                    raise ApiError(400, f"{what}: use a full path, like {'D:' + chr(92) + 'Backups' if os.name == 'nt' else '/backups'} (not {p})")
                 try:
                     os.makedirs(p, exist_ok=True)
                 except OSError as e:
-                    raise ApiError(400, f"Can't use {p} for the {what} ({e.strerror})")
+                    raise ApiError(400, f"Can't use {p} for the {what} ({e.strerror})" + (
+                        ". In Docker, add the folder under volumes in the compose file first, then use its path in the container"
+                        if IN_DOCKER else ""))
             out[k] = p or None
     if "on" in body:
         if not isinstance(body["on"], bool):
@@ -5097,6 +5102,16 @@ def atmos_status():
             "run": dict(_atmos_run)}
 
 
+def atmos_put_back(held):
+    """An Atmos original kept in .atmos-originals, back in its album in place of its stereo copy (the owner's)."""
+    if _atmos is None:
+        raise ApiError(503, "Starting up: try again in a moment")
+    try:
+        _atmos.put_back(str(held or ""))
+    except (atmosconv.ConvError, netfs.NetError) as e:
+        raise ApiError(409, str(e))
+
+
 def atmos_run_start():
     """Convert Now: the whole music folder, in the background (Atmos songs from before too)."""
     if _atmos is None:
@@ -5154,6 +5169,10 @@ _restarting = False
 
 def under_tray():
     """Was the server started by StormAmp.exe (the tray app, which restarts it)?"""
+    if os.name != "nt":
+        # (Linux: the Docker image, or systemd, sets STORMAMP_SUPERVISED=1 - it starts the server again when it
+        # stops, as the tray app does)
+        return os.environ.get("STORMAMP_SUPERVISED") == "1"
     try:
         out = subprocess.run(["tasklist", "/FI", f"PID eq {os.getppid()}", "/FO", "CSV", "/NH"], capture_output=True,
                              text=True, timeout=15, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
@@ -6555,6 +6574,13 @@ def public():
     return p if p.get("host") and p.get("proxy") else {}
 
 
+# (Docker, 23 Dec 2026: the port people reach it on may not be the one it listens on - "8775:8765" - and the
+# machine's name isn't the container's. STORMAMP_HOST_PORTS / STORMAMP_HOST_NAMES add those, comma-separated.
+# Never set on Windows: nothing changes there.)
+_HOST_PORTS = {p.strip() for p in os.environ.get("STORMAMP_HOST_PORTS", "").split(",") if p.strip()}
+_HOST_NAMES = {n.strip().lower() for n in os.environ.get("STORMAMP_HOST_NAMES", "").split(",") if n.strip()}
+
+
 def host_ok(header, via_proxy=False):
     """Accept the Host header only for names that really are this machine.
 
@@ -6570,7 +6596,7 @@ def host_ok(header, via_proxy=False):
         port = port.lstrip(":")
     else:
         host, _, port = h.partition(":")
-    if port != str(PORT):
+    if port != str(PORT) and port not in _HOST_PORTS:
         return False
     try:
         ip = ipaddress.ip_address(host)
@@ -6580,7 +6606,7 @@ def host_ok(header, via_proxy=False):
     if host == "localhost":
         return True
     name = socket.gethostname().lower()
-    return LAN and host in {name, f"{name}.local", f"{name}.lan", f"{name}.home", socket.getfqdn().lower()}
+    return LAN and host in {name, f"{name}.local", f"{name}.lan", f"{name}.home", socket.getfqdn().lower()} | _HOST_NAMES
 
 
 def lan_addresses():
@@ -6875,6 +6901,13 @@ def signin_net(ip):
         return str(a) if a.version == 4 else str(ipaddress.ip_network((a, 64), strict=False))
     except ValueError:
         return str(ip)
+
+
+def ytm_plain_http():
+    """May a YouTube sign-in be handed over on the plain http address, at home? {"on"}, or None on Windows, where
+    it's never offered: a browser on the StormAmp PC itself, or its sign-in window, does there. A Linux server often
+    has neither, nor an https address, so its owner can choose to (off unless they do, 23 Dec 2026)."""
+    return None if os.name == "nt" else {"on": auth.settings.get("ytmPlainHttp") is True}
 
 
 def signin_home(ip):
@@ -7624,7 +7657,7 @@ def ha_integration_zip():
 
 # The guide page's documents (guide.html, /api/guide?doc=): the README and the others it links to, by their paths
 # in the program folder. Nothing else is ever read for it. (installer/build.ps1 keeps these in the installer.)
-GUIDE_DOCS = {"README.md": "StormAmp", "CHANGELOG.md": "What's New", "android/README.md": "Android app", "android/wear/README.md": "Watch app",
+GUIDE_DOCS = {"README.md": "StormAmp", "CHANGELOG.md": "What's New", "docker/README.md": "Linux and Docker", "linux-installer/README.md": "StormAmp Server Setup for Linux", "android/README.md": "Android app", "android/wear/README.md": "Watch app",
               "windows/README.md": "Windows app", "tizen/README.md": "Samsung TVs",
               "homeassistant/README.md": "Home Assistant",
               "ytmclient/README.md": "YouTube Music uploads from your own computer",
@@ -7972,6 +8005,12 @@ class Handler(BaseHTTPRequestHandler):
         if p and o.lower() == f"https://{p['host']}":
             return o
         return f"{'https' if self._https() else 'http'}://{self.headers.get('Host')}"
+
+    def _plain_http_ok(self):
+        """The owner lets YouTube sign-ins come over plain http (ytm_plain_http), and this one is from the home
+        network straight to here: not through any proxy, whose asker could be anywhere."""
+        return bool((ytm_plain_http() or {}).get("on")) and not self._via_proxy() and signin_home(self.client_address[0]) \
+            and not any(self.headers.get(h) for h in ("X-Forwarded-For", "X-Real-IP", "Forwarded"))
 
     def _here(self):
         """Is this request from a browser on this PC itself (not another device, not outside)?"""
@@ -9405,7 +9444,7 @@ class Handler(BaseHTTPRequestHandler):
             if _dupes["for"] is not lib:
                 _dupes.update({"for": lib, "data": dupes.find(lib.tracks)})
             return self._send(200, {**_dupes["data"], "loadedAt": _lib["loadedAt"], "tracks": len(lib.tracks),
-                                    "reveal": os.name == "nt" and self._here()})
+                                    "reveal": os.name == "nt" and self._here(), "copyPath": os.name != "nt"})
 
     def _api_library_reveal(self, p, q, m):
         # (the owner, browsing on this PC: a library track's file, shown in File Explorer.
@@ -10914,6 +10953,8 @@ class Handler(BaseHTTPRequestHandler):
         # {resumeAfter: minutes}, {lastfmUser: name}, {lastfmCheck: true}, {notify}, {resume: true} or {show: true})
         if self.command == "POST":
             b = self._body()
+            if b.get("on") and not tidalmirror.SUPPORTED:
+                raise ApiError(400, "Pay Back on Tidal needs StormAmp's server on a Windows PC")
             if "on" in b:
                 mirror.set_on(bool(b.get("on")))
                 print(f"Pay Back on Tidal turned {'on' if mirror.on else 'off'}", flush=True)
@@ -11497,6 +11538,9 @@ class Handler(BaseHTTPRequestHandler):
                     raise ApiError(400, "Louder must be off, peak or match")
                 auth.save_setting("atmosLoud", b["loud"])
             return self._send(200, atmos_status())
+        if p == "/api/tidarr/atmos/putback" and post:
+            atmos_put_back(self._body().get("held"))
+            return self._send(200, atmos_status())
         if p == "/api/tidarr/atmos/run" and post:
             atmos_run_start()
             return self._send(202, atmos_status())
@@ -11862,11 +11906,18 @@ class Handler(BaseHTTPRequestHandler):
                 svc.save(session=None, sessionUser=None, sessionLapsed=None, sessionBrowser=None)
                 svc.window = None
                 return self._send(200, svc.status_for())
+            if p == "/plainhttp" and post:      # (Linux servers: ytm_plain_http)
+                self._owner_only()
+                if os.name == "nt":
+                    raise ApiError(400, "Not needed on Windows: sign in on the StormAmp PC itself, or at the https address")
+                auth.save_setting("ytmPlainHttp", self._body().get("on") is True)
+                print(f"YouTube Music sign-ins over plain http at home turned {'on' if ytm_plain_http()['on'] else 'off'}", flush=True)
+                return self._send(200, svc.status_for())
             if p == "/session" and post:
                 # A Google session is as good as the account: never over a connection anyone on
                 # the way could read it on. The https address is fine from anywhere; the plain
                 # http one only from this PC itself (the owner, at the machine).
-                if not (self._https() or self._here()):
+                if not (self._https() or self._here() or self._plain_http_ok()):
                     raise ApiError(400, "Open StormAmp at its https address to hand over a YouTube Music "
                                         "sign-in: on the plain http address it would cross your network "
                                         "in the open, and a Google sign-in is worth more than that")
@@ -12615,6 +12666,11 @@ def main():
         traceback.print_exc()
     threading.Thread(target=lent.watch, daemon=True).start()
     threading.Thread(target=watch_stop_event, daemon=True).start()
+    if os.name != "nt":
+        # (Linux: Docker and systemd ask a program to stop with SIGTERM - stop cleanly then, as for the Windows
+        # service's stop signal, so what's only in memory is saved. In a thread: never in the server's way.)
+        import signal
+        signal.signal(signal.SIGTERM, lambda *_: threading.Thread(target=clean_stop, args=("asked to stop",)).start())
     threading.Thread(target=wait_for_plex, daemon=True).start()
     threading.Thread(target=_fy_warm, daemon=True).start()
     threading.Thread(target=services_nightly, daemon=True).start()

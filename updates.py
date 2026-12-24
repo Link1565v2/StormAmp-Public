@@ -51,6 +51,18 @@ import jsonstore
 FEED = "https://api.github.com/repos/Link1565v2/StormAmp-Public/releases"   # (the public repository, 2026-12-23)
 PUBLIC_KEY = "UAIe4P0CE0sQY6+/Yv86X87ZzhCmyQaEHBpi3E8HiZE="      # (Ed25519; private\release-signing has the private half)
 MODES = ("off", "tell", "ask", "auto")
+# (Linux, 23 Dec 2026: a release's installer is a Windows program, so it's never fetched there. A new version is
+# told of, with how to get it: status()'s "how".)
+IN_DOCKER = os.name != "nt" and os.environ.get("STORMAMP_DOCKER") == "1"
+PUBLISHED = os.environ.get("STORMAMP_IMAGE") == "published"     # (a ready-made image; else it was built from the source)
+HOW = None if os.name == "nt" else {
+    "docker": IN_DOCKER,
+    "text": ("Run these in the folder with StormAmp's compose file, on the machine it runs on. Your settings, sign-ins and "
+             "playlists are in the data folder, so they stay." if IN_DOCKER else
+             "Fetch the new files where StormAmp is, then restart it. Your settings, sign-ins and playlists are in the "
+             "data folder, so they stay."),
+    "commands": (["docker compose pull", "docker compose up -d"] if PUBLISHED else
+                 ["git pull", "docker compose up -d --build"]) if IN_DOCKER else ["git pull"]}
 CHANNELS = ("stable", "beta")
 ZONE_SLACK = 26 * 3600           # s: the most two clocks' time zones can differ by (see older_build)
 IDLE_S = 15 * 60                 # Automatic: nothing played (or busy) for this long
@@ -400,10 +412,11 @@ class Updates:
 
     def _why_not_here(self):
         """(what installing or rolling back needs of this copy itself)"""
+        if HOW:                     # (first: on Linux a git checkout is how it's installed without Docker)
+            return ("StormAmp in Docker is updated by fetching its new image." if IN_DOCKER else
+                    "On Linux, StormAmp is updated by fetching its new files.")
         if os.path.isdir(os.path.join(self.here, ".git")):
             return "This is a development copy (a git checkout): it changes with your commits, not with releases."
-        if os.name != "nt":
-            return "Updates install themselves on Windows only, for now."
         if not os.path.isfile(os.path.join(self.here, "unins000.exe")):
             return "This StormAmp wasn't installed with its installer, so it can't update itself: install it with that."
         if not self.tray():
@@ -422,7 +435,8 @@ class Updates:
             if a:
                 for k in ("url", "manifest", "signature"):
                     a.pop(k, None)
-            return {"version": self.version, **self.prefs, "checking": self.checking, "lastCheck": self.last_check,
+            linux = {"how": HOW, "mode": "off" if self.prefs["mode"] == "off" else "tell"} if HOW else {}
+            return {"version": self.version, **self.prefs, **linux, "checking": self.checking, "lastCheck": self.last_check,
                     "error": self.error, "available": a, "progress": self.progress, "applying": self._waiting_for_tray(),
                     "cantCheck": self.why_no_check(), "cantInstall": self.why_no_install(),
                     "previous": self.previous(), "result": _read(self._p("result.json"), None), "failed": self.failed,
@@ -510,7 +524,7 @@ class Updates:
                 continue
             if taken:
                 # (fetched out here: a fetch that goes wrong is said, not taken as a reason to offer an older one)
-                if self.available and self.prefs["mode"] in ("ask", "auto"):
+                if self.available and self.prefs["mode"] in ("ask", "auto") and not HOW:
                     self.download()
                 return
         if wrong:
@@ -609,6 +623,8 @@ class Updates:
 
     def download(self):
         """Fetch the available version's installer and check it (to updates\\StormAmpServerSetup-<v>.exe)."""
+        if HOW:
+            raise UpdateError(self._why_not_here())
         with self.lock:
             a = dict(self.available) if self.available else None
         if not a:

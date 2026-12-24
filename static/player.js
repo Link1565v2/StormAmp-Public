@@ -4302,15 +4302,17 @@ async function serverUpdatesDialog() {
     // where a build made on this PC is offered here without going out to GitHub and back - 2026-11-18)
     if (s.feed) top += `<p class="muted small">New versions are looked for at <code>${esc(s.feed)}</code>, not StormAmp's own releases. ` +
       `They're still only installed if they're signed with StormAmp's key.</p>`;
+    // (a Linux server: a release's installer is for Windows, so a new version is told of, with how to get it)
+    const how = s.how ? `<p>${esc(s.how.text)}</p><p>${s.how.commands.map((c) => `<code>${esc(c)}</code>`).join("<br>")}</p>` : "";
     if (s.cantCheck) top += `<p class="muted">${esc(s.cantCheck)}</p>`;
     else if (s.checking) top += `<p>Looking for a new version…</p>`;
     else if (a) {
-      top += `<div class="notice"><p><b>StormAmp ${esc(a.version)}</b>${a.beta ? " (beta)" : ""} is out, ${mb(a.size)}.</p>` +
+      top += `<div class="notice"><p><b>StormAmp ${esc(a.version)}</b>${a.beta ? " (beta)" : ""} is out${s.how ? "" : `, ${mb(a.size)}`}.</p>` +
         (a.notes ? `<p style="white-space:pre-wrap">${esc(a.notes)}</p>` : "") +
-        (s.progress ? `<p>Fetching it… ${Math.floor(100 * s.progress[0] / Math.max(1, s.progress[1]))}%</p>`
+        (s.how ? how : s.progress ? `<p>Fetching it… ${Math.floor(100 * s.progress[0] / Math.max(1, s.progress[1]))}%</p>`
           : a.ready ? `<p>Fetched and checked: ready to install. ${s.cantInstall ? `<br><span class="bad">${esc(s.cantInstall)}</span>` : "The server restarts, in about a minute."}</p>`
           : `<p class="muted">Not fetched yet.</p>`) +
-        `<p>${a.ready ? `<button type="button" class="primary" data-act="install" ${s.cantInstall || s.applying ? "disabled" : ""}>Install Now</button>`
+        `<p>${s.how ? "" : a.ready ? `<button type="button" class="primary" data-act="install" ${s.cantInstall || s.applying ? "disabled" : ""}>Install Now</button>`
           : s.progress ? "" : `<button type="button" data-act="download">Download</button>`}
           <button type="button" data-act="skip" data-v="${esc(a.version)}">Skip This Version</button></p></div>`;
     } else top += `<p class="muted">Up to date. Last looked: ${esc(when(s.lastCheck))}.</p>`;
@@ -4322,14 +4324,14 @@ async function serverUpdatesDialog() {
     // unless it looks at builds of its own). Asked twice, either way: it changes where this server's files come from.
     const devSure = Date.now() - devAsked < 5000, noRel = s.developer && !s.feed;
     return top + `<div class="set-card">
-      ${noRel ? "" : row("Updates", esc(MODES.find((m) => m[0] === s.mode)?.[2] || ""), sel("suMode", MODES, s.mode))}
+      ${noRel ? "" : row("Updates", esc(MODES.find((m) => m[0] === s.mode)?.[2] || ""), sel("suMode", s.how ? MODES.slice(0, 2) : MODES, s.mode))}
       ${noRel ? "" : row("Which versions", s.channel === "beta" ? "Betas too: new things sooner, less tried." : "Stable releases only.", sel("suChan", [["stable", "Stable"], ["beta", "Beta"]], s.channel))}
-      ${row("Developer Mode", s.developer
+      ${s.how ? "" : row("Developer Mode", s.developer
         ? "On. Your own work goes straight onto this server, and StormAmp's releases aren't looked for or installed. Turn it off to update from releases again: the next one replaces this server's files with its own."
         : "For people changing StormAmp's own code, or running a fork of it. Your own work goes straight onto this server, and StormAmp's releases stop, as an update would replace that work. Keeping up with new versions is then yours to do.",
         `<button type="button" data-act="developer" data-on="${s.developer ? 0 : 1}">${devSure ? `Tap Again to Turn ${s.developer ? "Off" : "On"}` : s.developer ? "Turn Off…" : "Turn On…"}</button>`)}
       ${s.cantCheck ? "" : row("Look now", "Asks for the newest version now.", `<button type="button" data-act="check" ${s.checking ? "disabled" : ""}>Check Now</button>`)}
-      ${s.previous ? row("Roll Back", `Put StormAmp ${esc(s.previous)} back, the version before this one (kept from the last update).`,
+      ${s.previous && !s.how ? row("Roll Back", `Put StormAmp ${esc(s.previous)} back, the version before this one (kept from the last update).`,
         `<button type="button" data-act="rollback" ${s.applying ? "disabled" : ""}>${Date.now() - backAsked < 5000 ? "Tap Again to Roll Back" : "Roll Back…"}</button>`) : ""}
     </div>`;
   };

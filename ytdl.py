@@ -23,6 +23,7 @@ import base64
 import collections
 import hashlib
 import os
+import platform
 import signal
 import re
 import shutil
@@ -55,6 +56,8 @@ YTDLP_ASSET = "yt-dlp.exe" if WINDOWS else "yt-dlp_linux"
 DENO_REL = "https://github.com/denoland/deno/releases/latest/download/"
 DENO_ASSET = "deno-x86_64-pc-windows-msvc.zip" if WINDOWS else "deno-x86_64-unknown-linux-gnu.zip"
 DENO_EXE = "deno.exe" if WINDOWS else "deno"
+if not WINDOWS and platform.machine().lower() in ("aarch64", "arm64"):     # (a Raspberry Pi, many a NAS)
+    YTDLP_ASSET, DENO_ASSET = "yt-dlp_linux_aarch64", "deno-aarch64-unknown-linux-gnu.zip"
 
 
 class DownloadError(Exception):

@@ -3,7 +3,7 @@ doing, the library in numbers, and who's been playing what (Plex's play history,
 only the owner's token sees it all). Everything here only reads.
 
 - machine(): the PC's processor and memory in use, StormAmp's own memory, and the drives'
-  space (Windows, through its own calls: no extra packages); None for what can't be read.
+  space (Windows through its own calls, Linux from /proc: no extra packages); None for what can't be read.
 - library_stats(tracks): counts, hours, what was added lately, the most played (the owner's
   plays, as the library index has them).
 - plays(history, since, who): Plex's history from `since`, added up: plays per day, per
@@ -43,7 +43,11 @@ class _PMC(ctypes.Structure):
 
 
 def _times():
-    """(idle, busy) seconds of all the processors since Windows started."""
+    """(idle, busy) seconds of all the processors since Windows (or Linux) started."""
+    if sys.platform.startswith("linux"):
+        with open("/proc/stat", encoding="ascii") as f:
+            v = [int(x) for x in f.readline().split()[1:9]]      # user nice system idle iowait irq softirq steal
+        return v[3] + v[4], sum(v) - v[3] - v[4]                  # (ticks: only their shares are used)
     k32 = ctypes.windll.kernel32
     idle, kern, user = _FT(), _FT(), _FT()
     if not k32.GetSystemTimes(ctypes.byref(idle), ctypes.byref(kern), ctypes.byref(user)):
@@ -55,7 +59,7 @@ def _times():
 
 def cpu_percent():
     """The processors' use since the last ask (the first time: over a fifth of a second)."""
-    if sys.platform != "win32":
+    if sys.platform != "win32" and not sys.platform.startswith("linux"):
         return None
     try:
         with _cpu_lock:
@@ -68,12 +72,44 @@ def cpu_percent():
             _cpu["last"] = (time.time(), idle, busy)
             di, db = idle - prev[1], busy - prev[2]
             return round(100 * db / (di + db), 1) if di + db > 0 else None
-    except (OSError, AttributeError):
+    except (OSError, AttributeError, ValueError, IndexError):
+        return None
+
+
+def _read_int(path):
+    try:
+        with open(path, encoding="ascii") as f:
+            return int(f.read().strip())
+    except (OSError, ValueError):       # ("max": no limit)
+        return None
+
+
+def _linux_memory(proc="/proc", cgroup="/sys/fs/cgroup"):
+    """memory() on Linux: the machine's, or the container's own limit when Docker gave it one (cgroup v2)."""
+    try:
+        with open(os.path.join(proc, "meminfo"), encoding="ascii") as f:
+            m = {k: int(v.split()[0]) * 1024 for k, v in (ln.split(":", 1) for ln in f if ":" in ln)}
+        out = {"total": m["MemTotal"], "used": m["MemTotal"] - m["MemAvailable"], "stormamp": None}
+        with open(os.path.join(proc, "self", "status"), encoding="utf-8", errors="replace") as f:
+            rss = next((ln.split()[1] for ln in f if ln.startswith("VmRSS:")), None)
+        out["stormamp"] = int(rss) * 1024 if rss else None
+        limit, used = _read_int(os.path.join(cgroup, "memory.max")), _read_int(os.path.join(cgroup, "memory.current"))
+        if limit and used is not None and limit < out["total"]:
+            try:                        # (files it could let go of any time aren't in use, as docker stats has it)
+                with open(os.path.join(cgroup, "memory.stat"), encoding="ascii") as f:
+                    used -= next((int(ln.split()[1]) for ln in f if ln.startswith("inactive_file ")), 0)
+            except (OSError, ValueError):
+                pass
+            out["total"], out["used"] = limit, max(0, used)
+        return out
+    except (OSError, ValueError, KeyError, IndexError):
         return None
 
 
 def memory():
     """{"total", "used"} bytes of the PC's memory, and "stormamp": this process's."""
+    if sys.platform.startswith("linux"):
+        return _linux_memory()
     if sys.platform != "win32":
         return None
     try:
@@ -94,9 +130,35 @@ def memory():
         return None
 
 
+def _mounts(paths):
+    """drives() where there are no drive letters: each disk once, named by where it's mounted (in Docker: /data,
+    /music...). A folder that isn't there is left out."""
+    seen, out = {}, []
+    for what, p in paths:
+        try:
+            if not p or not os.path.exists(p):
+                continue
+            d, u = os.path.realpath(p), shutil.disk_usage(p)
+            dev = os.stat(d).st_dev
+            while not os.path.ismount(d) and os.path.dirname(d) != d:
+                d = os.path.dirname(d)
+        except OSError:
+            continue
+        if dev in seen:
+            if what not in seen[dev]["what"]:
+                seen[dev]["what"].append(what)
+            continue
+        if len(out) < 12:
+            seen[dev] = x = {"drive": d, "total": u.total, "free": u.free, "what": [what]}
+            out.append(x)
+    return out
+
+
 def drives(paths):
     """The space on the drives these folders and files are on (each drive once, ones that
     can be reached): [{"drive", "total", "free", "what"}]."""
+    if os.name != "nt":
+        return _mounts(paths)
     seen, out = {}, []
     for what, p in paths:
         if not p:

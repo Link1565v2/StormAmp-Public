@@ -454,6 +454,12 @@ function tdYtmSetup(st) {
   if (st.missing) return `<div class="td-card"><p class="notice bad">${esc(st.missing)}</p></div>`;
   const w = st.window, b = st.browser || {};
   const isOwner = document.body.classList.contains("is-owner");   // (the sign-in window is on the StormAmp PC)
+  const noWin = !!st.noWindow;                    // (a Linux server with no browser or screen: no sign-in window there)
+  // A Linux server on its plain http address: a sign-in is only taken there if the owner chose to allow it
+  const overHttp = !!st.plainHttp && location.protocol === "http:";
+  const httpNote = !overHttp ? "" : (st.plainHttp.on || isOwner ? "" : `<p class="notice small">This page is on StormAmp's plain http address, where it doesn't take a YouTube sign-in. Open its https address, or ask the owner to allow it.</p>`)
+    + (!isOwner ? "" : `<label class="td-check"><input type="checkbox" id="tdPlainHttp" ${st.plainHttp.on ? "checked" : ""}>
+        <span><b>Allow Sign-Ins over http at Home</b> <span class="muted small">This page is on StormAmp's plain http address. A sign-in sent from here crosses your home network unencrypted, so anyone able to watch that network could take it and use the YouTube account. With this off, it's only taken at StormAmp's https address. For everyone who uses this server; never from outside your network.</span></span></label>`);
   const who = (u) => u?.name ? ` as <b>${esc(u.name)}</b>${u.handle ? ` <span class="muted">(${esc(u.handle)})</span>` : ""}` : "";
   // (a sign-in YouTube Music has stopped taking: signed out, whatever's kept)
   const lapsed = (l, again) => `
@@ -469,19 +475,20 @@ function tdYtmSetup(st) {
         <div class="td-row"><span>${tdMark("none")} Signed out${who(st.sessionUser)}</span>
           <span class="spacer"></span><button type="button" id="tdWindowOut" class="ghost">Forget It</button></div>${lapsed(st.sessionLapsed,
           `<button type="button" id="tdRenew" ${st.renewing ? "disabled" : ""}>${st.renewing ? "Renewing…" : "Renew Now"}</button>
-          ${droid ? `<span class="muted small">Renew now works from anywhere. If it doesn't bring it back, press Forget It and copy a new sign-in from Firefox on this phone.</span>`
+          ${noWin && !phone ? `${hereIn ? `<button type="button" id="tdSignInHere" class="primary">Sign In Again Here</button>` : ""}<span class="muted small">If Renew Now doesn't bring it back, press Forget It and copy a new sign-in from your browser.</span>`
+            : droid ? `<span class="muted small">Renew now works from anywhere. If it doesn't bring it back, press Forget It and copy a new sign-in from Firefox on this phone.</span>`
             : phone ? `<span class="muted small">Renew now works from anywhere. ${TD_PHONE.split(":")[0]}.</span>` : `${hereIn ? `<button type="button" id="tdSignInHere" class="primary">Sign In Again Here</button>` : ""}
           ${isOwner || !hereIn ? `<button type="button" id="tdWindowIn" ${hereIn ? "" : "class=\"primary\""}>Sign In Again</button>` : ""} <span class="muted small">Renew now works from anywhere (the browser runs hidden on the StormAmp PC).${hereIn ? " Sign in again here opens your own browser on this computer." : ""}${isOwner || !hereIn ? " Sign in again opens the sign-in window on the StormAmp PC itself." : ""}</span>`}`)}`
     : st.session && w?.state !== "open" ? `
         <div class="td-row"><span>${tdMark("on")} Signed in${who(st.sessionUser)}</span>
-          <span class="spacer"></span>${b.moved && !phone ? `<button type="button" id="tdWindowIn" class="ghost">Switch to ${esc(b.window)}</button>` : ""}
+          <span class="spacer"></span>${b.moved && !phone && !noWin ? `<button type="button" id="tdWindowIn" class="ghost">Switch to ${esc(b.window)}</button>` : ""}
           <button type="button" id="tdRenew" ${st.renewing ? "disabled" : ""} title="Renews the sign-in from the StormAmp PC's sign-in profile (works from anywhere)">${st.renewing ? "Renewing…" : "Renew Now"}</button>
           <button type="button" id="tdWindowOut" class="ghost">Sign Out</button></div>`
     : w?.state === "open" ? `
         <div class="td-row"><span><b>The sign-in window${w.browser ? ` (${esc(w.browser)})` : ""} is open on the StormAmp PC.</b> Sign in to YouTube Music there (if it already shows you signed in, that's normal: nothing to do there), then close the window: StormAmp takes a fresh copy of the sign-in when it closes.</span></div>`
     : blocked ? `
         <p class="muted small">Not signed in. ${TD_PHONE.split(":")[0]}.</p>`
-    : droid ? `${w?.error ? `<p class="notice bad">${esc(w.error)}</p>` : ""}
+    : droid ? `${w?.error ? `<p class="notice bad">${esc(w.error)}</p>` : ""}${httpNote}
         <details class="td-paste" open>
           <summary>Copy the Sign-In from Firefox on This Phone</summary>
           <p class="muted small">Google won't let an app sign in to YouTube for you, so the sign-in is made in Firefox and copied across - once; StormAmp keeps it from lapsing afterwards.</p>
@@ -501,14 +508,15 @@ function tdYtmSetup(st) {
     : `${w?.error ? `<p class="notice bad">${esc(w.error)}</p>` : ""}
         ${hereIn ? `<div class="td-row"><button type="button" id="tdSignInHere" class="primary">Sign In with This Computer's Browser</button>
           <span class="muted small">Your own browser opens at Google's sign-in page. Sign in, close it, and the sign-in goes to StormAmp - nothing of it is kept on this computer.</span></div>`
-          : isOwner ? "" : `<p class="muted small">Easiest: open this page in the StormAmp app for Windows, which signs you in with a button. Without a Windows PC, copy the sign-in from a browser instead (below).</p>`}
-        ${isOwner ? `<div class="td-row"><button type="button" id="tdWindowIn" ${hereIn ? "" : "class=\"primary\""}>Sign In to YouTube Music</button>
+          : isOwner || noWin ? "" : `<p class="muted small">Easiest: open this page in the StormAmp app for Windows, which signs you in with a button. Without a Windows PC, copy the sign-in from a browser instead (below).</p>`}
+        ${isOwner && !noWin ? `<div class="td-row"><button type="button" id="tdWindowIn" ${hereIn ? "" : "class=\"primary\""}>Sign In to YouTube Music</button>
           <span class="muted small">Opens a sign-in window${b.window ? ` of ${esc(b.window)}` : ""} on the StormAmp PC (not on this device, if you're elsewhere). Sign in there, then close it.</span></div>` : ""}
-        <details class="td-paste">
-          <summary>Or Copy the Sign-In from a Browser${hereIn || isOwner ? "" : " (without a Windows PC)"}</summary>
-          ${isOwner ? `<p class="muted small">You're the owner, so <b>Sign In to YouTube Music</b> above does this for you in a window on the StormAmp PC. This way is for signing in from some other computer's browser instead.</p>` : ""}
+        ${httpNote}
+        <details class="td-paste" ${noWin && !hereIn ? "open" : ""}>
+          <summary>${noWin && !hereIn ? "Copy the Sign-In from a Browser" : `Or Copy the Sign-In from a Browser${hereIn || isOwner ? "" : " (without a Windows PC)"}`}</summary>
+          ${isOwner && !noWin ? `<p class="muted small">You're the owner, so <b>Sign In to YouTube Music</b> above does this for you in a window on the StormAmp PC. This way is for signing in from some other computer's browser instead.</p>` : ""}
           <p class="muted small">Google only takes uploads from a signed-in YouTube Music session, and it won't let an app sign in for you (it answers "This browser or app may not be secure"). So make the sign-in in your own browser and hand it over - once; StormAmp keeps it from lapsing afterwards.</p>
-          <p class="notice small"><b>What you're handing over.</b> What you copy holds your YouTube session: anything holding it can act as you on YouTube - your history, subscriptions, playlists and uploads - so treat it as the account itself, not as permission to upload. It's kept encrypted on ${isOwner ? "this PC" : "the StormAmp PC, which is someone else's machine: whoever runs it could read it"}, used only for your own uploads, and never shown again.
+          <p class="notice small"><b>What you're handing over.</b> What you copy holds your YouTube session: anything holding it can act as you on YouTube - your history, subscriptions, playlists and uploads - so treat it as the account itself, not as permission to upload. It's kept encrypted on ${isOwner ? (noWin ? "the StormAmp server" : "this PC") : "the StormAmp PC, which is someone else's machine: whoever runs it could read it"}, used only for your own uploads, and never shown again.
             To end it, sign out of YouTube Music in the browser you copied it from - that stops it everywhere, here included. <b>Forget It</b> here only removes this copy.</p>
           <ol class="small td-steps">
             <li>Open <b>music.youtube.com</b> in your own browser and sign in with the account your uploads should go to.
@@ -527,7 +535,7 @@ function tdYtmSetup(st) {
   // which browser: the one renewed from, and the one a sign-in window would be
   // (the sign-in window runs on the StormAmp PC, so it's the owner's; everyone hands over a
   // session from their own browser instead)
-  const browserNote = !b.window && !b.session ? "" : `
+  const browserNote = noWin || (!b.window && !b.session) ? "" : `
         <p class="muted small">${b.session ? `Kept up from ${esc(b.session)} on the StormAmp PC.` : ""}${
           b.moved ? ` To use ${esc(b.window)} instead, press ${st.sessionLapsed ? "Sign in again" : `Switch to ${esc(b.window)}`} and sign in once in its window, on the PC (the sign-in so far keeps working until you do).` : ""}${
           b.why ? ` The sign-in window uses ${esc(b.window)}: ${esc(b.why)}.` : ""}</p>`;
@@ -1192,6 +1200,11 @@ $("#tdPage").addEventListener("change", async (ev) => {
       toast(el.checked ? `Kept on ${N} from the next sync` : `No longer kept in step (the ${N} copy stays)`);
     } catch (e) { el.checked = !el.checked; toast(e.message, 8000); }
   }
+  if (el.id === "tdPlainHttp") {
+    try { await api(tdApi("/plainhttp"), { on: el.checked }); tidalRender(); }
+    catch (e) { el.checked = !el.checked; toast(e.message, 8000); }
+    return;
+  }
   if (el.id === "tdNightly") {
     try { await api(tdApi("/playlists"), { ids: S.td.st.playlists, machineId: S.td.st.machineId, nightly: el.checked }); S.td.st.nightly = el.checked; }
     catch (e) { el.checked = !el.checked; toast(e.message, 8000); }
@@ -1559,6 +1572,9 @@ function atmosSection(b) {
       `<summary class="tdr-listhead"><h4>${title}</h4><span class="tdr-count">${n}</span></summary><ul class="tdr-list">${rows}</ul></details>`;
     if (s.done.length) notes.push(list("done", "Made Stereo Lately", s.done.length, s.done.map((x) =>
       row(x.to, `${x.gain ? `<span class="tdr-gain" title="Raised by ${x.gain} dB">+${Math.round(x.gain)} dB</span>` : ""}<span class="muted">${esc(when(x.at))}</span>`)).join(""), false));
+    // Atmos originals kept in .atmos-originals (a drive with no Recycle Bin, any Linux server): Put Back
+    if (s.kept?.length) notes.push(list("kept", "Atmos Originals Kept", s.kept.length, s.kept.map((x) =>
+      row(x.from, `<span class="muted">until ${esc(when(x.until))}</span> <button type="button" class="ghost small" data-atmosback="${esc(x.path)}" title="Puts the Dolby Atmos original back in the album. The stereo copy is kept for ${s.keepDays} days, then deleted">Put Back</button>`)).join(""), false));
     if (s.failed.length) notes.push(list("failed", "Couldn't Be Converted", s.failed.length, s.failed.map((x) =>
       row(x.path, `<span class="tdr-bad">Left as it is</span>`, `<div class="tdr-why small">${esc(x.error)}</div>`)).join(""), true));
     if (!s.done.length && !s.failed.length && !now) notes.push(`<p class="muted small">None made stereo yet. Atmos songs already in your library wait for Convert Now.</p>`);
@@ -1571,6 +1587,13 @@ function atmosSection(b) {
   box.onchange = async () => { try { paint(await api("/api/tidarr/atmos", { on: box.checked })); } catch (e) { toast(e.message, 8000); } };
   for (const r of b.querySelectorAll("input[name=dTdrLoud]"))
     r.onchange = async () => { try { paint(await api("/api/tidarr/atmos", { loud: r.value })); } catch (e) { toast(e.message, 8000); } };
+  st.onclick = async (ev) => {
+    const btn = ev.target.closest("[data-atmosback]");
+    if (!btn) return;
+    btn.disabled = true;
+    try { paint(await api("/api/tidarr/atmos/putback", { held: btn.dataset.atmosback })); toast("The Atmos original is back. Convert Now would make it stereo again.", 6000); }
+    catch (e) { btn.disabled = false; toast(e.message, 8000); }
+  };
   const ask = b.querySelector("#dTdrAtmosAsk");
   run.onclick = () => { ask.hidden = false; };                 // (asked first, here: a dialog would close this one)
   b.querySelector("#dTdrAtmosNo").onclick = () => { ask.hidden = true; };

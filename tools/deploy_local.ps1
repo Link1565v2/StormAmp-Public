@@ -126,10 +126,10 @@ try {
     $at = "$sha".Trim()
 
     # --- the server's own files: exactly build.ps1's list
-    $skip = '^(android|windows|tizen|tests|tools|transcriber|libation-helper|branding|installer|ytmclient|homeassistant/tests)/|^homeassistant/pytest\.ini$|^\.git|^run\.bat$|^CLAUDE\.md$'
+    $skip = '^(android|windows|tizen|tests|tools|transcriber|libation-helper|branding|installer|linux-installer|ytmclient|homeassistant/tests)/|^homeassistant/pytest\.ini$|^\.git|^run\.bat$|^CLAUDE\.md$'
     # (the READMEs the guide page shows, app.py GUIDE_DOCS: as installer\build.ps1 keeps them. libation-helper and
     # transcriber were missing here, so an edit of either never reached this server: audit 2026-12-11)
-    $guideDocs = '^(android|android/wear|windows|tizen|ytmclient|libation-helper|transcriber)/README\.md$'
+    $guideDocs = '^(android|android/wear|windows|tizen|ytmclient|libation-helper|transcriber|linux-installer)/README\.md$'
     # (listed from the very commit that is archived, never git's staging area: several sessions share this checkout,
     # and another's staged new file failed "git archive", while its staged deletion of a .py pruned it from the
     # live folder and restarted the server without it: audit 2026-12-11)

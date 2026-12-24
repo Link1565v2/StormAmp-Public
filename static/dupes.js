@@ -87,7 +87,7 @@ function dupGroup(g, gi) {
           <span class="muted small">${[t.year, pos].filter(Boolean).join(" · ")}</span>${twice.has(t.albumKey) ? ` <span class="dup-tag" title="This album has the song more than once">twice on this album</span>` : ""}${t.file && shared.has(dupFolder(t.file)) ? ` <span class="dup-tag" title="Another copy is in the same folder">same folder</span>` : ""}</div>
         <div class="muted small">${esc(t.title)}${t.artist !== g.artist ? ` · ${esc(t.artist)}` : ""}</div>
         ${t.file && DUP.d.reveal ? `<button type="button" class="link-btn small dup-file dup-reveal" data-reveal="${esc(t.file)}" title="Show in File Explorer">${esc(t.file)}</button>`
-          : `<div class="muted small dup-file" title="${esc(t.file || "")}">${esc(t.file || "")}</div>`}
+          : `<div class="muted small dup-file" title="${esc(t.file || "")}">${esc(t.file || "")}</div>${t.file && DUP.d.copyPath ? `<button type="button" class="link-btn small" data-copypath="${esc(t.file)}">Copy Path</button>` : ""}`}
       </div>
       <div class="dup-facts small"><span>${fmtDur(t.duration) || ""}</span><span class="dup-fmt${mixed ? " dup-fmt-mixed" : ""}">${esc(t.format || "")}</span>
         <span class="muted">${plural(t.plays || 0, "play")}</span></div></li>`;
@@ -102,6 +102,18 @@ async function dupClick(ev) {
     // (on the StormAmp PC: Explorer opens there, with the file chosen)
     try { await api("/api/library/reveal", { file: rv.dataset.reveal }); toast("Shown in File Explorer"); }
     catch (e) { toast(e.message, 8000); }
+    return;
+  }
+  const cp = ev.target.closest("[data-copypath]");
+  if (cp) {
+    // (a Linux server: no Explorer to open. A plain http page has no clipboard, so the path is selected instead)
+    try { await navigator.clipboard.writeText(cp.dataset.copypath); toast("Path copied"); }
+    catch {
+      getSelection().selectAllChildren(cp.previousElementSibling);
+      let ok = false;
+      try { ok = document.execCommand("copy"); } catch { }
+      toast(ok ? "Path copied" : isTouch() ? "The path is selected: copy it from there" : "The path is selected: press Ctrl+C");
+    }
     return;
   }
   if (ev.target.closest("[data-more]")) { DUP.shown += DUP_PAGE; return dupRender($("#dlgBody")); }

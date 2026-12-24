@@ -178,5 +178,12 @@ n = W5.check_person("owner")
 check("...and so is every one after it, with what Plex dropped", n == 1 and [d["song"]["title"] for d in W5.state["drops"]] == ["Song 3"], (n, W5.state["drops"]))
 check("...its copy is the playlists as they are now", [s["rk"] for s in W5.state["people"]["owner"]["lists"]["10"]["items"]] == ["1", "2", "4"])
 
+# (23 Dec 2026: before a Plex server is chosen there's none to ask, and it logged an error each time)
+asked = []
+W6 = playlistwatch.Watch(os.path.join(TMP, "pw6.json"), lambda: [("owner", "Owner")], lambda uid: asked.append(uid),
+                         lambda t: False, lambda s: None, server=lambda: None)
+W6.check_all()
+check("no Plex server yet: nobody's playlists are asked for", asked == [], asked)
+
 print("playlistwatch ok" if not fails else f"FAILED: {fails}")
 sys.exit(1 if fails else 0)
