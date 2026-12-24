@@ -288,7 +288,7 @@ def preview(svc, mode, ident):
     pid, sid = _pair(svc, mode, ident)
     if mode == "copy":
         refuse_into(svc, pid)
-    px, td, lib = plex_of(svc, pid), svc.connect(), app.library()
+    px, td, lib = plex_of(svc, pid), svc.connect(), app.sync_library(svc.uid)
     info, sp = _check(svc, mode, pid, sid, px, td)
     plive = px.playlist_items(pid)
     stracks = td.playlist_tracks(sid)
@@ -419,7 +419,7 @@ def turn(svc, mode, ident, merge=True, origin=None):
 def _turn(svc, mode, pid, sid, merge, origin, new, claim):
     """turn(), with the service held (claim) so no sync starts until it's done."""
     pid, sid = _pair(svc, mode, pid if mode == "copy" else sid)      # (again, now nothing else can change it)
-    px, td, lib = plex_of(svc, pid), svc.connect(), app.library()
+    px, td, lib = plex_of(svc, pid), svc.connect(), app.sync_library(svc.uid)
     info, _sp = _check(svc, mode, pid, sid, px, td)
     if mode == "back" and merge:
         # (the merge links it Both Ways, which a Plex playlist another of their services writes into is refused:

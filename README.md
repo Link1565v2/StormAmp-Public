@@ -114,6 +114,17 @@ case it missed something. **Refresh Library** reads it again now.
 - To change it later: **Settings > Plex > Plex Server > Change…** Only the owner
   of the server in use can change it (the setup sign-in must be that Plex account).
   The login page offers it too while the server can't be reached.
+- **Several music libraries:** StormAmp uses all of them, shown as one. **Settings > Plex > Music Libraries** (the
+  owner's) unticks any you don't want: its songs leave the Library, search, Made for You and New Releases, and
+  downloads and Dolby Atmos leave its folders alone. Nothing in Plex changes, and it takes effect straight away. One made
+  in Plex later is used until you untick it. Playlists keep an unticked library's songs: they still play, and Back to
+  Plex, Both Ways and Find Missing Songs still know them, though a song that's also in a ticked library is taken from
+  there. Everyone you share with needs every ticked library shared with them in Plex; ticking one that would sign
+  somebody out says who first (`musicOff` in `settings.json`, 24 Dec 2026).
+- **An artist in several music libraries is one artist**, with the albums, Top Tracks and music videos of each. They're
+  matched by name; two acts Plex itself knows to be different stay apart, and so do two of one name inside one
+  library. An album in both is still listed twice. Edit Info changes the first library's artist; a new name goes to
+  all of them, so they stay one (`browse.merge_artists`).
 - The app prefers Plex's encrypted address (`*.plex.direct`); if your router blocks
   those names it uses plain http on the home network, which sends the server's token
   unencrypted across your home network.

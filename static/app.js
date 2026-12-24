@@ -154,6 +154,36 @@ async function finishSetup() {
 // somewhere by hand (paths.py). Empty means the default.
 // at "files": opened from a message that Plex's folder can't be seen, so straight to where it's said. Saving tells the
 // page (ppe-folders), so that message goes once it's put right.
+// Settings › Plex › Music Libraries (24 Dec 2026, the owner's): which of Plex's music libraries StormAmp uses, for a server
+// with several. The songs, albums and artists of the ticked ones are shown as one library.
+async function musicLibrariesDialog() {
+  let d;
+  try { d = await api("/api/musiclibraries"); } catch (e) { return toast(e.message, 8000); }
+  const libs = d.libraries || [];
+  const row = (x) => `<label class="lib-pick"><input type="checkbox" data-lib="${esc(x.key)}" ${x.on ? "checked" : ""} ${libs.length < 2 ? "disabled" : ""}>
+    <span><b>${esc(x.title)}</b>${x.songs == null ? "" : ` <span class="muted small">${plural(x.songs, "song")}</span>`}
+    ${(x.paths || []).map((p) => `<span class="muted small lib-path">${esc(p)}</span>`).join("")}</span></label>`;
+  const ticked = (b) => [...b.querySelectorAll("[data-lib]")].filter((c) => c.checked).map((c) => c.dataset.lib);
+  let askedFor = null;                                // (the ticks someone would be signed out by: Save again does it)
+  const body = await dialog("Music Libraries", `
+    <p class="muted small">${libs.length > 1 ? "The Plex music libraries StormAmp uses, shown as one. One you make in Plex later is used too, until you untick it here."
+      : "Plex has one music library, so there's nothing to choose. Make another in Plex and it's used as well; it can be unticked here."}</p>
+    <div class="lib-picks">${libs.map(row).join("")}</div>
+    ${libs.length > 1 ? `<p class="muted small">Unticked: its songs aren't in the Library, search, Made for You or New Releases, and downloads and
+      Dolby Atmos leave its folders alone. Nothing is deleted. Playlists that have its songs keep them.</p>
+    <p class="muted small">Someone you share Plex with needs every ticked library shared with them to use StormAmp.</p>` : ""}`,
+  libs.length < 2 ? { ok: "", cancel: "Close" } : { ok: "Save", check: async (b) => {
+    const on = ticked(b), key = on.join();
+    if (!on.length) return "Tick at least one music library.";
+    const r = await api("/api/musiclibraries", { on, sure: askedFor === key });
+    if (r.ask?.length) {
+      askedFor = key;
+      return `${r.ask.join(", ")} would be signed out of StormAmp: not every library you've ticked is shared with them in Plex. Share it with them first, or press Save again to do it anyway.`;
+    }
+  } });
+  if (body && libs.length > 1) toast("Saved. The library is being put together again: a moment.");
+}
+
 async function foldersDialog(at) {
   let f;
   try { f = await api("/api/folders"); } catch (e) { return toast(e.message, 8000); }
@@ -897,8 +927,9 @@ const SET_GO = {
   "Information Providers": () => window.EditInfo.providersDialog(),
   "People": () => peopleDialog(),
   "Deleted Songs": () => LibDel.page(),
+  "Music Libraries": () => musicLibrariesDialog(),
 };
-const SET_GO_RE = new RegExp(`Settings › (?:Server › )?(${Object.keys(SET_GO).join("|")})`);
+const SET_GO_RE = new RegExp(`Settings › (?:(?:Server|Plex) › )?(${Object.keys(SET_GO).join("|")})`);
 const setGoIn = (msg) => document.body.classList.contains("is-owner") ? SET_GO_RE.exec(String(msg ?? ""))?.[1] : undefined;
 const setGoLabel = (go, msg) => go !== "Folders › Network Folder" ? `Open ${go}` : /\bfind\b/i.test(msg) ? "Find My Music Folder" : "Open Network Folder";
 function sayHtml(msg, back = "", label = "") {

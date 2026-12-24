@@ -3706,6 +3706,7 @@ async function playerSettings() {
     <div class="set-card">
       ${net("Report to Plex", `Shows on the Plex dashboard and in Tautulli as “${esc(deviceName())}”, and counts plays once a track is past halfway.`, sw("dReport", PS.report), "label", "tautulli scrobble history")}
       ${S.server ? net("Plex Server", `${esc(S.server.name)} · ${esc(S.server.url)}${S.server.ok ? "" : `<br><span class="bad">${esc(S.server.error)}</span>`}`, `<button type="button" id="dServer">Change…</button>`) : ""}
+      ${S.server && document.body.classList.contains("is-owner") ? net("Music Libraries", "Which of Plex's music libraries StormAmp uses, if it has more than one.", `<button type="button" id="dMusicLibs">Choose…</button>`, "div", "section several multiple second library tick") : ""}
     </div>
     ${S.server ? `<h4 class="set-h">Music Services</h4>
     <div class="set-card">
@@ -3880,6 +3881,8 @@ async function playerSettings() {
       if (rs) rs.onclick = sub(restartServer);
       const svc = b.querySelector("#dSvc");
       if (svc) svc.onclick = sub(servicesDialog);
+      const mlib = b.querySelector("#dMusicLibs");
+      if (mlib) mlib.onclick = sub(musicLibrariesDialog);
       const fold = b.querySelector("#dFolders");
       if (fold) fold.onclick = sub(foldersDialog);
       // Tabs (2026-12-04, the user's: "the list is getting rather long"): each section (its heading and card) is a

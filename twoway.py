@@ -475,7 +475,7 @@ class TwoWay:
         rest, in that side's order) or taken off one ("since": "gone", "from": "plex" | "service"), which the next sync
         carries across. Songs added on the service after a sync weren't on the list at all until the next one."""
         L = self._get(lid)
-        lib = app.library()
+        lib = app.sync_library(self.svc.uid)
         po = {s.get("rk"): s for s in L.get("plexOnly") or []}
         so = {s.get("sid"): s for s in L.get("svcOnly") or []}
         base = L.get("base") or []
@@ -658,7 +658,7 @@ class TwoWay:
         backup_epoch = svc.backup._epoch
         if self._epoch != epoch:
             raise app.ApiError(409, "The Plex server changed before this sync began: sync again")
-        td, lib, px = svc.connect(), app.library(), svc.plex()
+        td, lib, px = svc.connect(), app.sync_library(svc.uid), svc.plex()
         lists = {p["id"]: p for p in svc.lists(force=True, strict=True)}   # (signed out: an error, never "deleted")
         failed = 0
         for n, lid in enumerate(lids):

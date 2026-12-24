@@ -2116,6 +2116,10 @@ dialog:has(.dup-page) { width: min(960px, calc(100vw - 32px)); }
 .tp-btns { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
 .gen-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
 .gen-tools input { flex: 1 1 180px; min-width: 0; }
+.lib-pick { display: flex; align-items: flex-start; gap: 10px; padding: 10px 4px; border-top: 1px solid var(--line); cursor: pointer; }
+.lib-pick input { margin-top: 3px; }
+.lib-pick > span { flex: 1; min-width: 0; }
+.lib-path { display: block; overflow-wrap: anywhere; }
 .gen-list { display: flex; flex-direction: column; }
 .gen-row { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 10px 4px; color: inherit; }
 .gen-row b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

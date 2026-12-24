@@ -305,8 +305,10 @@ class Plex:
         return [track_from_meta(m) for m in self._paged(f"/library/sections/{section_key}/all", {"type": 10})]
 
     def all_artists(self, section_key):
+        # (guid: Plex's own id for the act, the same in every library; only its agent's are, "local://" ones aren't)
         return [{"key": str(m["ratingKey"]), "title": m.get("title", ""),
-                 "sort": m.get("titleSort") or m.get("title", ""), "thumb": m.get("thumb")}
+                 "sort": m.get("titleSort") or m.get("title", ""), "thumb": m.get("thumb"),
+                 **({"guid": m["guid"]} if str(m.get("guid") or "").startswith("plex://") else {})}
                 for m in self._paged(f"/library/sections/{section_key}/all", {"type": 8})]
 
     def all_albums(self, section_key):

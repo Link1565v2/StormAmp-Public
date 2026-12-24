@@ -186,7 +186,7 @@ class DownSync:
             self.state["picks"][sid] = None
         else:
             rk = str(rk)
-            if not app.library().get(rk):
+            if not app.sync_library(self.svc.uid).get(rk):
                 raise app.ApiError(404, "That song isn't in the library")
             self.state["picks"][sid] = rk
         self.save()
@@ -226,7 +226,7 @@ class DownSync:
         p = self.svc._mine(sid)
         if p.get("copyOf"):
             raise app.ApiError(400, f"That's the {self.svc.name} copy of a Plex playlist")
-        lib = app.library()
+        lib = app.sync_library(self.svc.uid)
         if tracks is None:              # (or as read just now: a pull on the list, Service._back_now)
             tracks = self.svc.connect().playlist_tracks(sid)
         brief = lambda t: {k: t.get(k) for k in ("ratingKey", "title", "artist", "album", "duration")}
@@ -318,7 +318,7 @@ class DownSync:
     def _sync(self, sids, force=False, epoch=None):
         svc = self.svc
         self._run_epoch = self._epoch if epoch is None else epoch
-        td, lib, px = svc.connect(), app.library(), svc.plex()
+        td, lib, px = svc.connect(), app.sync_library(svc.uid), svc.plex()
         lists = {p["id"]: p for p in svc.lists(force=True, strict=True)}   # (signed out: an error, not "gone")
         failed = 0
         for n, sid in enumerate(sids):

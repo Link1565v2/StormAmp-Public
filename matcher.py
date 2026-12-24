@@ -451,6 +451,21 @@ def _dur_score(a, b):
     return 1.0 if d <= 2 else 0.8 if d <= 5 else 0.4 if d <= 15 else 0.0
 
 
+class WithRest:
+    """The library, and behind it the songs of the music libraries that are unticked in Settings (app.sync_library): for the
+    playlist syncs, so unticking one never reads as its songs being gone. It answers as the library does; only get() (is
+    this song still there?) and app.in_library, when the library itself hasn't the song, look at `rest` too."""
+
+    def __init__(self, lib, rest):
+        self.lib, self.rest = lib, rest
+
+    def get(self, rating_key):
+        return self.lib.get(rating_key) or self.rest.get(rating_key)
+
+    def __getattr__(self, name):
+        return getattr(self.lib, name)
+
+
 class Library:
     def __init__(self, tracks):
         self.tracks = tracks

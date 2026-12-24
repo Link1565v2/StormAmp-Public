@@ -27,6 +27,74 @@ def section_of(album):
     return "Albums"
 
 
+class ByArtist(dict):
+    """A dict by artist key that also answers for an artist's keys in the other music libraries (merge_artists): only
+    the main ones are listed, but one Plex hands over itself (a playlist's songs carry their own library's) finds
+    the same artist. same: {other key: main key}."""
+
+    def __init__(self, items, same):
+        super().__init__(items)
+        self.same = same
+
+    def main(self, key):
+        return self.same.get(key, key)
+
+    def __missing__(self, key):
+        if key in self.same:
+            return dict.__getitem__(self, self.same[key])
+        raise KeyError(key)
+
+    def __contains__(self, key):
+        return dict.__contains__(self, self.main(key))
+
+    def get(self, key, default=None):
+        return dict.get(self, self.main(key), default)
+
+
+def merge_artists(parts):
+    """One artist for each act that's in several music libraries (24 Dec 2026): Plex gives an artist a key of its own in
+    each. parts: each library's (tracks, artists, albums), in Plex's order. -> (tracks, artists, albums, same), the
+    songs and albums under the first library's artist, and same: {other key: main key}. The albums stay as they are, two
+    copies of one included; one moved keeps its own artist's key as "ownArtistKey" (editing in Plex needs it).
+
+    The same act: the same name (matcher.norm), one of that name in each library, and never two that Plex's own agent
+    gives different ids ("guid"): those are two acts who share a name. Two of a name inside one library: Plex keeps
+    them apart, so which is the other library's isn't known, unless the ids say."""
+    tracks, artists, albums, same = [], [], [], {}
+    names = {}
+    for n, (ts, ars, als) in enumerate(parts):
+        tracks += ts
+        artists += ars
+        albums += als
+        for a in ars:
+            k = norm(a["title"]) or _sort_key(a["title"]).strip()
+            if k:
+                names.setdefault(k, []).append((n, a))
+    for of in names.values():
+        if len({n for n, _ in of}) < 2:
+            continue
+        ids = {a["guid"] for _, a in of if a.get("guid")}
+        once = lambda those: len({n for n, _ in those}) == len(those)      # (one in each library)
+        acts = [of] if len(ids) < 2 and once(of) else [[x for x in of if x[1].get("guid") == g] for g in sorted(ids)]
+        for those in acts:
+            if len(those) < 2 or not once(those):
+                continue
+            main = those[0][1]
+            for _, a in those[1:]:
+                same[a["key"]] = main["key"]
+                if a.get("thumb") and not main.get("thumb"):
+                    main["thumb"] = a["thumb"]
+    if same:
+        artists = [a for a in artists if a["key"] not in same]
+        for x in albums:
+            k = same.get(x.get("artistKey"))
+            if k:
+                x["ownArtistKey"], x["artistKey"] = x["artistKey"], k
+        for t in tracks:
+            t["artistKey"] = same.get(t.get("artistKey"), t.get("artistKey"))
+    return tracks, artists, albums, same
+
+
 def _sort_key(s):
     return (s or "").casefold()
 
@@ -39,7 +107,7 @@ def _as_typed(query, words):
 
 
 class Browser:
-    def __init__(self, artists, albums, tracks):
+    def __init__(self, artists, albums, tracks, same=None):
         self.tracks_by_album = {}
         for t in tracks:
             self.tracks_by_album.setdefault(t.get("albumKey"), []).append(t)
@@ -47,12 +115,13 @@ class Browser:
             ts.sort(key=lambda t: (t.get("disc") or 1, t.get("track") or 0, _sort_key(t.get("title"))))
         # albums with no tracks (e.g. everything deleted) aren't worth showing
         self.albums = {a["key"]: a for a in albums if a["key"] in self.tracks_by_album}
-        self.albums_by_artist = {}
+        same = same or {}               # (artists in several music libraries: merge_artists)
+        self.albums_by_artist = ByArtist({}, same)
         for a in self.albums.values():
             self.albums_by_artist.setdefault(a["artistKey"], []).append(a)
         self.artists = sorted((a for a in artists if a["key"] in self.albums_by_artist),
                               key=lambda a: _sort_key(a["sort"]))
-        self.artist_by_key = {a["key"]: a for a in self.artists}
+        self.artist_by_key = ByArtist({a["key"]: a for a in self.artists}, same)
         # for search(): an artist by its name; an album by its name and artist; a song by its
         # title, artist and album (textsearch.py)
         self._artist_ix = Index([[a["title"], a["sort"]] for a in self.artists], primary=2)
@@ -78,6 +147,7 @@ class Browser:
         art = self.artist_by_key.get(key)
         if not art:
             return None
+        key = art["key"]                # (asked for by its key in another library: merge_artists)
         sections = {}
         for a in self.albums_by_artist[key]:
             sections.setdefault(section_of(a), []).append(a)

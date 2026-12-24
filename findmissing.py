@@ -197,7 +197,7 @@ class FindMissing:
 
     def _missing(self, where, pid):
         """(title, [{sid, title, artist, album, duration}] ✗ not in the library, {sids in Plex now})."""
-        lib = app.library()
+        lib = app.sync_library(self.svc.uid)
         if where == "from":
             seen = getattr(self.svc.down, "seen", {}).get(pid)
             if seen is None:                    # (nothing from a sync since the start: read now)
@@ -251,7 +251,7 @@ class FindMissing:
                 summary["added"] += 1
         rec = (sv.down.state["playlists"].get(pid) if where == "from" else sv.both.links.get(pid)) or {}
         getting = set(rec.get("getting") or [])
-        lib = app.library()
+        lib = app.sync_library(self.svc.uid)
         batch = {"tidal": [], "ytm": []}
         shown = summary["songs"]
         for n, s in enumerate(miss):
@@ -403,7 +403,7 @@ class FindMissing:
                     or r.get("src") not in SOURCES.get(self.settings().get(key), ()):   # (a source this playlist looks on)
                 skipped += 1
                 continue
-            if r["tags"].get("title") and app.in_library(app.library(), r["tags"]):
+            if r["tags"].get("title") and app.in_library(app.sync_library(self.svc.uid), r["tags"]):
                 skipped += 1            # (its version is in the library by now: never downloaded again)
                 continue
             s = still[sid]

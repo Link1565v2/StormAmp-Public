@@ -50,8 +50,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import plexauth
 from auth import COOKIE, KEY_LOCK_DAYS, OWNER, SESSION_DAYS, Auth, Prefs, Users
-from browse import Browser
-from matcher import Library, artists_agree, clean, core, find_duplicates, norm, primary_artist, same_title
+from browse import Browser, merge_artists
+from matcher import Library, WithRest, artists_agree, clean, core, find_duplicates, norm, primary_artist, same_title
 from parsers import parse_backup_filename, parse_file
 import audiobooks
 import audible
@@ -376,7 +376,8 @@ except (PlexError, OSError):
     plex = None  # Plex isn't up yet (e.g. just after logging in), or not set up: see wait_for_plex
 _plex_lock = threading.Lock()
 _plex_state = {"error": None}  # why Plex can't be reached
-_lib = {"lib": None, "browse": None, "loadedAt": None, "marks": None, "loading": False, "error": None}
+_lib = {"lib": None, "browse": None, "loadedAt": None, "marks": None, "loading": False, "error": None,
+        "off": frozenset(), "rest": None, "songs": {}}     # (unticked music libraries: used_sections, _unticked)
 CACHE_VERSION = 2
 _lib_lock = threading.Lock()
 _dupes = {"for": None, "data": None}    # duplicate songs (dupes.py), for the library they were found in
@@ -511,6 +512,8 @@ def _load_library(force=False, touched=False):
                 c = None    # (nor one that reads but isn't a library at all)
             if c is not None and (c.get("version") != CACHE_VERSION or c.get("machineId", px.machine_id) != px.machine_id):
                 c = None  # older layout (no artists/albums), or another server: read it all again
+            if c is not None and len(c.get("marks") or {}) > 1 and "sections" not in c:
+                c = None  # (several music libraries, from before each one's part was kept, 24 Dec 2026)
         if c is None:
             sec = px.music_sections()
             if not sec:
@@ -518,10 +521,12 @@ def _load_library(force=False, touched=False):
             c = {"version": CACHE_VERSION, "machineId": px.machine_id, "tracks": [], "artists": [], "albums": [],
                  # before reading, so a change made while reading shows up at the next check
                  "marks": {s["key"]: px.library_marks(s["key"]) for s in sec}}
+            c["sections"] = []      # (each library's part of the lists: [key, songs, artists, albums])
             for s in sec:
-                c["tracks"] += px.all_tracks(s["key"])
-                c["artists"] += px.all_artists(s["key"])
-                c["albums"] += px.all_albums(s["key"])
+                got = px.all_tracks(s["key"]), px.all_artists(s["key"]), px.all_albums(s["key"])
+                for k, x in zip(("tracks", "artists", "albums"), got):
+                    c[k] += x
+                c["sections"].append([str(s["key"]), *map(len, got)])
             c["loadedAt"] = time.time()
             if _lib_gen != gen:
                 return              # (another server since: this read is thrown away, and that one read)
@@ -531,14 +536,23 @@ def _load_library(force=False, touched=False):
                 json.dump(c, f)
             os.replace(tmp, CACHE)
         # (without the songs the owner deleted here: Plex can list them a while longer, or for good - deleted.py)
-        tracks, artists, albums = dsongs.hides_from(c) if dsongs else (c["tracks"], c["artists"], c["albums"])
+        # (and without the libraries unticked in Settings › Plex › Music Libraries, kept aside in "rest")
+        off, parts, aside = music_off(px), [], []
+        for key, part in _library_parts(c):
+            (aside if key in off else parts).append((key, dsongs.hides_from(part) if dsongs else
+                                                     (part["tracks"], part["artists"], part["albums"])))
+        if not parts:
+            raise PlexError(NONE_TICKED)
+        tracks, artists, albums, same = merge_artists([p for _, p in parts])
         _mark_atmos(tracks)
         lib = Library(tracks)
-        br = Browser(artists, albums, tracks)
+        br = Browser(artists, albums, tracks, same)
+        rest = _unticked(aside)
         with _lib_lock:
             if _lib_gen != gen:
                 return
-            _lib.update(lib=lib, browse=br, loadedAt=time.time() if touched else c["loadedAt"], marks=c.get("marks"))
+            _lib.update(lib=lib, browse=br, loadedAt=time.time() if touched else c["loadedAt"], marks=c.get("marks"),
+                        off=frozenset(off), rest=rest, songs={k: len(p[0]) for k, p in parts + aside if k is not None})
     except Exception as e:  # surfaced through /api/status
         if _lib_gen == gen:
             _lib["error"] = str(e)
@@ -549,6 +563,134 @@ def _load_library(force=False, touched=False):
             stale = _lib_gen != gen
         if stale:       # (however this read ended - done, thrown away or failed - the new server's is read)
             threading.Thread(target=_reload_after_switch, daemon=True).start()
+
+
+def _library_parts(c):
+    """The library as read, each Plex music library's part by itself: [(its key, {"tracks", "artists", "albums"})]. One
+    kept from before the parts were (a single library): [(None or its key, all of it)]."""
+    if "sections" not in c:
+        return [(next(iter(c.get("marks") or {}), None), c)]
+    out, at = [], [0, 0, 0]
+    for key, *n in c["sections"]:
+        out.append((key, {k: c[k][a:a + x] for k, a, x in zip(("tracks", "artists", "albums"), at, n)}))
+        at = [a + x for a, x in zip(at, n)]
+    return out
+
+
+# ---- which of Plex's music libraries StormAmp uses (Settings › Plex › Music Libraries, 24 Dec 2026). All of them unless
+# the owner unticks some; the unticked are what's kept, so one made in Plex later is used, as ever.
+NONE_TICKED = "None of the music libraries ticked in Settings › Plex › Music Libraries is on the Plex server now"
+
+
+def music_off(px):
+    """The keys of this Plex server's music libraries the owner unticked (another server's don't count here)."""
+    s = auth.settings.get("musicOff")
+    if not isinstance(s, dict) or s.get("server") != getattr(px, "machine_id", None):
+        return set()
+    return {str(k) for k in s.get("keys") or []}
+
+
+def used_sections(px):
+    """Plex's music libraries, those StormAmp uses (as plex.music_sections)."""
+    sec, off = px.music_sections(), music_off(px)
+    out = [s for s in sec if str(s["key"]) not in off]
+    if sec and not out:
+        raise PlexError(NONE_TICKED)
+    return out
+
+
+def _unticked(aside):
+    """What's kept of the unticked libraries (aside: [(key, (tracks, artists, albums))]), or None: their songs as a
+    Library, and which library each song, album and artist is in. Never shown or searched: it's for the playlists that
+    have their songs (sync_library, and Handler._music)."""
+    if not aside:
+        return None
+    of = {str(x[f]): key for key, part in aside for xs, f in zip(part, ("ratingKey", "key", "key")) for x in xs}
+    return {"keys": frozenset(k for k, _ in aside), "of": of, "lib": Library([t for _, p in aside for t in p[0]]), "some": {}}
+
+
+_reach = {}         # (Plex server, person) -> (when asked, the keys of the music libraries shared with them)
+
+
+def unticked_for(uid):
+    """The unticked music libraries this person has in Plex: all the owner's; anyone else's, those shared with them."""
+    rest = _lib.get("rest")
+    if not rest:
+        return frozenset()
+    if uid in (None, OWNER):
+        return rest["keys"]
+    token, px = users.token(uid), plex
+    if not token or px is None:
+        return frozenset()
+    at, keys = _reach.get((px.machine_id, uid), (0, frozenset()))
+    if time.time() - at > USER_RECHECK:
+        keys = frozenset(str(s["key"]) for s in px.as_user(token).music_sections())
+        _reach[(px.machine_id, uid)] = (time.time(), keys)
+    return rest["keys"] & keys
+
+
+def sync_library(uid):
+    """The library for this person's playlist syncs. An unticked music library's songs are still in Plex, and in the
+    playlists that have them: taken as gone, a sync would take them out of the playlists, and Find Missing Songs would
+    download them again. So a song the library hasn't is looked for in those as well (matcher.WithRest, in_library);
+    only in the ones this person has in Plex."""
+    lib, rest = library(), _lib.get("rest")
+    keys = unticked_for(uid) if rest else None
+    if not keys:
+        return lib
+    more = rest["lib"]
+    if keys != rest["keys"]:
+        more = rest["some"].get(keys)
+        if more is None:
+            more = rest["some"][keys] = Library([dict(t) for t in rest["lib"].tracks if rest["of"].get(str(t["ratingKey"])) in keys])
+    return WithRest(lib, more)
+
+
+def music_libraries():
+    """For Settings › Plex › Music Libraries (the owner's): each of Plex's, ticked or not."""
+    px = owner_plex()
+    off, n = music_off(px), _lib.get("songs") or {}
+    return {"libraries": [{"key": str(s["key"]), "title": s.get("title") or "", "paths": s.get("paths") or [],
+                           "on": str(s["key"]) not in off, "songs": n.get(str(s["key"]))} for s in px.music_sections()],
+            "loading": bool(_lib["loading"])}
+
+
+def save_music_libraries(body):
+    """{"on": [keys], "sure": true?}. Ticking one that isn't shared with someone who uses StormAmp would sign them out (all
+    the ticked ones must be theirs: plex_for), so that's asked first: {"ask": [their names]}, nothing saved."""
+    px, on = owner_plex(), body.get("on")
+    if not isinstance(on, list) or not all(isinstance(k, str) for k in on):
+        raise ApiError(400, "Which music libraries?")
+    have = {str(s["key"]) for s in px.music_sections()}
+    if set(on) - have:
+        raise ApiError(409, "Plex's music libraries have changed: close this and open it again")
+    if not on:
+        raise ApiError(400, "Tick at least one music library")
+    was, off = music_off(px) & have, have - set(on)
+    if off == was:
+        return music_libraries()
+    added = was - off
+    if added and body.get("sure") is not True:
+        lose = []
+        for u in users.people():
+            token = users.token(u["id"])
+            if not token:
+                continue
+            try:
+                theirs = {str(s["key"]) for s in px.as_user(token).music_sections()}
+            except PlexError as e:
+                if e.status not in (401, 403):
+                    raise ApiError(502, f"Plex couldn't say what's shared with {u['name']} ({e}). Nothing was changed.") from None
+                continue            # (their access has ended already, whatever's ticked)
+            if added - theirs and not (have - was) - theirs:
+                lose.append(u["name"])
+        if lose:
+            return {**music_libraries(), "ask": lose}
+    auth.save_setting("musicOff", {"server": px.machine_id, "keys": sorted(off)} if off else None)
+    _checked.clear()                # (everyone's access looked at again, by what's ticked now)
+    print(f"Music libraries: {len(on)} of {len(have)} used now", flush=True)
+    library_again()
+    return music_libraries()
 
 
 def library_again():
@@ -1074,12 +1216,27 @@ def edit_apply(changes, log=None):
     done = []
     for rk, one in together.items():
         try:
-            done.append(metaedit.save(px, rk, one["want"], one["art"], one["unlock"], log))
+            done.append(edit_save(px, rk, one["want"], one["art"], one["unlock"], log))
         except (metaedit.EditError, PlexError) as e:
             failed.append({"ratingKey": rk, "error": str(e)})
     for r in done:
         edit_refresh(r)
     return {"saved": done, "failed": failed}
+
+
+def edit_save(px, rk, want, art=None, unlock=(), log=None, arts=None):
+    """metaedit.save, and an artist's new name given to them in the other music libraries as well: they're shown as one by
+    their name (browse.merge_artists), and renamed in one library only they'd come apart."""
+    others = artist_keys(rk)[1:]
+    res = metaedit.save(px, rk, want, art, unlock, log, arts)
+    name = (res.get("values") or {}).get("title")
+    if name and others and res["kind"] == "artist" and any(c.get("key") == "title" for c in res.get("changed") or []):
+        for k in others:
+            try:
+                metaedit.save(px, k, {"title": name}, None, (), log)
+            except (metaedit.EditError, PlexError) as e:
+                print(f"Edit Info: {name} couldn't be renamed in the other music library: {e}", flush=True)
+    return res
 
 
 def edit_refresh(result):
@@ -1235,7 +1392,7 @@ def music_folders():
     (Plex unreachable: empty, as before.)"""
     out = []
     try:
-        sections = owner_plex().music_sections()
+        sections = used_sections(owner_plex())
     except (PlexError, ApiError, OSError):
         return out
     for s in sections:
@@ -2747,7 +2904,14 @@ def tidarr_download(items, force=False, by=None, relook=False):
 
 
 def in_library(lib, t):
-    """The library track that's surely this song from a service (its ratingKey), or None."""
+    """The library track that's surely this song from a service (its ratingKey), or None. (A sync's library: one of an
+    unticked music library if the library itself hasn't it, sync_library.)"""
+    rk = _in_library(lib, t)
+    rest = getattr(lib, "rest", None) if rk is None else None
+    return _in_library(rest, t) if rest is not None else rk
+
+
+def _in_library(lib, t):
     m = lib.match({k: t[k] for k in ("title", "artist", "album", "duration")})
     if not m or m["status"] in ("exact", "high"):
         return m["ratingKey"] if m else None
@@ -3606,6 +3770,27 @@ def _where_says(f):
     return f["plex"] if not f["path"] or f["path"] == f["plex"] else f"{f['plex']} → {f['path']}"
 
 
+def artist_keys(rk):
+    """An artist's keys in every music library that has them (browse.merge_artists), the one StormAmp uses first. One it
+    doesn't know, or that's in one library: just that."""
+    by = getattr(_lib.get("browse"), "artist_by_key", None)
+    same = getattr(by, "same", None) or {}
+    main = same.get(str(rk), str(rk))
+    return [main] + [k for k, m in same.items() if m == main]
+
+
+def artist_plex_videos(px, rk):
+    """An artist's music videos in Plex, from each music library that has them (the same file in two: once)."""
+    out, seen = [], set()
+    for k in artist_keys(rk):
+        for v in px.music_videos(k):
+            if v.get("file") and v["file"] in seen:
+                continue
+            seen.add(v.get("file"))
+            out.append(v)
+    return out
+
+
 def _artist_rk(name):
     """The library's artist with this name (however it's written): its ratingKey, or None."""
     k = videos.key(name)
@@ -3645,12 +3830,13 @@ def mv_refresh(name):
 def mv_refresh_rk(rk):
     """Plex: look at the artist's videos again. This app forgets what it had of them, and once
     Plex has taken the change in, forgets again and tells the pages (_mv_settle)."""
-    px = owner_plex()
+    px, rk = owner_plex(), artist_keys(rk)[0]
     try:
-        before = {v.get("file") for v in px.music_videos(rk)}
+        before = {v.get("file") for v in artist_plex_videos(px, rk)}
     except (PlexError, OSError):
         before = None
-    px.refresh_item(rk)
+    for k in artist_keys(rk):
+        px.refresh_item(k)
     _mv_forget(rk)
     threading.Thread(target=_mv_settle, args=(rk, before), daemon=True).start()
 
@@ -3663,14 +3849,15 @@ def _mv_settle(rk, before, wait=180, every=5):
     while time.time() < end:
         time.sleep(every)
         try:
-            now = {v.get("file") for v in owner_plex().music_videos(rk)}
+            now = {v.get("file") for v in artist_plex_videos(owner_plex(), rk)}
         except (PlexError, OSError):
             continue
         if before is None or now != before:
             break
     _mv_forget(rk)
     _mv_songs_artist(rk)                # (the lists' TV icon: before the pages are told, so they get it)
-    _mv_changed[str(rk)] = time.time()
+    for k in artist_keys(rk):
+        _mv_changed[k] = time.time()
 
 
 def mv_plex_files(name):
@@ -3679,7 +3866,7 @@ def mv_plex_files(name):
     rk = _artist_rk(name)
     if not rk:
         return None
-    return [v.get("file") for v in owner_plex().music_videos(rk)]
+    return [v.get("file") for v in artist_plex_videos(owner_plex(), rk)]
 
 
 def mv_catch_up():
@@ -3941,6 +4128,7 @@ def artist_top(artist_rk, uid, owner):
     art = b.artist_by_key.get(artist_rk)
     if not art:
         raise ApiError(404, "That artist isn't in the library")
+    artist_rk = art["key"]                       # (asked for by its key in another library: merge_artists)
     songs = artist_songs(artist_rk, art["title"])
     top, said = [], None
     if may(uid, "tidal.search") and SERVICES["tidal"].signed_in() and top_kept:
@@ -4016,7 +4204,17 @@ def _fy_similar(key):
 _fy = {"lib": None, "libFor": None, "busy": False, "done": threading.Event()}
 fy_plays = foryou.Plays(os.path.join(DATA, "cache", "foryou-plays.json"),
                         lambda since, after: owner_plex().history(since, after=after))
-fy = foryou.ForYou(_fy_library, fy_plays, foryou.Similar(os.path.join(DATA, "cache", "foryou-similar.json"), _fy_similar))
+
+
+class _FySimilar(foryou.Similar):
+    """Plex's similar artists as the library has them: one that's in several music libraries by its main key."""
+
+    def get(self, key):
+        got, same = super().get(key), getattr(browser().artist_by_key, "same", None)
+        return got if not same else [k for k in dict.fromkeys(same.get(k, k) for k in got) if k != str(key)]
+
+
+fy = foryou.ForYou(_fy_library, fy_plays, _FySimilar(os.path.join(DATA, "cache", "foryou-similar.json"), _fy_similar))
 
 
 def fy_touch():
@@ -4133,14 +4331,15 @@ def genres_read(fresh=False):
     library), kept a day in cache/album-genres.json (fresh: read again now). For Settings › Genres."""
     with _genres_lock:
         kept = _genres_kept()
-        if kept and not fresh and isinstance(kept.get("sec"), dict) and time.time() - kept.get("at", 0) < YV_GENRES_FOR:
+        off = sorted(music_off(plex))
+        if kept and not fresh and isinstance(kept.get("sec"), dict) and (kept.get("off") or []) == off and time.time() - kept.get("at", 0) < YV_GENRES_FOR:
             return kept
         px, albums, sec_of = owner_plex(), {}, {}
-        for sec in px.music_sections():
+        for sec in used_sections(px):
             got = px.album_genres(sec["key"])
             albums.update(got)
             sec_of.update({k: str(sec["key"]) for k in got})
-        kept = {"at": time.time(), "albums": albums, "sec": sec_of}
+        kept = {"at": time.time(), "albums": albums, "sec": sec_of, "off": off}
         _genres_save(kept)
         return kept
 
@@ -4168,6 +4367,8 @@ def genre_remove(genre, album_keys, artists_too=False, progress=None):
         lib_albums = browser().albums
         keys = [k for k in dict.fromkeys(str(x) for x in album_keys) if genre in (albums.get(k) or [])]
         px, done, failed, artists = owner_plex(), [], [], {}
+        # (the album's artist in its own library, not the one it's shown under: browse.merge_artists)
+        own = lambda a: str(a.get("ownArtistKey") or a.get("artistKey") or "")
         rec = {"id": secrets.token_hex(6), "at": int(time.time()), "genre": genre, "albums": {}, "artists": {}}
         for i, k in enumerate(keys):
             if progress:
@@ -4178,14 +4379,14 @@ def genre_remove(genre, album_keys, artists_too=False, progress=None):
                 done.append(k)
                 rec["albums"][k] = {"sec": sec_of[k], "before": list(albums.get(k) or []),
                                     "title": f"{a.get('artist', '')} - {a.get('title', k)}"}
-                if artists_too and a.get("artistKey"):
-                    artists.setdefault(str(a["artistKey"]), (sec_of[k], a.get("artist") or ""))
+                if artists_too and own(a):
+                    artists.setdefault(own(a), (sec_of[k], a.get("artist") or ""))
             except (PlexError, KeyError, OSError) as e:
                 failed.append({"title": f"{a.get('artist', '')} - {a.get('title', k)}", "error": str(e)})
         n_art = n_kept = 0
         for ak, (sec, name) in artists.items():
             others = [k for k, gs in albums.items() if genre in (gs or []) and k not in done
-                      and str((lib_albums.get(k) or {}).get("artistKey") or "") == ak]
+                      and own(lib_albums.get(k) or {}) == ak]
             if others:
                 n_kept += 1             # (an album of theirs keeps it: so do they)
                 continue
@@ -6047,8 +6248,8 @@ def playlist_artists(items, by_key, most=24):
     in the order first heard; at most `most`. (A song's artist key is its album artist's, as Plex's.)"""
     seen = {}
     for t in items:
-        k = t.get("artistKey") or ""
-        a = by_key.get(k)
+        a = by_key.get(t.get("artistKey") or "")
+        k = (a or {}).get("key") or t.get("artistKey") or ""       # (one artist in several libraries: once)
         if not a or not re.fullmatch(r"/library/metadata/\d+/thumb/\d+", a.get("thumb") or ""):
             continue
         if k not in seen:
@@ -6667,6 +6868,18 @@ def music_keys(px):
     return {s["key"] for s in px.music_sections()}
 
 
+def music_needed():
+    """The music libraries someone must have in Plex to use StormAmp: every one it uses. One just unticked counts until its
+    songs are out of the library here, so nobody sees them who hasn't got them in Plex."""
+    keys, off = music_keys(plex), music_off(plex)
+    if _lib["lib"] is not None:
+        off = off & _lib.get("off", frozenset())
+    need = {k for k in keys if str(k) not in off}
+    if keys and not need:
+        raise PlexError(NONE_TICKED)
+    return need
+
+
 PINS_PER_IP = 5
 _proof_asks, _party_asks, _watch_asks = {}, {}, {}
 # party guests (audit 2026-11-27 L5): joins from one address, searches and adds by each guest. What a guest can do
@@ -7023,7 +7236,7 @@ def plex_token_signin(token, checked=None):
         if e.status not in (401, 403):
             raise
         theirs = set()  # Plex turned their access away
-    if music_keys(plex) - theirs:
+    if music_needed() - theirs:
         raise ApiError(403, f"The Plex account “{acct['name']}” doesn't have the music library on this Plex server.")
     first = not users.name(uid)
     users.save(uid, acct["name"], acct.get("thumb"), access["token"], acct.get("username"))
@@ -7527,7 +7740,7 @@ def plex_for(uid, force=False):
     ended = False       # (sure their access has ended: only then are their grants dropped, review 2026-12-11)
     if px and (force or time.time() - _checked.get(uid, 0) > USER_RECHECK):
         try:
-            ok = not (music_keys(plex) - music_keys(px))
+            ok = not (music_needed() - music_keys(px))
             ended = not ok      # (Plex answered for them: the owner's music isn't all shared with them now)
         except PlexError as e:
             if e.status not in (401, 403):
@@ -7727,8 +7940,10 @@ def artist_videos(px, artist_rk):
     {"videos": [...], "tracks": {track ratingKey: [video ratingKey, ...]}}. The songs are the
     artist's albums' and their credits on others' ("Appears On"). Plex asked at most every
     10 minutes an artist."""
+    artist_rk = artist_keys(artist_rk)[0]
+
     def fetch():
-        vs = px.music_videos(artist_rk)
+        vs = artist_plex_videos(px, artist_rk)
         # a video Plex still lists whose file is gone (deleted or renamed) can't play: left out,
         # and Plex asked to look at the artist again. Only where the folder it should be in can
         # be seen from here, so a share that's down doesn't look like a missing file.
@@ -7779,7 +7994,7 @@ def _mv_song_artists():
                 names = videos.folder_artists([(e.name, e.is_dir()) for e in it])
         except OSError:
             names = set()
-    return {str(keys[n]["key"]) for n in names if n in keys} | mv_songs.artists()
+    return {str(keys[n]["key"]) for n in names if n in keys} | {artist_keys(k)[0] for k in mv_songs.artists()}
 
 
 def mv_songs_build():
@@ -8598,8 +8813,16 @@ class Handler(BaseHTTPRequestHandler):
 
     def _music(self, key):
         """Others may only reach the music library through the shared endpoints."""
-        if not self.owner and not in_music(str(key)):
-            raise ApiError(404, "Not in the music library")
+        if self.owner or in_music(str(key)):
+            return
+        # (a song, album or artist of an unticked music library that's shared with them in Plex: in a playlist of theirs)
+        sec = ((_lib.get("rest") or {}).get("of") or {}).get(str(key))
+        try:
+            if sec is not None and sec in unticked_for(self.uid):
+                return
+        except PlexError:
+            pass
+        raise ApiError(404, "Not in the music library")
 
     def _session_routes(self, p):
         if p == "/api/profiles" or p.startswith("/api/profiles/"):
@@ -10357,6 +10580,13 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiError(400, "Expected tracks: a list of songs")
         return self._send(200, find_duplicates(tracks, b.get("sameSong", True)))
 
+    def _api_music_libraries(self, p, q, m):
+        # Settings › Plex › Music Libraries: which of Plex's StormAmp uses (the owner's)
+        try:
+            return self._send(200, save_music_libraries(self._body()) if self.command == "POST" else music_libraries())
+        except PlexError as e:
+            raise ApiError(502, f"Plex: {e}") from None
+
     def _api_folders(self, p, q, m):
         return self._send(200, save_folders(self._body()) if self.command == "POST" else folder_settings())
 
@@ -10471,8 +10701,8 @@ class Handler(BaseHTTPRequestHandler):
         if self.command != "POST":
             return self._send(200, edit_item_state(rk))
         body = self._body()
-        res = metaedit.save(owner_plex(), rk, body.get("values") or {}, body.get("art"),
-                            body.get("unlock") or (), lambda t: print(t, flush=True), body.get("arts"))
+        res = edit_save(owner_plex(), rk, body.get("values") or {}, body.get("art"),
+                        body.get("unlock") or (), lambda t: print(t, flush=True), body.get("arts"))
         edit_refresh(res)
         return self._send(200, res)
 
@@ -12424,6 +12654,7 @@ API_ROUTES = [
     (None, "/api/search", "_api_search"),
     ("POST", "/api/duplicates", "_api_duplicates"),
     (None, "/api/folders", "_api_folders", True),
+    (None, "/api/musiclibraries", "_api_music_libraries", True),
     (None, "/api/netfolder", "_api_netfolder", True),
     (None, "/api/playlist-backups", "_api_playlist_backups", True),
     ("POST", "/api/playlist-backups/run", "_api_playlist_backups_run", True),
