@@ -4030,13 +4030,19 @@ def follow_fetch(aid):
 
 
 def follow_info(uid):
-    """Their followed artists and New Releases, each release marked if the library has it. YouTube Music's that the
-    library has aren't listed at all (2026-12-15, the user: Following showed YT Music releases they already had):
-    they're often months old (YouTube Music gives only a year), unlike Tidal's dated ones."""
+    """Their followed artists and New Releases, without the ones Plex has already (2026-12-24, the user: "hide new releases
+    already in a plex library"; YouTube Music's since 2026-12-15, Tidal's were listed with a tick until now). A Tidal
+    release Plex has only some of is still listed, marked (release_owned). One left out is noted as seen: no app or page
+    tells of it while the library isn't read yet, when nothing can be left out."""
     d = fol.get(uid)
     try:
-        d["news"] = [x for x in _tidal_marked([], d["news"])[1]
-                     if not (x.get("src") == "ytm" and (x.get("inLibrary") or ytm_release_owned(x)))]
+        news = _tidal_marked([], d["news"])[1]
+        rels = _release_sets(uid)
+        d["news"] = [x for x in news if not ((x.get("src") == "ytm" and x.get("inLibrary")) or release_owned(x, rels))]
+        shown = {id(x) for x in d["news"]}
+        for x in news:
+            if id(x) not in shown and not x.get("seen"):
+                fol.seen(uid, x["id"])
         d["unseen"] = sum(not x.get("seen") for x in d["news"])
         d["untold"] = sum(not x.get("seen") and not x.get("told") for x in d["news"])
     except ApiError:                        # (the library not read yet)
@@ -4051,34 +4057,76 @@ _YTM_NOISE = re.compile(r"\s*[\(\[]\s*(?:official\s+)?(?:audio|(?:hd\s+)?(?:musi
                         r"visuali[sz]er|official)\s*[\)\]]", re.I)
 _YTM_KIND = re.compile(r"\s+[-–—]\s+(?:single|ep)\s*$", re.I)
 _YTM_TOPIC = re.compile(r"\s+-\s+topic\s*$", re.I)
-_lib_rel = {"at": None, "albums": set(), "songs": set()}
+_lib_rel = {"at": None, "albums": {}, "songs": set()}
+
+
+def _release_keys(tracks):
+    """(albums, songs): every album of these tracks (its key -> its songs' titles) and every song as a release
+    (tidal._release_key: title's core, live/remix/acoustic..., everyone named), by its own artist and its album's, as
+    _lib_album_keys reads them. Album keys here keep "(Live)" apart, which _lib_album_keys' album_core doesn't. (Titles,
+    not a count of one Plex album's songs: Plex can have an album as two, and it can be in two libraries.)"""
+    albums, songs = {}, set()
+    for t in tracks:
+        for w in {t.get("artist") or "", t.get("albumArtist") or ""} - {""}:
+            songs.add(tidal._release_key(t.get("title"), w))
+            if t.get("album"):
+                albums.setdefault(tidal._release_key(t.get("album"), w), set()).add((t.get("title") or "").strip().lower())
+    return albums, songs
 
 
 def _lib_release_keys():
-    """(albums, songs): every library album and every song as a release (tidal._release_key: title's core, live/remix/
-    acoustic..., everyone named), by its own artist and its album's, as _lib_album_keys reads them. Album keys here keep
-    "(Live)" apart, which _lib_album_keys' album_core doesn't."""
+    """The library's (_release_keys), kept until it's read again."""
     if _lib_rel["at"] != _lib["loadedAt"] or _lib["lib"] is None:
-        albums, songs = set(), set()
-        for t in library().tracks:
-            for w in {t.get("artist") or "", t.get("albumArtist") or ""} - {""}:
-                songs.add(tidal._release_key(t.get("title"), w))
-                if t.get("album"):
-                    albums.add(tidal._release_key(t.get("album"), w))
+        albums, songs = _release_keys(library().tracks)
         _lib_rel.update(at=_lib["loadedAt"], albums=albums, songs=songs)
     return _lib_rel["albums"], _lib_rel["songs"]
 
 
-def ytm_release_owned(r):
+def _release_sets(uid):
+    """[(albums, songs)] of all this person has in Plex: the library's, and each music library's the owner unticked
+    (Settings › Plex › Music Libraries) that's shared with them. Raises ApiError when the library isn't read yet."""
+    out, rest = [_lib_release_keys()], _lib.get("rest")
+    if rest:
+        try:
+            keys = unticked_for(uid)
+        except PlexError:               # (Plex can't say what's shared with them just now: only the library's)
+            keys = ()
+        if keys:
+            rel = rest.get("rel")
+            if rel is None:
+                by = {}
+                for t in rest["lib"].tracks:
+                    by.setdefault(rest["of"].get(str(t["ratingKey"])), []).append(t)
+                rel = rest["rel"] = {k: _release_keys(ts) for k, ts in by.items()}
+            out += [rel[k] for k in keys if k in rel]
+    return out
+
+
+def release_owned(r, sets):
+    """Does Plex (_release_sets) have this New Release? YouTube Music's: ytm_release_owned. Tidal's: a single, that song
+    on any album of theirs or a single of that name; an album or EP, one of that name with as many songs as Tidal's, so
+    one that was only part out, or whose title song came first as a single, isn't taken for the whole album."""
+    if r.get("src") == "ytm":
+        return any(ytm_release_owned(r, s) for s in sets)
+    if not (r.get("title") or "").strip() or not (r.get("artist") or "").strip():
+        return False
+    k = tidal._release_key(r["title"], r["artist"])
+    if r.get("type") == "SINGLE" and any(k in songs for _, songs in sets):
+        return True
+    have = set().union(*(albums.get(k, ()) for albums, _ in sets))
+    return bool(have) and len(have) >= (r.get("tracks") or 0)
+
+
+def ytm_release_owned(r, keys=None):
     """Does the library have this YouTube Music release ({"title", "artist", "type": "SINGLE"/"EP"/"ALBUM" or
     YouTube Music's own word})? An album (or EP) of that name by them, as Tidal's are marked; a single, that or the
     song itself on any album of theirs. Live, remix, acoustic... and a collaboration stay releases of their own.
-    Raises ApiError when the library isn't read yet."""
+    keys: (albums, songs) to look in (_release_keys), else the library's. Raises ApiError when the library isn't read yet."""
     title = _YTM_KIND.sub("", _YTM_NOISE.sub("", r.get("title") or "")).strip() or (r.get("title") or "")
     artist = ", ".join(_YTM_TOPIC.sub("", n).strip() for n in str(r.get("artist") or "").split(", "))
     if not title.strip() or not artist.strip():
         return False
-    albums, songs = _lib_release_keys()
+    albums, songs = keys or _lib_release_keys()
     k = tidal._release_key(title, artist)
     return k in albums or (str(r.get("type") or "").upper() == "SINGLE" and k in songs)
 

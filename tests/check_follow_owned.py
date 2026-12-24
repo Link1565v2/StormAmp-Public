@@ -117,10 +117,50 @@ with F._lock:
                                          "found": now, "seen": False, "key": "y", "src": "tidal"})
 d = app.follow_info("me")
 titles = sorted((x["title"], x.get("src")) for x in d["news"])
-check("follow_info: an owned YT Music one is left out, Tidal's stays (marked)",
-      titles == [("Choke (Live)", "ytm"), ("Error", "tidal"), ("Into the Void", "ytm")], titles)
-check("follow_info: Tidal's owned one marked in library", [x["inLibrary"] for x in d["news"] if x["src"] == "tidal"] == ["A-Error"], d["news"])
-check("follow_info: unseen/untold counted from what's shown", (d["unseen"], d["untold"]) == (3, 3), (d["unseen"], d["untold"]))
+check("follow_info: owned ones are left out, YT Music's and Tidal's", titles == [("Choke (Live)", "ytm"), ("Into the Void", "ytm")], titles)
+check("follow_info: unseen/untold counted from what's shown", (d["unseen"], d["untold"]) == (2, 2), (d["unseen"], d["untold"]))
+check("follow_info: the ones left out are noted as seen, the others not",
+      {x["id"]: bool(x.get("seen")) for x in F.get("me")["news"]} ==
+      {"MPREb_err": True, "T1": True, "MPREb_new": False, "MPREb_live": False}, F.get("me")["news"])
+
+# ---- Tidal's (2026-12-24, the user: "hide new releases already in a plex library")
+own_t = lambda title, type, tracks, artist="The Warning", uid="me": app.release_owned(
+    {"src": "tidal", "title": title, "artist": artist, "type": type, "tracks": tracks}, app._release_sets(uid))
+for what, a, want in [
+        ("an album with all its songs", ("Error", "ALBUM", 3), True),
+        ("an album with some of its songs", ("Error", "ALBUM", 12), False),
+        ("an album whose title song you have as a single", ("Qué Más Quieres", "ALBUM", 10), False),
+        ("an album whose length Tidal didn't say", ("Error", "ALBUM", 0), True),
+        ("an EP you haven't", ("Choke", "EP", 4), False),
+        ("a single whose song is on your album", ("Choke", "SINGLE", 1), True),
+        ("a live single of a song you have", ("Choke (Live)", "SINGLE", 1), False),
+        ("another artist's single of that name", ("Choke", "SINGLE", 1, "Royal Blood"), False)]:
+    check(f"Tidal's, {what}: {'left out' if want else 'listed'}", own_t(*a) is want)
+
+# (Plex has one album as two; and one half in a library the owner unticked)
+two = [dict(song(f"Part {i}", "Split"), albumKey=f"S{i % 2}") for i in range(6)]
+aside = [song("Hidden", "Aside"), song("Away", "Aside")]
+app._lib.update(lib=app.Library(rows + two), loadedAt=app._lib["loadedAt"] + 1)
+check("an album Plex has as two: left out", own_t("Split", "ALBUM", 6) is True)
+check("in no library: listed", own_t("Aside", "ALBUM", 2) is False)
+app._lib["rest"] = app._unticked([("9", (aside, [], []))])
+was, app.unticked_for = app.unticked_for, lambda uid: frozenset({"9"} if uid == "me" else ())
+check("in an unticked library: left out", own_t("Aside", "ALBUM", 2) is True and own_t("Hidden", "SINGLE", 1) is True)
+check("in an unticked library not shared with them: listed", own_t("Aside", "ALBUM", 2, uid="friend") is False)
+check("YouTube Music's in an unticked library: left out", app.release_owned(
+    {"src": "ytm", "title": "Aside", "artist": "The Warning - Topic", "type": "ALBUM"}, app._release_sets("me")) is True)
+
+
+def cant(uid):
+    raise app.PlexError("no answer")
+
+
+app.unticked_for = cant
+check("Plex can't say what's shared: the library's still left out", own_t("Error", "ALBUM", 3) is True and own_t("Aside", "ALBUM", 2) is False)
+app.unticked_for = was
+app._lib.update(lib=None)
+d = app.follow_info("me")
+check("library not read: listed as they are, and none of the owned ones is new", {x["id"] for x in d["news"] if not x["seen"]} == {"MPREb_new", "MPREb_live"}, d["news"])
 
 print(f"\n{len(fails)} failed" if fails else "\nall ok")
 sys.exit(1 if fails else 0)

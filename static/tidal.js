@@ -2309,7 +2309,7 @@ function folPage(d) {
   const sub = (a) => [esc(a.artistName || a.artist), a.year && esc(a.year), a.tracks && plural(a.tracks, "track"), esc(tdrType(a.type)),
     a.explicit && "Explicit"].filter(Boolean).join(" · ");
   let h = `<div class="br-head"><span class="art round big fol-star">★</span><div class="meta"><strong>Following</strong>` +
-    `<div class="muted small">New releases on Tidal and YouTube Music from the artists you follow, as StormAmp finds them (it looks every few hours).` +
+    `<div class="muted small">New releases on Tidal and YouTube Music from the artists you follow, as StormAmp finds them (it looks every few hours). Ones already in Plex are left out.` +
     ` Follow an artist on their page.</div></div></div>`;
   // (YouTube Music's: its album page, app.js "ytmAlbum")
   const ytmRow = (a) => `<div class="br-row" data-fol-ytm="${esc(a.id)}" data-label="${esc(a.title)}" title="Open it (from YouTube Music)">` +
@@ -2326,7 +2326,7 @@ function folPage(d) {
     : tdrAlbumRow({ ...a, new: !a.seen }, subAlso(a));
   h += `<h4 class="br-sec">New Releases <span class="muted small">${news.length}</span></h4>`;
   h += news.length ? news.map(newRow).join("")
-    : `<p class="muted small">None yet: they show here when an artist you follow puts out something new.</p>`;
+    : `<p class="muted small">None yet: they show here when an artist you follow puts out something new that isn't in Plex yet.</p>`;
   h += tdrAtmosSec(newsAtmos.map(newRow));
   h += `<h4 class="br-sec">Artists <span class="muted small">${d.artists.length}</span></h4>`;
   // (one followed by name, on YouTube Music: no Tidal page to open)

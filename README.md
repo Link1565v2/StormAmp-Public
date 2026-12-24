@@ -115,7 +115,7 @@ case it missed something. **Refresh Library** reads it again now.
   of the server in use can change it (the setup sign-in must be that Plex account).
   The login page offers it too while the server can't be reached.
 - **Several music libraries:** StormAmp uses all of them, shown as one. **Settings > Plex > Music Libraries** (the
-  owner's) unticks any you don't want: its songs leave the Library, search, Made for You and New Releases, and
+  owner's) unticks any you don't want: its songs leave the Library, search and Made for You, and
   downloads and Dolby Atmos leave its folders alone. Nothing in Plex changes, and it takes effect straight away. One made
   in Plex later is used until you untick it. Playlists keep an unticked library's songs: they still play, and Back to
   Plex, Both Ways and Find Missing Songs still know them, though a song that's also in a ticked library is taken from
@@ -3756,8 +3756,12 @@ compilation that only has a song of theirs isn't.
   noted but never news, and one from before is left out of New Releases (`app.ytm_release_owned`):
   an album or EP of that name by them (an edition, "- Single", "(Official Audio)", "Artist - Topic"
   and punctuation aside, as `tidal._release_key` compares), or a single whose song is on any of
-  their albums. Live, remix, acoustic and collaborations are still their own releases. Tidal's
-  stay listed, marked ✓ (they're dated, so one you have is one you've just got).
+  their albums. Live, remix, acoustic and collaborations are still their own releases.
+- **What's in Plex already isn't listed** (2026-12-24, the owner's: "hide new releases already in a plex library"):
+  Tidal's too, which stayed listed with a ✓ before (`app.release_owned`). An album or EP is left out once Plex has as
+  many songs of it as Tidal's; one you have part of stays, marked ✓. A single is left out when its song is on any of
+  their albums. Libraries unticked in Settings › Plex › Music Libraries count too, those shared with that person.
+  One left out is noted as seen, so nothing tells of it, and it's listed again if its songs leave Plex.
   `python tests\check_follow_owned.py` checks it with a made-up library.
 - **Library › Following** (first in the artists list, with how many are new): New Releases,
   newest first (ones not shown before marked New; marked seen once shown), each opening
