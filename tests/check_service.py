@@ -72,6 +72,9 @@ check("...a hidden copy is handed over before one starts here", tray.index("Hand
 check("...never two: nothing starts here if the hand-over didn't take", "if (!HandOverPlex()) { missing = 0; continue; }" in tray)
 check("...Plex's own start at sign-in goes first", "!waited ||" in tray and "SignInWaitMs" in info)
 check("...the hand-over closes cleanly first, then ends it", svc.index("PostMessage(w, 0x0010") < svc.index("p.Kill();"))
+check("...the setting is read again right before Plex starts (StormKeeper's backups turn it off)",
+      tray.index("if (!KeepPlex.On || KeepPlex.Updating || KeepPlex.RunningIn(me))") < tray.index("started it in this sign-in")
+      and svc.index("if (!KeepPlex.On || KeepPlex.Running || KeepPlex.KeeperSignedIn())") < svc.index("started it (process"))
 check("...and never touches Plex's own update service", '"Plex Update Service"' in svc)
 check("...only the owner's account can ask for the hand-over", "EventWaitHandleAccessRule(WindowsIdentity.GetCurrent().User" in svc)
 check("...the tray's tick is only there under the service", 'if (service)\r\n        {\r\n            var keepPlex' in open(os.path.join(ROOT, "tools", "tray", "StormAmp.cs"), encoding="utf-8", newline="").read())

@@ -139,6 +139,8 @@ class Supervisor
                     continue;
                 }
                 noExe = false;
+                // (read again just before: StormKeeper turns this off while a backup or restore needs Plex stopped)
+                if (!KeepPlex.On || KeepPlex.Running || KeepPlex.KeeperSignedIn()) { missing = 0; continue; }
                 last = DateTime.Now;
                 var psi = new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe) };
                 // (Plex keeps its library under this: it must be the owner's own, never a new empty one)
@@ -170,6 +172,42 @@ class Supervisor
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
     [DllImport("user32.dll")] static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
     delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+    delegate bool EnumDesktopsProc(string name, IntPtr lParam);
+    [DllImport("user32.dll")] static extern IntPtr GetProcessWindowStation();
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool EnumDesktops(IntPtr winsta, EnumDesktopsProc cb, IntPtr lParam);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr OpenDesktop(string name, uint flags, bool inherit, uint access);
+    [DllImport("user32.dll")] static extern bool CloseDesktop(IntPtr desk);
+    [DllImport("user32.dll")] static extern bool EnumDesktopWindows(IntPtr desk, EnumWindowsProc cb, IntPtr lParam);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string title);
+
+    // Every window of one process this service can reach: on each desktop of its own window station (2026-12-24's
+    // first hand-over found none with EnumWindows alone, and ended the copy), and message-only windows.
+    static int CloseWindowsOf(uint id)
+    {
+        int closed = 0;
+        var seen = new HashSet<IntPtr>();
+        EnumWindowsProc each = delegate (IntPtr w, IntPtr l)
+        {
+            uint pid;
+            GetWindowThreadProcessId(w, out pid);
+            if (pid == id && seen.Add(w) && PostMessage(w, 0x0010, IntPtr.Zero, IntPtr.Zero)) closed++;
+            return true;
+        };
+        EnumWindows(each, IntPtr.Zero);
+        try
+        {
+            EnumDesktops(GetProcessWindowStation(), delegate (string name, IntPtr l)
+            {
+                IntPtr d = OpenDesktop(name, 0, false, 0x0041);     // (DESKTOP_READOBJECTS | DESKTOP_ENUMERATE)
+                if (d != IntPtr.Zero) { EnumDesktopWindows(d, each, IntPtr.Zero); CloseDesktop(d); }
+                return true;
+            }, IntPtr.Zero);
+        }
+        catch (Exception) { }
+        IntPtr msgOnly = new IntPtr(-3), after = IntPtr.Zero;
+        while ((after = FindWindowEx(msgOnly, after, null, null)) != IntPtr.Zero) each(after, IntPtr.Zero);
+        return closed;
+    }
 
     // The session 0 copy is closed as Plex's own Exit would be (WM_CLOSE to its windows, as taskkill without /f does),
     // and only ended if it hasn't gone in CloseWaitMs; then any helpers it left behind (scanner, transcoder) go too.
@@ -182,14 +220,7 @@ class Supervisor
             try
             {
                 uint id = (uint)p.Id;
-                int closed = 0;
-                EnumWindows(delegate (IntPtr w, IntPtr l)
-                {
-                    uint pid;
-                    GetWindowThreadProcessId(w, out pid);
-                    if (pid == id && PostMessage(w, 0x0010, IntPtr.Zero, IntPtr.Zero)) closed++;
-                    return true;
-                }, IntPtr.Zero);
+                int closed = CloseWindowsOf(id);
                 if (closed > 0 && p.WaitForExit(KeepPlex.CloseWaitMs))
                     Paths.Log("Keep Plex Running: signed in, so closed the Plex started here (process " + id + ") for the tray's own");
                 else

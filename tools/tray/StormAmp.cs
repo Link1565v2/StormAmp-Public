@@ -561,6 +561,9 @@ class TrayApp : ApplicationContext
                     if (here || hidden) { missing = 0; continue; }
                     if (++missing < 2 || !waited || (DateTime.Now - last).TotalMilliseconds < KeepPlex.GapMs) continue;
                     if (!File.Exists(KeepPlex.Exe)) continue;   // (the service says so in its log)
+                    // (read again: a hand-over waits up to 80 s, and StormKeeper turns this off while a backup or
+                    // restore needs Plex stopped)
+                    if (!KeepPlex.On || KeepPlex.Updating || KeepPlex.RunningIn(me)) { missing = 0; continue; }
                     last = DateTime.Now;
                     using (var p = Process.Start(new ProcessStartInfo(KeepPlex.Exe) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(KeepPlex.Exe) }))
                         PlexLog("Plex wasn't running, started it in this sign-in (process " + p.Id + ")");
