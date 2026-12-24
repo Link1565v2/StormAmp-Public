@@ -694,6 +694,14 @@ It's made only from what the server already keeps of each artist's videos (the s
 `mv_songs`), so it never asks Plex: `ready` is false until that's been made once (then ask again in a little while),
 and `missing` is how many artists haven't been looked at yet. Pages: `offset` and `limit` (1000 to begin with, at
 most 2000); `next` is the next page's `offset`, or null on the last. Tested by `tests/check_videos_all.py`.
+For the visualisers on its big screen, `/viz.html` (`static/vizpage.js`) is just the visualiser, filling the window: no
+player, sound or buttons. It draws with the web page's own code and the person's own settings and themes, and saves
+nothing to the server. Once it's ready the player tells it what's on with `window.stormViz.set({rk, title, artist, album,
+albumKey, positionMs, durationMs, playing})`, at each change and about once a second, and `window.stormViz.next()` and
+`prev()` change visualiser, which that browser remembers (`ppe.vizStyle`). `document.title` is the visualiser's name, or
+*Not Signed In* (with no `stormViz`). The levels come from `/api/vizlevels`, which only library songs have: for a Tidal
+song or a book the picture moves as in silence. Song Info In Full Screen, your own words and Saved Looks In Turn aren't
+shown there. Tested by `tests/check_vizpage.py` (Edge or Chrome, with no window).
 
 ### Who's listening? (several people on one device)
 
