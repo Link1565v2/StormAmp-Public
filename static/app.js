@@ -1650,7 +1650,7 @@ function renderApp() {
 async function setApp(mode, keepView) {
   if (mode === S.app) return;
   if (!(await confirmLeave())) return;
-  // (Services › Marquee VR's and Tidarr's pages aren't playlists: not carried to the mode switched to. tidal.js OWN_PIDS)
+  // (Services › StormLight's and Tidarr's pages aren't playlists: not carried to the mode switched to. tidal.js OWN_PIDS)
   const pid = S.app === "edit" ? S.ed?.pid : isSvc(S.app) ? (OWN_PIDS.includes(S.tdPid) ? null : S.tdPid) : S.pv?.pid;
   S.app = mode;
   try { localStorage.setItem("ppe.app", mode); if (isSvc(mode)) localStorage.setItem("ppe.svc", mode); } catch {}

@@ -1957,7 +1957,7 @@ a.tdr-btn { display: inline-block; background: var(--accent); color: var(--accen
 .sd-what b { font-weight: 600; overflow-wrap: anywhere; }
 .sd-here { font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--line); vertical-align: 1px; white-space: nowrap; }
 .sd-row button { flex: none; }
-/* Services › Marquee VR's page (tidal.js marqueePage) */
+/* Services › StormLight's page (tidal.js stormlightPage) */
 .mq-page { max-width: 760px; }
 .mq-page .mq-switch { margin: 14px 0 4px; }
 .mq-page .mq-switch p { margin: 4px 0 0 30px; }

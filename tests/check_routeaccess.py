@@ -45,7 +45,7 @@ def check(name, cond, extra=""):
 O = True    # the owner's only
 SAMPLES = [  # (method, path with its query, owner only?): one or more for every API_ROUTES entry
     ("GET", "/api/services", O), ("GET", "/api/status", False), ("GET", "/api/server/restart", O),
-    ("GET", "/api/marquee", O), ("POST", "/api/marquee", O),   # (Services › Marquee VR, 22 Dec 2026)
+    ("GET", "/api/stormlight", O), ("POST", "/api/stormlight", O), ("GET", "/api/marquee", O), ("POST", "/api/marquee", O),   # (Services › StormLight, 22 Dec 2026)
     ("POST", "/api/server/restart", O), ("GET", "/api/server/update", O), ("POST", "/api/server/update", O),
     ("GET", "/api/library/duplicates", O), ("POST", "/api/library/reveal", O), ("POST", "/api/library/refresh", False),
     # (songs deleted from the library, 19 Dec 2026: deleted.py; tests/check_deleted.py has what each does)
@@ -114,7 +114,7 @@ REMOTE = [("POST", "/api/remote/state"), ("GET", "/api/remote/continue"), ("POST
           ("POST", "/api/remote/command"), ("GET", "/api/remote/playlists"), ("GET", "/api/remote/playlist"),
           ("GET", "/api/remote/find"), ("POST", "/api/remote/play")]
 OPEN_API = {"/api/session", "/api/find", "/api/home/proof", "/api/logout", "/api/plex/start", "/api/plex/tvstart",
-            "/api/plex/finish", "/api/marquee/signin", "/api/profiles", "/api/profiles/switch", "/api/profiles/forget",
+            "/api/plex/finish", "/api/stormlight/signin", "/api/marquee/signin", "/api/profiles", "/api/profiles/switch", "/api/profiles/forget",
             "/api/setup/start", "/api/setup/servers", "/api/setup/connect",
             "/api/tvsetup/wait", "/api/tvsetup/done", "/api/tvsetup/ticket", "/api/tvsetup/wrong", "/api/tvsetup/finish"}
 PARTY_OPEN = {("POST", "/api/party/join"), ("GET", "/api/party/at")}

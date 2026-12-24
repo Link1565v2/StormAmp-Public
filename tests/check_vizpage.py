@@ -1,4 +1,4 @@
-r"""The visualiser by itself (static/viz.html, vizpage.js; 24 Dec 2026), for Marquee VR's own StormAmp screen: the real page
+r"""The visualiser by itself (static/viz.html, vizpage.js; 24 Dec 2026), for StormLight's own StormAmp screen: the real page
 in Edge or Chrome with no window (WebGL worked out on the processor), against a stand-in server with made-up levels. No
 Plex, no real accounts. Checks window.stormViz (set, next, prev, and the menu: menu, pick, show), the title being the visualiser's name, that the picture
 follows the levels and goes still when paused, that a Tidal song or a book asks for no levels, that nothing but the

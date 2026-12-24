@@ -663,30 +663,33 @@ https://music.example.com (the sign-in returns to whichever address they started
   it reaches it, sets what's kept aside while that's another one (songs stream instead), and **Library › On this
   watch** has **Remove Old Music** (a second tap within 5 seconds does it).
 
-### Marquee VR
+### StormLight
 
-Marquee VR, a Plex cinema for VR headsets (Meta Quest) and PCs (SteamVR), can show StormAmp on its big screen, with
+StormLight (called Marquee VR until 24 December 2026), a Plex cinema for VR headsets (Meta Quest) and PCs (SteamVR), can show StormAmp on its big screen, with
 the visualisers. It has already signed in to Plex, so the first time someone opens StormAmp in it, it asks them in
 the headset whether to connect to this StormAmp as their Plex account. If they say yes, it hands StormAmp that Plex
-token once (`POST /api/marquee/signin`, in `app.py` `marquee_signin`, with the `X-PPE: 1` header and a JSON body of
+token once (`POST /api/stormlight/signin`, in `app.py` `stormlight_signin`, with the `X-PPE: 1` header and a JSON body of
 `{"token", "device", "deviceId"}`): the same checks as **Sign in with Plex** (the server shared with them, with its
-music), then a sign-in of its own named for the headset or PC (`device`: *Marquee VR on Quest* or *Marquee VR on PC*;
-anything else is just *Marquee VR*), and the token is dropped, never kept. Its sign-in cookie is handed back in the
-answer (`cookie`) for Marquee VR's built-in browser to keep. It's taken only over https, or from the home network
+music), then a sign-in of its own named for the headset or PC (`device`: *StormLight on Quest* or *StormLight on PC*;
+anything else is just *StormLight*), and the token is dropped, never kept. Its sign-in cookie is handed back in the
+answer (`cookie`) for StormLight's built-in browser to keep. It's taken only over https, or from the home network
 (behind the reverse proxy, only when it passes on a home address), ten tries in 15 minutes from one network and 60 a
 minute from outside in all. With `deviceId` (8 to 64 letters, numbers, `-` or `_`, the headset's or PC's own), that
 person signing in again on that headset replaces their last sign-in there; without it, each sign-in is kept until it
-runs out or is disconnected. StormAmp can't tell Marquee VR from any other program holding someone's Plex sign-in:
-asking in the headset is Marquee VR's part, and it lets in no one who couldn't sign in with Plex anyway.
+runs out or is disconnected. StormAmp can't tell StormLight from any other program holding someone's Plex sign-in:
+asking in the headset is StormLight's part, and it lets in no one who couldn't sign in with Plex anyway.
 
-The owner sees them under **Services › Marquee VR** (a page of its own: the last tab along the top of Services; `GET`/`POST /api/marquee`):
-each one signed in, whose it is, when it signed in and was last used, with **Disconnect** (asked twice). Marquee VR
-keeps the Plex sign-in and the yes, so Disconnect signs out all that person's Marquee VRs and keeps them out until
-**Allow Again** (under **Disconnected**). **Allow Sign-In From Marquee VR** is off to begin with; turned off, Marquee VR
+The owner sees them under **Services › StormLight** (a page of its own: the last tab along the top of Services; `GET`/`POST /api/stormlight`):
+each one signed in, whose it is, when it signed in and was last used, with **Disconnect** (asked twice). StormLight
+keeps the Plex sign-in and the yes, so Disconnect signs out all that person's StormLights and keeps them out until
+**Allow Again** (under **Disconnected**). **Allow Sign-In From StormLight** is off to begin with; turned off, StormLight
 can't sign in and everyone signed in from it is signed out (asked twice when any are). Everyone also sees their own
 under Settings › Signed-In Devices.
 
-**Marquee VR's own StormAmp screen** (24 December 2026): Marquee VR can also show StormAmp in a screen of its own
+Its old name still works for a copy of the app from before: the addresses `/api/marquee/signin` and `/api/marquee`, and
+the `device` names *Marquee VR on Quest* and *Marquee VR on PC*, which show as StormLight's.
+
+**StormLight's own StormAmp screen** (24 December 2026): StormLight can also show StormAmp in a screen of its own
 instead of the web page, sending that sign-in cookie (`ppe_session`) with every request, songs and videos too. The
 sign-in is an ordinary one for that person, so it reaches what their browser reaches and nothing more: browsing and
 searching the music library, playing (with Range), playlists, Made for You, music videos, lyrics, the visualiser's
@@ -3788,7 +3791,7 @@ With [Tidarr](https://github.com/cstaelen/tidarr) (a self-hosted Tidal downloade
 songs in your **On Tidal** playlists that aren't in your library can be downloaded (by you, and
 anyone you let in Settings › People).
 Set it up in **Services › Tidarr**, the owner's page of its own (a tab after the services' own and before
-Marquee VR; nobody else sees it, and the server keeps `/api/tidarr`, `/api/tidarr/setup`, `/api/tidarr/forget` and
+StormLight; nobody else sees it, and the server keeps `/api/tidarr`, `/api/tidarr/setup`, `/api/tidarr/forget` and
 `/api/tidarr/scan` to the owner). *Settings › Music Services › Tidarr › Open…* goes there too. Tidarr's address
 (**http://** or **https://** from the drop-down, then e.g. `192.168.1.20` and port `8484`, its usual one) and its API key (in Tidarr's settings
 dialog). **Save** checks the key, then keeps it DPAPI-encrypted in `settings.json`; if it won't do, why is said under

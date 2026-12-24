@@ -1,4 +1,4 @@
-"""Offline: /api/videos/all (app.all_videos, 24 Dec 2026), every music video at once for Marquee VR's own StormAmp
+"""Offline: /api/videos/all (app.all_videos, 24 Dec 2026), every music video at once for StormLight's own StormAmp
 screen. Made-up artists and videos in a stand-in cache: Plex is never asked (a stand-in artist_videos that fails if
 it is). Checks the fields each video has, the order, paging, "ready" and "missing", that someone other than the owner
 sees only the music library's artists, and that the route comes before /api/videos/<artistKey>.

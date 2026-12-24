@@ -71,8 +71,8 @@ function tdUploadNote(u) {
 // ---------------------------------------------------------------- the page
 // The Services tab (the header's one tab for them all, 2026-11-15): a tab for each service this
 // person has. Just its name when there's only the one.
-// (Services › Marquee VR's page: S.tdPid, as a playlist's page has, though no playlist's id looks like it. 22 Dec 2026)
-const MQ_PID = "marquee";
+// (Services › StormLight's page: S.tdPid, as a playlist's page has, though no playlist's id looks like it. 22 Dec 2026)
+const MQ_PID = "stormlight";
 // (Services › Tidarr's page, the owner's, the same way: 23 Dec 2026, the user's ask. Before, a window from Settings)
 const TDR_PID = "tidarr";
 const OWN_PIDS = [MQ_PID, TDR_PID];
@@ -82,10 +82,10 @@ function tdSvcTabs() {
   if (keys.length < 2 && !S.server) return `<div class="ed-head"><h2>${TD_HOME[sv().key]}</h2></div>`;
   return `<nav class="svc-tabs" role="tablist" aria-label="Services">${keys.map((k) =>
     `<button type="button" role="tab" data-svc-tab="${k}" aria-selected="${k === sv().key && !own}">${esc(TD_HOME[k])}</button>`).join("")}` +
-    // (the owner's: Tidarr, the Tidal downloader; Marquee VR, the VR cinema, signed in with people's own Plex sign-in;
+    // (the owner's: Tidarr, the Tidal downloader; StormLight, the VR cinema, signed in with people's own Plex sign-in;
     // each a page of its own. Never anyone else's: the server keeps their set-up to the owner too)
     `${S.server ? `<button type="button" role="tab" data-tidarr-tab="1" aria-selected="${S.tdPid === TDR_PID}">Tidarr</button>` +
-      `<button type="button" role="tab" data-marquee-tab="1" aria-selected="${S.tdPid === MQ_PID}">Marquee VR</button>` : ""}</nav>`;
+      `<button type="button" role="tab" data-stormlight-tab="1" aria-selected="${S.tdPid === MQ_PID}">StormLight</button>` : ""}</nav>`;
 }
 // (a phone's tab row scrolls sideways: the selected tab scrolled into it)
 function tdTabShown(page) {
@@ -95,16 +95,16 @@ function tdTabShown(page) {
   else if (tab.offsetLeft < nav.scrollLeft) nav.scrollLeft = tab.offsetLeft;
 }
 
-// Services › Marquee VR (the owner, 2026-12-22; a page of its own, not a window, the same day): Marquee VR, the Plex
+// Services › StormLight (the owner, 2026-12-22; a page of its own, not a window, the same day): StormLight, the Plex
 // cinema for VR headsets, shows StormAmp on its screen, signed in with the Plex sign-in the person already has there,
-// after asking them once in the headset (app.py marquee_signin). Here: each one signed in, whose, to sign out, and
+// after asking them once in the headset (app.py stormlight_signin). Here: each one signed in, whose, to sign out, and
 // the switch for all of it. Drawn by tidalRender (and tdRefresh) when S.tdPid is MQ_PID.
-async function marqueePage() {
+async function stormlightPage() {
   const page = $("#tdPage");
   clearInterval(tdPoll);                           // (no service's sync watched from here)
   if (!S.server) { S.tdPid = null; return tidalRender(); }
   let d;
-  try { d = await api("/api/marquee"); } catch (e) {
+  try { d = await api("/api/stormlight"); } catch (e) {
     if (S.tdPid === MQ_PID) page.innerHTML = `${tdSvcTabs()}<p class="bad">${esc(e.message)}</p><p><button id="tdRetry">Try Again</button></p>`;
     return;
   }
@@ -117,24 +117,24 @@ async function marqueePage() {
   const row = (x) => `<div class="sd-row"><div class="sd-what"><b>${esc(x.device)}</b><div class="small">${esc(x.name)}</div>` +
     `<div class="muted small">${x.since ? `Signed in ${day(x.since)} · ` : ""}Last used ${day(x.seen)}</div></div>` +
     `<button type="button" class="danger-ghost" data-mq-end="${esc(x.id)}" data-uid="${esc(x.uid)}">Disconnect</button></div>`;
-  // (Disconnect stops that person signing in from Marquee VR again, as it keeps their Plex sign-in: until Allow Again)
+  // (Disconnect stops that person signing in from StormLight again, as it keeps their Plex sign-in: until Allow Again)
   const blockedRow = (x) => `<div class="sd-row"><div class="sd-what"><b>${esc(x.name)}</b>` +
-    `<div class="muted small">Disconnected ${day(x.at)}: can't sign in from Marquee VR</div></div>` +
+    `<div class="muted small">Disconnected ${day(x.at)}: can't sign in from StormLight</div></div>` +
     `<button type="button" class="ghost" data-mq-allow="${esc(x.uid)}">Allow Again</button></div>`;
   const body = (d) => `
     <div class="mq-switch"><label class="td-check"><input type="checkbox" id="mqAllow" ${d.allowed ? "checked" : ""}>
-      <b>Allow Sign-In From Marquee VR</b></label>
-      <p class="muted small" id="mqNote">${d.allowed ? "Anyone with your music in Plex can open StormAmp in Marquee VR, after saying yes once in their headset."
-        : "Off: Marquee VR can't sign in, and no one is signed in from it."}</p></div>
+      <b>Allow Sign-In From StormLight</b></label>
+      <p class="muted small" id="mqNote">${d.allowed ? "Anyone with your music in Plex can open StormAmp in StormLight, after saying yes once in their headset."
+        : "Off: StormLight can't sign in, and no one is signed in from it."}</p></div>
     <h3>Signed In</h3>
     ${d.connections.length ? `<div class="sd-list">${d.connections.map(row).join("")}</div>`
-      : `<p class="muted small">${d.allowed ? "No Marquee VR is signed in yet." : "None: it's turned off."}</p>`}
+      : `<p class="muted small">${d.allowed ? "No StormLight is signed in yet." : "None: it's turned off."}</p>`}
     ${d.blocked?.length ? `<h3>Disconnected</h3><div class="sd-list">${d.blocked.map(blockedRow).join("")}</div>` : ""}`;
   page.innerHTML = `${tdSvcTabs()}
     <div class="mq-page">
-      <p class="small">Marquee VR is a Plex cinema for VR headsets and PCs. It can show StormAmp on its big screen, with the
+      <p class="small">StormLight is a Plex cinema for VR headsets and PCs. It can show StormAmp on its big screen, with the
       visualisers, signed in with the Plex sign-in the person already has there. Each headset or PC is listed here once it's connected.
-      Disconnect signs that person out of Marquee VR and keeps them out until you choose Allow Again.</p>
+      Disconnect signs that person out of StormLight and keeps them out until you choose Allow Again.</p>
       <div id="mqBody">${body(d)}</div>
     </div>`;
   tdTabShown(page);
@@ -147,18 +147,18 @@ async function marqueePage() {
       ev.target.checked = true;
       ev.target.dataset.sure = "1";
       b.querySelector("#mqNote").innerHTML = `<b class="bad">Untick again to turn it off: ${d.connections.length === 1
-        ? "the Marquee VR signed in is" : `all ${d.connections.length} Marquee VRs signed in are`} signed out too.</b>`;
+        ? "the StormLight signed in is" : `all ${d.connections.length} StormLights signed in are`} signed out too.</b>`;
       return;
     }
     ev.target.disabled = true;
-    try { show(await api("/api/marquee", { allow })); } catch (e) { toast(e.message, 8000); ev.target.checked = !allow; ev.target.disabled = false; }
+    try { show(await api("/api/stormlight", { allow })); } catch (e) { toast(e.message, 8000); ev.target.checked = !allow; ev.target.disabled = false; }
   });
   b.addEventListener("click", async (ev) => {
     const again = ev.target.closest("[data-mq-allow]");
     if (again) {
       again.disabled = true;
-      try { show(await api("/api/marquee", { unblock: again.dataset.mqAllow })); }
-      catch (e) { toast(e.message, 8000); try { show(await api("/api/marquee")); } catch {} }
+      try { show(await api("/api/stormlight", { unblock: again.dataset.mqAllow })); }
+      catch (e) { toast(e.message, 8000); try { show(await api("/api/stormlight")); } catch {} }
       return;
     }
     const btn = ev.target.closest("[data-mq-end]");
@@ -170,9 +170,9 @@ async function marqueePage() {
     }
     btn.disabled = true;
     try {
-      show(await api("/api/marquee", { disconnect: btn.dataset.mqEnd, uid: btn.dataset.uid }));
-      toast("Disconnected. They can't sign in from Marquee VR again until you choose Allow Again.");
-    } catch (e) { toast(e.message, 8000); try { show(await api("/api/marquee")); } catch {} }
+      show(await api("/api/stormlight", { disconnect: btn.dataset.mqEnd, uid: btn.dataset.uid }));
+      toast("Disconnected. They can't sign in from StormLight again until you choose Allow Again.");
+    } catch (e) { toast(e.message, 8000); try { show(await api("/api/stormlight")); } catch {} }
   });
 }
 
@@ -215,9 +215,10 @@ function openTidalSongs(pid) {
 // setView shows the page; this fills it
 async function tidalRender() {
   const page = $("#tdPage");
+  if (S.tdPid === "marquee") S.tdPid = MQ_PID;       // (a place kept from before StormLight had its new name)
   const pid = S.tdPid, svc = sv().key;
   if (pid || S.tdHold?.svc !== svc) { tdHoldDone(false); page.innerHTML = `<p class="muted">Loading…</p>`; }   // (held: see tdRefresh)
-  if (pid === MQ_PID) return marqueePage();          // (Services › Marquee VR: its own page, not a service's)
+  if (pid === MQ_PID) return stormlightPage();          // (Services › StormLight: its own page, not a service's)
   if (pid === TDR_PID) return tidarrPage();          // (Services › Tidarr: the same)
   try {
     const st = await api(tdApi());
@@ -284,7 +285,7 @@ async function tdRefresh(note) {
 }
 async function tdRefresh1(note) {
   if (note) S.tdNote = note;
-  if (S.tdPid === MQ_PID) return marqueePage();
+  if (S.tdPid === MQ_PID) return stormlightPage();
   // (Services › Tidarr: never drawn again from here. Coming back to the window after copying Tidarr's key, with a
   // sync going, drew the page again and emptied its boxes: the user's report, 23 Dec 2026. Its own Save and
   // Disconnect draw it again themselves)
@@ -939,7 +940,7 @@ function tdWatch() {
 // meanwhile, and followed again if it's still going
 document.addEventListener("visibilitychange", async () => {
   if (document.hidden || !S.td || S.app !== S.td.svc || $("#viewTidal").hidden || !tdBusy(S.td.st)) return;
-  if (OWN_PIDS.includes(S.tdPid)) return;          // (Tidarr's or Marquee VR's page: no service's sync shown on it)
+  if (OWN_PIDS.includes(S.tdPid)) return;          // (Tidarr's or StormLight's page: no service's sync shown on it)
   const svc = S.td.svc, was = S.td.st;
   let s;
   try { s = await api(tdApi()); } catch { return tdWatch(); }
@@ -1004,15 +1005,15 @@ async function tdCopy(btn, text, el) {
 $("#tdPage").addEventListener("click", async (ev) => {
   let el = ev.target.closest("button, a#tdHome, a#tdRetry");
   if (el?.dataset.svcTab) {                                                     // (the Services tab's own tabs)
-    if (OWN_PIDS.includes(S.tdPid)) {            // (from Marquee VR's or Tidarr's page: that service's own page, not it again)
+    if (OWN_PIDS.includes(S.tdPid)) {            // (from StormLight's or Tidarr's page: that service's own page, not it again)
       S.tdPid = null;
       if (el.dataset.svcTab === S.app) { setView("viewTidal"); return renderPlaylists(); }
     }
     return el.dataset.svcTab === S.app ? null : setApp(el.dataset.svcTab);
   }
-  if (el?.dataset.marqueeTab) return S.tdPid === MQ_PID ? null : openTidalSongs(MQ_PID);
+  if (el?.dataset.stormlightTab) return S.tdPid === MQ_PID ? null : openTidalSongs(MQ_PID);
   if (el?.dataset.tidarrTab) return S.tdPid === TDR_PID ? null : openTidalSongs(TDR_PID);
-  if (ev.target.closest(".mq-page, .tdr-own")) return;   // (their own buttons and boxes: marqueePage, tidarrPage)
+  if (ev.target.closest(".mq-page, .tdr-own")) return;   // (their own buttons and boxes: stormlightPage, tidarrPage)
   // a click on a song's line, away from its links: as its Change / Find button (not when
   // it ends a text selection)
   if (!el && !ev.target.closest("a, input, label, select") && !getSelection()?.toString())

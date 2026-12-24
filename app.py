@@ -6989,8 +6989,8 @@ def finish_plex_signin(nonce):
 
 
 def plex_token_signin(token, checked=None):
-    """(user id, name) for a Plex account token: the PIN sign-in's (finish_plex_signin) and Marquee VR's
-    (marquee_signin, 2026-12-22). Only accounts the Plex server is shared with (including its music) get in.
+    """(user id, name) for a Plex account token: the PIN sign-in's (finish_plex_signin) and StormLight's
+    (stormlight_signin, 2026-12-22). Only accounts the Plex server is shared with (including its music) get in.
     `checked` is called once plex.tv has answered, before the checks that turn someone away."""
     cid = plex_client_id()
     try:
@@ -7035,55 +7035,59 @@ def plex_token_signin(token, checked=None):
     return uid, acct["name"]
 
 
-# ---------------------------------------------------------------- Marquee VR (2026-12-22)
-# Marquee VR, the Plex cinema for VR headsets, opens StormAmp on its screen. It has already signed in to
+# ---------------------------------------------------------------- StormLight (2026-12-22)
+# (called Marquee VR until 24 Dec 2026: the settings kept under its old name, marqueeOn, marqueeBlocked and
+# marqueeSeats, stay so nobody's switch, block or sign-in is lost; its old addresses, /api/marquee and
+# /api/marquee/signin, and its old device names (auth.RENAMED) are still taken, for a copy from before)
+# StormLight, the Plex cinema for VR headsets, opens StormAmp on its screen. It has already signed in to
 # Plex, so it hands StormAmp that Plex token once, after asking the person in the headset: the same checks
 # as the PIN sign-in (plex_token_signin), then a session of its own, named for the headset or PC, and the
-# token dropped. The owner sees them in Services › Marquee VR, can sign each out, and can turn it off.
+# token dropped. The owner sees them in Services › StormLight, can sign each out, and can turn it off.
 # Off until the owner turns it on. (Review, 22 Dec: Disconnect also stops that person signing in from it again
-# until the owner says Allow Again, since Marquee VR keeps the Plex token and the yes; a headset's own id,
+# until the owner says Allow Again, since StormLight keeps the Plex token and the yes; a headset's own id,
 # when it sends one, has its new sign-in replace its last; the last checks and the switch share a lock;
 # an overall limit from outside, as the PIN sign-in has.)
-MARQUEE_DEVICES = ("Marquee VR on Quest", "Marquee VR on PC")
-_marquee_asks, _marquee_outside = {}, {}
-_marquee_lock = threading.Lock()
+STORMLIGHT_DEVICES = ("StormLight on Quest", "StormLight on PC")
+_stormlight_asks, _stormlight_outside = {}, {}
+_stormlight_lock = threading.Lock()
 
 
-def marquee_allowed():
+def stormlight_allowed():
     return bool(auth.settings.get("marqueeOn"))
 
 
-def marquee_blocked(uid):
+def stormlight_blocked(uid):
     return uid in (auth.settings.get("marqueeBlocked") or {})
 
 
-def marquee_signin(token, device, ip, secure, home, device_id=None):
-    """(user id, session token) for Marquee VR's Plex token. Over https, or from the home network only (`home`:
+def stormlight_signin(token, device, ip, secure, home, device_id=None):
+    """(user id, session token) for StormLight's Plex token. Over https, or from the home network only (`home`:
     the handler's say, which never takes the proxy's own address for the asker's). `device_id`: the headset's
     or PC's own id, if it sends one; its new sign-in replaces its last (that person's, on that headset)."""
-    if not marquee_allowed():
-        raise ApiError(403, "Signing in from Marquee VR is turned off in StormAmp (Services › Marquee VR).")
+    if not stormlight_allowed():
+        raise ApiError(403, "Signing in from StormLight is turned off in StormAmp (Services › StormLight).")
     if not secure and not home:
-        raise ApiError(403, "Marquee VR signs in over https from outside the home network.")
-    if not _within(_marquee_asks, signin_net(ip), 10, 900):
+        raise ApiError(403, "StormLight signs in over https from outside the home network.")
+    if not _within(_stormlight_asks, signin_net(ip), 10, 900):
         raise ApiError(429, "Too many sign-in attempts. Try again in a few minutes.")
-    if not home and not _within(_marquee_outside, "*", 60, 60):
+    if not home and not _within(_stormlight_outside, "*", 60, 60):
         raise ApiError(429, "A lot of people are signing in just now. Try again in a minute.")
     if not isinstance(token, str) or not re.fullmatch(r"[\w.~+/=-]{8,200}", token):
         raise ApiError(400, "Expected a Plex token")
     if device_id is not None and not (isinstance(device_id, str) and re.fullmatch(r"[\w-]{8,64}", device_id)):
         raise ApiError(400, "Expected a device id of 8 to 64 letters, numbers, - or _")
-    dev = device if device in MARQUEE_DEVICES else "Marquee VR"
+    device = Auth.RENAMED.get(device, device)
+    dev = device if device in STORMLIGHT_DEVICES else "StormLight"
     uid, _ = plex_token_signin(token)
     token = None
-    with _marquee_lock:      # (asked again: the switch or Disconnect may have come while plex.tv was asked)
-        if not marquee_allowed():
-            raise ApiError(403, "Signing in from Marquee VR is turned off in StormAmp (Services › Marquee VR).")
-        if marquee_blocked(uid):
-            raise ApiError(403, "This StormAmp's owner disconnected your Marquee VR. Ask them to allow it again.")
+    with _stormlight_lock:      # (asked again: the switch or Disconnect may have come while plex.tv was asked)
+        if not stormlight_allowed():
+            raise ApiError(403, "Signing in from StormLight is turned off in StormAmp (Services › StormLight).")
+        if stormlight_blocked(uid):
+            raise ApiError(403, "This StormAmp's owner disconnected your StormLight. Ask them to allow it again.")
         session = auth.new_session(uid, dev)
         if device_id:
-            live = {(c["uid"], c["id"]) for c in marquee_connections()}
+            live = {(c["uid"], c["id"]) for c in stormlight_connections()}
             seats = {k: v for k, v in (auth.settings.get("marqueeSeats") or {}).items()
                      if (v.get("uid"), v.get("sid")) in live}
             seat = hashlib.sha256(f"{uid}\0{device_id}".encode()).hexdigest()[:24]
@@ -7094,39 +7098,39 @@ def marquee_signin(token, device, ip, secure, home, device_id=None):
     return uid, session
 
 
-def marquee_status():
+def stormlight_status():
     blocked = auth.settings.get("marqueeBlocked") or {}
-    return {"allowed": marquee_allowed(), "connections": marquee_connections(),
+    return {"allowed": stormlight_allowed(), "connections": stormlight_connections(),
             "blocked": sorted(({"uid": u, "name": user_info(u)["name"], "at": at} for u, at in blocked.items()),
                               key=lambda x: -x["at"])}
 
 
-def marquee_connections():
-    """Everyone's Marquee VR sign-ins: [{id, uid, name, device, since, seen}], the latest used first."""
+def stormlight_connections():
+    """Everyone's StormLight sign-ins: [{id, uid, name, device, since, seen}], the latest used first."""
     out = []
     for uid in [OWNER] + [u["id"] for u in users.people()]:
         for s in auth.sessions_of(uid):
-            if s["device"] == "Marquee VR" or s["device"] in MARQUEE_DEVICES:
+            if s["device"] == "StormLight" or s["device"] in STORMLIGHT_DEVICES:
                 out.append({"id": s["id"], "uid": uid, "name": user_info(uid)["name"], "device": s["device"],
                             "since": s["since"], "seen": s["seen"]})
     return sorted(out, key=lambda x: -(x["seen"] or 0))
 
 
-def marquee_change(body):
-    """Services › Marquee VR: {allow: bool} (off signs them all out too), {disconnect: id, uid} (signs out that
-    person's Marquee VRs and stops them signing in from it again) or {unblock: uid} (Allow Again)."""
-    with _marquee_lock:
+def stormlight_change(body):
+    """Services › StormLight: {allow: bool} (off signs them all out too), {disconnect: id, uid} (signs out that
+    person's StormLights and stops them signing in from it again) or {unblock: uid} (Allow Again)."""
+    with _stormlight_lock:
         if isinstance(body.get("allow"), bool):
             auth.save_setting("marqueeOn", True if body["allow"] else None)
             if not body["allow"]:
-                for c in marquee_connections():
+                for c in stormlight_connections():
                     auth.end_session(c["uid"], c["id"])
                 auth.save_setting("marqueeSeats", None)
         elif isinstance(body.get("disconnect"), str):
             uid = body.get("uid")
-            mine = [c for c in marquee_connections() if c["uid"] == uid]
+            mine = [c for c in stormlight_connections() if c["uid"] == uid]
             if not any(c["id"] == body["disconnect"] for c in mine):
-                raise ApiError(404, "That Marquee VR isn't signed in")
+                raise ApiError(404, "That StormLight isn't signed in")
             for c in mine:
                 auth.end_session(uid, c["id"])
             auth.save_setting("marqueeBlocked", {**(auth.settings.get("marqueeBlocked") or {}), uid: int(time.time())})
@@ -7137,7 +7141,7 @@ def marquee_change(body):
             auth.save_setting("marqueeBlocked", blocked or None)
         else:
             raise ApiError(400, "Expected allow, disconnect or unblock")
-    return marquee_status()
+    return stormlight_status()
 
 
 # ---------------------------------------------------------------- choosing the Plex server
@@ -7664,7 +7668,7 @@ GUIDE_DOCS = {"README.md": "StormAmp", "CHANGELOG.md": "What's New", "docker/REA
               "libation-helper/README.md": "Libation helper (Audible)", "transcriber/README.md": "Read-along transcriber"}
 
 OPEN_API = {"/api/session", "/api/find", "/api/home/proof", "/api/logout", "/api/plex/start", "/api/plex/tvstart", "/api/plex/finish",
-            "/api/marquee/signin",
+            "/api/stormlight/signin", "/api/marquee/signin",
             "/api/profiles", "/api/profiles/switch", "/api/profiles/forget",
             "/api/setup/start", "/api/setup/servers", "/api/setup/connect",
             # (a TV being set up from a phone: the TV's own asks, and its page swapping its ticket for a sign-in)
@@ -7816,7 +7820,7 @@ VIDEOS_ALL_PAGE, VIDEOS_ALL_MAX = 1000, 2000
 
 
 def all_videos(uid, offset=0, limit=VIDEOS_ALL_PAGE):
-    """Every music video in the library at once (/api/videos/all, 24 Dec 2026: Marquee VR's own StormAmp screen, a
+    """Every music video in the library at once (/api/videos/all, 24 Dec 2026: StormLight's own StormAmp screen, a
     list to pick from for its cinema screen). Only from what's kept: each artist's from artist_videos' cache however
     old, for the artists mv_songs_build walks (the music videos folder's, and those known to have one), so Plex is
     never asked here; that walk (at most every MV_SONGS_EVERY) keeps them fresh. "ready": walked at least once, so
@@ -8662,13 +8666,13 @@ class Handler(BaseHTTPRequestHandler):
             token = auth.new_session(uid, device_label(self.headers.get("User-Agent")))
             return self._send(200, {"loggedIn": True, "user": user_info(uid)}, headers={"Set-Cookie": [
                 self._cookie(token, SESSION_DAYS * 86400), self._cookie("", 0, PIN_COOKIE, "Lax")]})
-        if p == "/api/marquee/signin" and self.command == "POST":
-            # Marquee VR (marquee_signin): no cookie of its own, the session's cookie handed back for its
+        if p in ("/api/stormlight/signin", "/api/marquee/signin") and self.command == "POST":
+            # StormLight (stormlight_signin): no cookie of its own, the session's cookie handed back for its
             # built-in browser to keep, which then opens StormAmp's pages signed in
             b, ip = self._body(), self._ip()
             # (from the proxy with no real address passed on, the proxy's own home address isn't the asker's)
             home = signin_home(ip) and not (self._via_proxy() and ip == self.client_address[0])
-            uid, session = marquee_signin(b.get("token"), str(b.get("device") or ""), ip, self._https(), home,
+            uid, session = stormlight_signin(b.get("token"), str(b.get("device") or ""), ip, self._https(), home,
                                           b.get("deviceId") or None)
             return self._send(200, {"loggedIn": True, "user": user_info(uid),
                                     "cookie": self._cookie(session, SESSION_DAYS * 86400)})
@@ -9381,11 +9385,11 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, services_change(self._body()))
         return self._send(200, services_status())
 
-    def _api_marquee(self, p, q, m):
-        # (the owner's: Services › Marquee VR, its sign-ins and its switch)
+    def _api_stormlight(self, p, q, m):
+        # (the owner's: Services › StormLight, its sign-ins and its switch)
         if self.command == "POST":
-            return self._send(200, marquee_change(self._body()))
-        return self._send(200, marquee_status())
+            return self._send(200, stormlight_change(self._body()))
+        return self._send(200, stormlight_status())
 
     def _api_status(self, p, q, m):
         lib = _lib["lib"]
@@ -10674,7 +10678,7 @@ class Handler(BaseHTTPRequestHandler):
         return self._send(200, mv_songs_now(), headers={"Cache-Control": "private, no-cache"})
 
     def _api_videos_all(self, p, q, m):
-        # every music video at once, from what's kept (all_videos): Marquee VR's list to pick from
+        # every music video at once, from what's kept (all_videos): StormLight's list to pick from
         def num(name, default):
             s = q.get(name, [""])[0]
             return int(s) if s.isascii() and s.isdigit() and len(s) < 8 else default
@@ -12348,7 +12352,8 @@ _static_kept, _static_lock = {}, threading.Lock()   # (the app's own files as la
 # Before these: /tidal/callback, the static files, OPEN_API (_session_routes), /api/remote/.
 API_ROUTES = [
     (None, "/api/services", "_api_services", True),
-    (None, "/api/marquee", "_api_marquee", True),
+    (None, "/api/stormlight", "_api_stormlight", True),
+    (None, "/api/marquee", "_api_stormlight", True),      # (its old name)
     (None, "/api/status", "_api_status"),
     (None, "/api/server/restart", "_api_server_restart", True),
     (None, "/api/server/update", "_api_server_update", True),

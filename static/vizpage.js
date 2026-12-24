@@ -1,5 +1,5 @@
 "use strict";
-// The visualiser by itself (viz.html), for Marquee VR's own StormAmp screen (24 Dec 2026): the same visualisers as the
+// The visualiser by itself (viz.html), for StormLight's own StormAmp screen (24 Dec 2026): the same visualisers as the
 // web app's and the TVs' (viz.js, tvviz.js), filling the window, drawn for a song another player is playing. That player
 // says what's on (window.stormViz.set, at each change and about once a second); between times this page's own clock goes on.
 // - No sound is played or fetched: a library song's levels come from the server (/api/vizlevels, as a phone browser's).

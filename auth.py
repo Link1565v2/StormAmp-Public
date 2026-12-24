@@ -55,6 +55,9 @@ def _token_key(token):
 
 
 class Auth:
+    # StormLight was called Marquee VR until 24 Dec 2026: sign-ins named before then, or by a copy from before
+    RENAMED = {"Marquee VR": "StormLight", "Marquee VR on Quest": "StormLight on Quest", "Marquee VR on PC": "StormLight on PC"}
+
     def __init__(self, settings_path):
         self.path = settings_path
         self.sessions_path = os.path.join(os.path.dirname(os.path.abspath(settings_path)), "sessions.json")
@@ -220,7 +223,7 @@ class Auth:
         """This person's sessions: the one asking (`token`) first, then the latest used. An id is the start
         of the token's hash: it names the session, and can't be used to sign in."""
         cur, now = _token_key(token or ""), time.time()
-        out = [{"id": k[:16], "device": s.get("dev") or "", "since": s.get("since"),
+        out = [{"id": k[:16], "device": self.RENAMED.get(s.get("dev"), s.get("dev") or ""), "since": s.get("since"),
                 "seen": s.get("seen") or int(s["exp"] - SESSION_DAYS * 86400), "away": s.get("away"), "current": k == cur}
                for k, s in list(self._sessions.items()) if s["uid"] == uid and s["exp"] > now]
         return sorted(out, key=lambda x: (not x["current"], -x["seen"]))
