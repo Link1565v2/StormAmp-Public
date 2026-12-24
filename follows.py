@@ -24,12 +24,19 @@ swapped for Tidal's once Tidal has it. Each service's new release is looked up o
 Tidal's search, YouTube Music's search), and the other's copy put with it however old it is there; a
 release on Tidal months before it turns up on YouTube Music is news, with Tidal's copy (until then one
 Tidal knew already wasn't news from YouTube Music).
+Whose a YouTube Music release is (2026-12-24, the user: "yt music matched the wrong rocket ... Is there not an artist
+ID it can check against"): the followed artist's own page there is found once, as the artist of that name whose
+releases Tidal or the library has for them (_find_home), and read at every check, since a search for a common name may
+never show theirs. A release from another artist's id is checked as in check_ytm; one whose artist YouTube Music gives
+no id at all is left out only when others share the name and neither Tidal nor its songs say it's theirs (_nameless).
 YouTube Music gives only a release's year: one is news if it wasn't there before and is from the
 year RECENT_DAYS ago or later.
 
 follows.json: {"people": {uid: {"artists": {id: {"name", "since"}}, "news": [release]}},
                "known": {tidal id: {"keys": [release keys], "checked": when},
-                         "ytm|" + id: the same, for YouTube Music's}}
+                         "ytm|" + id: the same, for YouTube Music's, with "channels"/"others": ids known to be theirs /
+                                      another's, "home": their own page's id, "homeAt": when it was looked for, "page":
+                                      [release ids seen on it], "hidden": [release ids found not to be theirs]}}
 A release: {"id", "title", "artist", "artistId", "date", "year", "type", "tracks", "explicit",
 "image", "found": when StormAmp saw it, "seen": shown on the page, "told": its toast dismissed,
 "key": its release_key, "src": "tidal" or "ytm" (none: from before, Tidal's), "nowOn": told again from a
@@ -57,6 +64,8 @@ import ytmfind
 
 CHECK_SECS = 6 * 3600       # each followed artist asked about this often
 RECENT_DAYS = 90            # a release first seen that's older than this isn't news (Tidal adding old ones)
+HOME_SECS = 86400           # (an artist whose own page on YouTube Music wasn't found: looked for again)
+NEW_ON_PAGE = 5             # (of the new releases on their page, this many looked up at a check; the rest at the next)
 NEWS_MAX = 100              # each person's New Releases
 MAX_FOLLOWS = 500
 AID = re.compile(r"[0-9]{1,15}")
@@ -116,6 +125,11 @@ def _chans_of(r, want):
             if isinstance(c, dict) and c.get("id") and ytmfind.artist_key(c.get("name")) == want}
 
 
+def _core(key):
+    """A release_key's title and kind of recording only: whether it's a single or an album isn't always said."""
+    return "|".join(key.split("|")[:2])
+
+
 def _ytm_release(r, name):
     """A YouTube Music album row as release_key reads it."""
     return {"title": r.get("title"), "artist": r.get("artist") or name,
@@ -154,7 +168,7 @@ def _has_copy(me, aid, k, src):
 
 class Follows:
     def __init__(self, path, fetch, can=lambda uid: True, ytm_fetch=None, can_ytm=lambda uid: False,
-                 ytm_owned=lambda r: False, ytm_credits=None, tidal_find=None, ytm_find=None):
+                 ytm_owned=lambda r: False, ytm_credits=None, tidal_find=None, ytm_find=None, ytm=None):
         """fetch(tidal artist id) -> their releases (tidal.Tidal.artist()'s "albums"), or None
         when Tidal hasn't got them; it raises when Tidal can't be asked (not signed in...).
         can(uid): may they still follow (browse Tidal)? Others' follows wait, unchecked.
@@ -164,10 +178,11 @@ class Follows:
         ytm_credits(YouTube Music album id) -> its credits ([{"name", "id"}], ytmfind's), for New Releases from before
         those were kept (2026-12-23); None: not asked. tidal_find(query) -> Tidal's albums for a search (tidal.albums()'s,
         with "artistIds"), to tell whose a YouTube Music release is (check_ytm) and find Tidal's copy of one; ytm_find(query)
-        -> YouTube Music's albums for a search (ytmfind.album_row's), to find its copy of a Tidal release; None: not asked."""
+        -> YouTube Music's albums for a search (ytmfind.album_row's), to find its copy of a Tidal release; None: not asked. ytm: ytmfind's channels(name), channel(id, full) and album(id),
+        for the artist's own page there (2026-12-24); None: not asked."""
         self.path, self.fetch, self.can = path, fetch, can
         self.ytm_fetch, self.can_ytm, self.ytm_owned, self.ytm_credits = ytm_fetch, can_ytm, ytm_owned, ytm_credits
-        self.tidal_find, self.ytm_find = tidal_find, ytm_find
+        self.tidal_find, self.ytm_find, self.ytm = tidal_find, ytm_find, ytm
         self._lock = threading.Lock()
         d = _read(path)
         self._d = {"people": d.get("people") or {}, "known": d.get("known") or {}}
@@ -448,7 +463,8 @@ class Follows:
         with self._lock:
             name = next((me["artists"][aid]["name"] for uid, me in self._d["people"].items()
                          if aid in (me.get("artists") or {}) and self.can_ytm(uid)), None)
-            others = set((self._d["known"].get("ytm|" + aid) or {}).get("others") or [])
+            yk = self._d["known"].get("ytm|" + aid) or {}
+            others, chans, hidden = set(yk.get("others") or []), set(yk.get("channels") or []), set(yk.get("hidden") or [])
         if not name:
             return
         want = ytmfind.artist_key(name)
@@ -458,9 +474,9 @@ class Follows:
                 rows = self.ytm_find(f"{name} {a.get('title') or ''}") or []
             except Exception:               # (YouTube Music out of reach: its own check finds it later)
                 continue
-            for r in rows:
+            for r in sorted(rows, key=lambda r: not _chans_of(r, want) & chans):    # (from a page known to be theirs, first)
                 ch = _chans_of(r, want)
-                if r.get("id") and any(ytmfind.artist_key(n) == want for n in r.get("artists") or [r.get("artist")]) \
+                if r.get("id") and r["id"] not in hidden and any(ytmfind.artist_key(n) == want for n in r.get("artists") or [r.get("artist")]) \
                         and release_key(_ytm_release(r, name)) == k and not (ch and ch <= others):
                     found[k] = r
                     break
@@ -497,6 +513,76 @@ class Follows:
             known["channels"] = sorted(chans)
         return chans
 
+    def _matches(self, rows, name, cores):
+        """How many of a YouTube Music page's titles are the followed artist's: Tidal's (cores) or the library's."""
+        n = set()
+        for r in rows:
+            a = _ytm_release(r, name)
+            c = _core(release_key({**a, "artist": name}))
+            if c.strip("|") and (c in cores or self.ytm_owned({**a, "artist": name})):
+                n.add(c)
+        return len(n)
+
+    def _find_home(self, name, cores, first):
+        """The followed artist's own page on YouTube Music: its id, or None when none is clearly theirs. Of the artists
+        with exactly that name (first: ids known to be theirs), the one with two or more of their releases; one is
+        enough only when they have no more than two and no other artist of the name has one."""
+        ids, one = list(first), []
+        for look in (lambda: self.ytm.channels(name), lambda: self._channels_by_title(name, cores)):
+            ids += [c for c in look() if c not in ids]
+            for c in ids[:12]:
+                n = self._matches(self.ytm.channel(c), name, cores)
+                if n >= 2:
+                    return c
+                if n and c not in one:
+                    one.append(c)
+        return one[0] if len(one) == 1 and 0 < len(cores) <= 2 else None
+
+    def _channels_by_title(self, name, cores):
+        """(when the search for their name alone doesn't show them) searched for with a few of their titles."""
+        want, out = ytmfind.artist_key(name), []
+        for c in sorted(cores, key=len, reverse=True)[:3] if self.ytm_find else []:
+            for r in self.ytm_find(f"{name} {c.split('|')[0]}") or []:
+                out += sorted(_chans_of(r, want))
+        return list(dict.fromkeys(out))
+
+    def _from_home(self, home, page, name):
+        """The releases on their own page that weren't there before (page: the ids that were), as search rows with
+        their type and credits, which the page doesn't give. -> (rows, the ids not looked up yet)."""
+        rows, left = [], []
+        new = [r for r in self.ytm.channel(home, True) if r["id"] not in page]
+        for i, r in enumerate(new):
+            if i >= NEW_ON_PAGE:
+                left.append(r["id"])
+                continue
+            try:
+                a = self.ytm.album(r["id"])
+            except Exception:                   # (asked again next time)
+                left.append(r["id"])
+                continue
+            cr = list(a.get("credits") or [])
+            if home not in {c.get("id") for c in cr}:       # (on their page, so theirs, however it's credited)
+                cr = [c for c in cr if ytmfind.artist_key(c.get("name")) != ytmfind.artist_key(name)] + [{"name": name, "id": home}]
+            names = [c["name"] for c in cr]
+            rows.append({**{k: v for k, v in a.items() if k != "tracks"}, "credits": cr, "artists": names, "artist": ", ".join(names),
+                         "year": a.get("year") or r.get("year")})
+        return rows, left
+
+    def _nameless(self, rid, name):
+        """A release whose artist YouTube Music gives no id, and Tidal hasn't as theirs: is it another's? Only when
+        others there share the name, and two of its songs aren't ones the library has by the artist followed (a live
+        set of their songs is theirs: Superheaven's Live In Austin has no id either)."""
+        if len(self.ytm.channels(name)) < 2:
+            return False
+        songs = {ytmfind.song_key(t.get("title")): re.sub(r"[\(\[][^)\]]*[)\]]", " ", t.get("title") or "").strip()
+                 for t in self.ytm.album(rid).get("tracks") or []}
+        return sum(bool(k) and self.ytm_owned({"title": t, "artist": name, "type": "SINGLE"}) for k, t in songs.items()) < 2
+
+    def _stranger(self, ids, name, cores):
+        """Is each of these ids another artist's page: three releases or more, none of them the followed artist's?"""
+        pages = [self.ytm.channel(c) for c in ids]
+        return all(len(p) >= 3 and not self._matches(p, name, cores) for p in pages)
+
     def check_ytm(self, aid, now=None):
         """Ask YouTube Music about one followed artist, by their name: new releases to the news of
         each follower who may search it, unless Tidal has them (see the top). Returns how many new."""
@@ -510,6 +596,27 @@ class Follows:
         rows = [r for r in self.ytm_fetch(name) or []
                 if r.get("id") and any(ytmfind.artist_key(n) == want for n in r.get("artists") or [r.get("artist")])]
         cut = int(time.strftime("%Y", time.localtime(now - RECENT_DAYS * 86400)))
+        # (their own page there: found once, then read each time)
+        with self._lock:
+            k0 = dict(self._d["known"].get("ytm|" + aid) or {})
+            cores = {_core(k) for k in (self._d["known"].get(aid) or {}).get("keys") or []} - {"|"}
+        home, page, on_page = k0.get("home"), k0.get("page"), None
+        looked = False
+        if self.ytm:
+            try:
+                if not home and now - (k0.get("homeAt") or 0) >= HOME_SECS:
+                    home = self._find_home(name, cores, k0.get("channels") or [])
+                    looked = True
+                if home and page is None:       # (first read: what's there is noted, as when first followed)
+                    on_page = [r["id"] for r in self.ytm.channel(home, True)]
+                elif home:
+                    more, left = self._from_home(home, set(page), name)
+                    on_page = [r["id"] for r in self.ytm.channel(home, True) if r["id"] not in left]
+                    got = {r["id"] for r in more}
+                    rows = more + [r for r in rows if r["id"] not in got and r["id"] not in left]
+            except Exception:                   # (that page out of reach: the search's answer only, this time)
+                on_page = None
+        noted = set(page if page is not None else [])
         # (only the followed artist's: 2026-12-23, the user: "Hide incorrect artists". YouTube Music is searched by
         # name, so others of that name came along: a French Pendulum's "Arc no. 8" was news for the Pendulum followed.
         # Each artist is a channel there, but one artist can have more than one (Crossfade's live single, LOLO's song
@@ -539,36 +646,51 @@ class Follows:
             tkeys = set((self._d["known"].get(aid) or {}).get("keys") or [])   # (Tidal's, a Tidal id's)
             chans = self._channels(known, rows, name, want, tkeys | owned)
             others = set(known.get("others") or [])
+            if looked:
+                known["homeAt"] = now
+            if home:
+                known["home"] = home
+                chans = chans | {home}
+                known["channels"], others = sorted(chans), others - {home}
+                known["others"] = sorted(others)
+            if on_page is not None:
+                known["page"] = sorted(noted | set(on_page))
+            hidden = set(known.get("hidden") or [])
+            sure = tkeys | owned
             here = {r["id"]: sorted(_chans_of(r, want)) for r in rows if "credits" in r}
             mine_news = [x for me in self._d["people"].values() for x in me.get("news") or []
                          if x.get("artistId") == aid and x.get("src") == "ytm"]
             for x in mine_news:
                 if "ych" not in x and (x.get("id") in here or x.get("id") in older):
                     x["ych"] = here.get(x["id"], older.get(x["id"]))
-            unsure = lambda ch: ch and not ch & chans and not ch <= others
+            unsure = lambda ch: not ch & chans and not ch <= others if ch else bool(home)
+            on_tidal = bool(AID.fullmatch(aid) and self.tidal_find)
             ask, cross = {}, {}
-            if AID.fullmatch(aid) and self.tidal_find and known.get("keys") is not None:
+            if (on_tidal or home) and known.get("keys") is not None:
                 have = set(known.get("keys") or [])
                 for r in rows:
                     a, ch = _ytm_release(r, name), _chans_of(r, want)
                     k = release_key(a)
-                    if k not in have and k not in owned and (r.get("year") or 0) >= cut:
-                        if unsure(ch):
+                    if k not in have and k not in owned and (r.get("year") or 0) >= cut and r["id"] not in hidden:
+                        if unsure(ch) and "credits" in r and k not in sure:
                             ask.setdefault(r["id"], (a, ch))
                         # (new here: Tidal's copy looked up too, whether or not Tidal would count it new - 2026-12-23,
                         # the user: "make sure it checks against tidal as well ... Even if one service isn't 'new'")
-                        if not (ch and ch <= others):
+                        if on_tidal and not (ch and ch <= others):
                             cross.setdefault(r["id"], (a, ch))
                 for x in mine_news:
-                    if unsure(set(x.get("ych") or [])):
+                    if x.get("ych") is not None and unsure(set(x["ych"])) and x["id"] not in hidden and x.get("key") not in sure:
                         ask.setdefault(x["id"], ({"title": x.get("title"), "artist": x.get("artist") or name,
                                                   "type": x.get("type") or "ALBUM"}, set(x["ych"])))
-        whose, tcopy = {}, {}
-        for rid, (a, ch) in list({**cross, **ask}.items())[:10]:
+        whose, tcopy, cant, nothers = {}, {}, set(ask), set()     # (cant: not answered yet; nothers: not theirs)
+        for rid, (a, ch) in list({**ask, **cross}.items())[:10]:
             try:
-                found = self.tidal_find(f"{name} {a['title']}") or []
-            except Exception:               # (Tidal not signed in...: kept, asked again next time)
-                continue
+                found = (self.tidal_find(f"{name} {a['title']}") or []) if on_tidal else []
+                tidal_ok = True
+            except Exception:               # (Tidal not signed in...: kept, asked again next time, unless YouTube Music
+                found, tidal_ok = [], False  # itself shows it's not theirs: then it waits for Tidal's word)
+                if not home:
+                    continue
             k, ids, eds = release_key(a), set(), []
             for t in found:
                 if release_key(t) == k:
@@ -576,8 +698,18 @@ class Follows:
                     ids |= tids
                     if aid in tids and t.get("id"):
                         eds.append(t)
-            if ids and rid in ask:          # (Tidal hasn't got it: can't tell, so kept)
-                whose[rid] = (aid in ids, ch)
+            if rid in ask:
+                try:
+                    if ids and (ch or aid in ids):
+                        whose[rid] = (aid in ids, ch)
+                    # (Tidal can't say: what YouTube Music itself shows, once their own page is known; else kept)
+                    elif home and (self._stranger(ch, name, cores) if ch else self._nameless(rid, name)):
+                        if not tidal_ok:
+                            continue
+                        nothers.add(rid)
+                    cant.discard(rid)
+                except Exception:           # (YouTube Music out of reach: asked again next time)
+                    pass
             if eds:
                 tcopy[k] = _best(eds)
         with self._lock:
@@ -593,10 +725,15 @@ class Follows:
                 known["channels"], known["others"] = sorted(chans), sorted(others - chans)
             notmine = others - chans
             bad = lambda ch: bool(ch) and ch <= notmine     # (every channel of that name on it: another's)
-            rows = [r for r in rows if not bad(_chans_of(r, want))]
+            if nothers:
+                known["hidden"] = [*(known.get("hidden") or []), *sorted(nothers)][-200:]
+            hidden = set(known.get("hidden") or [])
+            # (one not answered yet waits for the next check, once their own page is known: neither told nor noted)
+            wait = cant if home else set()
+            rows = [r for r in rows if not bad(_chans_of(r, want)) and r["id"] not in hidden and r["id"] not in wait]
             for me in self._d["people"].values():
                 me["news"] = [x for x in me.get("news") or [] if not (x.get("artistId") == aid and x.get("src") == "ytm"
-                                                                     and bad(set(x.get("ych") or [])))]
+                                                                     and (bad(set(x.get("ych") or [])) or x.get("id") in hidden))]
             tkeys = set((self._d["known"].get(aid) or {}).get("keys") or [])
             if not rows:                    # (nothing of theirs: not noted, so what's found first isn't news)
                 known["checked"] = now
@@ -609,7 +746,7 @@ class Follows:
                 a = {"title": r.get("title"), "artist": r.get("artist") or name,
                      "type": YTM_TYPES.get(str(r.get("type") or "").lower(), "ALBUM")}
                 k = release_key(a)
-                if k in have or first or (r.get("year") or 0) < cut or k in fresh or k in owned:
+                if k in have or first or (r.get("year") or 0) < cut or k in fresh or k in owned or r["id"] in noted:
                     continue
                 fresh[k] = {**r, **a}
             known["keys"] = sorted(have | {release_key({"title": r.get("title"), "artist": r.get("artist") or name,

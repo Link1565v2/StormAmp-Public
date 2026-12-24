@@ -12558,7 +12558,7 @@ def main():
                              ytm_fetch=follow_fetch_ytm, can_ytm=lambda uid: may(uid, "ytm.search"),
                              ytm_owned=follow_ytm_owned, ytm_credits=lambda rid: _ytm_find.album(rid)["credits"],
                              tidal_find=lambda q: SERVICES["tidal"].connect().search_all(q)["albums"],
-                             ytm_find=lambda q: _ytm_find.search(q)["albums"])
+                             ytm_find=lambda q: _ytm_find.search(q)["albums"], ytm=_ytm_find)
     global dsongs
     dsongs = deletedmod.Deleted(os.path.join(os.path.dirname(os.path.abspath(a.settings)), "deleted-songs.json"))
     global pw

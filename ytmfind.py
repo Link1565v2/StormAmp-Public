@@ -14,6 +14,7 @@ import time
 THUMB_SIZE = re.compile(r"=w\d+-h\d+[^/?#]*$")
 VIDEO_ID = re.compile(r"[A-Za-z0-9_-]{11}")
 ALBUM_ID = re.compile(r"MPREb_[A-Za-z0-9_-]{6,40}")
+CHANNEL_ID = re.compile(r"UC[A-Za-z0-9_-]{22}")
 CACHE_S = 600            # (a search asked again within 10 minutes: the same answer)
 
 
@@ -267,6 +268,40 @@ class Finder:
             return {"songs": uniq, "albums": albums}
         return self._ask("artist", want, go)
 
+    def channels(self, name):
+        """The artists on YouTube Music called exactly this: [channel id], as its search ranks them. Several can share
+        a name: follows.py tells which is the one followed (2026-12-24)."""
+        name = str(name or "").strip()[:200]
+        want = artist_key(name)
+        if not want:
+            return []
+
+        def go(api):
+            return list(dict.fromkeys(str(r["browseId"]) for r in api.search(name, filter="artists", limit=20) or []
+                                      if artist_key(r.get("artist")) == want and CHANNEL_ID.fullmatch(str(r.get("browseId") or ""))))
+        return self._ask("channels", want, go)
+
+    def channel(self, cid, full=False):
+        """An artist's own releases, from their page: [{"id", "title", "year", "type"}] (type None when it isn't said).
+        Their page shows ten albums and ten singles: full asks for the rest too."""
+        if not CHANNEL_ID.fullmatch(str(cid or "")):
+            raise FindError("That isn't a YouTube Music artist", 400)
+
+        def go(api):
+            d = api.get_artist(cid) or {}
+            out = {}
+            for part, kind in (("albums", None), ("singles", "Single")):
+                sec = d.get(part) or {}
+                rows = sec.get("results") or []
+                if full and sec.get("params") and sec.get("browseId"):
+                    rows = [*rows, *(api.get_artist_albums(sec["browseId"], sec["params"], limit=None) or [])]
+                for r in rows:
+                    if ALBUM_ID.fullmatch(str(r.get("browseId") or "")):
+                        out.setdefault(r["browseId"], {"id": r["browseId"], "title": r.get("title") or "",
+                                                       "year": _year(r.get("year")), "type": r.get("type") or kind})
+            return list(out.values())
+        return self._ask("channel", (cid, bool(full)), go)
+
     def album(self, aid):
         """An album and its songs (each with its number), as get_album says."""
         if not ALBUM_ID.fullmatch(str(aid or "")):
@@ -276,7 +311,7 @@ class Finder:
             a = api.get_album(aid) or {}
             head = {"id": aid, "title": a.get("title") or "", "artists": _names(a), "credits": _credits(a),
                     "artist": ", ".join(_names(a)), "year": _year(a.get("year")), "type": a.get("type") or "Album",
-                    "image": image(a.get("thumbnails"))}
+                    "explicit": bool(a.get("isExplicit")), "image": image(a.get("thumbnails"))}
             tracks = []
             for i, r in enumerate(a.get("tracks") or []):
                 if not VIDEO_ID.fullmatch(str(r.get("videoId") or "")) or r.get("isAvailable") is False:
