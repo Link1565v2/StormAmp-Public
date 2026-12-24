@@ -9,7 +9,8 @@ import shutil
 import sys
 import tempfile
 
-import _isolate  # noqa: F401
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))    # (the installer's own Python doesn't look there by itself)
+import _isolate  # noqa: E402,F401
 sys.path.insert(0, _isolate.ROOT)
 import app  # noqa: E402
 import dashboard  # noqa: E402
