@@ -1,0 +1,30 @@
+# Looks at each StormAmp release when it's published, the way a server will (installer\check_release.py):
+# the signed list verifies with the project's public key, its installer is on the release at the size and SHA-256 it
+# names, and the tag is a plain version. It has no secrets and changes nothing: if the release is wrong the run
+# fails (a red cross in Actions, and an email to whoever watches the repository), and servers will have refused it.
+# Also by hand: Actions > Check release > Run workflow.
+name: Check release
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag to check (blank for the newest release)
+        required: false
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install cryptography
+      - name: Check the release
+        env:
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: python -I installer/check_release.py --repo "$GITHUB_REPOSITORY" ${TAG:+--tag "$TAG"} --full
