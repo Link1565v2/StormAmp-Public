@@ -1,0 +1,16 @@
+Package: stormamp-server-setup
+Version: @VERSION@
+Architecture: all
+Maintainer: StormAmp <noreply@users.noreply.github.com>
+Installed-Size: @SIZE@
+Depends: python3 (>= 3.9), python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1, adwaita-icon-theme, git, pkexec | policykit-1, sudo
+Suggests: cifs-utils, nfs-common
+Section: admin
+Priority: optional
+Homepage: https://github.com/Link1565v2/StormAmp-Public
+Description: install StormAmp's music server in Docker and look after it
+ StormAmp Server Setup installs Docker if it's missing, asks for the music,
+ music video and other folders StormAmp's server should see (folders on this
+ machine or SMB/NFS network shares, which it mounts), writes the compose file
+ and starts the server. Later it changes the folders, updates StormAmp,
+ starts and stops it and shows its log. A window (GTK 4) and a command line.

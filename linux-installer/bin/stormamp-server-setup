@@ -1,0 +1,23 @@
+#!/usr/bin/python3
+"""StormAmp Server Setup: the window when there's a screen and no command, the command line otherwise."""
+import os
+import sys
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+for lib in ("/usr/lib/stormamp-server-setup", os.path.join(HERE, "..")):
+    if os.path.isdir(os.path.join(lib, "stormamp_setup")):
+        sys.path.insert(0, lib)
+        break
+
+if len(sys.argv) == 1 and (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")
+                           or os.environ.get("GDK_BACKEND") == "broadway"):
+    try:
+        from stormamp_setup import gui
+    except (ImportError, ValueError) as e:     # GTK 4 or libadwaita missing
+        print("The window needs GTK 4 and libadwaita (%s); the command line works without them:" % e,
+              file=sys.stderr)
+    else:
+        sys.exit(gui.main())
+
+from stormamp_setup import cli  # noqa: E402
+sys.exit(cli.main())

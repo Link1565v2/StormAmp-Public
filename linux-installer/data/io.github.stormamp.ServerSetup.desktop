@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=StormAmp Server Setup
+GenericName=Music Server Setup
+Comment=Install StormAmp's server in Docker and look after it
+Exec=stormamp-server-setup
+Icon=io.github.stormamp.ServerSetup
+Terminal=false
+Categories=System;Settings;AudioVideo;
+Keywords=StormAmp;Docker;Plex;Music;Server;
+StartupNotify=true

@@ -1,0 +1,10 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: StormAmp Server Setup
+Source: https://github.com/Link1565v2/StormAmp-Public
+
+Files: *
+Copyright: StormAmp contributors
+License: AGPL-3.0-only
+ On Debian systems the full text of the GNU Affero General Public License is not shipped in
+ /usr/share/common-licenses; see https://www.gnu.org/licenses/agpl-3.0.html and the LICENSE file in
+ StormAmp's repository.

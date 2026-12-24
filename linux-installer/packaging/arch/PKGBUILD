@@ -1,0 +1,24 @@
+# StormAmp Server Setup for Arch Linux (and Manjaro, EndeavourOS...).
+# Built from this checkout: in linux-installer/packaging/arch, run  makepkg -si
+pkgname=stormamp-server-setup
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Install StormAmp's music server in Docker and look after it"
+arch=('any')
+url="https://github.com/Link1565v2/StormAmp-Public"
+license=('AGPL-3.0-only')
+depends=('python' 'python-gobject' 'gtk4' 'libadwaita' 'adwaita-icon-theme' 'git' 'polkit' 'sudo')
+optdepends=('cifs-utils: mounting SMB shares (Setup offers to install it)'
+            'nfs-utils: mounting NFS shares (Setup offers to install it)'
+            'docker: the server runs in it (Setup offers to install it)'
+            'docker-compose: the compose plugin (Setup offers to install it)')
+source=()
+sha256sums=()
+
+pkgver() {
+  sed -n 's/^VERSION = "\(.*\)"/\1/p' "$startdir/../../stormamp_setup/__init__.py"
+}
+
+package() {
+  sh "$startdir/../../install.sh" "$pkgdir"
+}

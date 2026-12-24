@@ -1,0 +1,446 @@
+#!/usr/bin/python3 -I
+"""StormAmp Server Setup's root helper: the few things that need root, and nothing else.
+
+It's run through pkexec (the window) or sudo (the command line) and reads ONE request, as JSON, on its standard
+input, so a network share's password is never on a command line or in a log. Verbs:
+
+  install-docker       Docker and its compose plugin (pacman on Arch, apt on Debian/Ubuntu), the service started
+                       and enabled, and optionally the person added to the docker group
+  enable-docker        systemctl enable --now docker
+  install-share-tools  cifs-utils (SMB) or nfs-common / nfs-utils (NFS)
+  prepare-folder       mkdir -p, then the folder given to uid:gid
+  mount-share          a systemd .mount unit for an SMB or NFS share, its password in a root-only file under
+                       /etc/stormamp/credentials, started now and at every start-up, with Docker waiting for it
+  unmount-share        that undone
+  build                docker build of StormAmp's source
+  compose              docker compose in the install folder (only the commands Setup uses)
+
+It's deliberately standalone (only Python's standard library) and checks everything it's given."""
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+
+UNIT_DIR = "/etc/systemd/system"
+CRED_DIR = "/etc/stormamp/credentials"
+DROPIN = "/etc/systemd/system/docker.service.d/stormamp-mounts.conf"
+MARK = "# Made by StormAmp Server Setup"
+COMPOSE_ARGS = {
+    ("up", "-d", "--remove-orphans"), ("up", "-d", "--remove-orphans", "--force-recreate"), ("up", "-d"), ("down",), ("stop",), ("start",), ("restart",),
+    ("pull",), ("ps",),
+    ("logs", "--no-color", "--tail", "300"),
+}
+
+
+class Refused(Exception):
+    pass
+
+
+def say(msg):
+    print(msg, flush=True)
+
+
+def run(cmd, env=None, quiet_input=None):
+    say("$ " + " ".join(cmd))
+    p = subprocess.run(cmd, env=env, input=quiet_input, text=True)
+    if p.returncode:
+        raise Refused("%s stopped with %d." % (cmd[0], p.returncode))
+
+
+def path_ok(p, what="path"):
+    if not isinstance(p, str) or not p.startswith("/") or any(c in p for c in "\n\r\0") \
+            or "/../" in p + "/" or p.endswith("/.."):
+        raise Refused("That %s isn't a full path: %r" % (what, p))
+    p = os.path.normpath(p)
+    if p in ("/", "/etc", "/usr", "/bin", "/sbin", "/lib", "/lib64", "/boot", "/proc", "/sys", "/dev", "/run",
+             "/var", "/root", "/home", "/opt", "/srv", "/mnt", "/media", "/tmp") \
+            or p.startswith(("/etc/", "/usr/", "/boot/", "/proc/", "/sys/", "/dev/")):
+        raise Refused("Setup won't change %s: choose a folder of its own." % p)
+    return p
+
+
+def text_ok(v, what, extra=""):
+    if not isinstance(v, str) or any(c in v for c in "\n\r\0" + extra):
+        raise Refused("%s has a character it can't have." % what)
+    return v
+
+
+def int_ok(v, what):
+    if isinstance(v, bool) or not isinstance(v, int) or v < 0:
+        raise Refused("%s has to be a number." % what)
+    return v
+
+
+def user_ok(u):
+    if not re.fullmatch(r"[a-z_][a-z0-9_.-]*\$?", u or ""):
+        raise Refused("That isn't an account name: %r" % u)
+    return u
+
+
+def systemctl(*args):
+    run(["systemctl"] + list(args))
+
+
+# ------------------------------------------------------------------ packages
+
+APT_ENV = dict(os.environ, DEBIAN_FRONTEND="noninteractive")
+
+
+def apt_has(pkg):
+    out = subprocess.run(["apt-cache", "policy", pkg], capture_output=True, text=True).stdout
+    m = re.search(r"Candidate:\s*(\S+)", out)
+    return m.group(1) if m and m.group(1) != "(none)" else None
+
+
+def apt_install(pkgs, recommends=False):
+    run(["apt-get", "install", "-y"] + ([] if recommends else ["--no-install-recommends"]) + pkgs, env=APT_ENV)
+
+
+def pacman(pkgs):
+    # Not -Sy: installing against a newer package list without upgrading everything can break an Arch system.
+    try:
+        run(["pacman", "-S", "--needed", "--noconfirm"] + pkgs)
+    except Refused:
+        raise Refused("pacman couldn't install them. If it says a file wasn't found, this system's package list is "
+                      "out of date: run  sudo pacman -Syu  first, then try again.")
+
+
+def installed(pkg):
+    out = subprocess.run(["dpkg-query", "-W", "-f=${Status}", pkg], capture_output=True, text=True).stdout
+    return out.endswith(" installed")
+
+
+def install_docker(req):
+    fam = req.get("family")
+    method = req.get("method", "distro")
+    if fam == "arch":
+        # Arch's docker-compose package is the compose plugin (docker compose).
+        pacman(["docker", "docker-compose", "docker-buildx"])
+    elif fam == "debian":
+        run(["apt-get", "update"], env=APT_ENV)
+        if method == "docker-repo":
+            if installed("docker.io"):
+                raise Refused("Docker is already installed from this system's own packages (docker.io), and Docker's "
+                              "own packages would replace it. If that's what you want, remove docker.io first.")
+            docker_repo()
+            apt_install(["docker-ce", "docker-ce-cli", "containerd.io", "docker-buildx-plugin",
+                         "docker-compose-plugin"])
+        else:
+            pkgs = [] if installed("docker-ce") else ["docker.io"]
+            # The compose plugin's name differs: Docker's own repo, Ubuntu (docker-compose-v2), Debian 13 on
+            # (docker-compose is v2 and includes the plugin). Debian 12's docker-compose is the old v1: no good.
+            if apt_has("docker-compose-plugin"):
+                pkgs.append("docker-compose-plugin")
+            elif apt_has("docker-compose-v2"):
+                pkgs.append("docker-compose-v2")
+            elif (apt_has("docker-compose") or "").split(":")[-1].startswith("2"):
+                pkgs.append("docker-compose")
+            else:
+                raise Refused("This release has no Docker compose plugin of its own (Debian 12 doesn't). Choose "
+                              "Docker's Own Packages instead.")
+            if not installed("docker-ce") and apt_has("docker-buildx"):
+                pkgs.append("docker-buildx")
+            # With what they recommend: from Debian 13 the docker command itself (docker-cli) is one of those.
+            apt_install(pkgs, recommends=True)
+    else:
+        raise Refused("Only Arch and Debian/Ubuntu are known.")
+    systemctl("enable", "--now", "docker")
+    if req.get("user"):
+        run(["usermod", "-aG", "docker", user_ok(req["user"])])
+        say("Added %s to the docker group: it takes effect after signing out and in again." % req["user"])
+
+
+def docker_repo():
+    """Docker's own apt repository, as docs.docker.com/engine/install describes it."""
+    info = {}
+    with open("/etc/os-release") as f:
+        for line in f:
+            if "=" in line:
+                k, v = line.rstrip("\n").split("=", 1)
+                info[k] = v.strip('"')
+    ids = [info.get("ID", "")] + info.get("ID_LIKE", "").split()
+    distro = "ubuntu" if "ubuntu" in ids else "debian"
+    codename = info.get("UBUNTU_CODENAME" if distro == "ubuntu" else "DEBIAN_CODENAME")
+    codename = codename or info.get("VERSION_CODENAME")
+    if not codename or not re.fullmatch(r"[a-z]+", codename):
+        raise Refused("Couldn't tell which release this is, for Docker's repository.")
+    apt_install(["ca-certificates", "curl"])
+    os.makedirs("/etc/apt/keyrings", mode=0o755, exist_ok=True)
+    run(["curl", "-fsSL", "https://download.docker.com/linux/%s/gpg" % distro, "-o", "/etc/apt/keyrings/docker.asc"])
+    os.chmod("/etc/apt/keyrings/docker.asc", 0o644)
+    arch = subprocess.run(["dpkg", "--print-architecture"], capture_output=True, text=True).stdout.strip()
+    with open("/etc/apt/sources.list.d/docker.list", "w") as f:
+        f.write("deb [arch=%s signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/%s %s stable\n"
+                % (arch, distro, codename))
+    run(["apt-get", "update"], env=APT_ENV)
+
+
+def install_share_tools(req):
+    kind, fam = req.get("kind"), req.get("family")
+    if fam == "arch":
+        pacman(["cifs-utils" if kind == "smb" else "nfs-utils"])
+    elif fam == "debian":
+        run(["apt-get", "update"], env=APT_ENV)
+        apt_install(["cifs-utils" if kind == "smb" else "nfs-common"])
+    else:
+        raise Refused("Only Arch and Debian/Ubuntu are known.")
+
+
+# ------------------------------------------------------------------ folders
+
+def prepare_folder(req):
+    p = path_ok(req.get("path"), "folder")
+    uid, gid = int_ok(req.get("uid"), "uid"), int_ok(req.get("gid"), "gid")
+    if os.path.isdir(p) and os.listdir(p) and os.stat(p).st_uid != uid:
+        raise Refused("%s has files in it that belong to another account, so it's left as it is. Choose another "
+                      "folder, or change its owner yourself." % p)
+    os.makedirs(p, exist_ok=True)
+    os.chown(p, uid, gid)
+    say("%s is ready for %d:%d." % (p, uid, gid))
+
+
+# ------------------------------------------------------------------ network shares
+
+def unit_name(mount_point):
+    out = subprocess.run(["systemd-escape", "--path", "--suffix=mount", mount_point],
+                         capture_output=True, text=True)
+    if out.returncode or not out.stdout.strip():
+        raise Refused("systemd-escape couldn't name a unit for %s." % mount_point)
+    return out.stdout.strip()
+
+
+def unit_value(v):
+    # In a unit file % starts a specifier. (A \ never gets this far: mount_share refuses it.)
+    return v.replace("%", "%%")
+
+
+def cred_path(mount_point):
+    # Not the unit's name: that can have a \ in it (systemd-escape), which mount options can't.
+    slug = re.sub(r"[^A-Za-z0-9]+", "-", mount_point).strip("-")[:60]
+    return os.path.join(CRED_DIR, "%s-%s.cred" % (slug, hashlib.sha256(mount_point.encode()).hexdigest()[:8]))
+
+
+def mount_share(req):
+    kind = req.get("kind")
+    if kind not in ("smb", "nfs"):
+        raise Refused("A share is SMB or NFS.")
+    server = req.get("server", "")
+    if not re.fullmatch(r"[A-Za-z0-9.\-]+|\[[0-9A-Fa-f:.]+\]", server):
+        raise Refused("That isn't a machine name or IP address.")
+    port = req.get("port") or ""
+    if port and not (port.isdigit() and 1 <= int(port) <= 65535):
+        raise Refused("That isn't a port.")
+    share = text_ok(req.get("path", ""), "The share")
+    if kind == "smb":
+        share = share.replace("\\", "/")            # typed the Windows way
+    if not share:
+        raise Refused("Which share?")
+    mp = path_ok(text_ok(req.get("mountPoint"), "The mount point", "\\"), "mount point")
+    text_ok(share, "The share", "\\")
+    uid, gid = int_ok(req.get("uid"), "uid"), int_ok(req.get("gid"), "gid")
+    username = text_ok(req.get("username", ""), "The username", ",=")
+    domain = text_ok(req.get("domain", ""), "The domain", ",=")
+    label = text_ok(req.get("label", ""), "The label")
+    unit = unit_name(mp)
+    path = os.path.join(UNIT_DIR, unit)
+    if os.path.exists(path):
+        with open(path) as f:
+            if not f.read().startswith(MARK):
+                raise Refused("%s exists and wasn't made by StormAmp Server Setup: leaving it alone." % path)
+        subprocess.run(["systemctl", "stop", unit])
+    if os.path.isdir(mp) and os.listdir(mp):
+        raise Refused("%s already has files in it, and mounting the share there would hide them. Choose an empty "
+                      "folder or one that isn't there yet." % mp)
+    os.makedirs(mp, exist_ok=True)
+
+    opts = ["_netdev"]
+    if kind == "smb":
+        what = "//%s/%s" % (server, share.strip("/"))
+        cred = cred_path(mp)
+        if username:
+            if "password" in req:
+                pw = req["password"]
+                if not isinstance(pw, str) or any(c in pw for c in "\n\r\0"):
+                    raise Refused("The password can't have a line break in it.")
+                write_secret(cred, "username=%s\npassword=%s\n%s" % (
+                    username, pw, ("domain=%s\n" % domain) if domain else ""))
+            elif not os.path.isfile(cred):
+                raise Refused("There's no password saved for this share yet: type it in.")
+            else:
+                # The password stays; the name and domain may have changed.
+                with open(cred) as f:
+                    old = dict(l.split("=", 1) for l in f.read().splitlines() if "=" in l)
+                write_secret(cred, "username=%s\npassword=%s\n%s" % (
+                    username, old.get("password", ""), ("domain=%s\n" % domain) if domain else ""))
+            opts.append("credentials=" + cred)
+        else:
+            opts.append("guest")
+            if os.path.exists(cred):
+                os.remove(cred)
+        opts += ["uid=%d" % uid, "gid=%d" % gid, "file_mode=0664", "dir_mode=0775", "iocharset=utf8"]
+        if port:
+            opts.append("port=" + port)
+        fstype = "cifs"
+    else:
+        what = "%s:%s" % (server, share)
+        if port:
+            opts.append("port=" + port)
+        fstype = "nfs"
+    if req.get("readOnly"):
+        opts.append("ro")
+
+    body = "\n".join([
+        MARK + " for " + unit_value(label or mp) + ". Remove it there, not by hand.",
+        "[Unit]",
+        "Description=StormAmp: %s" % unit_value(label or mp),
+        "Wants=network-online.target",
+        "After=network-online.target",
+        "",
+        "[Mount]",
+        "What=%s" % unit_value(what),
+        "Where=%s" % unit_value(mp),
+        "Type=%s" % fstype,
+        "Options=%s" % unit_value(",".join(opts)),
+        "TimeoutSec=60",
+        "",
+        "[Install]",
+        "WantedBy=multi-user.target",
+        "",
+    ])
+    with open(path, "w") as f:
+        f.write(body)
+    os.chmod(path, 0o644)
+    update_dropin()
+    systemctl("daemon-reload")
+    systemctl("enable", unit)
+    p = subprocess.run(["systemctl", "start", unit])
+    if p.returncode:
+        subprocess.run(["journalctl", "-u", unit, "-n", "15", "--no-pager", "-o", "cat"])
+        raise Refused("The share didn't mount: the lines above say why (a wrong password, share name or "
+                      "address, usually). Change it and save again.")
+    say("Mounted %s at %s." % (what, mp))
+
+
+def write_secret(path, text):
+    os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+    os.chmod(os.path.dirname(path), 0o700)
+    fd = os.open(path + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        f.write(text)
+    os.chown(path + ".tmp", 0, 0)
+    os.replace(path + ".tmp", path)
+
+
+def ours():
+    out = []
+    for n in sorted(os.listdir(UNIT_DIR)):
+        if n.endswith(".mount"):
+            try:
+                with open(os.path.join(UNIT_DIR, n)) as f:
+                    if f.read(len(MARK)) == MARK:
+                        out.append(n)
+            except OSError:
+                pass
+    return out
+
+
+def update_dropin():
+    """Docker waits for StormAmp's shares at start-up (but still starts if one fails: Wants, not Requires),
+    so the container never starts with an empty folder where a share should be."""
+    units = ours()
+    if not units:
+        if os.path.exists(DROPIN):
+            os.remove(DROPIN)
+        return
+    os.makedirs(os.path.dirname(DROPIN), exist_ok=True)
+    with open(DROPIN, "w") as f:
+        f.write("%s: Docker starts after StormAmp's network shares are mounted.\n[Unit]\nWants=%s\nAfter=%s\n"
+                % (MARK, " ".join(units), " ".join(units)))
+
+
+def unmount_share(req):
+    mp = path_ok(req.get("mountPoint"), "mount point")
+    unit = unit_name(mp)
+    path = os.path.join(UNIT_DIR, unit)
+    if not os.path.exists(path):
+        say("%s wasn't mounted by Setup." % mp)
+        return
+    with open(path) as f:
+        if not f.read().startswith(MARK):
+            raise Refused("%s wasn't made by StormAmp Server Setup: leaving it alone." % path)
+    subprocess.run(["systemctl", "disable", "--now", unit])
+    os.remove(path)
+    cred = cred_path(mp)
+    if os.path.exists(cred):
+        os.remove(cred)
+    update_dropin()
+    systemctl("daemon-reload")
+    try:
+        os.rmdir(mp)                     # only if it's empty, which it is once unmounted
+    except OSError:
+        pass
+    say("Unmounted %s." % mp)
+
+
+# ------------------------------------------------------------------ docker compose
+
+def build(req):
+    folder = path_ok(req.get("folder"), "source folder")
+    if not os.path.isfile(os.path.join(folder, "Dockerfile")):
+        raise Refused("There's no Dockerfile in %s." % folder)
+    run(["docker", "build"] + (["--pull"] if req.get("pull") else []) + ["-t", "stormamp-local", folder])
+
+
+def compose(req):
+    folder = path_ok(req.get("folder"), "install folder")
+    args = req.get("args")
+    if not isinstance(args, list) or tuple(args) not in COMPOSE_ARGS:
+        raise Refused("Setup doesn't run docker compose %r." % (args,))
+    if not os.path.isfile(os.path.join(folder, "compose.yaml")):
+        raise Refused("There's no compose.yaml in %s." % folder)
+    # The compose file's owner wrote it; root runs it only if it's not writable by anyone else.
+    st = os.stat(os.path.join(folder, "compose.yaml"))
+    if st.st_mode & 0o022:
+        raise Refused("compose.yaml can be changed by other accounts, so it won't be run as root.")
+    os.chdir(folder)
+    run(["docker", "compose"] + args)
+
+
+VERBS = {
+    "install-docker": install_docker,
+    "enable-docker": lambda req: systemctl("enable", "--now", "docker"),
+    "install-share-tools": install_share_tools,
+    "prepare-folder": prepare_folder,
+    "mount-share": mount_share,
+    "unmount-share": unmount_share,
+    "build": build,
+    "compose": compose,
+}
+
+
+def main():
+    if os.geteuid() != 0:
+        say("This needs root: StormAmp Server Setup runs it through pkexec or sudo.")
+        return 2
+    try:
+        req = json.loads(sys.stdin.read(1 << 20))
+        verb = VERBS.get(req.get("verb"))
+        if not verb:
+            raise Refused("Unknown request.")
+        verb(req)
+    except Refused as e:
+        say(str(e))
+        return 1
+    except (ValueError, AttributeError):
+        say("That request couldn't be read.")
+        return 1
+    except OSError as e:
+        say("%s: %s" % (getattr(e, "filename", "") or "", e.strerror or e))
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
