@@ -71,6 +71,7 @@ class El {
       api: async () => { await wait(slowMs); if (fail) throw new Error(fail); return { items: [{ ratingKey: "1" }] }; } };
     vm.createContext(ctx);
     vm.runInContext("let toastTimer = null, toastSwiped = false;\n" + cut(app, /\nfunction toastHide\(\) \{[\s\S]*?\n\}\n/, "app.js toastHide")
+      + cut(app, /\nconst SET_GO = \{[\s\S]*?\n\};\nconst SET_GO_RE = .*\nconst setGoIn = .*\nconst setGoLabel = .*\n/, "app.js setGoIn")   // (a message that names a setting)
       + cut(app, /\nfunction toast\(msg, ms = 3500, act\) \{[\s\S]*?\n\}\n/, "app.js toast") + cut(app, /\nasync function plTracks\(id\) \{[\s\S]*?\n\}\n/, "app.js plTracks")
       + "\n;globalThis.plTracks = plTracks; globalThis.toast = toast; globalThis.toastHide = toastHide;", ctx);
     slowMs = 900;
