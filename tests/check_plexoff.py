@@ -78,6 +78,11 @@ class StandIn:
             raise app.PlexError("HTTP 401", 401)
         return [{"key": "1", "title": "Music"}]
 
+    def sessions(self):         # (what's playing: Activity asks, once the owner's Plex has been found)
+        if StandIn.state == "off":
+            raise app.PlexError("GET /status/sessions -> refused")
+        return []
+
     def playlists(self):
         if StandIn.state == "off":
             raise app.PlexError("GET /playlists -> refused")

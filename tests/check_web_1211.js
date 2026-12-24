@@ -89,8 +89,9 @@ const app = read("app.js"), fy = read("foryou.js"), nat = read("native.js"), act
     const vid = { paused: 0, pause() { this.paused++; } };
     const mkBody = (media) => ({ innerHTML: "", querySelectorAll: (s) => (/video/.test(s) ? media : []), cloneNode() { return mkBody([]); },
       replaceWith(x) { D["#dlgBody"] = x; } });
-    const D = { "#dlg": { open: true, showModal() {}, close() {} }, "#dlgBack": {}, "#dlgTitle": {}, "#dlgBody": mkBody([vid]), "#dlgOk": {}, "#dlgCancel": {} };
-    const dialog = new Function("$", "navOver", code + "\nreturn dialog;")((s) => D[s], () => {});
+    const D = { "#dlg": { open: true, showModal() {}, close() {}, querySelector: () => ({}) }, "#dlgBack": {}, "#dlgTitle": {}, "#dlgBody": mkBody([vid]), "#dlgOk": {}, "#dlgCancel": {} };
+    const document = { addEventListener() {}, querySelector: () => null, querySelectorAll: () => [], activeElement: null };
+    const dialog = new Function("$", "navOver", "document", code + "\nreturn dialog;")((s) => D[s], () => {}, document);
     dialog("Settings", "<p>x</p>", {});
     ok(vid.paused >= 1, "a box opened in place of the year video's: the video is paused");
   }
