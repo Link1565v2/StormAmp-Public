@@ -159,7 +159,7 @@ move the folder's contents, change `data-folder.txt`, start it again.
 
 `installer\build.ps1` builds `installer\dist\StormAmpServerSetup.exe` (about 80 MB), which has everything the server
 needs inside: Python 3.13 with the packages in `requirements.txt` (pinned, with their hashes), FFmpeg and ffprobe
-(Gyan's essentials build, GPL: its licence is in `ffmpeg\`), the tray app, and the Android and Windows apps as
+(Gyan's essentials build, GPL: its licence, and where its source is, are in `ffmpeg\`), the tray app, and the Android and Windows apps as
 published. It takes the server's files as committed in git, never your data, and runs the tests with the bundled
 Python before building. Downloads are checked against the SHA-256 their publishers list.
 
@@ -4902,7 +4902,9 @@ Please give a changed version you share a name of its own, not "StormAmp", so it
 
 What StormAmp bundles keeps its own licence: epub.js and JSZip (`static\vendor\`, their licence files beside them);
 in the Windows server installer, Python (PSF licence), the packages in `requirements.txt` (each its own, all
-permissive) and FFmpeg (GPL, its licence in `ffmpeg\`).
+permissive) and FFmpeg (GPL version 3, its licence in `ffmpeg\`). FFmpeg's source, with that of the libraries in it, is
+`ffmpeg-<version>-source.zip` beside the installer on each release that has FFmpeg 9.1 or later; which FFmpeg, and where its
+source comes from, is in `installer\ffmpeg.json`.
 
 The apps are built with others' libraries, which keep their own licences too (as their packages state):
 - **Android app** (`android/app/build.gradle.kts`): AndroidX Media3 (ExoPlayer, session, datasource), Activity,

@@ -19,6 +19,7 @@ page is reloaded. StormAmp's history before 13 November 2026 isn't recorded here
 - **The visualiser menu can show in Marquee VR too:** Marquee VR's own StormAmp screen can list the same visualisers, shapes, scenes, colours and themes as StormAmp's menu. What you pick there stays in Marquee VR, and Reset All there goes back to your own StormAmp settings. Marquee VR's side of it is still being built.
 - **The visualisers can fill Marquee VR's big screen:** StormAmp has a page that's only the visualiser, with your own settings and themes, for Marquee VR's own StormAmp screen to show while its player plays the song. Marquee VR's side of it is still being built.
 - **Every music video in one go, for Marquee VR's own StormAmp screen:** the server can now hand over the whole list of music videos at once (with each one's artist), from what it already keeps, so it never has to ask Plex for each artist. Marquee VR is building a screen of its own for StormAmp, and uses it for its list of videos to play on the cinema screen. Nothing changes in StormAmp's own pages. Needs a server restart.
+- **FFmpeg 9.1 in the Windows server's next installer** (it was 8.1.1), with the security fixes made since. Year videos are made in a way that works with it as well as older ones. Its source code now goes on each release beside the installer, as its licence asks. A server gets it with its next version; nothing changes until then.
 
 ## 23 December 2026
 

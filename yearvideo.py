@@ -165,12 +165,13 @@ class _Slide:
             last = f"b{n}"
         parts.append(f"[{last}]format=yuv420p[v]")
         g = ";\n".join(parts)
-        script = self.mk.write_text(g, ext=".fg")
+        self.mk.write_text(g, ext=".fg")       # (only to look at. FFmpeg 9 has no -filter_complex_script; given in the command,
+                                               # every version takes it, and at 3 or 4 KB it's far from Windows's limit, 32 KB)
         cmd = [self.mk.ff, "-nostdin", "-v", "error", "-y", "-f", "lavfi", "-i",
                f"gradients=s={W}x{H}:c0={c0}:c1={c1}:c2={c2}:nb_colors=3:speed=0.012:rate={fps}:duration={SLIDE}:type=linear"]
         for p in self.inputs:
             cmd += ["-i", p]
-        cmd += ["-filter_complex_script", script, "-map", "[v]", "-t", str(SLIDE), "-r", str(fps),
+        cmd += ["-filter_complex", g, "-map", "[v]", "-t", str(SLIDE), "-r", str(fps),
                 "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-threads", THREADS, "-pix_fmt", "yuv420p", out]
         return cmd
 
@@ -417,9 +418,10 @@ def make(data, out, ff, image, song, work, size=(1080, 1920), fps=30, progress=N
     else:
         g.append(f"[{last}]format=yuv420p[v]")
         maps = ["-map", "[v]"]
-    script = mk.write_text(";\n".join(g), ext=".fg")
+    g = ";\n".join(g)
+    mk.write_text(g, ext=".fg")
     tmp = os.path.join(work, "out.mp4")
-    cmd += ["-filter_complex_script", script, *maps, "-t", f"{total:.2f}", "-r", str(fps),
+    cmd += ["-filter_complex", g, *maps, "-t", f"{total:.2f}", "-r", str(fps),
             "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-threads", THREADS, "-pix_fmt", "yuv420p",
             "-movflags", "+faststart", tmp]
     mk.run(cmd)

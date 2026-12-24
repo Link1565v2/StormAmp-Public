@@ -1,0 +1,9 @@
+{
+  "version": "9.1",
+  "zip": "ffmpeg-9.1-essentials_build.zip",
+  "url": "https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip",
+  "sha256": "b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd",
+  "source": "ffmpeg-9.1-source.zip",
+  "sourceUrl": "https://github.com/Link1565v2/StormKeeper-Public/releases/download/v1.14.0/ffmpeg-9.1-source.zip",
+  "sourceSha256": "c18ba68b1268bbd4c45586beffb002b6c282166857a061f614b3c23a528309b4"
+}

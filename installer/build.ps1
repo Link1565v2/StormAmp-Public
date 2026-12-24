@@ -2,7 +2,8 @@
 #
 # Everything the server needs is inside it, so the PC it's installed on needs nothing else:
 #   python\   Python 3.13 (Windows embeddable package, from python.org) with the packages in ..\requirements.txt
-#   ffmpeg\   FFmpeg and ffprobe (Gyan's "essentials" build, GPL: its LICENSE comes with it)
+#   ffmpeg\   FFmpeg and ffprobe (Gyan's "essentials" build, GPL: its LICENSE comes with it, and SOURCE.txt says where its
+#             source is; the version, and its source's address, are in ffmpeg.json)
 #   the server's own files as committed in git (not your data, notes or keys), StormAmp.exe (the tray app),
 #   and the apps it hands out (..\apk, ..\pcapp) as they're published now.
 #
@@ -28,10 +29,7 @@ $PythonVersion = "3.13.17"
 $PythonZip = "python-$PythonVersion-embed-amd64.zip"
 $PythonUrl = "https://www.python.org/ftp/python/$PythonVersion/$PythonZip"
 $PythonSha = "9e35319bffedab8b36ad44d8f377cb4f1733bcec257a0b6d04d94f01486ddb38"    # (python.org's release page)
-$FfmpegVersion = "8.1.1"
-$FfmpegZip = "ffmpeg-$FfmpegVersion-essentials_build.zip"
-$FfmpegUrl = "https://github.com/GyanD/codexffmpeg/releases/download/$FfmpegVersion/$FfmpegZip"
-$FfmpegSha = "6f58ce889f59c311410f7d2b18895b33c03456463486f3b1ebc93d97a0f54541"    # (the GitHub release's digest)
+$Ffmpeg = Get-Content (Join-Path $here "ffmpeg.json") -Raw | ConvertFrom-Json    # (its SHA-256: the GitHub release's digest)
 
 function Get-Checked([string]$url, [string]$name, [string]$sha) {
     $f = Join-Path $cache $name
@@ -126,7 +124,7 @@ if ($LASTEXITCODE) { throw "Couldn't put the packages in the bundled Python" }
 if ($LASTEXITCODE) { throw "The bundled Python can't load what the server needs" }
 
 # --- FFmpeg
-$ffz = Get-Checked $FfmpegUrl $FfmpegZip $FfmpegSha
+$ffz = Get-Checked $Ffmpeg.url $Ffmpeg.zip $Ffmpeg.sha256
 $fft = Join-Path $cache "ffmpeg-unpacked"
 if (Test-Path $fft) { Remove-Item $fft -Recurse -Force }
 Expand-Archive $ffz $fft
@@ -137,7 +135,18 @@ Copy-Item (Join-Path $top.FullName "bin\ffmpeg.exe"), (Join-Path $top.FullName "
 Copy-Item (Join-Path $top.FullName "LICENSE") (Join-Path $ffd "LICENSE.txt")
 Copy-Item (Join-Path $top.FullName "README.txt") (Join-Path $ffd "README.txt") -ErrorAction SilentlyContinue
 Remove-Item $fft -Recurse -Force
-& (Join-Path $ffd "ffmpeg.exe") -hide_banner -version | Select-Object -First 1
+# (the GPL, version 3, section 6: whoever gives the programs out says where their source is, and keeps it there)
+Set-Content (Join-Path $ffd "SOURCE.txt") -Encoding ascii @"
+FFmpeg $($Ffmpeg.version) (ffmpeg.exe and ffprobe.exe), from https://ffmpeg.org, as built by Gyan Doshi (https://www.gyan.dev/ffmpeg/builds).
+They are programs of their own, not part of StormAmp, and under the GNU General Public License, version 3: see LICENSE.txt.
+FFmpeg is a trademark of Fabrice Bellard.
+
+Their source code, with that of the libraries in them, is $($Ffmpeg.source), free, beside the installer of the StormAmp version
+they came with: https://github.com/Link1565v2/StormAmp-Public/releases
+"@
+$ffsays = & (Join-Path $ffd "ffmpeg.exe") -hide_banner -version | Select-Object -First 1
+if ($ffsays -notlike "ffmpeg version $($Ffmpeg.version)-*") { throw "The bundled FFmpeg doesn't run, or isn't $($Ffmpeg.version): $ffsays" }
+$ffsays
 
 # --- the tests, with the bundled Python
 if (-not $SkipTests) {
