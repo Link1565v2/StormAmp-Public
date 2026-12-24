@@ -151,6 +151,12 @@ state["tidal_down"] = False
 state["on_tidal"]["Waits"] = [td(9, "Waits", kind="SINGLE")]
 f.check_ytm("555")
 check("... told once Tidal says it's theirs", "Waits" in titles(), titles())
+f4 = make("d", api)
+api.artists.insert(0, (cid("broken"), "Rocket"))            # (a page that can't be read, before theirs)
+f4.follow("me", "555", "Rocket", True)
+f4.check_one("555"), f4.check_ytm("555")
+check("another's page that can't be read doesn't stop theirs being found", f4._d["known"]["ytm|555"].get("home") == MINE,
+      f4._d["known"]["ytm|555"])
 api.down = True
 api.found.append(api.add(MINE, "pd", "Page Down", "Single"))
 f.check_ytm("555")

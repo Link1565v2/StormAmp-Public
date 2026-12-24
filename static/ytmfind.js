@@ -120,7 +120,7 @@
   // 7 Dec), folded until opened and asked only then; this device remembers it open or folded for every artist
   // (app.js svcFolded "ytmArtist"), with what YouTube Music has of theirs that the library hasn't, marked as in the search
   // (app.py ytm_find_marked) and with the same buttons.
-  const YTM_LIB_FOLD = "ytmArtist", YTM_LIB_SHOW = 8;
+  const YTM_LIB_FOLD = "ytmArtist", YTM_LIB_SHOW = 8, YTM_LIB_ALBUMS = 30;
   window.ytmLibArtist = (key, into) => {
     if (!on()) return;
     into.querySelector(".ytm-lib")?.remove();
@@ -130,7 +130,7 @@
     const here = () => { const cur = S.br.stack[S.br.stack.length - 1]; return sec.isConnected && cur.view === "artist" && cur.key === key; };
     const head = (open, rest = "") => `<h4 class="br-sec svc-fold" data-ytm-libfold role="button" tabindex="0" aria-expanded="${open}" ` +
       `title="${open ? "Hide" : "Show"} what YouTube Music has of theirs"><span class="svc-chev" aria-hidden="true">${open ? "▾" : "▸"}</span>On YouTube Music${rest}</h4>`;
-    let d = null, err = null, asking = false, all = false, name = "";
+    let d = null, err = null, asking = false, all = false, allAls = false, shownAls = [], name = "";
     // Follow, for someone who may search YouTube Music but not browse Tidal (On Tidal's heading has it for the
     // rest), folded or open (2026-12-09: one Follow for both; by name, tidal.js folNameBtn)
     const label = S.br.stack[S.br.stack.length - 1]?.label || "";
@@ -158,7 +158,11 @@
         // (2026-12-08: what's shown here, all of it, into a playlist: addArtistPl)
         (miss && !S.offline && dlOn() || fol() || allv ? `<span class="tdr-lib-page">${fol()}` + (miss && !S.offline && dlOn() ? `<button type="button" class="ghost small" data-ytm-artpl ` +
           `title="The albums and songs shown here, into a playlist: downloaded with yt-dlp first">${ICON.plAdd}<span class="hide-m">Add to </span>Playlist…</button>` : "") + allv + `</span>` : ""));
-      if (als.length) h += `<h4 class="br-sec br-sub">Albums</h4>` + als.map(albumRow).join("");
+      if (d.note && miss) h += `<p class="muted small">${esc(d.note)}</p>`;
+      // (their own page has every album, single and EP: hundreds for some, 2026-12-24)
+      shownAls = allAls ? als : als.slice(0, YTM_LIB_ALBUMS);
+      if (als.length) h += `<h4 class="br-sec br-sub">Albums</h4>` + shownAls.map(albumRow).join("") +
+        (als.length > shownAls.length ? `<div class="br-row bk-more" data-ytm-libmoreal><div class="meta"><div>${als.length - shownAls.length} more not in Plex</div></div><span class="chev">›</span></div>` : "");
       // (in Plex with fewer songs than here, 2026-12-09: open one for its songs, the missing ones to download)
       const part = newest(d.albums.filter((a) => a.incomplete));
       if (part.length) h += `<h4 class="br-sec br-sub" title="In Plex, but with fewer songs than on YouTube Music: open one for the missing songs">Incomplete in Plex</h4>` + part.map(albumRow).join("");
@@ -170,7 +174,7 @@
     const ask = async () => {
       if (d || asking) return;
       asking = true; err = null; paint();
-      try { const r = await api(`/api/ytmfind/artist/${encodeURIComponent(key)}`); d = { songs: r.songs || [], albums: r.albums || [] }; name = r.name || name; }
+      try { const r = await api(`/api/ytmfind/artist/${encodeURIComponent(key)}`); d = { songs: r.songs || [], albums: r.albums || [], note: r.note || "" }; name = r.name || name; }
       catch (e) { err = e.message; }
       asking = false;
       paint();
@@ -178,8 +182,9 @@
     const toggle = () => { svcSetFold(YTM_LIB_FOLD, !folded()); paint(); if (!folded()) ask(); };
     sec.addEventListener("click", (ev) => {
       if (ev.target.closest("[data-ytm-libmore]")) { ev.stopPropagation(); all = true; return void paint(); }
+      if (ev.target.closest("[data-ytm-libmoreal]")) { ev.stopPropagation(); allAls = true; return void paint(); }
       if (ev.target.closest("[data-ytm-allvids]")) { ev.stopPropagation(); return void YTV.forArtistAll(key, name || label); }
-      if (ev.target.closest("[data-ytm-artpl]")) { ev.stopPropagation(); return void (d && addArtistPl(name, d.songs.filter((t) => !t.lib), d.albums.filter((a) => !a.inLibrary))); }
+      if (ev.target.closest("[data-ytm-artpl]")) { ev.stopPropagation(); return void (d && addArtistPl(name, d.songs.filter((t) => !t.lib), shownAls)); }
       if (ev.target.closest("[data-ytm-libfold]") && !ev.target.closest("button, a")) return void toggle();
       click(ev);
     });

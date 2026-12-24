@@ -527,15 +527,21 @@ class Follows:
         """The followed artist's own page on YouTube Music: its id, or None when none is clearly theirs. Of the artists
         with exactly that name (first: ids known to be theirs), the one with two or more of their releases; one is
         enough only when they have no more than two and no other artist of the name has one."""
-        ids, one = list(first), []
+        ids, one, failed = list(first), [], None
         for look in (lambda: self.ytm.channels(name), lambda: self._channels_by_title(name, cores)):
             ids += [c for c in look() if c not in ids]
             for c in ids[:12]:
-                n = self._matches(self.ytm.channel(c), name, cores)
+                try:
+                    n = self._matches(self.ytm.channel(c), name, cores)
+                except Exception as e:          # (one page that can't be read mustn't hide theirs)
+                    failed = e
+                    continue
                 if n >= 2:
                     return c
                 if n and c not in one:
                     one.append(c)
+        if failed:                              # (it may have been theirs: looked for again at the next check)
+            raise failed
         return one[0] if len(one) == 1 and 0 < len(cores) <= 2 else None
 
     def _channels_by_title(self, name, cores):

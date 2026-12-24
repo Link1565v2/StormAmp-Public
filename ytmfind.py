@@ -51,7 +51,7 @@ def song(r, album=None):
     al = r.get("album") if isinstance(r.get("album"), dict) else {}
     names = _names(r) or (album or {}).get("artists") or []
     return {"id": r.get("videoId") or "", "title": r.get("title") or "", "artist": ", ".join(names),
-            "artists": names, "album": al.get("name") or (album or {}).get("title") or "",
+            "artists": names, "artistIds": [c["id"] for c in _credits(r) if c["id"]], "album": al.get("name") or (album or {}).get("title") or "",
             "albumId": al.get("id") or (album or {}).get("id") or None,
             "duration": _secs(r) * 1000, "explicit": bool(r.get("isExplicit")),
             "image": image(r.get("thumbnails")) or (album or {}).get("image"),
@@ -114,11 +114,23 @@ def album_row(r):
             "explicit": bool(r.get("isExplicit")), "image": image(r.get("thumbnails"))}
 
 
+def _once(songs):
+    """The same song from two albums: once."""
+    seen, uniq = set(), []
+    for s in songs:
+        k = (s["title"].casefold(), s["duration"] // 5000)
+        if k not in seen:
+            seen.add(k)
+            uniq.append(s)
+    return uniq
+
+
 class Finder:
     def __init__(self, api=None):
         self._api = api
         self._lock = threading.Lock()          # (ytmusicapi isn't thread-safe)
         self._cache = {}                       # (what, key) -> (at, answer)
+        self._homes = {}                       # artist_key -> (their own page's id, the library's titles it was told by)
 
     def api(self):
         if self._api is None:
@@ -259,13 +271,7 @@ class Finder:
                      if VIDEO_ID.fullmatch(str(r.get("videoId") or "")) and mine(r)]
             albums = [album_row(r) for r in api.search(name, filter="albums", limit=40) or []
                       if ALBUM_ID.fullmatch(str(r.get("browseId") or "")) and mine(r)]
-            seen, uniq = set(), []
-            for s in songs:                         # (the same song from two albums: once)
-                k = (s["title"].casefold(), s["duration"] // 5000)
-                if k not in seen:
-                    seen.add(k)
-                    uniq.append(s)
-            return {"songs": uniq, "albums": albums}
+            return {"songs": _once(songs), "albums": albums}
         return self._ask("artist", want, go)
 
     def channels(self, name):
@@ -282,7 +288,7 @@ class Finder:
         return self._ask("channels", want, go)
 
     def channel(self, cid, full=False):
-        """An artist's own releases, from their page: [{"id", "title", "year", "type"}] (type None when it isn't said).
+        """An artist's own releases, from their page: [{"id", "title", "year", "type", "explicit", "image"}] (type None when it isn't said).
         Their page shows ten albums and ten singles: full asks for the rest too."""
         if not CHANNEL_ID.fullmatch(str(cid or "")):
             raise FindError("That isn't a YouTube Music artist", 400)
@@ -298,9 +304,88 @@ class Finder:
                 for r in rows:
                     if ALBUM_ID.fullmatch(str(r.get("browseId") or "")):
                         out.setdefault(r["browseId"], {"id": r["browseId"], "title": r.get("title") or "",
-                                                       "year": _year(r.get("year")), "type": r.get("type") or kind})
+                                                       "year": _year(r.get("year")), "type": r.get("type") or kind,
+                                                       "explicit": bool(r.get("isExplicit")), "image": image(r.get("thumbnails"))})
             return list(out.values())
         return self._ask("channel", (cid, bool(full)), go)
+
+    def _own_page(self, name, known, albums):
+        """The one of YouTube Music's artists of exactly this name that's the library's: (its id or None, how many share
+        the name). It's the one sharing the most titles with `known` (song_keys of the library's songs and albums of
+        theirs), two or more, or all when they have fewer; a tie is nobody. albums: a few to search for, when the name
+        alone doesn't show theirs (a common name)."""
+        def by_album(api):
+            return [c["id"] for t in albums[:2] for r in api.search(f"{name} {t}", filter="albums", limit=10) or []
+                    for c in _credits(r) if artist_key(c["name"]) == artist_key(name) and CHANNEL_ID.fullmatch(c["id"])]
+        # (their albums and singles first; then their songs too - an artist known from compilations, or one album - then
+        # whoever a search for the library's albums shows)
+        heads = lambda c: {song_key(r["title"]) for r in self.channel(c)}
+        full = lambda c: heads(c) | {song_key(s["title"]) for s in self._page_songs(c, name)}
+        ids = []
+        for look, titles in ((lambda: self.channels(name), heads), (lambda: self.channels(name), full),
+                             (lambda: self._ask("byalbum", (artist_key(name), tuple(albums[:2])), by_album), full)):
+            scored = []
+            for c in list(dict.fromkeys(look()))[:8]:
+                ids += [c] if c not in ids else []
+                try:
+                    n = len(titles(c) & known)
+                except FindError:                       # (a page YouTube Music won't give: another's, or nobody's)
+                    continue
+                scored.append((n, c))
+                if n >= 3:                              # (no other artist of the name has three of theirs)
+                    return c, len(ids)
+            top = sorted(scored, reverse=True)
+            if top and top[0][0] >= min(2, len(known) or 2) and (len(top) == 1 or top[0][0] > top[1][0]):
+                return top[0][1], len(ids)
+        return None, len(ids)
+
+    def _releases(self, cid):
+        """channel()'s, all of them; just what their page shows when the whole list can't be read."""
+        try:
+            return self.channel(cid, True)
+        except FindError:
+            return self.channel(cid)
+
+    def _page_songs(self, cid, name):
+        """An artist's songs, from their page's own list of them (YouTube Music's order: most played first)."""
+        def go(api):
+            sec = (api.get_artist(cid) or {}).get("songs") or {}
+            m = PLAYLIST_ID.fullmatch(str(sec.get("browseId") or ""))
+            rows = ((api.get_playlist(m.group(1), limit=200) or {}).get("tracks") or []) if m else sec.get("results") or []
+            return [song({**r, "artists": r.get("artists") or [{"name": name, "id": cid}]}) for r in rows
+                    if VIDEO_ID.fullmatch(str(r.get("videoId") or "")) and r.get("isAvailable") is not False]
+        return self._ask("artistsongs", cid, go)
+
+    def artist_page(self, name, known=(), albums=()):
+        """A library artist's {"songs", "albums", "note"}: their own page's, not whatever a search for their name brings
+        (2026-12-24, the user: another Rocket's music on Rocket's page). known: the library's song and album titles of
+        theirs, albums: its albums', to tell which of the name they are. Songs of others' naming them (by their id) are
+        theirs too. None clearly theirs: the search for the name, as before, with a "note" when several share it."""
+        name = str(name or "").strip()[:200]
+        want = artist_key(name)
+        if not want:
+            return {"songs": [], "albums": [], "note": None}
+        known = {k for k in (song_key(t) for t in known) if k}
+        kept = self._homes.get(want)                    # (found once; again if the library's of that name changed)
+        if kept and kept[1] & known:
+            home, n = kept[0], 0
+        else:
+            home, n = self._own_page(name, known, [t for t in albums if t])
+        found = self.artist(name)
+        if not home:
+            return {**found, "note": f"YouTube Music has {n} artists called {name} and none clearly matches yours, so some of "
+                                     "this may be someone else's" if n > 1 else None}
+        self._homes[want] = (home, known)
+
+        songs = list(self._page_songs(home, name))
+        songs += [s for s in found["songs"] if home in s.get("artistIds", ())]
+        als = {r["id"]: {"id": r["id"], "title": r["title"], "artist": name, "artists": [name], "credits": [{"name": name, "id": home}],
+                         "year": r["year"], "type": r["type"] or "Album", "explicit": r["explicit"], "image": r["image"]}
+               for r in self._releases(home)}
+        for a in found["albums"]:                       # (the search's row says who else is on it)
+            if a["id"] in als or home in {c["id"] for c in a.get("credits") or []}:
+                als[a["id"]] = a
+        return {"songs": _once(songs), "albums": list(als.values()), "note": None}
 
     def album(self, aid):
         """An album and its songs (each with its number), as get_album says."""

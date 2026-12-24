@@ -4921,15 +4921,23 @@ def ytv_marked(vids):
         return {"videos": vids, "problem": str(e)}
 
 
+def _lib_titles(rk, name):
+    """(albums, songs): the titles the library has of an artist's, to tell YouTube Music's artists of one name apart."""
+    return ([a.get("title") or "" for a in browser().albums_by_artist.get(rk, [])],
+            [t.get("title") or "" for t in artist_songs(rk, name)])
+
+
+def ytm_lib_artist(rk, name):
+    """What YouTube Music has of a library artist's, from their own page there (ytmfind.artist_page)."""
+    albums, songs = _lib_titles(rk, name)
+    return _ytm_find.artist_page(name, albums + songs, albums)
+
+
 def ytv_artist(name, library=None, artist_rk=None):
     """Every music video YouTube Music lists for an artist, marked: {"artist": {"name", "library"}, "videos", "problem"}.
     A library artist's songs and albums tell YouTube Music's artists of the same name apart (ytmfind.artist_videos)."""
     rk = artist_rk or (_artist_rk(name) if library else None)
-    known = []
-    if rk:
-        b = browser()
-        known = [a.get("title") or "" for a in b.albums_by_artist.get(rk, [])] + [t.get("title") or "" for t in artist_songs(rk, name)]
-    d = _ytm_find.artist_videos(name, known)
+    d = _ytm_find.artist_videos(name, sum(_lib_titles(rk, name), []) if rk else [])
     out = {"artist": {"name": d["name"], "library": library}, **ytv_marked(d["videos"])}
     if d.get("note"):
         out["problem"] = "; ".join(x for x in (out.get("problem"), d["note"]) if x)
@@ -11181,7 +11189,7 @@ class Handler(BaseHTTPRequestHandler):
                 art = browser().artist_by_key.get(ma.group(1))
                 if not art:
                     raise ApiError(404, "That artist isn't in the library")
-                return self._send(200, {"name": art["title"], **ytm_incomplete(ytm_find_marked(_ytm_find.artist(art["title"]), self.owner))})
+                return self._send(200, {"name": art["title"], **ytm_incomplete(ytm_find_marked(ytm_lib_artist(ma.group(1), art["title"]), self.owner))})
             mm = re.fullmatch(r"/api/ytmfind/album/(MPREb_[A-Za-z0-9_-]{6,40})", p)
             if mm and self.command == "GET":
                 return self._send(200, ytm_find_marked(_ytm_find.album(mm.group(1)), self.owner))
