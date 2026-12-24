@@ -279,7 +279,7 @@ class TrayApp : ApplicationContext
         if (service)
         {
             var keepPlex = new ToolStripMenuItem("Keep Plex Running", null, delegate { KeepPlex.On = !KeepPlex.On; });
-            keepPlex.ToolTipText = "StormAmp's service starts Plex Media Server whenever it isn't running, signed in or not";
+            keepPlex.ToolTipText = "Starts Plex Media Server whenever it isn't running: here while you're signed in, by StormAmp's service while nobody is";
             menu.Items.Add(keepPlex);
             menu.Opening += delegate { keepPlex.Checked = KeepPlex.On; };
         }
@@ -513,6 +513,7 @@ class TrayApp : ApplicationContext
     // %TEMP% brings the icon back when it's done.)
     void WatchService()
     {
+        KeepPlexHere();
         ShowServiceState();
         serviceWatch.Interval = 1000;
         serviceWatch.Tick += delegate
@@ -526,6 +527,74 @@ class TrayApp : ApplicationContext
             if (++serviceTicks % 3 == 0) ShowServiceState();
         };
         serviceWatch.Start();
+    }
+
+    // Keep Plex Running, while signed in: this icon keeps Plex in its own session, the normal Plex with Plex's icon,
+    // and the service stands back while it sees KeeperName (2026-12-24: a session 0 copy from the service, and the
+    // owner opening Plex, made two). A session 0 copy is handed over: the service closes it, then Plex starts here,
+    // unless Plex's own start at sign-in has already put one here, which is given SignInWaitMs first.
+    Mutex plexKeeper;
+
+    void KeepPlexHere()
+    {
+        if (plexKeeper != null) return;
+        plexKeeper = new Mutex(false, @"Local\" + KeepPlex.KeeperName);
+        int me = Process.GetCurrentProcess().SessionId;
+        if (me == 0) return;
+        DateTime since = DateTime.Now, last = DateTime.MinValue;
+        new Thread(delegate ()
+        {
+            int missing = 0;
+            while (!quitAsked.WaitOne(KeepPlex.CheckMs))
+            {
+                try
+                {
+                    if (!KeepPlex.On || KeepPlex.Updating) { missing = 0; continue; }
+                    bool here = KeepPlex.RunningIn(me), hidden = KeepPlex.RunningIn(0);
+                    bool waited = (DateTime.Now - since).TotalMilliseconds >= KeepPlex.SignInWaitMs;
+                    if (hidden && (here || waited))
+                    {
+                        if (!HandOverPlex()) { missing = 0; continue; }
+                        hidden = false;
+                        missing = 2;        // (straight away: Plex was running a moment ago)
+                    }
+                    if (here || hidden) { missing = 0; continue; }
+                    if (++missing < 2 || !waited || (DateTime.Now - last).TotalMilliseconds < KeepPlex.GapMs) continue;
+                    if (!File.Exists(KeepPlex.Exe)) continue;   // (the service says so in its log)
+                    last = DateTime.Now;
+                    using (var p = Process.Start(new ProcessStartInfo(KeepPlex.Exe) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(KeepPlex.Exe) }))
+                        PlexLog("Plex wasn't running, started it in this sign-in (process " + p.Id + ")");
+                    missing = 0;
+                }
+                catch (Exception e) { PlexLog("couldn't start Plex: " + e.Message); }
+            }
+        }) { IsBackground = true, Name = "keep-plex" }.Start();
+    }
+
+    // Asks the service to close the Plex it started in session 0, and waits for it to go. false: it's still there
+    // (a service too old to be asked, or it couldn't close it), so nothing is started here: never two.
+    bool HandOverPlex()
+    {
+        EventWaitHandle ev;
+        if (!EventWaitHandle.TryOpenExisting(KeepPlex.HandOverEvent, out ev)) return false;
+        using (ev) ev.Set();
+        for (int waited = 0; waited < KeepPlex.CloseWaitMs + 20000; waited += 500)
+        {
+            if (!KeepPlex.RunningIn(0)) { PlexLog("the service's hidden Plex was handed over to this sign-in"); return true; }
+            Thread.Sleep(500);
+        }
+        return false;
+    }
+
+    void PlexLog(string line)
+    {
+        try
+        {
+            string d = Path.Combine(DataDir, "logs");
+            Directory.CreateDirectory(d);
+            File.AppendAllText(Path.Combine(d, "service.log"), DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss  ") + "Keep Plex Running (tray): " + line + Environment.NewLine);
+        }
+        catch (Exception) { }
     }
 
     void ShowServiceState()

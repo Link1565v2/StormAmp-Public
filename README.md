@@ -287,9 +287,14 @@ What to know:
 - **Plex has to be running too.** Plex Media Server normally starts when you sign in and stops when you sign out.
   StormAmp stays up then, but can't play your Plex library until Plex is back. Setup tells you if your PC is like this.
 - **Keep Plex Running (optional, off until you turn it on).** Tick it in the tray icon's menu, or run
-  `StormAmpService.exe --keep-plex on`. The service then checks every 30 seconds and starts Plex Media Server if it's
-  been missing twice in a row, whether or not anyone is signed in. It leaves Plex alone during Plex's own updates, and
-  restarting StormAmp doesn't stop Plex. If you quit Plex yourself it comes back, so untick this first.
+  `StormAmpService.exe --keep-plex on`. Every 30 seconds it checks, and starts Plex Media Server if it's been missing
+  twice in a row. While you're signed in with the tray icon showing, the tray icon does this, so you get the normal Plex
+  with its own icon. While nobody is signed in, the service does it, and that copy has no icon. When you sign in, the
+  tray icon has the service close its copy (cleanly, or ended after a minute if it won't close), then starts Plex
+  normally unless Plex's own start at sign-in already has, so there's never a second copy. Plex is off for up to about
+  a minute then. The tray icon gives Plex's own start two minutes first. It leaves Plex alone during Plex's own updates,
+  and restarting StormAmp doesn't stop Plex. If you quit Plex yourself it comes back, so untick this first. Keep
+  **Show Icon When I Sign In** ticked with it: without the tray icon the service can't tell you've signed in.
 - **While Plex is off.** People already signed in keep Books, Tidal and Tidarr, the music services' pages, Settings and
   anything downloaded to their device, and a bar says Plex is off. The library, playlist changes, syncs, parties, API
   keys and new sign-ins wait for Plex. Nobody is signed out, and the app returns to normal by itself when Plex is back.

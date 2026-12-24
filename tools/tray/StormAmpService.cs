@@ -107,16 +107,29 @@ class Supervisor
 
     // Keep Plex Running: starts Plex if it's been missing at two checks in a row. It's left running when this service
     // stops, and isn't in the server's job, so restarting StormAmp never touches Plex.
+    // Only while nobody is signed in with the tray icon keeping Plex (KeepPlex.KeeperSignedIn): a copy started here is
+    // in session 0, with no Plex icon, and the owner opening Plex then got a second copy (2026-12-24). At sign-in the
+    // tray sets HandOverEvent and this closes its session 0 copy, so the tray can start Plex in the owner's session.
     void KeepPlexLoop()
     {
         int missing = 0;
         DateTime last = DateTime.MinValue;
         bool noExe = false;
-        while (!stopAsked.WaitOne(KeepPlex.CheckMs))
+        EventWaitHandle handOver = HandOverEvent();
+        WaitHandle[] waits = handOver != null ? new WaitHandle[] { stopAsked, handOver } : new WaitHandle[] { stopAsked };
+        while (true)
         {
+            int got = WaitHandle.WaitAny(waits, KeepPlex.CheckMs);
+            if (got == 0) break;
             try
             {
-                if (!KeepPlex.On || KeepPlex.Running || KeepPlex.Updating) { missing = 0; continue; }
+                if (got == 1)
+                {
+                    if (KeepPlex.KeeperSignedIn()) CloseSessionZeroPlex();
+                    missing = 0;
+                    continue;
+                }
+                if (!KeepPlex.On || KeepPlex.Running || KeepPlex.Updating || KeepPlex.KeeperSignedIn()) { missing = 0; continue; }
                 if (++missing < 2 || (DateTime.Now - last).TotalMilliseconds < KeepPlex.GapMs) continue;
                 string exe = KeepPlex.Exe;
                 if (!File.Exists(exe))
@@ -135,6 +148,79 @@ class Supervisor
                 missing = 0;
             }
             catch (Exception e) { Paths.Log("Keep Plex Running: couldn't start Plex: " + e.Message); }
+        }
+        if (handOver != null) handOver.Dispose();
+    }
+
+    // (this Windows user's only: the tray icon, signed in as the same account, sets it; nobody else can)
+    static EventWaitHandle HandOverEvent()
+    {
+        try
+        {
+            var sec = new System.Security.AccessControl.EventWaitHandleSecurity();
+            sec.AddAccessRule(new System.Security.AccessControl.EventWaitHandleAccessRule(WindowsIdentity.GetCurrent().User,
+                System.Security.AccessControl.EventWaitHandleRights.FullControl, System.Security.AccessControl.AccessControlType.Allow));
+            bool made;
+            return new EventWaitHandle(false, EventResetMode.AutoReset, KeepPlex.HandOverEvent, out made, sec);
+        }
+        catch (Exception e) { Paths.Log("Keep Plex Running: can't hand Plex over at sign-in: " + e.Message); return null; }
+    }
+
+    [DllImport("user32.dll")] static extern bool EnumWindows(EnumWindowsProc cb, IntPtr lParam);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
+    [DllImport("user32.dll")] static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+    delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+
+    // The session 0 copy is closed as Plex's own Exit would be (WM_CLOSE to its windows, as taskkill without /f does),
+    // and only ended if it hasn't gone in CloseWaitMs; then any helpers it left behind (scanner, transcoder) go too.
+    static void CloseSessionZeroPlex()
+    {
+        var copies = KeepPlex.In(0);
+        if (copies.Count == 0) return;
+        foreach (var p in copies)
+        {
+            try
+            {
+                uint id = (uint)p.Id;
+                int closed = 0;
+                EnumWindows(delegate (IntPtr w, IntPtr l)
+                {
+                    uint pid;
+                    GetWindowThreadProcessId(w, out pid);
+                    if (pid == id && PostMessage(w, 0x0010, IntPtr.Zero, IntPtr.Zero)) closed++;
+                    return true;
+                }, IntPtr.Zero);
+                if (closed > 0 && p.WaitForExit(KeepPlex.CloseWaitMs))
+                    Paths.Log("Keep Plex Running: signed in, so closed the Plex started here (process " + id + ") for the tray's own");
+                else
+                {
+                    p.Kill();
+                    p.WaitForExit(10000);
+                    Paths.Log("Keep Plex Running: signed in, and the Plex started here (process " + id + ") didn't close" +
+                              (closed > 0 ? " in time" : " (no window to ask)") + ", so ended it for the tray's own");
+                }
+            }
+            catch (Exception e) { Paths.Log("Keep Plex Running: couldn't close the Plex started here: " + e.Message); }
+            finally { p.Dispose(); }
+        }
+        Thread.Sleep(3000);
+        foreach (var h in Process.GetProcesses())
+        {
+            using (h)
+            {
+                try
+                {
+                    string n = h.ProcessName;
+                    // (Plex Update Service is Plex's own Windows service, not this copy's: never touched)
+                    if (h.SessionId == 0 && n.StartsWith("Plex ", StringComparison.OrdinalIgnoreCase) &&
+                        !n.Equals("Plex Update Service", StringComparison.OrdinalIgnoreCase) && !n.Equals(KeepPlex.ProcessName, StringComparison.OrdinalIgnoreCase))
+                    {
+                        h.Kill();
+                        Paths.Log("Keep Plex Running: ended " + n + " (process " + h.Id + "), left by the Plex started here");
+                    }
+                }
+                catch (Exception) { }   // (not this account's, or already gone)
+            }
         }
     }
 

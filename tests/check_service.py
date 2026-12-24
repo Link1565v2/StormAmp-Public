@@ -65,6 +65,15 @@ check("...waits for two checks in a row", "++missing < 2" in svc)
 check("...leaves Plex's own installer be", "KeepPlex.Updating" in svc and '"Plex-Media-Server"' in info)
 check("...keeps Plex out of the server's job, so a restart never stops it",
       "Job.Add" not in svc[svc.index("void KeepPlexLoop()"):svc.index("// (only ever on the supervising thread")])
+check("...the service stands back while a signed-in tray keeps Plex", "KeepPlex.KeeperSignedIn()) { missing = 0; continue; }" in svc)
+check("...the tray holds the keeper mark in its own session", 'new Mutex(false, @"Local\\" + KeepPlex.KeeperName)' in tray)
+check("...the service looks for it in each session", '@"Session\\" + s + @"\\" + KeeperName' in info)
+check("...a hidden copy is handed over before one starts here", tray.index("HandOverPlex()) {") < tray.index("started it in this sign-in"))
+check("...never two: nothing starts here if the hand-over didn't take", "if (!HandOverPlex()) { missing = 0; continue; }" in tray)
+check("...Plex's own start at sign-in goes first", "!waited ||" in tray and "SignInWaitMs" in info)
+check("...the hand-over closes cleanly first, then ends it", svc.index("PostMessage(w, 0x0010") < svc.index("p.Kill();"))
+check("...and never touches Plex's own update service", '"Plex Update Service"' in svc)
+check("...only the owner's account can ask for the hand-over", "EventWaitHandleAccessRule(WindowsIdentity.GetCurrent().User" in svc)
 check("...the tray's tick is only there under the service", 'if (service)\r\n        {\r\n            var keepPlex' in open(os.path.join(ROOT, "tools", "tray", "StormAmp.cs"), encoding="utf-8", newline="").read())
 
 # --- never two servers
