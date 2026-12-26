@@ -1856,7 +1856,7 @@ Details: [windows/README.md](windows/README.md).
   level, and its name beside the row above. The menu is made from the visualisers' own lists (`VIZ_STYLES`,
   `VIZ_PICK_SUBS`, `VIZ_THEMES`), so a new scene, shape or theme shows in it by itself (`tests/check_vizpick.py`).
   The TVs keep their remote's own way (up and down for the scene, left and right for the visualiser). Tapping the art goes
-  round the cover, *Bars*, *Fire*, *Flow*, *Lava Lamp*, *Maze*, *Mist*, *Oscilloscope*, *Pipes*, *Psalms*, *Spikes*, *Star Gazer*, *Starfield*, *Thunderstorm*, *Vaporwave*, *Waves* (A to Z, as the menu lists them, since 2 Dec) and back to the cover (a tap on the visualiser's right half: the next; on its left half, 2026-12-01: the one before, the cover before the first); on changing, or coming on, its
+  round the cover, *Aquarium*, *Bars*, *Fire*, *Flow*, *Lava Lamp*, *Maze*, *Mist*, *Oscilloscope*, *Pipes*, *Psalms*, *Spikes*, *Star Gazer*, *Starfield*, *Thunderstorm*, *Vaporwave*, *Waves* (A to Z, as the menu lists them, since 2 Dec) and back to the cover (a tap on the visualiser's right half: the next; on its left half, 2026-12-01: the one before, the cover before the first); on changing, or coming on, its
   name shows small in the top left for a couple of seconds. The first four are 2D, in the
   spirit of the classic desktop players' (`static/vizclassic.js`, over the dimmed art):
   *Bars*, the music's spectrum, with lighting effects like an RGB keyboard's (static, a wave
@@ -2117,7 +2117,20 @@ Details: [windows/README.md](windows/README.md).
   see-through) lie on the floor, the animated ones (spheres, bonuses, armour, keys) going round their frames, still
   with Reduce Motion; Zelda's (`static/zelda-pickups.png`, cut from the owner's picture on its own pixel grid) float
   and bob. Both in the mix: every other thing each's. Doom's pickups are id Software's art too.
-  `tests/check_vizmaze.py` checks it. *Star Gazer* (`static/vizgazer.js`, WebGL, 2026-12-19): the night sky as a
+  `tests/check_vizmaze.py` checks it. *Aquarium* (`static/vizaqua.js`, 2026-12-26; after the old reef-tank
+  screensavers): a reef tank seen straight on through the glass. The tank is one still photo-real picture
+  (`static/aqua-reef.webp`: rock and coral heaped left and right, open water in the middle, gravel along the front) and the
+  fish come from a sheet of eight 3D-rendered reef fish (`static/aqua-fish.webp`); both were made for StormAmp with an
+  image generator, nobody's screenshots or models. Each fish is drawn in thin strips along a spine that a swimming wave
+  runs down from head to tail, so the whole body bends as it swims, the tail fin most; fish further back are smaller and
+  hazier, they turn round (narrowing through the turn) and drift up and down, and a clownfish pair stays at the
+  anemone. Bubbles rise from the rock. The music, gently: the fish swim a little quicker when it's louder (smoothed over a
+  second or two), one or two dart ahead on a beat, the bubbles come faster; with *Light Rays* on (off to start with),
+  soft beams and ripples on the gravel brighten with the levels and swell a little on beats, never a flash, none with
+  Reduce Motion. Settings under Aquarium: *Fish* (Few, Some, Lots), *Speed*, *Follow The Music*, *Bubbles*, *Light
+  Rays*; the next-shape button brings a new set of fish through a dip to dark. 2D canvas, so it runs on the TVs too;
+  lite (vizqual.js's lower levels) has fewer fish and bubbles and fewer strips a fish. On an upright screen the tank
+  keeps its foot and left heap, the water carried on above. `tests/check_vizaqua.py` checks it. *Star Gazer* (`static/vizgazer.js`, WebGL, 2026-12-19): the night sky as a
   timelapse filmed overnight, at the pace of one: the whole sky turns slowly round its pole over a landscape that
   stays still, with the Milky Way, the Magellanic Clouds and small shooting stars (short and thin, with a fading tail,
   never two within 4 seconds). The brightest 150 or so stars are the real ones, placed from memory (so about right,

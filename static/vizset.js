@@ -72,6 +72,9 @@ const VIZ_DEFAULTS = {
   // colours then one in the look's own, turn about; "theme:own" By The Theme; "own": each look's own), the walk's speed, how many cells across, the light's swell on beats, the floating
   // things, the arrows that turn it upside down, a map in the corner
   maze: { walls: "turns", colour: "both", speed: 1, size: 12, pulse: 1, objects: true, flips: true, map: false },
+  // Aquarium (vizaqua.js, 2026-12-26): how many fish (VIZ_AQUA_COUNTS), how fast they swim, how much it follows the music, the bubbles, the light coming down and its ripples on
+  // the gravel (off to start with: the old reef-tank screensavers had none)
+  aqua: { fish: "some", speed: 1, music: 1, bubbles: true, rays: false },
   // Star Gazer (vizgazer.js, 2026-12-19): which sky (south or north), which way it looks (east, west or pole), what stands along the bottom (hills, mountains or none), the
   // night (deep: always dark; whole: Dusk To Dawn), the camera (still, or pan: Slow Pan), how fast it turns (and pans), the twinkle, the Milky Way's brightness, how often a
   // shooting star (0 none), how much it follows the music
@@ -120,12 +123,12 @@ const VIZ_THEME_MIX = [["mix", "Mix Them"], ["turns", "Take Turns (3 Minutes Eac
 const VIZ_THEME_MIX_NOTE = "When a holiday is on as well as the song's own theme or one set to Always. Take Turns starts on the song's. ANZAC Day always shows alone.";
 // Settings › Visualisers: the one whose settings are showing (Mist and Fire share a page)
 // (A to Z, as VIZ_STYLES, 2026-12-02)
-const VIZ_EDIT = [["bars", "Bars"], ["flow", "Flow"], ["lava", "Lava Lamp"], ["maze", "Maze"], ["mist", "Mist And Fire"], ["scope", "Oscilloscope"], ["pipes", "Pipes"],
+const VIZ_EDIT = [["aqua", "Aquarium"], ["bars", "Bars"], ["flow", "Flow"], ["lava", "Lava Lamp"], ["maze", "Maze"], ["mist", "Mist And Fire"], ["scope", "Oscilloscope"], ["pipes", "Pipes"],
   ["psalm", "Psalms"], ["spikes", "Spikes"], ["gazer", "Star Gazer"], ["stars", "Starfield"], ["storm", "Thunderstorm"], ["vapor", "Vaporwave"], ["waves", "Waves"]];
 // The visualisers, in the order a tap goes through them (where there's no WebGL, Flow, Waves, Pipes and Star Gazer are passed over)
 // (A to Z by name since 2026-12-02, the user's: the menu, Settings, the taps, arrows and the TV's remote all go round in
 // this order; a new one goes in at its place by name)
-const VIZ_STYLES = [["bars", "Bars"], ["fire", "Fire"], ["flow", "Flow"], ["lava", "Lava Lamp"], ["maze", "Maze"], ["mist", "Mist"], ["scope", "Oscilloscope"],
+const VIZ_STYLES = [["aqua", "Aquarium"], ["bars", "Bars"], ["fire", "Fire"], ["flow", "Flow"], ["lava", "Lava Lamp"], ["maze", "Maze"], ["mist", "Mist"], ["scope", "Oscilloscope"],
   ["pipes", "Pipes"], ["psalm", "Psalms"], ["spikes", "Spikes"], ["gazer", "Star Gazer"], ["stars", "Starfield"], ["storm", "Thunderstorm"], ["vapor", "Vaporwave"], ["waves", "Waves"]];
 // (the WebGL ones: where there's no WebGL, Bars instead)
 const VIZ_GL = ["flow", "waves", "pipes", "gazer"];
@@ -885,6 +888,12 @@ function vizSettings(only) {
       ${row("Floating Objects", "Gems, stars, orbs, rings and notes in the corridors, each swelling with its own part of the music.", sw("maze.objects"), "label")}
       ${row("Upside-Down Flips", "Walking into the pair of arrows turns the maze over, floor and ceiling swapped, until the next pair. With Reduce Motion on, never.", sw("maze.flips"), "label")}
       ${row("Overhead Map", "A small map in the corner: the walls, where it's been, the way out and the walker.", sw("maze.map"), "label")}`)}
+    ${panel("aqua", `
+      ${row("Fish", "How many fish swim across the tank, as well as the clownfish pair at home in the anemone. The next-shape button brings a new set of fish.", sel("aqua.fish", typeof VIZ_AQUA_COUNTS !== "undefined" ? VIZ_AQUA_COUNTS : [["few", "Few"], ["some", "Some"], ["lots", "Lots"]]))}
+      ${row("Speed", "How fast they swim. A little quicker as the music gets louder.", slider("aqua.speed", 0.25, 3, 0.05))}
+      ${row("Follow The Music", "How much the fish, the bubbles and the light follow the music: a fish or two darting ahead on the beats, more bubbles when it's louder, and with Light Rays on, the light brightening with the levels. Always slow and soft, never a flash. With Reduce Motion on in the device's settings, none.", slider("aqua.music", 0, 1, 0.05))}
+      ${row("Bubbles", "A stream of bubbles rising from the rock.", sw("aqua.bubbles"), "label")}
+      ${row("Light Rays", "Soft light coming down from the surface, and its ripples on the gravel. Off to start with, as in the old reef-tank screensavers.", sw("aqua.rays"), "label")}`)}
     ${panel("pipes", `
       ${row("Colours", "By The Theme: the theme's colours while one's on, else new ones for each screen. Any: new colours for each screen. One picked always shows.", sel("pipes.colour", abc([["theme:any", "By The Theme"], ["any", "Any (Changing)"], ...VIZ_PALETTES.map(([v, l]) => [v, l])], 2)))}
       ${row("Speed", "How fast they grow. Louder music grows them faster.", slider("pipes.speed", 0.25, 3, 0.05))}

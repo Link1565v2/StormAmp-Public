@@ -103,7 +103,7 @@ const Viz = (() => {
   // (review 2026-11-27: a file that fails is told from one that's come: what it holds "doesn't work here" (Bars in its
   // place, not in the dropdown), the rest show; it's asked for again the next time Now Playing opens, once each time.
   // And the wait has an end, LATE_WAIT: a file still coming then is as one that failed, till it comes.)
-  const VIZ_LATER = ["vizshapes.js", "vizflow.js", "vizmesh.js", "vizvapor.js", "vizpsalm.js", "vizpipes.js", "vizmaze.js", "vizgazer.js"];
+  const VIZ_LATER = ["vizshapes.js", "vizflow.js", "vizmesh.js", "vizvapor.js", "vizpsalm.js", "vizpipes.js", "vizmaze.js", "vizaqua.js", "vizgazer.js"];
   const lateVer = (/\?v=\d+$/.exec((document.currentScript && document.currentScript.src) || "") || [""])[0];
   let late = typeof VizShapes !== "undefined" ? 2 : 0;    // (0 not asked, 1 coming, 2 here; already here: a page that has them)
   const lateWait = [], lateSt = {};                    // (lateSt, each file: 1 coming, 2 here, 3 it failed)
@@ -113,7 +113,7 @@ const Viz = (() => {
   const lateBad = () => VIZ_LATER.filter((f) => lateSt[f] === 3);
   if (late) for (const f of VIZ_LATER) lateSt[f] = 2;
   // whether the code a visualiser needs is here: its files read (the visualisers in the page from the start: always)
-  const LATE_FOR = { flow: ["vizshapes.js", "vizflow.js"], waves: ["vizshapes.js", "vizmesh.js"], pipes: ["vizpipes.js"], vapor: ["vizvapor.js"], psalm: ["vizpsalm.js"], maze: ["vizmaze.js"], gazer: ["vizgazer.js"] };
+  const LATE_FOR = { flow: ["vizshapes.js", "vizflow.js"], waves: ["vizshapes.js", "vizmesh.js"], pipes: ["vizpipes.js"], vapor: ["vizvapor.js"], psalm: ["vizpsalm.js"], maze: ["vizmaze.js"], aqua: ["vizaqua.js"], gazer: ["vizgazer.js"] };
   const lateHas = (s) => !LATE_FOR[s] || LATE_FOR[s].every((f) => lateSt[f] === 2);
   // a file's come or failed (waited: the wait's up): once none is still coming, or the wait's up, the visualiser
   // shows with what's here; one that comes after that, or on a second try, is taken up then
@@ -844,7 +844,7 @@ const Viz = (() => {
   // the Next Shape buttons (by the dropdown, and in full screen): only for Flow, Waves and Pipes (a fresh start), and
   // Vaporwave and Psalms (their next scene) and Thunderstorm (its next picture), while they show
   const stepNow = () => { const v = glNow(); return v && v.next ? v : null; };   // (Star Gazer: nothing to step to)
-  const stepper = () => stepNow() || (style === "storm" && typeof VizScene !== "undefined" && VizScene.storm ? VizScene.storm : style === "vapor" && typeof VizVapor !== "undefined" ? VizVapor : style === "psalm" && typeof VizPsalm !== "undefined" ? VizPsalm : style === "maze" && typeof VizMaze !== "undefined" ? VizMaze : null);   // (Maze: a new maze)
+  const stepper = () => stepNow() || (style === "storm" && typeof VizScene !== "undefined" && VizScene.storm ? VizScene.storm : style === "vapor" && typeof VizVapor !== "undefined" ? VizVapor : style === "psalm" && typeof VizPsalm !== "undefined" ? VizPsalm : style === "maze" && typeof VizMaze !== "undefined" ? VizMaze : style === "aqua" && typeof VizAqua !== "undefined" ? VizAqua : null);   // (Maze: a new maze; Aquarium: a new tank)
   // (not showing: whether it would, without making a WebGL one just to ask)
   const canStep = () => (!raf && VIZ_GL.indexOf(style) >= 0 ? style !== "gazer" && works(style) : !!stepper());
   function nextShown() { const can = canStep(), no = btnFull.hidden || !can; btnNext.hidden = btnPrev.hidden = no; full.querySelector(".vf-next").hidden = full.querySelector(".vf-prev").hidden = !can; fitShown(); }
