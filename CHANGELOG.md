@@ -7,6 +7,8 @@ page is reloaded. StormAmp's history before 13 November 2026 isn't recorded here
 
 ## 26 December 2026
 
+- **Dismiss a new release:** each row in New Releases has a ✕ that takes it off for good. It won't come back from the other service either (dismiss a Tidal release and YouTube Music's copy found later isn't told as new). Shows once the app or page is reloaded.
+- **Fixed: New Releases showed another artist of the same name.** Tidal had filed a Korean artist's singles under Glare, the shoegaze band, so the Korean GLaRe's new single came up for the band. Now an artist's own YouTube Music page decides whose a release is, whatever Tidal says, and that one goes at the next check. Needs a server restart.
 - **StormAmp Server Setup (Linux) asks for your password itself when the desktop can't:** many remote and virtual Linux desktops have nothing running that can show the system's password box, so Setup's window stopped with "Permission wasn't given" without ever asking. Now its own box asks. The password goes to sudo, is forgotten when that job is done, and is never saved or logged. In Setup 1.0.1.
 - **YouTube Music releases in New Releases have a Download button,** as Tidal's do (⬇ Single, ⬇ EP or ⬇ Album). It downloads the whole release with yt-dlp, as Download Album on its page does. Shows once the app or page is reloaded.
 

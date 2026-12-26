@@ -32,7 +32,7 @@ no id at all is left out only when others share the name and neither Tidal nor i
 YouTube Music gives only a release's year: one is news if it wasn't there before and is from the
 year RECENT_DAYS ago or later.
 
-follows.json: {"people": {uid: {"artists": {id: {"name", "since"}}, "news": [release]}},
+follows.json: {"people": {uid: {"artists": {id: {"name", "since"}}, "news": [release], "gone": ["artist id|release key" dismissed]}},
                "known": {tidal id: {"keys": [release keys], "checked": when},
                          "ytm|" + id: the same, for YouTube Music's, with "channels"/"others": ids known to be theirs /
                                       another's, "home": their own page's id, "homeAt": when it was looked for, "page":
@@ -67,6 +67,7 @@ RECENT_DAYS = 90            # a release first seen that's older than this isn't 
 HOME_SECS = 86400           # (an artist whose own page on YouTube Music wasn't found: looked for again)
 NEW_ON_PAGE = 5             # (of the new releases on their page, this many looked up at a check; the rest at the next)
 NEWS_MAX = 100              # each person's New Releases
+GONE_MAX = 1000             # (each person's dismissed releases remembered, so not told again from another service)
 MAX_FOLLOWS = 500
 AID = re.compile(r"[0-9]{1,15}")
 YID = re.compile(r"y:\w{1,200}")        # (followed by name on YouTube Music)
@@ -265,8 +266,8 @@ class Follows:
         is taken off and x told in its place ("nowOn", found now: told again, on every device). True if it went in."""
         sv = services_of(me)
         src, k = x["src"], x["key"]
-        if not sv["on"].get(src):
-            return False
+        if not sv["on"].get(src) or f'{x.get("artistId")}|{k}' in (me.get("gone") or []):
+            return False                    # (off, or dismissed: from no service again - forget)
         rank = {s: i for i, s in enumerate(sv["order"])}
         news = me.setdefault("news", [])
         same = [y for y in news if y.get("key") == k]
@@ -355,12 +356,16 @@ class Follows:
         return self.get(uid)
 
     def forget(self, uid, rid):
-        """Take one release off their New Releases."""
+        """Take one release off their New Releases (Dismiss, tidal.js). It's kept in their "gone" ("artist id|release
+        key"), so another service's copy found later isn't told as new (2026-12-26, the user: "need a way to dismiss
+        new releases")."""
         with self._lock:
             me = self._d["people"].get(uid)
             if me:
                 gone = self._picked(me.get("news") or [], lambda x: x.get("id") == rid)
                 me["news"] = [x for x in me.get("news") or [] if not any(x is y for y in gone)]
+                keys = [f'{x.get("artistId")}|{x["key"]}' for x in gone if x.get("key")]
+                me["gone"] = [g for g in me.get("gone") or [] if g not in keys][-(GONE_MAX - len(keys)):] + keys
                 self._save()
         return self.get(uid)
 
@@ -584,8 +589,13 @@ class Follows:
                  for t in self.ytm.album(rid).get("tracks") or []}
         return sum(bool(k) and self.ytm_owned({"title": t, "artist": name, "type": "SINGLE"}) for k, t in songs.items()) < 2
 
-    def _stranger(self, ids, name, cores):
-        """Is each of these ids another artist's page: three releases or more, none of them the followed artist's?"""
+    def _stranger(self, ids, name, cores, home=None):
+        """Is each of these ids another artist's page: three releases or more, none of them the followed artist's? With
+        their own page known (home), "theirs" is a title on it or in the library, not Tidal's: Tidal can put two artists
+        of one name under one id (2026-12-26: Tidal's Glare, the shoegaze band, also had six singles of a Korean GLaRe's,
+        so GLaRe's page matched "theirs" and its 쫄지말go! was news for the band)."""
+        if home:
+            cores = {_core(release_key({**_ytm_release(r, name), "artist": name})) for r in self.ytm.channel(home, True)} - {"|"}
         pages = [self.ytm.channel(c) for c in ids]
         return all(len(p) >= 3 and not self._matches(p, name, cores) for p in pages)
 
@@ -706,13 +716,20 @@ class Follows:
                         eds.append(t)
             if rid in ask:
                 try:
-                    if ids and (ch or aid in ids):
+                    # (Tidal's yes isn't the last word once their own page is known: a page of three or more with
+                    # nothing of theirs on it is another's, however Tidal files it - Tidal's Glare, 26 Dec, above)
+                    if ids and aid in ids and ch and home and self._stranger(ch, name, cores, home):
+                        nothers.add(rid)
+                        whose[rid] = (False, ch)
+                    elif ids and (ch or aid in ids):
                         whose[rid] = (aid in ids, ch)
                     # (Tidal can't say: what YouTube Music itself shows, once their own page is known; else kept)
-                    elif home and (self._stranger(ch, name, cores) if ch else self._nameless(rid, name)):
+                    elif home and (self._stranger(ch, name, cores, home) if ch else self._nameless(rid, name)):
                         if not tidal_ok:
                             continue
                         nothers.add(rid)
+                        if ch:                  # (that page another's: its next releases left out without asking)
+                            whose[rid] = (False, ch)
                     cant.discard(rid)
                 except Exception:           # (YouTube Music out of reach: asked again next time)
                     pass

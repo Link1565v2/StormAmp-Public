@@ -328,6 +328,18 @@ check("Tidal's from before: YouTube Music's own check names its copy, not new th
       [x["src"] for x in a] == ["tidal"] and a[0].get("also") == [{"src": "ytm", "id": "MPREb_92"}], a)
 a = n3("yf", "Eta")
 check("... YouTube-Music-first: Now on YouTube Music", [x["src"] for x in a] == ["ytm"] and a[0].get("nowOn"), a)
+# (Dismiss, 2026-12-26, the user: "need a way to dismiss new releases": off for good, from either service)
+t3.append(t_album(93, "Theta"))
+f3.check_one(AID)
+th = n3("tf", "Theta")
+f3.forget("tf", th[0]["id"] if th else "")
+check("dismissed: off their New Releases", bool(th) and not n3("tf", "Theta"), (th, n3("tf", "Theta"), n3("yf", "Theta")))
+y3.append(y_album(93, "Theta"))
+f3.check_ytm(AID)
+check("... YouTube Music's copy found later isn't told to them as new", not n3("tf", "Theta"), n3("tf", "Theta"))
+check("... though it is to someone who didn't dismiss it", [x["src"] for x in n3("yf", "Theta")] == ["ytm"], n3("yf", "Theta"))
+f3.check_one(AID)
+check("... nor at Tidal's next check", not n3("tf", "Theta"))
 
 # ---- an old entry with no "src" is Tidal's
 me = f._d["people"]["ytmfirst"]

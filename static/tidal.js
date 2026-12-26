@@ -2029,7 +2029,7 @@ function tdrSongMenu(b, t, cur, redraw, playFrom) {
     ["Open in Tidal ↗", () => window.open(`https://listen.tidal.com/track/${encodeURIComponent(t.id)}`, "_blank", "noopener")],
   ]);
 }
-function tdrAlbumRow(a, sub, mark = true) {
+function tdrAlbumRow(a, sub, mark = true, extra = "") {
   S.tdrSeen.albums[a.id] = a;
   tdrShown.push(a.id);
   // (2026-12-08, the owner's ask: a tap shows its songs under it; its page is in its ⋮, Go to Album Page)
@@ -2037,7 +2037,7 @@ function tdrAlbumRow(a, sub, mark = true) {
     `<div class="meta"><div>${mark ? tdrBadge(!!a.inLibrary) : ""}${a.new ? `<span class="tdr-new" title="Out in the last year">New</span>` : ""}${esc(a.title)}${tdrSt(a.id, !!a.inLibrary)}${tdrAtmos(a)}</div><div class="muted small">${sub}</div></div>` +
     (a.inLibrary ? tdrMine("album", a.inLibrary, a.libTitle || a.title, { cls: "ghost small tdr-have", text: "✓ Open In Library", title: "You have this album: open your own copy" })
       : tdrNoGet(a) || !S.can?.tidalDownload ? "" : `<button class="ghost" data-tdr-album="${esc(a.id)}" title="Download it with Tidarr">⬇ ${tdrType(a.type) || "Album"}</button>`) +
-    `<button class="ghost more" data-tdr-almore="${esc(a.id)}" title="More" aria-label="More options">⋮</button>` +
+    extra + `<button class="ghost more" data-tdr-almore="${esc(a.id)}" title="More" aria-label="More options">⋮</button>` +
     `<span class="chev">${tdrOpenAl.has(a.id) ? "▾" : "▸"}</span></div>` + (tdrOpenAl.has(a.id) ? tdrAlbumSongs(a.id) : "");
 }
 const tdrAlbumSub = (a, artist) => [artist && esc(a.artist), a.year && esc(a.year), a.tracks && plural(a.tracks, "track"),
@@ -2319,14 +2319,17 @@ function folPage(d) {
     `<div class="muted small">${subAlso(a)}</div></div>` +
     // (its download, as Tidal's rows have: 26 Dec 2026, the user: "add the download button" - ytmfind.js's Download Album)
     (window.YtmSel?.canAlbum() && !a.inLibrary ? `<button class="ghost" data-fol-ytmdl="${esc(a.id)}" data-label="${esc(a.title)}" data-artist="${esc(a.artistName || a.artist || "")}" title="Download every song on it, with yt-dlp">⬇ ${tdrType(a.type) || "Album"}</button>` : "") +
-    `<span class="chev">›</span></div>`;
+    dismiss(a) + `<span class="chev">›</span></div>`;
+  // (26 Dec 2026, the user: "need a way to dismiss new releases": off New Releases for good - follows.py forget, which
+  // keeps it known, so it isn't told again; its copies from other services go with it)
+  const dismiss = (a) => `<button class="ghost" data-fol-dismiss="${esc(a.id)}" data-label="${esc(a.title)}" title="Dismiss: take it off New Releases" aria-label="Dismiss">✕</button>`;
   // (the same release on a service they put lower, told of first: a link to it under the one they put first)
   const also = (a) => (a.also || []).map((o) => o.src === "ytm" ? `<a href="#" class="fol-also" data-fol-ytm="${esc(o.id)}" data-label="${esc(a.title)}">Also on YouTube Music</a>`
     : `<a href="#" class="fol-also" data-fol-tdr="${esc(o.id)}" data-label="${esc(a.title)}">Also on Tidal</a>`).join(" · ");
   // ("Now on Tidal" first, where a narrow row still shows it: told before from a service they put lower)
   const subAlso = (a) => [a.nowOn && `<b class="fol-now" title="You were told of it from another service first">Now on ${folSvc(a)}</b>`, sub(a), also(a)].filter(Boolean).join(" · ");
   const [news, newsAtmos] = tdrSplitAtmos(d.news), newRow = (a) => a.src === "ytm" ? ytmRow(a)
-    : tdrAlbumRow({ ...a, new: !a.seen }, subAlso(a));
+    : tdrAlbumRow({ ...a, new: !a.seen }, subAlso(a), true, dismiss(a));
   h += `<h4 class="br-sec">New Releases <span class="muted small">${news.length}</span></h4>`;
   h += news.length ? news.map(newRow).join("")
     : `<p class="muted small">None yet: they show here when an artist you follow puts out something new that isn't in Plex yet.</p>`;
@@ -2345,6 +2348,19 @@ function folPage(d) {
 document.addEventListener("click", async (ev) => {
   const b = ev.target.closest("[data-follow]"), o = ev.target.closest("[data-folopen]");
   if (o) { ev.preventDefault(); ev.stopPropagation(); return folOpen(); }
+  // (Dismiss on a New Releases row: the button, not the row)
+  const dm = ev.target.closest("[data-fol-dismiss]");
+  if (dm) {
+    ev.preventDefault(); ev.stopPropagation();
+    if (dm.disabled) return;
+    dm.disabled = true;
+    try { Fol.d = await api("/api/follow/forget", { id: dm.dataset.folDismiss }); }
+    catch (e) { dm.disabled = false; return toast(e.message, 7000); }
+    Fol.told = folKey(Fol.d);
+    actRender();
+    if (folShown()) renderBrowse($("#brBody").scrollTop);
+    return toast(`Dismissed ${dm.dataset.label || "it"}: it won't come up again`);
+  }
   // (a YouTube Music row's download: the button, not the row)
   const yd = ev.target.closest("[data-fol-ytmdl]");
   if (yd) { ev.preventDefault(); ev.stopPropagation(); return void window.YtmSel?.dlAlbum({ id: yd.dataset.folYtmdl, title: yd.dataset.label, artist: yd.dataset.artist }); }

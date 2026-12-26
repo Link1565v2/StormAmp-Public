@@ -142,6 +142,22 @@ n1 = sum(t.startswith("Extra") for t in titles())
 f.check_ytm("555")
 check("many new at once: looked up over the next checks, none lost", (n1, sum(t.startswith("Extra") for t in titles())) == (5, 7), n1)
 
+# (Tidal's Glare, 2026-12-26: one Tidal id with another artist's singles in it too - a Korean GLaRe's 쫄지말go! was
+# news for the band. Their page has those singles, so by Tidal's titles it looked theirs; by their own page, it isn't.)
+GLARE = cid("glare")
+api.pages[GLARE] = []
+GL = [{"name": "ROCKET", "id": GLARE}]
+for i, t in enumerate(("Flowstate", "Figured Out", "Nauseous")):
+    api.add(GLARE, f"g{i}", t, "Single", year=YEAR - 1, credits=GL)
+state["tidal"] += [td(20 + i, t, kind="SINGLE") for i, t in enumerate(("Flowstate", "Figured Out", "Nauseous"))]
+f.check_one("555")
+api.found += [api.add(GLARE, "gk", "쫄지말go!", "Single", credits=GL), api.add(GLARE, "gt", "Tidal Says Mine", "Single", credits=GL)]
+state["on_tidal"]["Tidal Says Mine"] = [td(24, "Tidal Says Mine", kind="SINGLE")]
+f.check_ytm("555")
+check("another's page Tidal mixes in with theirs: its new one not told", "쫄지말go!" not in titles(), titles())
+check("... nor when Tidal credits it to them", "Tidal Says Mine" not in titles(), titles())
+check("... and that page is known as another's", GLARE in K().get("others", []), K())
+check("... their own still told", "Brand New" in titles() and "Second Page" in titles(), titles())
 state["tidal_down"] = True
 api.found += [api.add(None, "wait", "Waits", "Single", credits=NOID, songs=["Waits"]), api.add(SECOND, "sec2", "Second Again", "Single")]
 f.check_ytm("555")

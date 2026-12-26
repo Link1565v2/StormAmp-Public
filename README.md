@@ -3731,7 +3731,10 @@ compilation that only has a song of theirs isn't.
   at the top of the page, filled in by `ytmfind.js`), follows by name: `{"id": "ytm", "name"}`, kept as `y:` and the name
   as compared. Each release says where it's from (`src`), and opens there. YouTube Music's have a download button too
   (2026-12-26, the owner's: "add the download button"; `⬇ Single`/`EP`/`Album`, for anyone allowed YouTube Music
-  downloads), the same as Download Album on its page (`ytmfind.js`, `YtmSel.dlAlbum`).
+  downloads), the same as Download Album on its page (`ytmfind.js`, `YtmSel.dlAlbum`). Each row has a **✕**
+  (Dismiss; 2026-12-26, the owner's: "need a way to dismiss new releases") that takes it off New Releases for good:
+  `POST /api/follow/forget {"id"}`, and the release is kept in that person's `"gone"` (artist id and release key), so
+  the same release from the other service, found later, isn't told as new either.
 - **Only the artist followed, not others of that name** (2026-12-23, the owner's: "Hide incorrect artists"): YouTube
   Music is searched by name, so a French Pendulum's "Arc no. 8" was news for Pendulum. Each artist there is a channel
   (`ytmfind` keeps each release's `credits`, name and channel id), but one artist can have more than one. The followed
@@ -3740,7 +3743,10 @@ compilation that only has a song of theirs isn't.
   check), and left out only when Tidal credits it to someone else and not them. That channel is then noted as
   another artist's (`"others"`), so its releases are left out without asking again, and New Releases it told of
   before are taken off (each row keeps its channels, `ych`). Tidal not knowing a release, a release with no channel,
-  or an artist followed by name only: kept, as before.
+  or an artist followed by name only: kept, as before. Once their own page there is known, Tidal's word isn't the last:
+  a channel with three or more releases and none of the titles on their own page (or in the library) is another
+  artist's, whatever Tidal says, since Tidal can put two artists of one name under one id (2026-12-26: Tidal's Glare,
+  the shoegaze band, had six singles of a Korean GLaRe's too, so GLaRe's 쫄지말go! was news for the band).
 - **Each service checked against the other** (2026-12-23, the owner's: "If YT music sees it as a new release, make sure
   it checks against tidal as well, and vice-versa. Even if one service isn't 'new'"): a new release from YouTube Music
   is looked up on Tidal (`tidal_find`) and a new one from Tidal on YouTube Music (`ytm_find`, a handful each check),
