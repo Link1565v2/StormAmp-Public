@@ -5,6 +5,10 @@ the [StormAmp guide](README.md). "Needs a server restart" means it works once th
 been restarted (the tray icon's menu › Restart server); page changes show once the app or
 page is reloaded. StormAmp's history before 13 November 2026 isn't recorded here.
 
+## 26 December 2026
+
+- **YouTube Music releases in New Releases have a Download button,** as Tidal's do (⬇ Single, ⬇ EP or ⬇ Album). It downloads the whole release with yt-dlp, as Download Album on its page does. Shows once the app or page is reloaded.
+
 ## 24 December 2026
 
 - **Fixed: Keep Plex Running could leave two copies of Plex running.** The service started Plex before you signed in, with no Plex icon, so opening Plex (or Plex's own start at sign-in) made a second one. Now the tray icon keeps Plex running while you're signed in, the normal Plex with its icon, and the service only does it while nobody is. At sign-in the service closes its copy and the normal one takes over, so Plex is off for up to about a minute. Needs the service reinstalled (StormAmp Service Mode). Not yet tried with a real restart.

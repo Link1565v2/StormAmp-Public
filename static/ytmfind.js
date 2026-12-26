@@ -310,6 +310,9 @@
     canAdd: (t) => !t.isVideo && !t.lib && !S.offline && dlOn() && VID.test(t.id || ""),
     download: (ts, skip = 0) => download({ songs: ts }, plural(ts.length, "song") + (skip ? ` (${skip} left out: yours already, on the way, or not from YouTube Music)` : "")),
     addPl: (ts, title) => addAlbumPl({ title, tracks: ts }),
+    // (a whole release: Following's New Releases rows, tidal.js folPage, 26 Dec 2026)
+    canAlbum: () => dlOn(),
+    dlAlbum: (a) => dlAlbum(a),
   };
   // What YouTube Music has of an artist that the library hasn't (a library artist's On YouTube Music), into a playlist
   // (2026-12-08): their albums' songs in the order shown, then their songs, each once (app.js releasesSongs).

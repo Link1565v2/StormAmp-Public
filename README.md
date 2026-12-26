@@ -3729,7 +3729,9 @@ compilation that only has a song of theirs isn't.
   release is news when first seen and from the year 90 days ago or later. An artist Tidal hasn't
   got (Follow finds no one on Tidal), or anyone allowed YouTube Music but not Tidal (the same Follow
   at the top of the page, filled in by `ytmfind.js`), follows by name: `{"id": "ytm", "name"}`, kept as `y:` and the name
-  as compared. Each release says where it's from (`src`), and opens there.
+  as compared. Each release says where it's from (`src`), and opens there. YouTube Music's have a download button too
+  (2026-12-26, the owner's: "add the download button"; `⬇ Single`/`EP`/`Album`, for anyone allowed YouTube Music
+  downloads), the same as Download Album on its page (`ytmfind.js`, `YtmSel.dlAlbum`).
 - **Only the artist followed, not others of that name** (2026-12-23, the owner's: "Hide incorrect artists"): YouTube
   Music is searched by name, so a French Pendulum's "Arc no. 8" was news for Pendulum. Each artist there is a channel
   (`ytmfind` keeps each release's `credits`, name and channel id), but one artist can have more than one. The followed

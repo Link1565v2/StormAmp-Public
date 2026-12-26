@@ -2316,7 +2316,10 @@ function folPage(d) {
     `${a.image ? `<img class="art" loading="lazy" decoding="async" alt="" src="${extImg("ytm", a.image)}">` : `<span class="art"></span>`}` +
     `<div class="meta"><div><span class="src-tag ytm in-row" title="${a.inLibrary ? "On YouTube Music. You have this in your library too" : "On YouTube Music, not in your library"}">YT Music</span>` +
     `${a.seen ? "" : `<span class="tdr-new">New</span>`}${esc(a.title)}</div>` +
-    `<div class="muted small">${subAlso(a)}</div></div><span class="chev">›</span></div>`;
+    `<div class="muted small">${subAlso(a)}</div></div>` +
+    // (its download, as Tidal's rows have: 26 Dec 2026, the user: "add the download button" - ytmfind.js's Download Album)
+    (window.YtmSel?.canAlbum() && !a.inLibrary ? `<button class="ghost" data-fol-ytmdl="${esc(a.id)}" data-label="${esc(a.title)}" data-artist="${esc(a.artistName || a.artist || "")}" title="Download every song on it, with yt-dlp">⬇ ${tdrType(a.type) || "Album"}</button>` : "") +
+    `<span class="chev">›</span></div>`;
   // (the same release on a service they put lower, told of first: a link to it under the one they put first)
   const also = (a) => (a.also || []).map((o) => o.src === "ytm" ? `<a href="#" class="fol-also" data-fol-ytm="${esc(o.id)}" data-label="${esc(a.title)}">Also on YouTube Music</a>`
     : `<a href="#" class="fol-also" data-fol-tdr="${esc(o.id)}" data-label="${esc(a.title)}">Also on Tidal</a>`).join(" · ");
@@ -2342,6 +2345,9 @@ function folPage(d) {
 document.addEventListener("click", async (ev) => {
   const b = ev.target.closest("[data-follow]"), o = ev.target.closest("[data-folopen]");
   if (o) { ev.preventDefault(); ev.stopPropagation(); return folOpen(); }
+  // (a YouTube Music row's download: the button, not the row)
+  const yd = ev.target.closest("[data-fol-ytmdl]");
+  if (yd) { ev.preventDefault(); ev.stopPropagation(); return void window.YtmSel?.dlAlbum({ id: yd.dataset.folYtmdl, title: yd.dataset.label, artist: yd.dataset.artist }); }
   // (an Also on Tidal link inside a YouTube Music row: the link, not the row)
   const tr = !b && ev.target.closest("[data-fol-tdr]");
   const nb = !b && !tr && ev.target.closest("[data-fol-name]"), yr = !b && !nb && !tr && ev.target.closest("[data-fol-ytm]");
