@@ -42,6 +42,12 @@ A player made for the TV remote: the arrows move, **OK** chooses, and **Back** g
 Built for both TVs: a 2022 Samsung (Tizen 6.5) and a 2019 one (Tizen 5.0,
 whose browser is about Chrome 63, so `tv.js` avoids newer JavaScript).
 
+**Which TVs:** the TV apps were designed and tested on two Samsung TVs, a **Q60B** (2022, Tizen 6.5) and an
+**RU7100** (2019, Tizen 5.0), and on one Android TV box. Other TVs may work as they are, or may need changes.
+The TV apps are offered as they are, **with no warranty, and you use them at your own risk**. If yours needs
+changes, an AI coding tool can help you adapt the TV app to suit your own TV: point it at `tizen/` and
+`static/tv.html` / `static/tv.js`.
+
 Opening, it shows StormAmp's splash screen (the logo on a warm glow, a gold line running
 under it) while it connects; the TV page (`static/tv.html`, `#boot`) carries on with the same
 splash until its first screen is ready. The splash's styles are a file of their own
