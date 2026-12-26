@@ -1,5 +1,5 @@
 "use strict";
-// Playlist editor front end. All edits are local until "Apply to Plex".
+// StormAmp's main front end. Edit Mode's playlist edits stay local until "Apply to Plex".
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));

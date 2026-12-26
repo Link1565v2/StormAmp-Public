@@ -3,7 +3,7 @@
 # Run with Windows PowerShell:  powershell -NoProfile -ExecutionPolicy Bypass -File tools\tray\make_server_icon.ps1
 Add-Type -AssemblyName System.Drawing
 $dir = Split-Path -Parent $MyInvocation.MyCommand.Path
-$src = Join-Path $dir "playlists.ico"
+$src = Join-Path $dir "stormamp.ico"
 $out = Join-Path $dir "server.ico"
 $sizes = 16, 20, 24, 32, 48, 256
 

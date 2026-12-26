@@ -7,7 +7,7 @@ cd /d "%~dp0.."
 set CSC=%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe
 if not exist "%CSC%" set CSC=%WINDIR%\Microsoft.NET\Framework\v4.0.30319\csc.exe
 "%CSC%" /nologo /target:winexe /optimize+ /out:StormAmp.exe /win32icon:tools\tray\server.ico ^
-  /resource:tools\tray\server.ico,playlists.ico ^
+  /resource:tools\tray\server.ico,tray.ico ^
   /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Core.dll /reference:System.Web.Extensions.dll /reference:System.ServiceProcess.dll /reference:System.Numerics.dll ^
   tools\tray\StormAmp.cs tools\tray\ServiceInfo.cs tools\tray\Release.cs
 rem The Windows service (a choice: StormAmpService.exe --setup). A console program, so --setup can talk to the person.

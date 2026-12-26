@@ -80,7 +80,7 @@ if ($LASTEXITCODE) { throw "git archive (tools/tray) failed" }
 Expand-Archive "$tray.zip" $tray; Remove-Item "$tray.zip"
 $tray = Join-Path $tray "tools\tray"
 $cdefs = @(if ($TestTray) { "/define:TESTTRAY" })
-& $csc /nologo /target:winexe /optimize+ @cdefs "/out:$(Join-Path $stage 'StormAmp.exe')" "/win32icon:$tray\server.ico" "/resource:$tray\server.ico,playlists.ico" `
+& $csc /nologo /target:winexe /optimize+ @cdefs "/out:$(Join-Path $stage 'StormAmp.exe')" "/win32icon:$tray\server.ico" "/resource:$tray\server.ico,tray.ico" `
     /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Core.dll /reference:System.Web.Extensions.dll /reference:System.ServiceProcess.dll /reference:System.Numerics.dll `
     (Join-Path $tray "StormAmp.cs") (Join-Path $tray "ServiceInfo.cs") (Join-Path $tray "Release.cs")
 if ($LASTEXITCODE) { throw "The tray app didn't build" }

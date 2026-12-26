@@ -1,4 +1,4 @@
-r"""Plex playlist editor: web app for this PC and the local network.
+r"""StormAmp server: the music player's web app, for this PC and the local network.
 
     python app.py                 -> listens on the LAN, Sign in with Plex required
     python app.py --local         -> this PC only (127.0.0.1), no sign-in
@@ -12861,7 +12861,7 @@ def wait_for_plex():
 
 def main():
     global LAN, auth, users, prefs, backup, books, reading, aud, pbk, shares, link_previews
-    ap = argparse.ArgumentParser(description="Plex playlist editor")
+    ap = argparse.ArgumentParser(description="StormAmp server")
     ap.add_argument("--local", action="store_true", help="only this PC (127.0.0.1), not the local network")
     ap.add_argument("--forget-server", action="store_true", help="use the Plex server on this PC again (or set up afresh)")
     ap.add_argument("--log", action="store_true", help=r"no console: write output to logs\server.log")

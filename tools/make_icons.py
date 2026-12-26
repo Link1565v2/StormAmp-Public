@@ -10,10 +10,10 @@ made the same height on both sides of the bolt), so every size is drawn at that 
 Writes static/icons/ (with the header's logo as two stencils, brand-mark.png the letters and brand-bolt.png
 the bolt, which the page colours itself so the letters follow the light or dark theme), branding/, the
 Android and watch launcher icons, the Samsung TV icon and logo, CleanFrame's stormamp.svg, and
-tools/tray/playlists.ico (StormAmp.exe's tray icon) with the Windows app's app.ico. In the logo and
+tools/tray/stormamp.ico (StormAmp.exe's tray icon) with the Windows app's app.ico. In the logo and
 wordmark only the mark is redrawn: their STORMAMP lettering stays as it is in the file.
 
-By hand after it: tools\\tray\\make_server_icon.ps1 (server.ico, from playlists.ico). Not drawn here: the two
+By hand after it: tools\\tray\\make_server_icon.ps1 (server.ico, from stormamp.ico). Not drawn here: the two
 pictures with a painted background, android's tv_banner.png and tizen/icon-ru7100.png.
 """
 import os
@@ -239,5 +239,5 @@ if __name__ == "__main__":
     for part, rel in (("letters", "brand-mark"), ("bolt", "brand-bolt")):       # white shapes: the page colours them
         c = [round(255 * v) for v in cover(S[part], 113, 128, 113 / VW, 128 / VH)]
         save(f"static/icons/{rel}.png", 113, 128, [WHITE + (a,) if a else (0, 0, 0, 0) for a in c])
-    write(ico((16, 20, 24, 32, 48, 256)), "tools/tray/playlists.ico", "windows/StormAmpPlayer/app.ico")
+    write(ico((16, 20, 24, 32, 48, 256)), "tools/tray/stormamp.ico", "windows/StormAmpPlayer/app.ico")
     write(one_shape(), "tizen/cleanframe/stormamp.svg")

@@ -33,8 +33,6 @@ other people, offer them its source too.
 
 The rest of this page is the full guide, which StormAmp also shows in **Settings › Guide**.
 
-(Called Playlists until 3 Nov 2026. Internal names keep the old one: `window.PlaylistsApp`, the Android app's `playlists-app://` return address, and the key that encrypts stored sign-ins.)
-
 **What's new:** see [What's New](CHANGELOG.md), the newest changes first.
 
 Local web app for playing your Plex music library and editing Plex music playlists. Its tabs

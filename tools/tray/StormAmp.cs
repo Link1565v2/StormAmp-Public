@@ -9,8 +9,6 @@
 //   that copy is installed. It ends with 0 once nothing is running, 1 if it couldn't.
 // - If the server stops unexpectedly it's started again after 5 s. If it stops straight
 //   away three times running (port in use, ...) it gives up and says why.
-// - The app used to be called Playlists (Playlists.exe): the first run takes over its
-//   start-with-Windows entry, and it won't start while the old one is still running.
 // - The server runs inside a Windows job object, so ending StormAmp.exe (Quit, or End
 //   task in Task Manager) always stops the server too.
 // - Updates (2026-11-13, updates.py): when the server writes updates\apply.json in its data
@@ -77,13 +75,6 @@ static class Program
             return;
         }
         bool first;
-        Mutex old;
-        if (Mutex.TryOpenExisting("Local\\PlaylistsTray", out old))
-        {
-            old.Dispose();
-            MessageBox.Show("The old Playlists app is still running. Quit it first (right-click its icon in the system tray > Quit Playlists), then start StormAmp again.", "StormAmp");
-            return;
-        }
         using (var mutex = new Mutex(true, Names.Mutex, out first))
         {
             if (!first)
@@ -207,7 +198,6 @@ class TrayApp : ApplicationContext
     readonly string Url = Names.Url;
     const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     const string AppKey = Names.AppKey;
-    const string OldAppKey = @"Software\Playlists", OldRunValue = "Playlists";
 
     readonly string dir = AppDomain.CurrentDomain.BaseDirectory;
     /// <summary>The server's data folder (its logs): as app.py's _data_dir, from data-folder.txt beside it, else this folder.</summary>
@@ -295,23 +285,6 @@ class TrayApp : ApplicationContext
         icon.DoubleClick += delegate { OpenApp(); };
         icon.Visible = true;
 
-        // was Playlists.exe: keep its choice (start with Windows or not), under the new name
-        using (var old = Registry.CurrentUser.OpenSubKey(OldAppKey))
-        {
-            if (old != null && old.GetValue("Configured") != null)
-            {
-                bool wasStartup;
-                using (var run = Registry.CurrentUser.OpenSubKey(RunKey))
-                    wasStartup = run != null && run.GetValue(OldRunValue) != null;
-                using (var run = Registry.CurrentUser.CreateSubKey(RunKey))
-                    run.DeleteValue(OldRunValue, false);
-                using (var k = Registry.CurrentUser.CreateSubKey(AppKey))
-                    k.SetValue("Configured", 1);
-                SetStartup(wasStartup);
-                icon.ShowBalloonTip(8000, "StormAmp", "Playlists is now StormAmp. It's here in the tray as before.", ToolTipIcon.Info);
-            }
-        }
-        Registry.CurrentUser.DeleteSubKeyTree(OldAppKey, false);
         // the first time it runs, it sets itself to start with Windows (untick to stop)
         using (var k = Registry.CurrentUser.CreateSubKey(AppKey))
         {
@@ -467,7 +440,7 @@ class TrayApp : ApplicationContext
 
     Icon LoadIcon()
     {
-        using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("playlists.ico"))
+        using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("tray.ico"))
             return s != null ? new Icon(s, SystemInformation.SmallIconSize) : SystemIcons.Application;
     }
 
@@ -959,7 +932,7 @@ static class Updater
             icon.Icon = SystemIcons.Information;
             try
             {
-                using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("playlists.ico"))
+                using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("tray.ico"))
                     if (s != null) icon.Icon = new Icon(s, SystemInformation.SmallIconSize);
             }
             catch (ArgumentException) { }
