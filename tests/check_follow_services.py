@@ -158,7 +158,11 @@ d = news("offon", "Delta")
 check("YouTube Music put first: the one row is YouTube Music's", [x["src"] for x in d] == ["ytm"] and {"src": "tidal", "id": "T3"} in (d[0].get("also") or []), d)
 f.set_services("offon", ["tidal"], None)
 f.forget("offon", "T3")
-check("taken off New Releases: its twin doesn't come up in its place", news("offon", "Delta") == [], news("offon", "Delta"))
+d = news("offon", "Delta")
+check("dismissed: YouTube Music's own row comes up in its place, seen as it was",
+      [(x["src"], x.get("seen")) for x in d] == [("ytm", True)], d)
+f.forget("offon", "MPREb_3")
+check("... that dismissed too: gone", news("offon", "Delta") == [], news("offon", "Delta"))
 check("... the other people's rows untouched", len(news("tidalfirst", "Delta")) == 1)
 
 # ---- (2026-12-23) a collaboration naming someone else first: Tidal's copy counts (Alesso & Pendulum's FADE was only
@@ -328,7 +332,8 @@ check("Tidal's from before: YouTube Music's own check names its copy, not new th
       [x["src"] for x in a] == ["tidal"] and a[0].get("also") == [{"src": "ytm", "id": "MPREb_92"}], a)
 a = n3("yf", "Eta")
 check("... YouTube-Music-first: Now on YouTube Music", [x["src"] for x in a] == ["ytm"] and a[0].get("nowOn"), a)
-# (Dismiss, 2026-12-26, the user: "need a way to dismiss new releases": off for good, from either service)
+# (Dismiss, 2026-12-26, the user: "need a way to dismiss new releases", then "If I dismiss a YTMusic release I still want
+# to see the tidal release if I didn't download the YT one and vice versa": off for good, that service's copy only)
 t3.append(t_album(93, "Theta"))
 f3.check_one(AID)
 th = n3("tf", "Theta")
@@ -336,10 +341,73 @@ f3.forget("tf", th[0]["id"] if th else "")
 check("dismissed: off their New Releases", bool(th) and not n3("tf", "Theta"), (th, n3("tf", "Theta"), n3("yf", "Theta")))
 y3.append(y_album(93, "Theta"))
 f3.check_ytm(AID)
-check("... YouTube Music's copy found later isn't told to them as new", not n3("tf", "Theta"), n3("tf", "Theta"))
+a = n3("tf", "Theta")
+check("... YouTube Music's copy found later is told, plainly new", [x["src"] for x in a] == ["ytm"]
+      and not a[0].get("seen") and not a[0].get("nowOn"), a)
 check("... though it is to someone who didn't dismiss it", [x["src"] for x in n3("yf", "Theta")] == ["ytm"], n3("yf", "Theta"))
 f3.check_one(AID)
-check("... nor at Tidal's next check", not n3("tf", "Theta"))
+f3.check_ytm(AID)
+a = n3("tf", "Theta")
+check("... and Tidal's doesn't come back at the next checks, nor as a link", [x["src"] for x in a] == ["ytm"] and not a[0].get("also"), a)
+f3.forget("tf", "MPREb_93")
+for _ in range(2):
+    f3.check_one(AID)
+    f3.check_ytm(AID)
+check("... both dismissed: neither comes back", not n3("tf", "Theta"), n3("tf", "Theta"))
+
+# (one row for both, the other in its "also": each way round, the other's own row takes its place)
+t3.append({**t_album(94, "Iota"), "image": "tidal-pic"})
+y3.append({**y_album(94, "Iota"), "image": "yt-pic"})
+f3.check_one(AID)
+f3.check_ytm(AID)
+a = n3("tf", "Iota")
+check("on both: one row, and the page isn't sent the other's row", [x["src"] for x in a] == ["tidal"]
+      and a[0].get("also") == [{"src": "ytm", "id": "MPREb_94"}], a)
+f3.seen("tf")
+f3.told("tf")
+f3.forget("tf", "T94")
+a = n3("tf", "Iota")
+check("Tidal's dismissed: YouTube Music's listed, its own picture, not told as new", [(x["src"], x["id"], x["image"]) for x in a]
+      == [("ytm", "MPREb_94", "yt-pic")] and a[0]["seen"] and a[0]["told"] and not a[0].get("also"), a)
+f3.forget("yf", "MPREb_94")
+a = n3("yf", "Iota")
+check("YouTube Music's dismissed: Tidal's listed, its own picture and tracks", [(x["src"], x["id"], x["image"], x["tracks"]) for x in a]
+      == [("tidal", "T94", "tidal-pic", 10)], a)
+for _ in range(2):
+    f3.check_one(AID)
+    f3.check_ytm(AID)
+check("... and still so after more checks", [x["src"] for x in n3("tf", "Iota")] == ["ytm"] and [x["src"] for x in n3("yf", "Iota")] == ["tidal"])
+again = follows.Follows(f3.path, fetch=lambda aid: [], can=lambda uid: True)
+check("... and after a restart", [x["src"] for x in again.get("tf")["news"] if x["title"] == "Iota"] == ["ytm"])
+
+# (a link kept before rows were: the next check fills it; dismissed before that, what the two share is listed)
+t3.append({**t_album(95, "Kappa"), "image": "tidal-pic"})
+y3.append({**y_album(95, "Kappa"), "image": "yt-pic"})
+f3.check_one(AID)
+f3.check_ytm(AID)
+old = next(x for x in f3._d["people"]["tf"]["news"] if x["title"] == "Kappa")
+old["also"] = [{"src": "ytm", "id": "MPREb_95"}]
+f3.check_ytm(AID)
+check("an older link gets its row at the next check", (old["also"][0].get("row") or {}).get("image") == "yt-pic", old["also"])
+old["also"] = [{"src": "ytm", "id": "MPREb_95"}]
+f3.forget("tf", "T95")
+a = n3("tf", "Kappa")
+check("... dismissed before it: listed with no picture, never Tidal's", [(x["src"], x["id"], x["image"]) for x in a] == [("ytm", "MPREb_95", None)], a)
+
+# (Tidal has it too, but only later and with an old date, so not news of its own: still listed once YouTube Music's is dismissed)
+y3.append(y_album(96, "Lambda"))
+f3.check_ytm(AID)
+f3.forget("tf", "MPREb_96")
+check("YouTube Music's only one dismissed: gone", not n3("tf", "Lambda"))
+t3.append({**t_album(96, "Lambda"), "date": f"{YEAR - 1}-01-02"})
+f3.check_one(AID)
+check("... Tidal's found later, however old there, is listed", [x["src"] for x in n3("tf", "Lambda")] == ["tidal"], n3("tf", "Lambda"))
+# (unfollowed and followed again: what was out isn't news, so nothing dismissed comes back from the other service)
+f3.follow("tf", AID, NAME, False)
+f3.follow("tf", AID, NAME, True)
+f3.check_one(AID)
+f3.check_ytm(AID)
+check("followed again: nothing dismissed comes back", not any(n3("tf", t) for t in ("Theta", "Iota", "Kappa", "Lambda")), f3.get("tf")["news"])
 
 # ---- an old entry with no "src" is Tidal's
 me = f._d["people"]["ytmfirst"]

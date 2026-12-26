@@ -2333,8 +2333,9 @@ function folPage(d) {
     (window.YtmSel?.canAlbum() && !a.inLibrary ? `<button class="ghost" data-fol-ytmdl="${esc(a.id)}" data-label="${esc(a.title)}" data-artist="${esc(a.artistName || a.artist || "")}" title="Download every song on it, with yt-dlp">⬇ ${tdrType(a.type) || "Album"}</button>` : "") +
     dismiss(a) + `<span class="chev">›</span></div>`;
   // (26 Dec 2026, the user: "need a way to dismiss new releases": off New Releases for good - follows.py forget, which
-  // keeps it known, so it isn't told again; its copies from other services go with it)
-  const dismiss = (a) => `<button class="ghost" data-fol-dismiss="${esc(a.id)}" data-label="${esc(a.title)}" title="Dismiss: take it off New Releases" aria-label="Dismiss">✕</button>`;
+  // keeps it known, so it isn't told again. This service's copy only: "If I dismiss a YTMusic release I still want to
+  // see the tidal release if I didn't download the YT one and vice versa" - the other's is then listed in its place)
+  const dismiss = (a) => `<button class="ghost" data-fol-dismiss="${esc(a.id)}" data-label="${esc(a.title)}" title="Dismiss ${folSvc(a)}'s: take it off New Releases" aria-label="Dismiss">✕</button>`;
   // (the same release on a service they put lower, told of first: a link to it under the one they put first)
   const also = (a) => (a.also || []).map((o) => o.src === "ytm" ? `<a href="#" class="fol-also" data-fol-ytm="${esc(o.id)}" data-label="${esc(a.title)}">Also on YouTube Music</a>`
     : `<a href="#" class="fol-also" data-fol-tdr="${esc(o.id)}" data-label="${esc(a.title)}">Also on Tidal</a>`).join(" · ");
@@ -2368,12 +2369,15 @@ document.addEventListener("click", async (ev) => {
     ev.preventDefault(); ev.stopPropagation();
     if (dm.disabled) return;
     dm.disabled = true;
+    const was = (Fol.d?.news || []).find((x) => x.id === dm.dataset.folDismiss);
     try { Fol.d = await api("/api/follow/forget", { id: dm.dataset.folDismiss }); }
     catch (e) { dm.disabled = false; return toast(e.message, 7000); }
     Fol.told = folKey(Fol.d);
     actRender();
     if (folShown()) renderBrowse($("#brBody").scrollTop);
-    return toast(`Dismissed ${dm.dataset.label || "it"}: it won't come up again`);
+    const left = was?.key && Fol.d.news.find((x) => x.key === was.key && x.artistId === was.artistId && folSvc(x) !== folSvc(was));
+    return toast(left ? `Dismissed ${dm.dataset.label || "it"} from ${folSvc(was)}. ${folSvc(left)}'s is still listed`
+      : `Dismissed ${dm.dataset.label || "it"}${was ? ` from ${folSvc(was)}` : ""}: it won't come up again from there`, 5000);
   }
   // (a YouTube Music row's download: the button, not the row)
   const yd = ev.target.closest("[data-fol-ytmdl]");

@@ -3873,8 +3873,11 @@ compilation that only has a song of theirs isn't.
   features"), so a tap shows the songs under it and its ⋮ is the search's, as Tidal's rows, with Go to (the artist's Tidal page,
   or for one followed by name their YouTube Music channel). Each row has a **✕**
   (Dismiss; 2026-12-26, the owner's: "need a way to dismiss new releases") that takes it off New Releases for good:
-  `POST /api/follow/forget {"id"}`, and the release is kept in that person's `"gone"` (artist id and release key), so
-  the same release from the other service, found later, isn't told as new either.
+  `POST /api/follow/forget {"id"}`, and it's kept in that person's `"gone"` (service, artist id and release key), so
+  it isn't told from that service again. Only that service's copy goes (2026-12-26, the owner's: "If I dismiss a YTMusic
+  release I still want to see the tidal release if I didn't download the YT one and vice versa"): the other's, named in
+  its `also` until then, is listed in its place, already seen, and one found later is told as new. Once either is
+  downloaded and in Plex, neither is listed.
 - **Only the artist followed, not others of that name** (2026-12-23, the owner's: "Hide incorrect artists"): YouTube
   Music is searched by name, so a French Pendulum's "Arc no. 8" was news for Pendulum. Each artist there is a channel
   (`ytmfind` keeps each release's `credits`, name and channel id), but one artist can have more than one. The followed

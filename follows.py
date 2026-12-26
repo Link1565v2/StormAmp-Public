@@ -32,7 +32,7 @@ no id at all is left out only when others share the name and neither Tidal nor i
 YouTube Music gives only a release's year: one is news if it wasn't there before and is from the
 year RECENT_DAYS ago or later.
 
-follows.json: {"people": {uid: {"artists": {id: {"name", "since"}}, "news": [release], "gone": ["artist id|release key" dismissed]}},
+follows.json: {"people": {uid: {"artists": {id: {"name", "since"}}, "news": [release], "gone": ["service:artist id|release key" dismissed]}},
                "known": {tidal id: {"keys": [release keys], "checked": when},
                          "ytm|" + id: the same, for YouTube Music's, with "channels"/"others": ids known to be theirs /
                                       another's, "home": their own page's id, "homeAt": when it was looked for, "page":
@@ -40,7 +40,8 @@ follows.json: {"people": {uid: {"artists": {id: {"name", "since"}}, "news": [rel
 A release: {"id", "title", "artist", "artistId", "date", "year", "type", "tracks", "explicit",
 "image", "found": when StormAmp saw it, "seen": shown on the page, "told": its toast dismissed,
 "key": its release_key, "src": "tidal" or "ytm" (none: from before, Tidal's), "nowOn": told again from a
-service they put first (see below), "also": [{"src", "id"}] the same release on services told of it before}.
+service they put first (see below), "also": [{"src", "id", "row"}] the same release on
+other services ("row": their own New Releases row, to list if this one is dismissed; get leaves it out)}.
 
 Which services tell them, and which comes first (2026-12-18, the user: "I do want to avoid double ups. But I have
 a preference for tidal as it's higher quality. So I want to know about tidal releases even if it already told me
@@ -167,6 +168,27 @@ def _has_copy(me, aid, k, src):
                for y in me.get("news") or [])
 
 
+def _also(x):
+    """A row as another's "also" names it, the row itself kept: listed in the other's place if that's dismissed."""
+    return {"src": _src(x), "id": x.get("id"), "row": {k: v for k, v in x.items() if k != "also"}}
+
+
+def _dismissed(me, aid, k, src):
+    """Has this person dismissed src's copy of the release (key k) of artist aid? (With no service: every one's.)"""
+    gone = me.get("gone") or []
+    return f"{src}:{aid}|{k}" in gone or f"{aid}|{k}" in gone
+
+
+def _missing_copy(me, aid, keys, src):
+    """Of these releases of an artist's that src has (keys), the ones this person was told of from another service, still
+    listed or dismissed there, without src's copy (or with only its id: from before 2026-12-26, no "row")."""
+    out = {y["key"] for y in me.get("news") or [] if y.get("artistId") == aid and y.get("key") in keys and _src(y) != src
+           and not any(isinstance(t, dict) and t.get("src") == src and t.get("row") for t in y.get("also") or [])}
+    out |= {k for k in keys if any(_dismissed(me, aid, k, s) for s in SERVICES if s != src)}
+    return {k for k in out if not _dismissed(me, aid, k, src)
+            and not any(y.get("artistId") == aid and y.get("key") == k and _src(y) == src for y in me.get("news") or [])}
+
+
 class Follows:
     def __init__(self, path, fetch, can=lambda uid: True, ytm_fetch=None, can_ytm=lambda uid: False,
                  ytm_owned=lambda r: False, ytm_credits=None, tidal_find=None, ytm_find=None, ytm=None):
@@ -221,6 +243,9 @@ class Follows:
                 shown.append(x)
             elif not any(isinstance(t, dict) and t.get("src") == _src(x) for t in top.get("also") or []):
                 top["also"] = [*(top.get("also") or []), {"src": _src(x), "id": x.get("id")}]
+        for x in shown:
+            if x.get("also"):                   # (their rows are for forget, not the page)
+                x["also"] = [{"src": t.get("src"), "id": t.get("id")} for t in x["also"] if isinstance(t, dict)]
         news = shown
         arts.sort(key=lambda a: a["name"].lower())
         return {"artists": arts, "news": news, "unseen": sum(not x.get("seen") for x in news),
@@ -236,7 +261,7 @@ class Follows:
     @classmethod
     def _picked(cls, news, pick):
         """The rows pick(x) chooses, and their twins (the same release from another service, hidden behind the row
-        shown): seen, told or taken off together, so the other doesn't come up later as if new (audit 18 Dec)."""
+        shown): seen or told together, so the other doesn't come up later as if new (audit 18 Dec)."""
         twins = {cls._twin(x) for x in news if pick(x)} - {None}
         return [x for x in news if pick(x) or cls._twin(x) in twins]
 
@@ -266,8 +291,8 @@ class Follows:
         is taken off and x told in its place ("nowOn", found now: told again, on every device). True if it went in."""
         sv = services_of(me)
         src, k = x["src"], x["key"]
-        if not sv["on"].get(src) or f'{x.get("artistId")}|{k}' in (me.get("gone") or []):
-            return False                    # (off, or dismissed: from no service again - forget)
+        if not sv["on"].get(src) or _dismissed(me, x.get("artistId"), k, src):
+            return False                    # (off, or this service's copy dismissed - forget)
         rank = {s: i for i, s in enumerate(sv["order"])}
         news = me.setdefault("news", [])
         same = [y for y in news if y.get("key") == k]
@@ -281,7 +306,7 @@ class Follows:
         if lower:
             also = []
             for y in lower:
-                also += [{"src": _src(y), "id": y.get("id")}] + [a for a in y.get("also") or [] if isinstance(a, dict)]
+                also += [_also(y)] + [a for a in y.get("also") or [] if isinstance(a, dict)]
             x["also"] = [dict(t) for t in {(a["src"], a["id"]): a for a in also}.values()]
             if any(sv["on"].get(_src(y)) and (y.get("found") or 0) < now for y in lower):
                 # (one they could see: told again, found now - not one found in this same check, its other copy)
@@ -321,6 +346,11 @@ class Follows:
             else:
                 me["artists"].pop(aid, None)
                 me["news"] = [x for x in me["news"] if x.get("artistId") != aid]
+                # (what they dismissed is dismissed from every service now: followed again, what's out then isn't news)
+                if me.get("gone"):
+                    pre = {f"{s}:{aid}|": f"{aid}|" for s in SERVICES}
+                    me["gone"] = list(dict.fromkeys(next((new + g[len(old):] for old, new in pre.items() if g.startswith(old)), g)
+                                                    for g in me["gone"]))
             self._save()
         if on:
             self._wake.set()            # (noted now: what they have out then isn't news)
@@ -356,16 +386,40 @@ class Follows:
         return self.get(uid)
 
     def forget(self, uid, rid):
-        """Take one release off their New Releases (Dismiss, tidal.js). It's kept in their "gone" ("artist id|release
-        key"), so another service's copy found later isn't told as new (2026-12-26, the user: "need a way to dismiss
-        new releases")."""
+        """Take one service's copy of a release off their New Releases (Dismiss, tidal.js; 2026-12-26, the user: "need a
+        way to dismiss new releases"). Only that service's: "If I dismiss a YTMusic release I still want to see the tidal
+        release if I didn't download the YT one and vice versa" (the same day). Another service's copy, till then named
+        in its "also", is listed in its place, as seen and told as it was; one found later is told as new. It's kept in
+        their "gone" ("service:artist id|release key"), so that service's isn't told again. (Once one is downloaded and
+        in Plex, app.py's follow_info leaves out the others.)"""
         with self._lock:
             me = self._d["people"].get(uid)
-            if me:
-                gone = self._picked(me.get("news") or [], lambda x: x.get("id") == rid)
-                me["news"] = [x for x in me.get("news") or [] if not any(x is y for y in gone)]
-                keys = [f'{x.get("artistId")}|{x["key"]}' for x in gone if x.get("key")]
+            news = (me or {}).get("news") or []
+            gone = [x for x in news if x.get("id") == rid]
+            if gone:
+                news = [x for x in news if x.get("id") != rid]
+                keys = [f'{_src(x)}:{x.get("artistId")}|{x["key"]}' for x in gone if x.get("key")]
                 me["gone"] = [g for g in me.get("gone") or [] if g not in keys][-(GONE_MAX - len(keys)):] + keys
+                rank = {s: i for i, s in enumerate(services_of(me)["order"])}
+                for x in gone:
+                    if not x.get("key"):
+                        continue
+                    left = [t for t in x.get("also") or [] if isinstance(t, dict) and t.get("src") in SERVICES
+                            and t["src"] != _src(x) and not _dismissed(me, x.get("artistId"), x["key"], t["src"])
+                            and not any(self._twin(y) == self._twin(x) and _src(y) == t["src"] for y in news)]
+                    left.sort(key=lambda t: rank[t["src"]])
+                    if left:
+                        # (named with no row, before 2026-12-26: what the two share, no picture or track count, which are
+                        # each service's own)
+                        t = left[0]
+                        row = dict(t.get("row") or {**{k: v for k, v in x.items() if k not in ("also", "ych")}, "id": t["id"],
+                                                    "src": t["src"], "image": None, "tracks": 0, "atmos": False, "hasAtmos": False})
+                        row.pop("nowOn", None)
+                        row.update(seen=bool(x.get("seen")), told=bool(x.get("told")))
+                        if left[1:]:
+                            row["also"] = left[1:]
+                        news.append(row)
+                me["news"] = sorted(news, key=lambda x: (_sort_date(x), x.get("found") or 0), reverse=True)
                 self._save()
         return self.get(uid)
 
@@ -436,10 +490,8 @@ class Follows:
                     # its "also" if they put YouTube Music first - their services, _place. Before 2026-12-18 it took
                     # the YouTube Music one's place quietly, as it was seen or told.)
                     self._link(me, _tidal_row(a, k, aid, name, now), now)
-                for k in {y["key"] for y in me.get("news") or []
-                          if y.get("artistId") == aid and y.get("key") in eds and _src(y) != "tidal"} - set(fresh):
-                    if not _has_copy(me, aid, k, "tidal"):
-                        self._link(me, _tidal_row(_best(eds[k]), k, aid, name, now), now)
+                for k in _missing_copy(me, aid, eds, "tidal") - set(fresh):
+                    self._link(me, _tidal_row(_best(eds[k]), k, aid, name, now), now)
                 me["news"] = sorted(me.get("news") or [], key=lambda x: (_sort_date(x), x.get("found") or 0),
                                     reverse=True)[:NEWS_MAX]
             self._save()
@@ -453,10 +505,14 @@ class Follows:
         first is there, named in that one's "also", so each service's copy is there to open. True if it went in."""
         if cls._place(me, x, now):
             return True
-        if services_of(me)["on"].get(x["src"]) and not _has_copy(me, x["artistId"], x["key"], x["src"]):
+        if services_of(me)["on"].get(x["src"]) and not _dismissed(me, x["artistId"], x["key"], x["src"]):
             for y in me.get("news") or []:
                 if y.get("artistId") == x["artistId"] and y.get("key") == x["key"]:
-                    y["also"] = [*(y.get("also") or []), {"src": x["src"], "id": x["id"]}]
+                    old = next((t for t in y.get("also") or [] if isinstance(t, dict) and t.get("src") == x["src"]), None)
+                    if old is None and not _has_copy(me, x["artistId"], x["key"], x["src"]):
+                        y["also"] = [*(y.get("also") or []), _also(x)]
+                    elif old is not None and not old.get("row"):    # (named before rows were kept)
+                        old.update(_also(x))
                     break
         return False
 
@@ -757,6 +813,10 @@ class Follows:
             for me in self._d["people"].values():
                 me["news"] = [x for x in me.get("news") or [] if not (x.get("artistId") == aid and x.get("src") == "ytm"
                                                                      and (bad(set(x.get("ych") or [])) or x.get("id") in hidden))]
+                for x in me["news"]:        # (nor named under Tidal's: it would be listed if that were dismissed)
+                    if x.get("artistId") == aid and x.get("also"):
+                        x["also"] = [t for t in x["also"] if not (isinstance(t, dict) and t.get("src") == "ytm" and (
+                            bad(set((t.get("row") or {}).get("ych") or [])) or t.get("id") in hidden))]
             tkeys = set((self._d["known"].get(aid) or {}).get("keys") or [])
             if not rows:                    # (nothing of theirs: not noted, so what's found first isn't news)
                 known["checked"] = now
@@ -800,10 +860,8 @@ class Follows:
                         if self._link(me, x, now):
                             told += 1
                 # (and Tidal's told of before, any of theirs here, seen here before or not: YouTube Music's copy too)
-                for k in {y["key"] for y in me.get("news") or []
-                          if y.get("artistId") == aid and y.get("key") in byk and _src(y) != "ytm"} - set(fresh):
-                    if not _has_copy(me, aid, k, "ytm"):
-                        self._link(me, _ytm_row(byk[k], k, aid, aname, now, want), now)
+                for k in _missing_copy(me, aid, byk, "ytm") - set(fresh):
+                    self._link(me, _ytm_row(byk[k], k, aid, aname, now, want), now)
                 me["news"] = sorted(me.get("news") or [], key=lambda x: (_sort_date(x), x.get("found") or 0),
                                     reverse=True)[:NEWS_MAX]
             self._save()
