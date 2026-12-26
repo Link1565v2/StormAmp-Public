@@ -2,7 +2,7 @@
 // Aquarium (2026-12-26, the user's ask: an aquarium visualiser after the old PC reef-tank screensaver, then "make it
 // closer. Not pixel art, 3d"): a reef tank seen straight on through the glass, as those screensavers had it: a still,
 // photo-real tank (static/aqua-reef.webp: rock heaped left and right with corals, clams and an anemone, open water in the
-// middle, pale gravel along the front) and 3D-rendered fish swimming across it (static/aqua-fish.webp: eight kinds, side
+// middle, pale gravel along the front) and 3D-rendered fish swimming across it (static/aqua-fish.webp: ten kinds, side
 // on, facing right). Both pictures are StormAmp's own, made for it with an image generator (2026-12-26; the first
 // pictures are kept in C:\StormAmp Media\Aquarium): nobody's screenshots, models or textures.
 // The fish are solid 3D bodies (the user, with the old screensaver's video: "Real 3D Fish"), each made from its
@@ -40,7 +40,7 @@ function vizAquaGlow(age) {
 // The tank's picture (1920 by 1080): where the gravel starts, the anemone, the bubbles' stone, and which part to keep on
 // an upright screen (0 left .. 1 right: the tall heap on the left)
 const VIZ_AQUA_TANK = { src: "aqua-reef.webp", w: 1920, h: 1080, gravel: 960, anem: [1330, 745], bub: [800, 880], upright: 0.22 };
-// The fish on the sheet (aqua-fish.webp, 2000 by 1000): box [x, y, w, h], the tail's base [x, y], length (of the tank's
+// The fish on the sheet (aqua-fish.webp, 2000 by 1500): box [x, y, w, h], the tail's base [x, y], length (of the tank's
 // height, near the glass), speed (tank heights a second), where they keep (0 top .. 1 the gravel)
 const VIZ_AQUA_FISH = [
   { id: "trigger", box: [50, 125, 400, 249], base: [124, 258], L: 0.192, v: 0.06, lo: 0.15, hi: 0.8 },
@@ -50,7 +50,11 @@ const VIZ_AQUA_FISH = [
   { id: "ytang", box: [61, 614, 378, 278], base: [140, 758], L: 0.168, v: 0.065, lo: 0.15, hi: 0.8 },
   { id: "regal", box: [558, 639, 386, 234], base: [630, 753], L: 0.18, v: 0.075, lo: 0.1, hi: 0.75 },
   { id: "clown", box: [1056, 627, 387, 247], base: [1137, 760], L: 0.108, v: 0.05, lo: 0.3, hi: 0.8 },
-  { id: "emperor", box: [1553, 612, 395, 276], base: [1622, 745], L: 0.216, v: 0.045, lo: 0.15, hi: 0.7 }
+  { id: "emperor", box: [1553, 612, 395, 276], base: [1622, 745], L: 0.216, v: 0.045, lo: 0.15, hi: 0.7 },
+  // (2026-12-26, the user's: "add the lionfish and butterflyfish too"; the lionfish drifts, its fins spread. beat: how fast it
+  // swims its body, to the others')
+  { id: "lion", box: [228, 1015, 544, 470], base: [340, 1285], L: 0.25, v: 0.034, lo: 0.1, hi: 0.75, beat: 0.6 },
+  { id: "butterfly", box: [1193, 1015, 615, 470], base: [1318, 1270], L: 0.185, v: 0.062, lo: 0.15, hi: 0.8 }
 ];
 const VIZ_AQUA_SHEET = "aqua-fish.webp";
 // The scenes (2026-12-26, the user's: "I want variants"): the reef, and a sunken city: an art deco one on the sea floor, seen
@@ -64,7 +68,7 @@ const VIZ_AQUA_LIFE = "aqua-life.webp";
 // The other reefs, as VIZ_AQUA_TANK: near: where the reef is in the picture; haze: the water's colour over the far fish;
 // first: the fish each has to begin with
 const VIZ_AQUA_BLUE = { src: "aqua-blue.webp", near: "aqua-blue-mask.png", w: 1920, h: 1080, gravel: 1000, anem: [1480, 905], bub: [1110, 690], upright: 0.12, haze: [28, 98, 176], first: ["ytang", "regal", "emperor"] };
-const VIZ_AQUA_TURQ = { src: "aqua-turq.webp", near: "aqua-turq-mask.png", w: 1920, h: 1080, gravel: 1000, anem: [1145, 905], bub: [985, 690], upright: 0.42, haze: [52, 170, 196], first: ["emperor", "idol", "hawk"] };
+const VIZ_AQUA_TURQ = { src: "aqua-turq.webp", near: "aqua-turq-mask.png", w: 1920, h: 1080, gravel: 1000, anem: [1145, 905], bub: [985, 690], upright: 0.42, haze: [52, 170, 196], first: ["lion", "butterfly", "emperor"] };
 // (as VIZ_AQUA_FISH, on aqua-life.webp; wide: how thick its body is, to the fish's)
 const VIZ_AQUA_BIG = [
   { id: "whale", box: [25, 175, 541, 233], base: [101, 238], L: 0.95, v: 0.075, wide: 1, beat: 0.28 },
@@ -202,8 +206,8 @@ const VizAqua = (() => {
   }
   // the fish sheet as a texture with smaller copies (mipmaps, so the far fish stay smooth): a power of two each way
   function glTexture() {
-    const gl = G3.gl, c = canvas(2048, 1024), x = c.getContext("2d");
-    x.drawImage(P.sheet, 0, 0, 2048, 1024);
+    const gl = G3.gl, c = canvas(2048, P.sheet.height > 1000 && !S.lite ? 2048 : 1024), x = c.getContext("2d");
+    x.drawImage(P.sheet, 0, 0, c.width, c.height);
     const t = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, t);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
@@ -243,7 +247,7 @@ const VizAqua = (() => {
       P3.push((i + 0.5) / nx - 0.5, (0.5 - (j + 0.5) / ny) * asp, z * s);
       const dx = (H(i + 1, j) - H(i - 1, j)) * nx / 2, dy = -(H(i, j + 1) - H(i, j - 1)) * nx / 2, l = Math.sqrt(dx * dx + dy * dy + 1);
       N3.push(-dx / l, -dy / l, s / l);
-      T2.push((b[0] + (i + 0.5) / nx * b[2]) / 2000, (b[1] + (j + 0.5) / ny * b[3]) / 1000);
+      T2.push((b[0] + (i + 0.5) / nx * b[2]) / P.sheet.width, (b[1] + (j + 0.5) / ny * b[3]) / P.sheet.height);
     }
     // (any of the fish there or just beside it: a thin streamer slips between a coarse grid's points)
     const at = (i, j) => (i < 0 || j < 0 || i >= nx || j >= ny ? 0 : a[j * nx + i]), on = (i, j) => at(i, j) + at(i - 1, j) + at(i + 1, j) + at(i, j - 1) + at(i, j + 1) > 0.02;
@@ -326,7 +330,7 @@ const VizAqua = (() => {
   }
   function stock(n) {
     if (city) return stockCity(n);
-    const rnd = rng(S.seed * 31 + 7), all = ["trigger", "powder", "idol", "ytang", "regal", "emperor", "hawk", "clown"], one = T0.first || all.slice(0, 3), kinds = one.concat(all.filter((x) => one.indexOf(x) < 0));
+    const rnd = rng(S.seed * 31 + 7), all = ["trigger", "powder", "idol", "ytang", "regal", "emperor", "hawk", "butterfly", "lion", "clown"], one = T0.first || all.slice(0, 3), kinds = one.concat(all.filter((x) => one.indexOf(x) < 0));
     F = [];
     // (the old screensaver's three first, then the others)
     const extra = kinds.slice(3), k0 = Math.floor(rnd() * extra.length);
@@ -426,7 +430,7 @@ const VizAqua = (() => {
       for (let i = 0; i < q.length; i += 4) { const a = d[i + 3] / 255; q[i] = d[i] * a; q[i + 1] = d[i + 1] * a; q[i + 2] = d[i + 2] * a; q[i + 3] = d[i + 3]; }
       tex.push({ w: w, h: h, d: q });
     }
-    for (let i = 0; i < m.t.length; i += 2) { m.t[i] = (m.t[i] * 2000 - b[0]) / b[2]; m.t[i + 1] = (m.t[i + 1] * 1000 - b[1]) / b[3]; }
+    for (let i = 0; i < m.t.length; i += 2) { m.t[i] = (m.t[i] * P.sheet.width - b[0]) / b[2]; m.t[i + 1] = (m.t[i + 1] * P.sheet.height - b[1]) / b[3]; }
     m.tex = tex;
     return m;
   }

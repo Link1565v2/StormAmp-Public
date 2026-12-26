@@ -2126,7 +2126,7 @@ Details: [windows/README.md](windows/README.md).
   `tests/check_vizmaze.py` checks it. *Aquarium* (`static/vizaqua.js`, 2026-12-26; after the old reef-tank
   screensavers): a reef tank seen straight on through the glass. The tank is one still photo-real picture
   (`static/aqua-reef.webp`: rock and coral heaped left and right, open water in the middle, gravel along the front) and the
-  fish's looks come from a sheet of eight reef fish (`static/aqua-fish.webp`); both were made for StormAmp with an image
+  fish's looks come from a sheet of ten reef fish, a lionfish and a butterflyfish among them (`static/aqua-fish.webp`); both were made for StormAmp with an image
   generator, nobody's screenshots or models. Each fish is a solid 3D body made from its picture: as thick at each point as
   that is far in from the outline, so full in the middle and thin at the fins, the picture on both sides. They swim where
   they like, near the glass or far back, turning gently (head on only in a turn), swaying side to side, most at the tail;

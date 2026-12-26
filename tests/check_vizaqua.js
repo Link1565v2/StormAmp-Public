@@ -133,6 +133,10 @@ function run(w, frames, o) {
     bad(run(w, 200, { W: 640, H: 360 }).pop().scene === "blue", "Take Turns: the next-shape button goes to the next scene");
     const t = run(w, 60 * 190, { W: 320, H: 180 });
     bad(t[60 * 100].scene === "blue" && t[t.length - 1].scene === "turq", "...and three minutes does");
+    { const o = world({ seed: 4 }); o.VizCfg.c.aqua.scene = "turq"; run(o, 5, { W: 640, H: 360 });
+      bad(o.VizAqua._fish().map((f) => f.sp.id).slice(0, 2).join() === "lion,butterfly", "Turquoise Reef starts with the lionfish and the butterflyfish");
+      const l = world({ seed: 4 }); l.VizCfg.c.aqua.fish = "lots"; run(l, 5, { W: 640, H: 360 });
+      const ids = l.VizAqua._fish().map((f) => f.sp.id); bad(ids.length === 11 && ids.slice(0, 9).filter((x, i, z) => z.indexOf(x) === i).length === 9, "Lots: nine different kinds (" + ids.join() + ")"); }
     for (const [v, src] of [["blue", "aqua-blue"], ["turq", "aqua-turq"]]) {
       const o = world({ seed: 4 }); o.VizCfg.c.aqua.scene = v;
       const e = run(o, 90, { W: 640, H: 360 }).pop();
