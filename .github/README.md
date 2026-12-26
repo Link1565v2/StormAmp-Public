@@ -24,12 +24,25 @@ Self-hosted, for you and the people you share your music with.</p>
   Samsung TVs, and in a Windows app. One device can play on another, and it casts to Chromecast.
 - **Edits playlists properly.** A full editor with undo, duplicate finding, importing lists matched song by
   song, editing song details, and a backup of every playlist each night.
-- **Brings your other services in.** Tidal, YouTube Music and Spotify playlists kept in step with Plex, one
-  way or both ways, plus audiobooks from Audiobookshelf.
+- **Brings your other services in.** Tidal, Spotify and YouTube Music, downloads, audiobooks and more (see
+  [Works with](#works-with), below).
 - **Listens like a modern app.** Made for You mixes and radio, lyrics, an equaliser, crossfade, downloads
   for offline listening, and visualisers.
 - **Made for a household.** Each person signs in with their own Plex account and has their own playlists,
   with shared playlists, listening parties and Home Assistant control.
+
+### Works with
+
+- **Tidal, Spotify and YouTube Music:** your playlists there kept in step with Plex, one way or both ways, and
+  new releases on Tidal and YouTube Music from the artists you follow.
+- **Tidarr and yt-dlp:** download albums, songs and music videos from Tidal and YouTube Music straight into your
+  library.
+- **Audiobookshelf:** your audiobooks beside your music, with read-along text made by Whisper.
+- **Audible, through Libation:** each person's Audible books downloaded into Audiobookshelf as they buy them.
+- **Home Assistant:** each player as a media player, with voice control.
+- **Android Auto, Chromecast and Discord:** in the car, on the TV, and what you're playing shown on Discord
+  (from the Windows app).
+- **MusicBrainz, Discogs, Last.fm and LRCLIB:** song details, genres, covers and lyrics.
 
 | | |
 |---|---|
