@@ -61,7 +61,8 @@ don't talk to Plex on their own and can't be used without a StormAmp server to s
 
 ### Your server hands out the apps
 
-You don't need to fetch the apps from anywhere. The server carries them and gives them to the people who use it:
+You don't need to fetch the apps from anywhere. The server carries them and gives them to the people who use it
+(a Linux server built from the source doesn't have them: see [Linux and Docker](../docker/README.md#the-apps)):
 
 - **Android phones** are offered the app when they open StormAmp in the browser.
 - **Android TV** boxes use that same Android app, which opens a screen made for the remote.
@@ -98,10 +99,13 @@ You'll need a Plex Media Server with a music library.
 - **Linux (Debian, Ubuntu or Arch):** the [StormAmp Server Setup](../linux-installer/README.md) app installs
   Docker, asks for your folders and starts the server. Or set it up yourself with
   [Linux and Docker](../docker/README.md).
+  **StormAmp is developed on Windows first, and on Linux it has been tested on Debian only.** Please
+  [report any problems](https://github.com/Link1565v2/StormAmp-Public/issues).
 - **From source:** `git clone https://github.com/Link1565v2/StormAmp-Public.git`, then see the
   [full guide](../README.md). Running from source needs Python 3.13.
 
-The server updates itself from this repository's releases, each one signed and checked before it installs.
+On Windows, the server updates itself from this repository's releases, each one signed and checked before it
+installs. On Linux, StormAmp Server Setup can look for updates and install them.
 
 ## Learn more
 

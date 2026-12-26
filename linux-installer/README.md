@@ -3,6 +3,11 @@
 An app for Linux that puts StormAmp's server in Docker and looks after it: a window (GTK 4), and a command
 line for a machine with no screen. It's for Debian, Ubuntu and Arch, and systems based on them.
 
+**Before you start:** StormAmp is developed on Windows first, and on Linux it has been tested on Debian only. Ubuntu, Arch
+and others may work, but expect some rough edges. If something goes wrong, please
+[report it on GitHub](https://github.com/Link1565v2/StormAmp-Public/issues), with
+your Linux version and what Setup's Log page says. Leave out passwords and anything else private.
+
 It:
 
 - installs Docker and its compose plugin if they're missing (apt or pacman), and starts Docker
@@ -156,5 +161,6 @@ group, which is as powerful as root: untick it if you'd rather be asked.
 
     cd linux-installer && python3 -m unittest discover -s tests
 
-Tried on Debian 12 and 13, Ubuntu 22.04 and 24.04 and Arch, on a Debian desktop, and with real SMB shares. Updates and the
-service were tried on Debian 13 and Arch with a stand-in for StormAmp. Not yet tried: GNOME or KDE, an NFS share, and ARM.
+Debian is the only system it has been used on for real, on a desktop and with SMB shares. On Ubuntu 22.04 and 24.04 and on
+Arch, only installing it and parts of Setup were checked, in containers. Updates and the service were checked on Debian 13 and
+Arch with a stand-in for StormAmp. Not yet tried: GNOME or KDE, an NFS share, and ARM.

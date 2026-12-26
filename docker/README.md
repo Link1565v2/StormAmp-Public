@@ -2,7 +2,12 @@
 
 StormAmp's server runs in Docker on 64-bit Linux: Intel/AMD, and ARM (a Raspberry Pi 4 or 5, many a
 NAS). Plex can be on the same machine or another one. The phone, TV and Windows apps connect to it
-as they do to a Windows server. ARM is newer and less tried than Intel/AMD.
+as they do to a Windows server. ARM hasn't been tried on a real machine yet.
+
+**Before you start:** StormAmp is developed on Windows first, and on Linux it has been tested on Debian only. Ubuntu, Arch
+and others may work, but expect some rough edges. If something goes wrong, please
+[report it on GitHub](https://github.com/Link1565v2/StormAmp-Public/issues), with
+your Linux version and what the log says. Leave out passwords and anything else private.
 
 ## Setting it up with an app
 
@@ -13,7 +18,7 @@ and a command line. To install and open it, in a terminal:
     curl -fsSL https://raw.githubusercontent.com/Link1565v2/StormAmp-Public/main/linux-installer/get.sh | sh
 
 To open it again later, choose **StormAmp Server Setup** in the applications menu, or run `stormamp-server-setup`.
-There's also a package to download and double-click: see `linux-installer/README.md` in StormAmp's source.
+There's also a package to download and double-click: see [StormAmp Server Setup](../linux-installer/README.md).
 
 ## Setting it up by hand
 
@@ -73,8 +78,17 @@ needs the https address.
 
 ## Updating
 
-**Settings > Server Updates** says when there's a new version. It isn't installed by itself on Linux: in
-the `docker` folder, `git pull`, then `docker compose up -d --build`.
+**Settings > Server Updates** says when there's a new version. How to install it depends on how you set StormAmp up:
+
+- **With StormAmp Server Setup:** open it and choose **Update StormAmp**, or have it tell you or install new versions for
+  you, under **Updates And Service**. Use this rather than the commands Server Updates shows.
+- **By hand:** in the `docker` folder, `git pull`, then `docker compose up -d --build`.
+
+## The apps
+
+A server built from the source doesn't have the phone, watch and Windows apps to hand out. Get them from
+[StormAmp's releases](https://github.com/Link1565v2/StormAmp-Public/releases/latest) instead, and get newer ones there
+too. They connect to a Linux server the same way.
 
 ## What's different from Windows
 
@@ -82,4 +96,4 @@ the `docker` folder, `git pull`, then `docker compose up -d --build`.
 - **Duplicate Songs** has Copy Path in place of showing the file in File Explorer.
 - **Atmos originals** are kept in `.atmos-originals` in the music folder for 30 days, not a Recycle Bin.
   **Settings > Tidarr > Dolby Atmos** lists them, with Put Back.
-- There's no tray icon: `docker compose logs -f stormamp` shows the log.
+- There's no tray icon: `docker compose logs -f stormamp` shows the log, or Setup's **Log** page if you used it.
