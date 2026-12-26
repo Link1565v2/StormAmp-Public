@@ -104,6 +104,39 @@ function run(w, frames, o) {
   bad(fresh.reduce((p, n) => p + n, 0) === 10 && Math.min(...fresh) === 2, "a slow device: one fish drawn afresh a frame, turn about (" + fresh.join() + ")");
 }
 
+// ---- the Sunken City
+{
+  for (const noGl of [false, true]) {
+    const w = world({ seed: 5, noGl }), c = w.VizCfg.c.aqua, how = noGl ? " (no WebGL)" : "";
+    c.scene = "city";
+    const s = run(w, 60, { W: 640, H: 360, beatEvery: 30 }).pop();
+    bad(s.scene === "city" && s.fish >= 3 && s.schools >= 3 && s.octo === 1, "Sunken City: big animals, schools and the octopus" + how + " (" + JSON.stringify([s.scene, s.fish, s.schools, s.octo]) + ")");
+    bad(["aqua-city-far.webp", "aqua-city-near.webp", "aqua-life.webp"].every((p) => w.pics.indexOf(p) >= 0) && w.pics.indexOf("aqua-reef.webp") < 0, "...only its own pictures asked for" + how);
+    if (noGl) continue;
+    const made = w.count.canvases; let seen = 0, lost = false;
+    for (let i = 0; i < 40; i++) {
+      run(w, 180, { W: 640, H: 360, beatEvery: 30 });
+      if (w.VizAqua._fish().some((f) => Math.abs(f.pos[0] * 2.2 / f.pos[2]) < 0.95)) seen++;
+      if (w.VizAqua._schools().some((q) => !(q.x > -0.4 && q.x < 2.2 && q.y > 0 && q.y < 0.9))) lost = true;
+    }
+    bad(w.count.canvases === made, "two minutes of it: no canvas made frame by frame");
+    bad(seen >= 24, "a big animal in view most of the time (" + seen + " of 40)");
+    bad(!lost, "the schools never wander right off");
+    notes.city = seen;
+    const ph = world({ seed: 6 }); ph.VizCfg.c.aqua.scene = "city"; let some = 0;
+    for (let i = 0; i < 60; i++) { run(ph, 120, { W: 206, H: 458 }); if (ph.VizAqua._schools().some((q) => q.x > 0.03 && q.x < 0.42)) some++; }
+    bad(some >= 54, "an upright phone: a school in view nearly always (" + some + " of 60)");
+    c.scene = "reef";
+    const back = run(w, 200, { W: 640, H: 360 });
+    bad(back.some((x) => x.dip > 0.95) && back[199].scene === "reef" && back[199].fish === 5 && back[199].dip === 0, "back to the reef through the dark, its own fish again");
+    c.scene = "turns"; run(w, 30, { W: 640, H: 360 }); w.VizAqua.next();
+    bad(run(w, 200, { W: 640, H: 360 }).pop().scene === "city", "Take Turns: the next-shape button goes to the other scene");
+    const t = run(w, 60 * 190, { W: 320, H: 180 });
+    bad(t[60 * 100].scene === "city" && t[t.length - 1].scene === "reef", "...and three minutes does");
+  }
+  for (const f of ["aqua-city-far.webp", "aqua-city-near.webp", "aqua-life.webp", "aqua-reef-mask.png"]) bad(fs.existsSync(path.join(STATIC, f)) && read("sw.js").indexOf('"/' + f + '"') >= 0, f + " is there, and sw.js keeps it");
+}
+
 // ---- the light on the beat, for photosensitivity: eased, capped, beats apart, never a jump
 {
   const w = world();
@@ -205,7 +238,7 @@ function run(w, frames, o) {
   const set = read("vizset.js"), viz = read("viz.js"), tvv = read("tvviz.js"), tv = read("tv.html"), vh = read("viz.html"), sw = read("sw.js"), me = read("vizaqua.js");
   const panel = set.slice(set.indexOf('${panel("aqua"'), set.indexOf("`)}", set.indexOf('${panel("aqua"')));
   const labels = (panel.match(/row\("([^"]+)"/g) || []).map((x) => x.slice(5, -1));
-  bad(labels.join() === "Fish,Speed,Follow The Music,Bubbles,Light Rays,Themes", "its settings page (" + labels.join(", ") + ")");
+  bad(labels.join() === "Scene,Fish,Speed,Follow The Music,Bubbles,Light Rays,Themes", "its settings page (" + labels.join(", ") + ")");
   bad(labels.every((l) => l.split(" ").every((x) => /^[A-Z]/.test(x))), "its labels in Title Case");
   bad(/aqua: \["vizaqua\.js"\]/.test(viz) && /"vizaqua\.js"/.test(viz.slice(viz.indexOf("VIZ_LATER"), viz.indexOf("VIZ_LATER") + 400)), "viz.js reads the file when it's wanted");
   bad(/style === "aqua" && typeof VizAqua !== "undefined" \? VizAqua/.test(viz) && /style === "aqua" && typeof VizAqua !== "undefined"\) return VizAqua/.test(tvv), "the next-shape buttons and the TV remote make a new tank");

@@ -2124,7 +2124,8 @@ Details: [windows/README.md](windows/README.md).
   generator, nobody's screenshots or models. Each fish is a solid 3D body made from its picture: as thick at each point as
   that is far in from the outline, so full in the middle and thin at the fins, the picture on both sides. They swim where
   they like, near the glass or far back, turning gently (head on only in a turn), swaying side to side, most at the tail;
-  the far ones are hazier and pass behind the reef (`static/aqua-reef-mask.png`: where the reef is). A clownfish pair
+  all but the nearest pass behind the reef (`static/aqua-reef-mask.png`: where the reef is), the far ones hazier, and only
+  one at a time heads out of sight. A clownfish pair
   stays at the anemone, and a dense column of bubbles rises from the rock. Drawn with WebGL; without it the same bodies in
   the same poses are worked out in the page (`softDraw`), within a few milliseconds a frame: on a slow device the fish
   take turns at being drawn afresh, moving all the while. The music, gently: the fish swim a little quicker when it's
@@ -2134,6 +2135,12 @@ Details: [windows/README.md](windows/README.md).
   *Bubbles*, *Light Rays* and *Themes* (a holiday's or song's theme over the tank), those two off to start with; the
   next-shape button brings a new set of fish through a dip to dark. Lite (vizqual.js's lower levels) has plainer bodies
   and fewer bubbles. On an upright screen the tank keeps its foot and left heap, the water carried on above.
+  *Scene* picks *Coral Reef* (that), *Sunken City* or *Take Turns* (the other one every three minutes, and on the
+  next-shape button), also in the visualiser menu. Sunken City: an art deco city on the sea floor through a dark window
+  frame, in two pictures (`static/aqua-city-far.webp`, and the near buildings on their own, `static/aqua-city-near.webp`), with
+  the life passing between them: schools of dozens of little fish turning as one (drawing together a little on beats), an
+  octopus, and a whale, a shark, a grouper, a barracuda and a turtle crossing far off, 3D bodies made as the fish are
+  (`static/aqua-life.webp`). Its buildings, signs and animals are StormAmp's own.
   `tests/check_vizaqua.py` checks it. *Star Gazer* (`static/vizgazer.js`, WebGL, 2026-12-19): the night sky as a
   timelapse filmed overnight, at the pace of one: the whole sky turns slowly round its pole over a landscape that
   stays still, with the Milky Way, the Magellanic Clouds and small shooting stars (short and thin, with a fading tail,

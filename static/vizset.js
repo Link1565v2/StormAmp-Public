@@ -74,7 +74,7 @@ const VIZ_DEFAULTS = {
   maze: { walls: "turns", colour: "both", speed: 1, size: 12, pulse: 1, objects: true, flips: true, map: false },
   // Aquarium (vizaqua.js, 2026-12-26): how many fish (VIZ_AQUA_COUNTS), how fast they swim, how much it follows the music, the bubbles, the light coming down and its ripples on
   // the gravel (off to start with: the old reef-tank screensavers had none)
-  aqua: { fish: "few", speed: 1, music: 1, bubbles: true, rays: false, themes: false },   // (themes: Themes On The Aquarium, off to start with, the user's: vizThemed)
+  aqua: { scene: "reef", fish: "few", speed: 1, music: 1, bubbles: true, rays: false, themes: false },   // (themes: Themes On The Aquarium, off to start with, the user's: vizThemed)
   // Star Gazer (vizgazer.js, 2026-12-19): which sky (south or north), which way it looks (east, west or pole), what stands along the bottom (hills, mountains or none), the
   // night (deep: always dark; whole: Dusk To Dawn), the camera (still, or pan: Slow Pan), how fast it turns (and pans), the twinkle, the Milky Way's brightness, how often a
   // shooting star (0 none), how much it follows the music
@@ -892,6 +892,7 @@ function vizSettings(only) {
       ${row("Upside-Down Flips", "Walking into the pair of arrows turns the maze over, floor and ceiling swapped, until the next pair. With Reduce Motion on, never.", sw("maze.flips"), "label")}
       ${row("Overhead Map", "A small map in the corner: the walls, where it's been, the way out and the walker.", sw("maze.map"), "label")}`)}
     ${panel("aqua", `
+      ${row("Scene", "Coral Reef: the reef tank. Sunken City: an art deco city on the sea floor, seen through a window, with schools of fish and big sea life going by far off. Take Turns: the other one every three minutes, and on the next-shape button.", sel("aqua.scene", [["turns", "Take Turns"]].concat(typeof VIZ_AQUA_SCENES !== "undefined" ? VIZ_AQUA_SCENES : [["reef", "Coral Reef"], ["city", "Sunken City"]])))}
       ${row("Fish", "How many fish swim across the tank, as well as the clownfish pair at home in the anemone. The next-shape button brings a new set of fish.", sel("aqua.fish", typeof VIZ_AQUA_COUNTS !== "undefined" ? VIZ_AQUA_COUNTS : [["few", "Few"], ["some", "Some"], ["lots", "Lots"]]))}
       ${row("Speed", "How fast they swim. A little quicker as the music gets louder.", slider("aqua.speed", 0.25, 3, 0.05))}
       ${row("Follow The Music", "How much the fish, the bubbles and the light follow the music: a fish or two darting ahead on the beats, more bubbles when it's louder, and with Light Rays on, the light brightening with the levels. Always slow and soft, never a flash. With Reduce Motion on in the device's settings, none.", slider("aqua.music", 0, 1, 0.05))}

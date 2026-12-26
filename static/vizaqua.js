@@ -12,6 +12,10 @@
 // with, as that screensaver had, and a clownfish pair at the anemone. Without WebGL: the same
 // bodies in the same poses, worked out here instead (softDraw).
 // A dense column of bubbles rises from the rock (plume). The next-shape buttons: a new set of fish.
+// Sunken City (Settings: Scene; the user's: "I want variants", with a picture of a drowned city for the feel of it): an art deco
+// city on the sea floor through a window, the life far off: schools of little fish turning as one, an octopus, and a whale,
+// a shark and others crossing in the murk (the same 3D bodies), between the far city and the near buildings. Its buildings,
+// signs and animals are its own, nobody's game or film.
 // A theme's effects are left off it unless its Themes switch is on (vizset.js vizThemed).
 // The music, gently (as the other scenes): the fish swim a little quicker when it's louder (the loudness smoothed over a
 // second or two, so the pace never stutters); on a beat one or two of them dart ahead for a moment; the bubbles come
@@ -49,6 +53,21 @@ const VIZ_AQUA_FISH = [
   { id: "emperor", box: [1553, 612, 395, 276], base: [1622, 745], L: 0.216, v: 0.045, lo: 0.15, hi: 0.7 }
 ];
 const VIZ_AQUA_SHEET = "aqua-fish.webp";
+// The scenes (2026-12-26, the user's: "I want variants"): the reef, and a sunken city: an art deco one on the sea floor, seen
+// through a window, with far-off sea life going by. Its pictures are StormAmp's own too, made for it as the reef's were:
+// the far city, the near buildings on their own (aqua-city-near.webp: life passes between the two), and the big animals.
+const VIZ_AQUA_SCENES = [["reef", "Coral Reef"], ["city", "Sunken City"]];
+const VIZ_AQUA_CITY = { src: "aqua-city-far.webp", near: "aqua-city-near.webp", w: 1920, h: 1080, gravel: 1000, anem: [-900, 0], bub: [480, 1080], upright: 0.5 };
+const VIZ_AQUA_LIFE = "aqua-life.webp";
+// (as VIZ_AQUA_FISH, on aqua-life.webp; wide: how thick its body is, to the fish's)
+const VIZ_AQUA_BIG = [
+  { id: "whale", box: [25, 175, 541, 233], base: [101, 238], L: 0.95, v: 0.075, wide: 1, beat: 0.28 },
+  { id: "shark", box: [620, 148, 538, 237], base: [697, 272], L: 0.5, v: 0.13, wide: 0.8, beat: 0.6 },
+  { id: "grouper", box: [1215, 155, 535, 220], base: [1313, 262], L: 0.34, v: 0.07, wide: 0.9, beat: 0.5 },
+  { id: "barracuda", box: [26, 672, 537, 138], base: [108, 740], L: 0.4, v: 0.14, wide: 0.5, beat: 0.8 },
+  { id: "turtle", box: [629, 623, 514, 261], base: [560, 760], L: 0.26, v: 0.06, wide: 1.7, beat: 0.35 }
+];
+const VIZ_AQUA_TURN = 180;                           // (seconds a scene shows while they take turns)
 // where the reef is in the tank's picture (see-through where it's open water): the far fish go behind it
 const VIZ_AQUA_REEF = "aqua-reef-mask.png";
 // how many fish (the clownfish pair at the anemone as well)
@@ -63,7 +82,8 @@ const VizAqua = (() => {
   const canvas = (w, h) => { const c = document.createElement("canvas"); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; };
   const COUNT = { few: 3, some: 5, lots: 9 };
   const S = { z: 1, lite: false, seed: 0, A: 1, H: 0, W: 0, sprH: 0, t: 0, es: 0, lvl: 0, beatAt: -99, swell: 0, left: 0, glow: 0, dip: 1, dipDir: -1, shown: 0, sets: 0, fishSet: null, stats: {} };
-  const P = { tank: null, sheet: null, tankOk: false, sheetOk: false, asked: false };
+  const PS = { reef: {}, city: {} };                    // (each scene's pictures, asked for when it first shows)
+  let P = PS.reef, T0 = VIZ_AQUA_TANK, city = false;    // (the scene showing)
   let V = null;          // where the tank's picture goes on this screen: { s, dx, dy, gravel, anem:[x,y], bub:[x,y], home } (tank heights)
   let F = [];            // the fish
   let BUB = [];          // the bubbles
@@ -73,15 +93,16 @@ const VizAqua = (() => {
   function ask() {
     if (P.asked || typeof Image === "undefined") return;
     P.asked = true;
-    const t = new Image(); t.onload = () => { P.tankOk = true; }; t.src = VIZ_AQUA_TANK.src; P.tank = t;
-    const r = new Image(); r.onload = () => { P.reefOk = true; }; r.src = VIZ_AQUA_REEF; P.reef = r;
-    const s = new Image(); s.onload = () => { P.sheetOk = true; S.sprH = 0; }; s.src = VIZ_AQUA_SHEET; P.sheet = s;
+    const get = (src, done) => { const m = new Image(), at = P; m.onload = () => { done(at); }; m.src = src; return m; };
+    P.tank = get(T0.src, (at) => { at.tankOk = true; });
+    P.reef = get(city ? T0.near : VIZ_AQUA_REEF, (at) => { at.reefOk = true; });
+    P.sheet = get(city ? VIZ_AQUA_LIFE : VIZ_AQUA_SHEET, (at) => { at.sheetOk = true; if (at === P) S.sprH = 0; });
   }
   // where the tank goes: as big as it needs to be to fill the width (and on an upright screen at least 62% of the height),
   // its foot on the screen's foot; above it, its top rows drawn on up (water). The parts it matters to know, in tank heights.
   function view(W, H) {
-    const T = VIZ_AQUA_TANK, up = H > W;
-    const s = Math.max(W / T.w, (up ? 0.62 : 1) * H / T.h);
+    const T = T0, up = H > W;
+    const s = Math.max(W / T.w, (up && !city ? 0.62 : 1) * H / T.h);
     const dx = (W - T.w * s) * (up ? T.upright : 0.5), dy = H - T.h * s;
     V = { s: s, dx: dx, dy: dy, gravel: (dy + T.gravel * s) / H, anem: [(dx + T.anem[0] * s) / H, (dy + T.anem[1] * s) / H], bub: [(dx + T.bub[0] * s) / H, (dy + T.bub[1] * s) / H] };
     const A = W / H;
@@ -92,7 +113,7 @@ const VizAqua = (() => {
   function topColour() {
     if (P.top) return P.top;
     P.top = [64, 170, 232];
-    try { const c = canvas(1, 1), x = c.getContext("2d"); x.drawImage(P.tank, 0, 0, VIZ_AQUA_TANK.w, 60, 0, 0, 1, 1); const d = x.getImageData(0, 0, 1, 1).data; if (d[3]) P.top = [d[0], d[1], d[2]]; } catch (e) { /* */ }
+    try { const c = canvas(1, 1), x = c.getContext("2d"); x.drawImage(P.tank, 0, 0, T0.w, 60, 0, 0, 1, 1); const d = x.getImageData(0, 0, 1, 1).data; if (d[3]) P.top = [d[0], d[1], d[2]]; } catch (e) { /* */ }
     return P.top;
   }
   // ---- the bubbles' pictures, for this size
@@ -139,6 +160,9 @@ const VizAqua = (() => {
   // same poses worked out here (the user's: "make the 2d version for non webgl as close to the 3d as possible").
   const G3 = { tried: false, gl: null, cv: null, pr: null, loc: null, tex: null, mesh: {}, w: 0, h: 0 };
   const D0 = 2.2, NEAR = 1.35, FAR = 3.6;                // (how far the glass's picture plane is, and the nearest and furthest fish, in tank heights)
+  // the water between us and a fish: its colour, where it starts to show and where it's at its most, how much that is, and how
+  // much light there is on them (the city: deep and dim, so they're shapes in the murk)
+  const HAZE = () => (city ? { c: [30, 108, 100], a: 1.2, b: 7.8, most: 0.8, lit: 0.22 } : { c: [64, 158, 184], a: D0 * 0.85, b: FAR + 0.4, most: 0.55, lit: 1 });
   const VS = "attribute vec3 aP;attribute vec3 aN;attribute vec2 aT;uniform mat4 uM;uniform vec4 uW;uniform vec2 uK;uniform vec4 uC;varying vec2 vT;varying vec3 vN;varying float vD;" +
     // uW: phase, waves along the body, sway, the tail's extra; uK: where the tail starts, bend (turning); uC: aspect, 1/tan, size, -
     "void main(){float u=0.5-aP.x;float a=uW.z*(0.12+u*u)+uW.w*smoothstep(uK.x-0.08,uK.x+0.08,u);float th=uW.x-u*uW.y;" +
@@ -146,10 +170,10 @@ const VizAqua = (() => {
     "vec3 p=vec3(aP.x,aP.y,aP.z+off);vec3 n=normalize(vec3(aN.x-sl*aN.z,aN.y,aN.z));" +
     "vec4 w=uM*vec4(p,1.0);vN=mat3(uM[0].xyz,uM[1].xyz,uM[2].xyz)*n;vT=aT;vD=-w.z;" +
     "gl_Position=vec4(w.x*uC.y/uC.x,w.y*uC.y,((vD-0.4)/4.0-1.0)*vD,vD);}";
-  const FS = "precision mediump float;uniform sampler2D uS;uniform vec3 uH;uniform vec2 uF;varying vec2 vT;varying vec3 vN;varying float vD;" +
+  const FS = "precision mediump float;uniform sampler2D uS;uniform vec3 uH;uniform vec4 uF;varying vec2 vT;varying vec3 vN;varying float vD;" +
     "void main(){vec4 c=texture2D(uS,vT);float al=smoothstep(0.35,0.8,c.a);if(al<0.02)discard;vec3 col=c.rgb/max(c.a,0.01);vec3 n=normalize(vN);" +
     "float l=0.72+0.34*max(0.0,dot(n,normalize(vec3(0.15,0.8,0.55))))+0.10*max(0.0,n.z);col*=l;" +
-    "float h=clamp((vD-uF.x)/(uF.y-uF.x),0.0,1.0);col=mix(col,uH,h*0.55);gl_FragColor=vec4(min(col,1.0)*al,al);}";
+    "float h=clamp((vD-uF.x)/(uF.y-uF.x),0.0,1.0);col=mix(col*uF.w,uH,h*uF.z);gl_FragColor=vec4(min(col,1.0)*al,al);}";
   function glStart() {
     G3.tried = true;
     try {
@@ -196,7 +220,7 @@ const VizAqua = (() => {
     let dm = 1; for (let i = 0; i < d.length; i++) dm = Math.max(dm, d[i]);
     // (smoothed, so the body is round, not faceted)
     const h = new Float32Array(nx * ny);
-    for (let i = 0; i < d.length; i++) h[i] = 0.105 * Math.pow(clamp(d[i] / dm, 0, 1), 0.65);
+    for (let i = 0; i < d.length; i++) h[i] = 0.105 * (sp.wide || 1) * Math.pow(clamp(d[i] / dm, 0, 1), 0.65);
     for (let p = 0; p < 3; p++) {
       const s = h.slice();
       for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
@@ -231,6 +255,7 @@ const VizAqua = (() => {
   // the reef on its own, cut from the tank's picture by its mask, once; and a small map of where it is
   function reefCut(lite) {
     G3.cut = null; G3.map = null; G3.reefTried = true;
+    if (city) return;                                    // (its near buildings are a picture of their own: cityNear)
     try {
       const w = lite ? 960 : 1920, h = w * 9 / 16, c = canvas(w, h), x = c.getContext("2d");
       x.drawImage(P.tank, 0, 0, w, h); x.globalCompositeOperation = "destination-in"; x.drawImage(P.reef, 0, 0, w, h);
@@ -242,18 +267,26 @@ const VizAqua = (() => {
   // any reef where this fish is on the screen? (it only changes from in front of the reef to behind it in open water, so
   // it never pops through)
   function overReef(f) {
-    const d = -f.pos[2], x = f.pos[0] * D0 / d + S.A / 2, y = 0.5 - f.pos[1] * D0 / d, r = len3(f) * D0 / d * 0.6, T = VIZ_AQUA_TANK;
-    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
-      const px = Math.floor(((x + i * r) * S.H - V.dx) / V.s / T.w * 96), py = Math.floor(((y + j * r) * S.H - V.dy) / V.s / T.h * 54);
-      if (px >= 0 && py >= 0 && px < 96 && py < 54 && G3.map[(py * 96 + px) * 4 + 3] > 90) return true;
-    }
+    const d = -f.pos[2], x = f.pos[0] * D0 / d + S.A / 2, y = 0.5 - f.pos[1] * D0 / d, r = len3(f) * D0 / d * 0.6;
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (reefAt(x + i * r, y + j * r)) return true;
     return false;
   }
-  const BACK = D0 * 1.12;                                // (further than this: behind the reef)
+  // (further than this: behind the reef. Only the ones right at the glass pass in front of it: the user's, "make it so the
+  // fish can go behind the coral", when under half did)
+  const BACK = D0 * 0.78;
+  const HIDE = 3.5;                                      // (seconds out of sight behind it before a fish makes for open water)
+  const reefAt = (x, y) => {                             // (reef at this place on the screen, in tank heights?)
+    if (!G3.map) return false;
+    const px = Math.floor((x * S.H - V.dx) / V.s / T0.w * 96), py = Math.floor((y * S.H - V.dy) / V.s / T0.h * 54);
+    return px >= 0 && py >= 0 && px < 96 && py < 54 && G3.map[(py * 96 + px) * 4 + 3] > 90;
+  };
   // ---- where they swim: a place on the screen (x 0..A, y 0..1, tank heights) at a distance, as a point in the tank
   const spot = (px, py, d) => [(px - S.A / 2) * d / D0, (0.5 - py) * d / D0, -d];
   const len3 = (f) => f.sp.L * 0.92 * S.z * f.big;
+  // (somewhere it wouldn't be seen, on the screen: behind the reef, or off a side)
+  const away = (f, p) => { const d = -p[2], x = p[0] * D0 / d + S.A / 2; return x < 0 || x > S.A || (d > BACK && reefAt(x, 0.5 - p[1] * D0 / d)); };
   function aim(f, rnd) {
+    if (city) return aimCity(f, rnd);
     if (f.home && V.home) {
       const a = rnd() * TAU, r = 0.03 + rnd() * 0.05;
       f.go = spot(V.anem[0] + f.home * 0.06 + Math.cos(a) * r, V.anem[1] - 0.075 + f.home * 0.025 + Math.sin(a) * r * 0.4, D0 * (0.985 + rnd() * 0.03));
@@ -261,14 +294,31 @@ const VizAqua = (() => {
     }
     // (across the tank, near or far, and now and then out past a side and back)
     // (mostly across our view: a path nearly straight at us or away is drawn again, so it's a turn, not a long stare)
-    for (let n = 0; n < 8; n++) {
-      const d = NEAR + (FAR - NEAR) * Math.pow(rnd(), 1.5), out = rnd() < 0.18, side = rnd() < 0.5;
+    // (only one of them at a time heads out of sight, so the tank's never left empty)
+    let gone = false;
+    for (let i = 0; i < F.length; i++) if (F[i] !== f && !F[i].home && F[i].go && (away(F[i], F[i].go) || away(F[i], F[i].pos))) gone = true;
+    // (a far one often makes for somewhere among the coral, to pass behind it; one that's been hidden a while, for open water)
+    if (f.hid > HIDE) {
+      // (hidden a while: the nearest open water, a little further on so it's well clear)
+      const d = -f.pos[2], x0 = f.pos[0] * D0 / d + S.A / 2, y0 = 0.5 - f.pos[1] * D0 / d;
+      let best = 1e9;
+      for (let i = 0; i < 24; i++) for (let j = 1; j < 12; j++) {
+        const x = S.A * (i + 0.5) / 24, y = j / 16, q = Math.abs(x - x0) + Math.abs(y - y0) * 1.5;
+        if (q < best && !reefAt(x, y) && !reefAt(x - 0.06, y) && !reefAt(x + 0.06, y)) { best = q; f.go = spot(x, y, d); }
+      }
+      if (best < 1e9) return;
+    }
+    for (let n = 0; n < 16; n++) {
+      const d = NEAR + (FAR - NEAR) * Math.pow(rnd(), 1.3), out = rnd() < 0.18, low = d > BACK && rnd() < 0.4, side = rnd() < 0.5;
       const px = out ? (side ? -0.2 : S.A + 0.2) : S.A * (0.06 + 0.88 * rnd());
-      f.go = spot(px, 0.08 + (V.gravel - 0.24) * (f.sp.lo + rnd() * (f.sp.hi - f.sp.lo)), d);
+      const py = 0.08 + (V.gravel - 0.24) * (low ? 0.45 + 0.35 * rnd() : f.sp.lo + rnd() * (f.sp.hi - f.sp.lo));
+      f.go = spot(px, py, d);
+      if ((gone && away(f, f.go)) || (d <= BACK && reefAt(px, py))) continue;   // (a near one: not hanging about in front of the coral)
       if (Math.abs(f.go[2] - f.pos[2]) < 0.9 * Math.abs(f.go[0] - f.pos[0])) break;
     }
   }
   function stock(n) {
+    if (city) return stockCity(n);
     const rnd = rng(S.seed * 31 + 7), kinds = ["trigger", "powder", "idol", "ytang", "regal", "emperor", "hawk", "clown"];
     F = [];
     // (the old screensaver's three first, then the others)
@@ -288,25 +338,28 @@ const VizAqua = (() => {
     f.dart = Math.max(0, f.dart - dt * 0.7);
     const dx = f.go[0] - f.pos[0], dy = f.go[1] - f.pos[1], dz = f.go[2] - f.pos[2], dist = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1;
     f.t -= dt;
-    if (dist < (f.home ? 0.03 : 0.15) || f.t < 0) { aim(f, rnd); f.t = f.home ? 2 + rnd() * 3 : 14 + rnd() * 12; }
+    const hid = !city && f.back && reefAt(f.pos[0] * D0 / -f.pos[2] + S.A / 2, 0.5 - f.pos[1] * D0 / -f.pos[2]);
+    f.hid = hid ? (f.hid || 0) + dt : 0;
+    if (hid && f.hid > HIDE && !f.outing) { f.outing = true; f.t = -1; } else if (!hid) f.outing = false;
+    if (dist < (f.home ? 0.03 : city ? 0.4 : 0.15) || f.t < 0) { aim(f, rnd); f.t = f.home ? 2 + rnd() * 3 : 14 + rnd() * 12; }
     // turning towards it: a gentle turn, eased in, quicker for a hurry
     // (never holding a course nearly straight at us or away: at most 60 degrees off across, so head on is only ever a turn)
     let want = Math.atan2(-dz, dx);
     if (Math.abs(Math.cos(want)) < 0.5) want = (Math.sin(want) < 0 ? -1 : 1) * (Math.cos(f.yaw) < 0 ? PI * 2 / 3 : PI / 3);
-    const max = (f.home ? 1.4 : 0.55) * (0.7 + 0.3 * pace) * (1 + f.dart);
+    const max = (city ? 0.16 : f.home ? 1.4 : 0.55) * (0.7 + 0.3 * pace) * (1 + f.dart);
     const turn = clamp(wrap(want - f.yaw) * 1.4, -max, max);
     f.rate += (turn - f.rate) * Math.min(1, dt * 2.2);
     f.yaw = wrap(f.yaw + f.rate * dt);
     const wp = clamp(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)), -0.35, 0.35);
     f.pitch += (wp - f.pitch) * Math.min(1, dt * 0.8);
-    const sp = f.v * pace * (1 + (calm ? 0 : 1.1 * f.dart));
+    const sp = f.v * pace * (1 + (calm ? 0 : 1.1 * f.dart)) * (f.outing ? 1.35 : 1);
     const c = Math.cos(f.pitch);
     f.pos[0] += Math.cos(f.yaw) * c * sp * dt; f.pos[1] += Math.sin(f.pitch) * sp * dt; f.pos[2] += -Math.sin(f.yaw) * c * sp * dt;
-    f.pos[2] = clamp(f.pos[2], -FAR - 0.2, -NEAR + 0.1);
+    if (!city) f.pos[2] = clamp(f.pos[2], -FAR - 0.2, -NEAR + 0.1);
     // (never through the gravel)
     const d = -f.pos[2], low = (0.5 - (V.gravel - 0.05)) * d / D0;
     if (f.pos[1] < low) { f.pos[1] += (low - f.pos[1]) * Math.min(1, dt * 3); f.pitch = Math.max(f.pitch, 0.05); }
-    f.ph += dt * (3.2 + 3.2 * sp / Math.max(0.01, f.v));
+    f.ph += dt * (3.2 + 3.2 * sp / Math.max(0.01, f.v)) * (f.sp.beat || 1);
     f.sway += ((0.035 + 0.02 * Math.min(2, sp / Math.max(0.01, f.v)) + 0.03 * f.dart) - f.sway) * Math.min(1, dt * 2);
   }
   // how a fish lies now: its own axes (forward, up, side; turned to its heading, its climb and a lean into a turn), its size
@@ -327,7 +380,7 @@ const VizAqua = (() => {
     gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.useProgram(G3.pr);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, G3.tex); gl.uniform1i(L.uS, 0);
-    gl.uniform3f(L.uH, 0.25, 0.62, 0.72); gl.uniform2f(L.uF, D0 * 0.85, FAR + 0.4);
+    const z = HAZE(); gl.uniform3f(L.uH, z.c[0] / 255, z.c[1] / 255, z.c[2] / 255); gl.uniform4f(L.uF, z.a, z.b, z.most, z.lit);
     gl.uniform4f(L.uC, W / H, D0 / 0.5, 1, 0);
     let n = 0;
     const far = byDepth(pick);
@@ -398,7 +451,7 @@ const VizAqua = (() => {
     for (let y = 0; y < h; y++) { im.fill(0, y * st * 4, (y * st + w) * 4); zb.fill(1e9, y * st, y * st + w); }
     let tx = K.tex[0], drawn = 0;
     for (let i = 1; i < K.tex.length; i++) if (K.tex[i].w >= full * z * 0.95) tx = K.tex[i];
-    const tw = tx.w, tt = tx.h, td = tx.d, hz = clamp((dist - D0 * 0.85) / (FAR + 0.4 - D0 * 0.85), 0, 1) * 0.55, hr = 64 * hz, hg = 158 * hz, hb = 184 * hz, hk = 1 - hz;
+    const tw = tx.w, tt = tx.h, td = tx.d, Z = HAZE(), hz = clamp((dist - Z.a) / (Z.b - Z.a), 0, 1) * Z.most, hr = Z.c[0] * hz, hg = Z.c[1] * hz, hb = Z.c[2] * hz, hk = (1 - hz) * Z.lit;
     const I = K.i, T = K.t;
     for (let i = 0; i < I.length; i += 3) {
       const a = I[i], b = I[i + 1], c = I[i + 2], ax = vx[a] - ox, ay = vy[a] - oy, bx = vx[b] - ox, by = vy[b] - oy, qx = vx[c] - ox, qy = vy[c] - oy;
@@ -452,10 +505,174 @@ const VizAqua = (() => {
     return far.length;
   }
 
+  // ==== the Sunken City ====
+  // Which scene (Settings: Scene; Take Turns: the next every VIZ_AQUA_TURN seconds, and on the next-shape button), changed in the
+  // dark of a dip, and its pictures put in place of the last one's.
+  function scene(C, dt) {
+    const pick = C.scene || "reef", list = VIZ_AQUA_SCENES.map((x) => x[0]), now = city ? "city" : "reef";
+    S.sceneT = (S.sceneT || 0) + (dt > 0 ? Math.min(dt, 0.1) : 1 / 60);
+    let want = pick;
+    if (pick === "turns") {
+      want = S.turnTo || now;
+      if (S.go && S.first) want = list[(list.indexOf(now) + 1) % list.length];
+      else if (S.sceneT > VIZ_AQUA_TURN && S.dipDir <= 0) { S.dipDir = 1; S.sceneT = 0; }
+    } else if (list.indexOf(pick) < 0) want = "reef";
+    S.go = false;
+    if (want === now) { S.first = true; return; }
+    if (S.first && S.dip < 0.99) { if (S.dipDir <= 0) S.dipDir = 1; return; }     // (dark first; the first time there's nothing to hide)
+    S.first = true; S.sceneT = 0; S.turnTo = want; S.dip = 1; S.dipDir = -1;
+    city = want === "city"; P = PS[want]; T0 = city ? VIZ_AQUA_CITY : VIZ_AQUA_TANK;
+    if (G3.gl && G3.tex) G3.gl.deleteTexture(G3.tex);
+    G3.tex = null; G3.mesh = {}; G3.cut = null; G3.map = null; G3.reefTried = false; SW.kind = {};
+    V = null; F = []; BUB = []; SCH = []; OCT = null; S.fishSet = null; S.sprH = 0;
+  }
+  let SCH = [], OCT = null, MOTE = null, WIN = null;
+  // the big animals: each crosses far off, from one side to the other, out of sight a while, then back at another depth
+  const CITYN = 5.2, CITYF = 7.8;
+  function aimCity(f, rnd) {
+    f.side = -(f.side || 1);
+    const d = CITYN + (CITYF - CITYN) * rnd(), out = (0.12 + rnd() * 0.4) * clamp(S.A, 0.4, 1) + f.sp.L * D0 / d * 0.6;
+    f.go = spot(f.side > 0 ? S.A + out : -out, 0.16 + rnd() * 0.42, d);
+    f.t = 200;
+  }
+  function stockCity(n) {
+    const rnd = rng(S.seed * 31 + 7), k0 = Math.floor(rnd() * VIZ_AQUA_BIG.length), many = Math.min(6, Math.round(n * 0.7) + 1);
+    F = [];
+    for (let i = 0; i < Math.min(many, VIZ_AQUA_BIG.length); i++) {
+      const sp = VIZ_AQUA_BIG[(k0 + i) % VIZ_AQUA_BIG.length], f = { sp: sp, ph: rnd() * TAU, home: 0, big: 0.9 + rnd() * 0.2, side: rnd() < 0.5 ? 1 : -1 };
+      const d = CITYN + (CITYF - CITYN) * rnd();
+      f.pos = spot(S.A * (0.2 + 0.6 * rnd()), 0.2 + 0.35 * rnd(), d);
+      if (i > 1) f.pos[0] = (f.side > 0 ? 1 : -1) * (S.A * 0.5 + 0.6 + rnd()) * d / D0;     // (two there to begin with, the others on their way)
+      f.pitch = 0; f.rate = 0; f.dart = 0; f.v = sp.v * 1.5 * (0.85 + rnd() * 0.3); f.sway = 0.04; f.back = true;
+      aimCity(f, rnd); f.yaw = f.side > 0 ? 0 : PI;
+      F.push(f);
+    }
+    // the schools: a handful of dozens of little fish, one or two behind the near buildings and one before them
+    SCH = [];
+    const ns = n > 6 ? 5 : n > 3 ? 4 : 3;
+    for (let i = 0; i < ns; i++) {
+      const q = { near: i === 1, size: i === 1 ? 0.019 : 0.0075 + rnd() * 0.006, fish: [], x: S.A * (0.25 + 0.5 * rnd()), y: 0.2 + 0.4 * rnd(), yaw: rnd() * TAU, rate: 0, turn: 0, ph: rnd() * TAU, v: i === 1 ? 0.055 : 0.028, tight: 1 };
+      for (let k = 0, m = Math.round((q.near ? 22 : 26) + rnd() * 22); k < m; k++) {
+        const a = rnd() * TAU, e = Math.pow(rnd(), 0.6);
+        q.fish.push({ x: Math.cos(a) * e * 7.5, y: Math.sin(a) * e * 3.1, z: (rnd() - 0.5) * 5, p: rnd() * TAU, s: 0.75 + rnd() * 0.5, w: 0.6 + rnd() * 0.8 });
+      }
+      SCH.push(q);
+    }
+    OCT = { x: S.A * (0.3 + 0.3 * rnd()), y: 0.62, dir: rnd() < 0.5 ? 1 : -1, t: rnd() * 4, v: 0, size: 0.078, ph: rnd() * TAU, wait: 0 };
+  }
+  // a school: its middle wanders, turning as one, each fish keeping its place loosely, all seen from the side they're turned to
+  function school(g, q, H, dt, pace, calm) {
+    const nar = clamp(S.A / 1.5, 0.4, 1);               // (a narrow screen: shorter trips, so they stay in view)
+    q.turn -= dt;
+    if ((q.x < S.A * 0.1 && Math.cos(q.want) < 0) || (q.x > S.A * 0.9 && Math.cos(q.want) > 0)) q.turn = 0;
+    if (q.turn <= 0) {
+      q.turn = (4 + Math.random() * 7) * nar;
+      q.want = q.x < S.A * 0.22 ? 0 : q.x > S.A * 0.78 ? PI : Math.random() < 0.65 ? (Math.cos(q.yaw) > 0 ? 0 : PI) : Math.random() < 0.5 ? 0 : PI;
+      q.want += (Math.random() - 0.5) * 0.7; q.ty = 0.16 + Math.random() * (q.near ? 0.4 : 0.5);
+    }
+    const r = clamp(wrap(q.want - q.yaw), -0.7, 0.7);
+    q.rate += (r - q.rate) * Math.min(1, dt * 1.2); q.yaw = wrap(q.yaw + q.rate * dt);
+    // (a beat: they draw together and slip on a little quicker, then ease apart)
+    const pull = calm ? 0 : S.glow;
+    q.tight += ((1 - 0.22 * pull + 0.1 * Math.sin(S.t * 0.4 + q.ph)) - q.tight) * Math.min(1, dt * 2.5);
+    const sp = q.v * (0.4 + 0.6 * nar) * pace * (1 + 0.5 * pull), c = Math.cos(q.yaw), z = Math.sin(q.yaw);
+    q.x += c * sp * dt; q.y += clamp(q.ty - q.y, -0.02, 0.02) * dt * 0.8;
+    q.ph += dt;
+    const L = q.size * H, X = q.x * H, Y = q.y * H;
+    g.beginPath();
+    for (let i = 0; i < q.fish.length; i++) {
+      const f = q.fish[i], px = f.x * q.tight + 0.35 * Math.sin(q.ph * f.w + f.p), py = f.y * q.tight + 0.3 * Math.sin(q.ph * f.w * 0.8 + f.p * 2), pz = f.z * q.tight;
+      const x = X + (px * c + pz * z) * L * 0.9, y = Y + py * L * 0.9, yaw = q.yaw + 0.22 * Math.sin(q.ph * 0.7 * f.w + f.p);
+      const k = Math.cos(yaw), l = L * f.s * (Math.abs(k) < 0.22 ? (k < 0 ? -0.22 : 0.22) : k), h = L * f.s * 0.17, tail = 0.82 + 0.18 * Math.sin(q.ph * 9 * f.w + f.p);
+      g.moveTo(x + l * 0.5, y);
+      g.quadraticCurveTo(x + l * 0.12, y - h * 1.5, x - l * 0.3, y - h * 0.25);
+      g.lineTo(x - l * 0.5 * tail, y - h * 1.05); g.lineTo(x - l * 0.42 * tail, y); g.lineTo(x - l * 0.5 * tail, y + h * 1.05);
+      g.lineTo(x - l * 0.3, y + h * 0.25);
+      g.quadraticCurveTo(x + l * 0.12, y + h * 1.4, x + l * 0.5, y);
+    }
+    g.fillStyle = q.near ? "rgba(3,16,20,0.92)" : "rgba(9,42,48,0.8)";
+    g.fill();
+  }
+  // the octopus: body first, its arms trailing, in slow pushes: they open, then draw together and it glides
+  function octopus(g, H, dt, pace, calm, lite) {
+    const o = OCT;
+    if (o.wait > 0) { o.wait -= dt; return; }
+    o.t += dt * (0.32 + 0.12 * pace);
+    const u = o.t % 1, open = u < 0.62 ? Math.sin(u / 0.62 * PI / 2) : Math.cos((u - 0.62) / 0.38 * PI / 2), push = u > 0.6 ? 1 : 0;   // (0 drawn together .. 1 open)
+    o.v += ((push ? 0.085 : 0.018) - o.v) * Math.min(1, dt * (push ? 4 : 1.1));
+    o.x += o.dir * o.v * pace * dt; o.ph += dt;
+    if (o.x > S.A + 0.35 || o.x < -0.35) { o.wait = calm ? 20 : 8 + Math.random() * 20; o.dir = o.x > 0.5 ? -1 : 1; o.y = 0.3 + Math.random() * 0.4; o.x = o.dir > 0 ? -0.33 : S.A + 0.33; return; }
+    const s = o.size * H, N = lite ? 8 : 14;
+    g.save();
+    g.translate(o.x * H, (o.y + 0.012 * Math.sin(o.ph * 0.5)) * H); g.scale(o.dir, 1); g.rotate(-0.16 + 0.05 * Math.sin(o.ph * 0.4));
+    g.fillStyle = "rgba(6,30,33,0.93)";
+    g.beginPath();
+    // (each arm: a tapering curve from the head back, spread by how open it is, a slow wave running down it)
+    for (let a = 0; a < 8; a++) {
+      const f = a / 7 * 2 - 1, len = s * (1.75 + 0.35 * Math.cos(a * 2.4)), P1 = [], P2 = [];
+      let x = -s * 0.12, y = f * s * 0.13, an = PI + f * -(0.25 + 0.95 * open);
+      for (let i = 0; i <= N; i++) {
+        const t = i / N, w = s * 0.062 * Math.pow(1 - t, 0.8) + s * 0.004;
+        P1.push([x - Math.sin(an) * w, y + Math.cos(an) * w]); P2.push([x + Math.sin(an) * w, y - Math.cos(an) * w]);
+        an += (f * 0.95 * open * 1.3 * (1 - t * 0.4) + (1.1 + 0.5 * Math.sin(a * 2.1)) * Math.sin(o.ph * 1.5 - t * 4.6 + a * 1.9) * (0.25 + t)) / N * 1.6;
+        x += Math.cos(an) * len / N; y += Math.sin(an) * len / N;
+      }
+      g.moveTo(P1[0][0], P1[0][1]);
+      for (let i = 1; i <= N; i++) g.lineTo(P1[i][0], P1[i][1]);
+      for (let i = N; i >= 0; i--) g.lineTo(P2[i][0], P2[i][1]);
+      g.closePath();
+    }
+    g.fill("nonzero");
+    // (its head and the long soft body before it)
+    const b = 1 - 0.1 * (1 - open);
+    g.beginPath(); g.moveTo(-s * 0.2, -s * 0.15);
+    g.bezierCurveTo(s * 0.0, -s * 0.24, s * 0.1, -s * 0.2, s * 0.2, -s * 0.23 * b);
+    g.bezierCurveTo(s * 0.5, -s * 0.33 * b, s * 0.86, -s * 0.2, s * 0.84, s * 0.02);
+    g.bezierCurveTo(s * 0.8, s * 0.24, s * 0.42, s * 0.25 * b, s * 0.18, s * 0.17 * b);
+    g.bezierCurveTo(s * 0.05, s * 0.2, -s * 0.1, s * 0.2, -s * 0.2, s * 0.15); g.closePath(); g.fill();
+    g.fillStyle = "rgba(120,190,180,0.35)"; g.beginPath(); g.arc(s * 0.04, -s * 0.085, s * 0.026, 0, TAU); g.fill();
+    g.restore();
+  }
+  // the water between the far city and the near: the light from below swelling a little with the music, the far schools,
+  // and the specks that drift down in the deep
+  function cityWater(g, W, H, dt, light, music, lite) {
+    if (!S.glowC) { S.glowC = canvas(64, 64); const c = S.glowC.getContext("2d"), q = c.createRadialGradient(32, 32, 0, 32, 32, 32); q.addColorStop(0, "rgba(110,235,215,1)"); q.addColorStop(0.5, "rgba(70,190,180,0.35)"); q.addColorStop(1, "rgba(40,140,140,0)"); c.fillStyle = q; c.fillRect(0, 0, 64, 64); }
+    g.globalCompositeOperation = "lighter";
+    g.globalAlpha = clamp(0.05 + 0.13 * (light - 0.55) / 0.45, 0.03, 0.22);
+    const gw = Math.max(W, H) * 0.8; g.drawImage(S.glowC, W * 0.5 - gw / 2, H * 0.72 - gw * 0.4, gw, gw * 0.8);
+    g.globalAlpha = 1; g.globalCompositeOperation = "source-over";
+    for (let i = 0; i < SCH.length; i++) if (!SCH[i].near) school(g, SCH[i], H, dt, S.paceNow || 1, still());
+  }
+  function cityNear(g, W, H, dt, pace, calm, lite, C) {
+    S.paceNow = pace;
+    if (OCT) octopus(g, H, dt, pace, calm, lite);        // (between the two, behind the near buildings)
+    // (the near buildings: along the foot, no bigger than they need to be on an upright screen)
+    if (P.reefOk) { const s = Math.max(W / T0.w, (H > W ? 0.5 : 1) * H / T0.h), w = T0.w * s, h = T0.h * s; g.drawImage(P.reef, (W - w) / 2, H - h, w, h); }
+    for (let i = 0; i < SCH.length; i++) if (SCH[i].near) school(g, SCH[i], H, dt, pace, calm);
+    if (!MOTE) { MOTE = []; const r = rng(4); for (let i = 0; i < 90; i++) MOTE.push([r(), r(), 0.4 + r(), r() * TAU]); }
+    if (C.bubbles !== false) for (let i = 0, n = lite ? 35 : 90; i < n; i++) {
+      const m = MOTE[i], y = (m[1] + S.t * 0.006 * m[2]) % 1, x = ((m[0] + 0.012 * Math.sin(S.t * 0.23 * m[2] + m[3]) + S.t * 0.0016) % 1 + 1) % 1, r = H * 0.0011 * m[2];
+      g.globalAlpha = 0.16 + 0.2 * (0.5 + 0.5 * Math.sin(S.t * 0.5 + m[3]));
+      g.fillStyle = "#bfeee4"; g.fillRect(x * W - r, y * H - r, r * 2, r * 2);
+    }
+    g.globalAlpha = 1;
+    // the window we're looking through: its dark frame, cut-cornered, a bead of light along its edge; made again for a new size
+    if (!WIN || WIN.w !== W || WIN.h !== H) {
+      const cv = canvas(W, H), c = cv.getContext("2d"), m = Math.min(W, H), e = m * 0.045, k = m * 0.15, side = W > H ? W * 0.045 : e;
+      const edge = (o) => { c.moveTo(side + k + o * 0, e - o); c.lineTo(W - side - k, e - o); c.quadraticCurveTo(W - side - k * 0.3, e - o, W - side + o, e + k); c.lineTo(W - side + o, H - e - k); c.quadraticCurveTo(W - side - k * 0.3, H - e + o, W - side - k, H - e + o); c.lineTo(side + k, H - e + o); c.quadraticCurveTo(side + k * 0.3, H - e + o, side - o, H - e - k); c.lineTo(side - o, e + k); c.quadraticCurveTo(side + k * 0.3, e - o, side + k, e - o); c.closePath(); };
+      c.beginPath(); c.rect(0, 0, W, H); edge(0); c.fillStyle = "#020708"; c.fill("evenodd");
+      c.beginPath(); edge(0); c.lineWidth = Math.max(2, m * 0.012); c.strokeStyle = "#0a1a1c"; c.stroke();
+      c.beginPath(); edge(m * 0.003); c.lineWidth = Math.max(1, m * 0.002); c.strokeStyle = "rgba(120,200,190,0.28)"; c.stroke();
+      WIN = { cv: cv, w: W, h: H };
+    }
+    g.drawImage(WIN.cv, 0, 0);
+  }
+
   function newSet() { S.seed = ((Math.random() * 1e9) >>> 0) || 1; S.sets++; S.fishSet = null; }
   function draw(g, f) {
     const W = f.W, H = f.H, C = VizCfg.c.aqua || {}, calm = still(), dt = Math.min(0.1, f.dt > 0 ? f.dt : 1 / 60), energy = clamp(+f.energy || 0, 0, 1);
     if (!(W > 0 && H > 0)) return;
+    scene(C, f.dt);
     ask();
     const now = typeof performance !== "undefined" && performance.now ? performance.now() : Date.now();
     if (now - S.shown > 1500 && S.shown) { S.dip = 1; if (S.dipDir <= 0) S.dipDir = -1; }
@@ -468,7 +685,8 @@ const VizAqua = (() => {
     const A0 = W / H, reshape = !V || Math.abs(A0 - S.A) / A0 > 0.01;
     if (reshape) { S.A = A0; S.z = clamp(A0 / 1.2, 0.6, 1); }
     if (reshape || W !== S.W || H !== S.H) { view(W, H); S.W = W; S.H = H; }
-    if (P.sheetOk && !G3.tried) { glStart(); if (G3.gl) try { glTexture(); } catch (e) { G3.gl = null; } }
+    if (P.sheetOk && !G3.tried) glStart();
+    if (P.sheetOk && G3.gl && !G3.tex) try { glTexture(); } catch (e) { G3.gl = null; }
     if (P.sheetOk && (reshape || !S.sprH || H > S.sprH * 1.3)) sprites(H);
     if (!FX) effects();
     const want = (C.fish || "some") + ":" + S.seed;
@@ -490,7 +708,7 @@ const VizAqua = (() => {
     S.glow = S.swell * music;
     const pace = clamp(+C.speed || 1, 0.25, 3) * (calm ? 0.5 : 1) * (0.8 + 0.55 * S.es * (0.4 + 0.6 * music));
     // the dip to dark between sets of fish
-    if (S.dipDir > 0) { S.dip = Math.min(1, S.dip + dt / 0.8); if (S.dip >= 1) { newSet(); S.dipDir = -1; } }
+    if (S.dipDir > 0) { S.dip = Math.min(1, S.dip + dt / 0.8); if (S.dip >= 1) { S.go = true; newSet(); S.dipDir = -1; } }
     else if (S.dip > 0) S.dip = Math.max(0, S.dip - dt / 0.9);
     const rnd = Math.random;
     for (let i = 0; i < F.length; i++) { const fi = F[i]; swim(fi, dt, pace, rnd, calm); }
@@ -507,7 +725,7 @@ const VizAqua = (() => {
     // ---- the picture
     g.setTransform(1, 0, 0, 1, 0, 0);
     const smooth = g.imageSmoothingEnabled; g.imageSmoothingEnabled = true;
-    const T = VIZ_AQUA_TANK;
+    const T = T0;
     if (P.tankOk) {
       const s = V.s, sx = Math.max(0, -V.dx / s), sw = Math.min(T.w - sx, W / s), sy = Math.max(0, -V.dy / s), ty = Math.max(0, V.dy);
       g.drawImage(P.tank, sx, sy, sw, T.h - sy, Math.max(0, V.dx), ty, sw * s, H - ty);
@@ -546,8 +764,9 @@ const VizAqua = (() => {
       }
       g.globalAlpha = 1; g.globalCompositeOperation = "source-over";
     }
-    if (C.bubbles !== false) plume(g, H, dt, music, calm);
-    for (let i = 0; i < BUB.length; i++) { const b = BUB[i], s = BS[b.s]; if (!s) continue; const w = s.cv.width * m; g.drawImage(s.cv, b.x * k - w / 2, b.y * k - w / 2, w, w); }
+    if (city) cityWater(g, W, H, dt, light, music, lite);
+    else if (C.bubbles !== false) plume(g, H, dt, music, calm);
+    if (!city) for (let i = 0; i < BUB.length; i++) { const b = BUB[i], s = BS[b.s]; if (!s) continue; const w = s.cv.width * m; g.drawImage(s.cv, b.x * k - w / 2, b.y * k - w / 2, w, w); }
     // the fish: the far ones, the reef over them, then the near ones
     let nFish = 0;
     const d3 = !!G3.gl;
@@ -567,11 +786,12 @@ const VizAqua = (() => {
       if (d3) G3.gl = null; else SW.bad = true;
       if (typeof console !== "undefined") console.warn("Aquarium: the fish stopped (" + (e && e.message) + ")");
     }
+    if (city) cityNear(g, W, H, dt, pace, calm, lite, C);
     g.setTransform(1, 0, 0, 1, 0, 0);
     if (S.dip > 0) { g.fillStyle = "rgba(0,0,0," + S.dip.toFixed(3) + ")"; g.fillRect(0, 0, W, H); }
     g.imageSmoothingEnabled = smooth;
     const st = S.stats;
-    st.fish = nFish; st.d3 = d3; st.soft = !d3 && !SW.bad; st.softMs = SW.cost; st.bubbles = BUB.length; st.sprH = S.sprH; st.rays = rays ? (lite ? 2 : FX.rays.length) : 0; st.caustics = rays && !lite;
+    st.fish = nFish; st.scene = city ? "city" : "reef"; st.schools = SCH.length; st.octo = OCT ? 1 : 0; st.d3 = d3; st.soft = !d3 && !SW.bad; st.softMs = SW.cost; st.bubbles = BUB.length; st.sprH = S.sprH; st.rays = rays ? (lite ? 2 : FX.rays.length) : 0; st.caustics = rays && !lite;
     st.dip = S.dip; st.glow = S.glow; st.light = light; st.pace = pace; st.sets = S.sets; st.seed = S.seed; st.lite = lite; st.tank = P.tankOk; st.sheet = P.sheetOk;
     st.view = V ? [+V.s.toFixed(4), Math.round(V.dx), Math.round(V.dy)] : null; st.home = !!(V && V.home);
   }
@@ -614,5 +834,5 @@ const VizAqua = (() => {
   }
   // the next-shape buttons and the TV remote's up and down: a new set of fish (through a dip to dark)
   function step() { if (S.dipDir <= 0) S.dipDir = 1; }
-  return { draw: draw, next: step, prev: step, stats: () => S.stats, _fish: () => F, _seed: (n) => { S.seed = n >>> 0; S.fishSet = null; } };
+  return { draw: draw, next: step, prev: step, stats: () => S.stats, _fish: () => F, _schools: () => SCH, _seed: (n) => { S.seed = n >>> 0; S.fishSet = null; } };
 })();
