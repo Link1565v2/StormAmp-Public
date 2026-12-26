@@ -779,6 +779,30 @@ Android app, or a TV.
   "This page is signed in as someone else now: reload it" (409), so nothing is done under the
   wrong name before the tab follows.
 
+### Plex Home users (Select User)
+
+An account in a Plex Home can be any of its users, managed users too (the ones with no Plex sign-in of their own),
+as in Plex's own apps (26 December 2026).
+
+- **Signing in:** after Plex's sign-in (or the plex.tv/link code on a TV, or Add someone), StormAmp shows **Select
+  User** with everyone in the Home. Pick one to listen as them: their own playlists, plays and ratings, as their own
+  StormAmp person. Someone with a **Home PIN** is asked for it in StormAmp; it's passed to plex.tv once and never kept.
+  A Home user without a Home PIN who has a StormAmp Profile PIN is asked for that instead (but not the account itself,
+  picked straight after its own sign-in). An account in no Home signs in as before.
+- **Always use this account:** tick it when you pick, and that device picks them by itself at the next sign-in (when
+  no PIN's needed) and opens as them (Who's listening's **Open as**). Unticking it at a later pick clears both.
+- **Switch User:** in Activity's Quick Settings on a phone or browser, and **Switch User…** on a TV's Who's listening,
+  once the device came in by a Plex Home. It's instant: the Home account's plex.tv sign-in is kept for that device,
+  encrypted (`homes.json`, DPAPI; its key in the `ppe_home` HttpOnly cookie), as Plex's own apps keep it. Only someone
+  signed in on that device through that Home can use it, so a device signed out from Signed-In Devices can't come back
+  in this way. It goes with Log Out when nobody else is left signed in on the device, after 30 days unused, if plex.tv
+  stops taking it, or when the Plex server is changed. Five wrong Home PINs in 15 minutes from one device are held.
+- A Home user the server's music isn't shared with is refused, with the reason under Select User.
+- How: `plexauth.home_users` / `switch_home_user` (plex.tv's `/api/home/users` and `.../switch`, as python-plexapi
+  uses them), `app.plex_home_pick`, `/api/plex/home`, `/api/plex/home/pick`, `/api/plex/home/face` (a Home user's
+  picture, fetched here so the page never gets a plex.tv address). Tested by `tests/check_plexhome.py` with a stand-in
+  plex.tv; not yet with a real Plex Home.
+
 ### Play on… (control one player from another)
 
 Like Spotify Connect: each person's open StormAmp players (a browser tab, a TV, the Android

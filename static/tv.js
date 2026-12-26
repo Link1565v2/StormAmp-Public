@@ -119,7 +119,7 @@ function goTop(tab) {
 function back() {
   if (!$("#toast").hidden) $("#toast").hidden = true;
   if (S.screen === "signin") { clearTimeout(signinTimer); W.adding = false; }
-  if (S.screen === "who") W.manage = false;
+  if (S.screen === "who") { W.manage = false; W.home = false; }
   var prev = S.stack.pop();
   if (!prev && !S.me) return leave();   // (before anyone's chosen: Who's listening, or signing in)
   if (!prev) {
@@ -1164,7 +1164,8 @@ function pollSignin() {
   clearTimeout(signinTimer);
   if (Date.now() > signinUntil) { $("#signinNote").textContent = "That code ran out."; $("#newCode").hidden = false; return focusEl($("#newCode")); }
   signinTimer = setTimeout(function () {
-    api("/api/plex/finish", {}).then(function () {
+    api("/api/plex/finish", homeBody()).then(function (r) {
+      if (r.pick) return homeShow(r.users, r.ask);              // (a Plex Home: Select User)
       ssSet("tv.chosen", "current");     // in as whoever just signed in (they join this TV's people)
       location.reload();
     }).catch(function (e) {
@@ -1200,11 +1201,12 @@ function loadProfiles() {
     W.auth = r.authRequired; W.profiles = r.profiles || []; W.current = r.current; W.max = r.max || 8;
     var def = lsGet("tv.default");
     if (def && W.auth && !person(def)) lsSet("tv.default", null);   // (they were removed, or their sign-in ended)
-    return r;
+    // (Switch User on Who's Listening: this TV came in by a Plex Home, app.js homePick's)
+    return !W.auth ? r : api("/api/session").then(function (s) { W.plexHome = !!s.plexHome; return r; }, function () { return r; });
   });
 }
 function showWho(fromHeader) {
-  W.manage = false; W.armed = null;
+  W.manage = false; W.armed = null; W.home = false;
   if (fromHeader) show("who");
   else { S.stack = []; S.screen = null; show("who"); }
   renderWho();
@@ -1212,6 +1214,7 @@ function showWho(fromHeader) {
   focusEl(at || $(".person"));
 }
 function renderWho() {
+  if (W.home) return renderHome();
   var def = lsGet("tv.default") || "";
   $("#whoTitle").textContent = W.manage ? "Remove someone from this TV" : "Who's listening?";
   var html = W.profiles.map(function (u) {
@@ -1229,10 +1232,13 @@ function renderWho() {
       return '<button class="f btn' + (def === u.slot ? " on" : "") + '" data-def="' + esc(u.slot) + '">Open as ' + esc(u.name) + "</button>";
     })).join("");
   $("#whoManage").textContent = W.manage ? "Done" : "Remove Someone…";
+  $("#whoManage").hidden = false;
   $("#whoServer").hidden = W.manage || !canChange;
+  $("#whoHome").hidden = W.manage || !W.plexHome;
 }
 $("#people").addEventListener("click", function (ev) {
   var b = ev.target.closest(".person"); if (!b) return;
+  if (b.getAttribute("data-hid")) return homeChoose(b.getAttribute("data-hid"));
   if (b.getAttribute("data-add")) return signIn(true);
   var slot = b.getAttribute("data-slot");
   if (!W.manage) return choose(slot);
@@ -1240,6 +1246,10 @@ $("#people").addEventListener("click", function (ev) {
   forget(slot);
 });
 $("#whoDefault").addEventListener("click", function (ev) {
+  if (ev.target.closest("[data-always]")) {      // (Select User's Always Use This Account)
+    H.always = !H.always; renderHome();
+    return focusEl($("#whoDefault [data-always]"));
+  }
   var b = ev.target.closest("[data-def]"); if (!b) return;
   var slot = b.getAttribute("data-def") || null, u = slot && person(slot);
   lsSet("tv.default", slot);
@@ -1304,6 +1314,73 @@ function forget(slot) {
       renderWho(); focusFirst();
     });
   }).catch(function (e) { toast("Couldn't remove them: " + e.message); });
+}
+
+// ---------------------------------------------------------------- Plex Home: Select User (26 Dec 2026)
+// As in Plex's own apps (and app.js homePick): an account in a Plex Home picks which of its users to be, managed ones
+// too, just after plex.tv/link, and from Switch User on Who's Listening once in. A Home PIN (or a StormAmp Profile PIN,
+// app.py plex_home_pick says which) is asked for in the TV's own box. "Always Use This Account": this TV picks them
+// by itself next time (when no PIN's needed) and opens as them.
+var H = { users: [], always: false };
+function homeBody() { var a = lsGet("tv.homeAlways"); return a ? { home: true, always: a } : { home: true }; }
+var whoHome = document.createElement("button");
+whoHome.className = "f btn quiet"; whoHome.id = "whoHome"; whoHome.hidden = true; whoHome.textContent = "Switch User…";
+$("#whoManage").parentNode.insertBefore(whoHome, $("#whoManage"));
+whoHome.onclick = function () {
+  api("/api/plex/home").then(function (r) { homeShow(r.users, null); }).catch(function (e) { toast(e.message, 6000); });
+};
+function homeShow(users, ask) {
+  clearTimeout(signinTimer);
+  var a = lsGet("tv.homeAlways");
+  H.users = users || []; H.always = !!(a && H.users.some(function (u) { return u.id === a; }));
+  W.home = true; W.manage = false;
+  show("who", true);                // (not pushed: Back goes to where it was before, never a used code or this list again)
+  renderHome();
+  var at = document.querySelector("#people .person");
+  focusEl(at);
+  if (ask) homeChoose(ask);
+}
+function renderHome() {
+  $("#whoTitle").textContent = "Select User";
+  $("#people").innerHTML = H.users.map(function (u) {
+    var sub = u.current ? "Listening now" : u.managed ? "Managed Account" : u.admin ? "Admin" : "";
+    var face = u.face ? '<img class="av" alt="" src="/api/plex/home/face?id=' + encodeURIComponent(u.id) + '">' : avatar(u);
+    return '<button class="f person" data-hid="' + esc(u.id) + '">' + face + '<div class="n">' + esc(u.name) +
+      '</div><div class="s">' + (u.pin ? "\uD83D\uDD12 " : "") + esc(sub) + "</div></button>";
+  }).join("");
+  [].forEach.call(document.querySelectorAll("#people img.av"), function (im) {
+    im.onerror = function () { var u = H.users.filter(function (x) { return im.parentNode.getAttribute("data-hid") === x.id; })[0]; im.outerHTML = avatar(u || {}); };
+  });
+  $("#whoDefHead").hidden = true;
+  $("#whoDefault").hidden = false;
+  $("#whoDefault").innerHTML = '<button class="f btn' + (H.always ? " on" : "") + '" data-always="1">' + (H.always ? "\u2713 " : "") + "Always Use This Account</button>";
+  $("#whoManage").hidden = $("#whoServer").hidden = $("#whoHome").hidden = true;
+}
+function homeChoose(id, pin) {
+  var u = H.users.filter(function (x) { return x.id === id; })[0];
+  if (!u) return;
+  if (u.current) return back();                                  // (already them)
+  if (u.pin && !pin) {
+    var first = null;
+    try { first = window.prompt(u.name + (u.pin === "plex" ? "'s Plex Home PIN:" : "'s PIN:"), ""); } catch (x) {}
+    if (!first) { if (first === null) toast("This user has a PIN. If no box came up, pick them on a phone or browser.", 8000); return; }
+    pin = first.trim();
+  }
+  toast("Switching to " + u.name + "…", 10000);
+  api("/api/plex/home/pick", pin ? { id: id, pin: pin } : { id: id }).then(function (r) {
+    if (H.always) { lsSet("tv.homeAlways", id); if (r.slot) lsSet("tv.default", r.slot); }
+    else if (lsGet("tv.homeAlways")) { lsSet("tv.homeAlways", null); lsSet("tv.default", null); }   // (what ticking it set)
+    ssSet("tv.chosen", "current");
+    location.reload();      // (a fresh start as them: their playlists, pins, favourite and queue)
+  }).catch(function (e) {
+    if (e.pin) {
+      var typed = null;
+      try { typed = window.prompt(e.message + ":", ""); } catch (x) {}
+      if (typed) return homeChoose(id, typed.trim());
+      return;
+    }
+    toast(e.message, 8000);
+  });
 }
 
 // ---------------------------------------------------------------- start

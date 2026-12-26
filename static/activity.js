@@ -284,6 +284,8 @@ function actDropsSeen() {
 const ACT_RIP_IC = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 3a9 9 0 0 1 9 9"/></svg>`;
 const canRip = () => !!(window.StormAmpPC?.rip && S.can?.rip && !S.offline);
 const ACT_DASH_IC = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15a8 8 0 0 1 16 0"/><path d="M12 15l4-5"/><path d="M3 19h18"/></svg>`;
+// (Switch User, 26 Dec 2026: this device came in by a Plex Home - app.js homePick, Plex's own Select User)
+const ACT_SWITCH_IC = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M17 4l3 3-3 3"/><path d="M20 7h-5"/><path d="M19 14l-3 3 3 3"/><path d="M16 17h5"/></svg>`;
 function actQuick() {
   const one = (id, label, on) => {
     const b = $("#" + id);
@@ -295,6 +297,7 @@ function actQuick() {
     + one("btnRecog", "Identify Song", false)
     + one("btnParty", "Party", $("#btnParty")?.classList.contains("on")))
     + (canRip() ? `<button type="button" class="ghost" data-actrip title="Rip an audio CD in this PC's drive into your library or a folder">${ACT_RIP_IC}<span>Rip CD</span></button>` : "")
+    + (S.plexHome && !S.offline ? `<button type="button" class="ghost" data-actswitch title="Be another user of your Plex Home">${ACT_SWITCH_IC}<span>Switch User</span></button>` : "")
     + (S.server ? `<button type="button" class="ghost" data-actdash title="What's playing everywhere, the server's health and the library in numbers">${ACT_DASH_IC}<span>Dashboard</span></button>` : "");
   // (phones: Settings as a little gear at the heading's right, opposite Quick Settings - its header button is hidden there)
   const gearSvg = $("#btnSettings")?.querySelector("svg")?.outerHTML || "";
@@ -431,6 +434,12 @@ $("#actPanel").onclick = async (ev) => {
     ev.stopPropagation();
     actToggle(false);
     if (canRip()) openPane("rip");
+    return;
+  }
+  if (ev.target.closest("[data-actswitch]")) {
+    ev.stopPropagation();
+    actToggle(false);
+    homeSwitch();
     return;
   }
   if (ev.target.closest("[data-actdash]")) {

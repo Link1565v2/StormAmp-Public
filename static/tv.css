@@ -177,6 +177,7 @@ img { display: block; }
 .person:focus { background: var(--panel2); transform: scale(1.06); box-shadow: none; }
 .person:focus .av { box-shadow: 0 0 0 .25rem var(--accent); }
 .person.add .av { background: var(--panel2); color: var(--muted); }
+.person img.av { display: block; object-fit: cover; background: var(--panel2); }
 .person.manage .s { color: #ff8a7a; }
 .av { display: flex; align-items: center; justify-content: center; border-radius: 50%; font-weight: 700; color: #fff; flex: none; }
 #whoDefHead { margin-bottom: .7rem; }

@@ -338,8 +338,10 @@ async function pbkDialog() {
 }
 async function finishPlexLogin() {
   history.replaceState(null, "", location.pathname);  // drop ?plexlogin=1
-  try { await api("/api/plex/finish", {}); }
+  let r;
+  try { r = await api("/api/plex/finish", homeFinishBody()); }
   catch (e) { showLogin(e.message); return false; }
+  if (r.pick) { bootDone(); homePick(r.users, { ask: r.ask, cancel: () => showLogin("") }); return false; }   // (a Plex Home: Select User)
   return true;
 }
 $("#btnLogout").onclick = async () => {
@@ -893,12 +895,14 @@ async function whoAdd() {
       W.linkTimer = setTimeout(async () => {
         if ($("#whoAdd").hidden || $("#who").hidden) return;
         if (Date.now() > until) { $("#whoAddNote").textContent = "That code ran out: go Back and try again."; return; }
-        try { await api("/api/plex/finish", {}); }
+        let r;
+        try { r = await api("/api/plex/finish", homeFinishBody()); }
         catch (e) {
           if (e.status === 401 || !e.status) return poll();     // not yet
           $("#whoAddNote").textContent = e.message;
           return;
         }
+        if (r.pick) { hideWho(); return homePick(r.users, { ask: r.ask, leave: true, cancel: () => openWho() }); }   // (a Plex Home)
         // signed in as them now: Plex was playing as the one before, so stop that
         if (W.entered) { stopPlayer(); }
         sstore.set("ppe.chosen", "current");
@@ -910,6 +914,78 @@ async function whoAdd() {
   } catch (e) { $("#whoAddNote").textContent = "Couldn't get a code: " + e.message; }
 }
 $("#whoAddBack").onclick = () => { showWho(); };
+
+// ---------------------------------------------------------------- Plex Home: Select User (26 Dec 2026)
+// An account in a Plex Home picks which of its users to be, managed ones too, as in Plex's own apps: just after
+// Plex's sign-in (finishPlexLogin, whoAdd), and from Switch User in Activity once in (activity.js). A Home PIN is
+// asked for here; so is a StormAmp Profile PIN, for a Home user with no Home PIN (app.py plex_home_pick says which).
+// "Always use this account": this device picks them by itself at the next sign-in (when no PIN's needed), and opens
+// as them (Who's Listening's default). The device's Plex Home sign-in is kept by the server, so switching is instant.
+const HOME_ALWAYS = "ppe.homeAlways";
+function homeFinishBody() { return { home: true, ...(lstore.get(HOME_ALWAYS) ? { always: lstore.get(HOME_ALWAYS) } : {}) }; }
+async function homeSwitch() {
+  let r;
+  try { r = await api("/api/plex/home"); } catch (e) { return toast(e.message, 8000); }
+  homePick(r.users, { leave: true, cancel: () => {} });
+}
+// opt: ask (a Home user's id: their PIN asked for at once - the device always uses them), leave (someone may be
+// listening on this page: their music stopped and queue kept first, leavePerson), cancel (Cancel pressed)
+function homePick(users, opt = {}) {
+  let el = $("#homePick");
+  if (!el) {
+    el = document.createElement("section");
+    el.id = "homePick"; el.className = "login home-pick";
+    document.body.appendChild(el);
+  }
+  const always = lstore.get(HOME_ALWAYS) || "";
+  const tile = (u) => {
+    const sub = u.current ? "Listening now" : u.managed ? "Managed Account" : u.admin ? "Admin" : "";
+    const face = u.face ? `<img class="av" alt="" src="/api/plex/home/face?id=${encodeURIComponent(u.id)}" data-letter="${esc(u.name)}">` : avatar(u);
+    return `<button type="button" class="who-p" data-hid="${esc(u.id)}">${face}<span class="n">${esc(u.name)}</span><span class="s">${u.pin ? '<span class="home-lock" title="Asks for a PIN" aria-label="Asks for a PIN">🔒</span> ' : ""}${esc(sub)}</span></button>`;
+  };
+  el.innerHTML = `<div class="login-card who-card">
+    <div class="brand logo" aria-label="StormAmp"><span class="brand-mark" aria-hidden="true"></span><span>Storm<span class="amp">Amp</span></span></div>
+    <h2>Select User</h2>
+    <div class="who-people">${users.map(tile).join("")}</div>
+    <label class="home-always"><input type="checkbox" id="homeAlways"${always && users.some((u) => u.id === always) ? " checked" : ""}> Always use this account</label>
+    <p class="err small" id="homeErr" hidden></p>
+    <div class="who-btns"><button type="button" class="ghost" id="homeCancel">Cancel</button></div>
+  </div>`;
+  el.hidden = false;
+  $("#login").hidden = true;                          // (Select User is the sign-in's next step)
+  el.querySelectorAll("img.av").forEach((im) => { im.onerror = () => { im.outerHTML = avatar({ name: im.dataset.letter }); }; });
+  const busy = (on) => el.querySelectorAll("button").forEach((b) => { b.disabled = on; });
+  const say = (m) => { $("#homeErr").textContent = m || ""; $("#homeErr").hidden = !m; };
+  el.querySelector("#homeCancel").onclick = () => { el.hidden = true; opt.cancel?.(); };
+  const pick = async (id) => {
+    const u = users.find((x) => x.id === id);
+    if (!u) return;
+    if (u.current) { el.hidden = true; return opt.cancel?.(); }       // (already them)
+    say("");
+    let pin = null;
+    if (u.pin) {
+      // (asked, and checked, before anyone's music is stopped: `check` signs nobody in)
+      pin = await askPin(`${u.name}'s ${u.pin === "plex" ? "Plex Home PIN" : "PIN"}:`,
+        (p) => api("/api/plex/home/pick", { id, pin: p, check: true }).then(() => "", (e) => e.message));
+      if (!pin) return;
+    }
+    if (opt.leave && !(await leavePerson())) return;
+    busy(true);
+    toast(`Switching to ${u.name}…`, 10000);
+    let r;
+    try { r = await api("/api/plex/home/pick", pin ? { id, pin } : { id }); }
+    catch (e) { busy(false); say(e.message); return; }        // (a Home user without this server's music, say)
+    if ($("#homeAlways").checked) { lstore.set(HOME_ALWAYS, id); if (r.slot) lstore.set("ppe.defaultProfile", r.slot); }
+    else if (lstore.get(HOME_ALWAYS)) { lstore.set(HOME_ALWAYS, null); lstore.set("ppe.defaultProfile", null); }   // (what ticking it set)
+    sstore.set("ppe.chosen", "current");
+    try { localStorage.setItem("ppe.switched", String(Date.now())); } catch {}   // (this browser's other tabs: followTab)
+    window.StormAmpApp?.userChanged?.();               // (Android Auto shows their playlists)
+    location.replace(location.pathname);                // a fresh start as them
+  };
+  el.querySelector(".who-people").onclick = (ev) => { const b = ev.target.closest("[data-hid]"); if (b) pick(b.dataset.hid); };
+  setTimeout(() => el.querySelector(".who-p")?.focus(), 50);
+  if (opt.ask) pick(opt.ask);
+}
 $("#whoPlex").onclick = async () => {
   if (!(await leavePerson())) return;
   sstore.set("ppe.chosen", "current");                // back from Plex's page: in as them
@@ -6143,6 +6219,7 @@ async function startOnce() {
   S.server = s.server;
   S.version = s.version || s.server?.version || S.version;   // (Settings › About)
   S.can = s.can || {};                             // what this person may do (the owner: all that's set up)
+  S.plexHome = !!s.plexHome;                       // (this device came in by a Plex Home: Switch User in Activity)
   S.atmos = s.atmos || {};                         // Tidarr's Dolby Atmos setting, and whether they're made stereo here
   document.body.classList.toggle("is-owner", !!S.server);
   document.body.classList.toggle("can-ytm", !!S.can?.ytm);     // (their own YouTube Music: Settings › People)

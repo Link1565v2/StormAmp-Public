@@ -464,6 +464,80 @@ class Users:
                 _write(self.path, self._users, forget=True)
 
 
+class Homes:
+    """Plex Home sign-ins kept on devices (26 Dec 2026, the user's choice: switching instant, as in Plex's own apps):
+    homes.json, sha256(the device's home key, its cookie) -> {"acct": the Plex account signed in with, "token": its
+    plex.tv token, DPAPI-protected, "uids": the StormAmp people signed in through it on that device, "since",
+    "seen", "fresh": until when its first pick needs no StormAmp sign-in (just after Plex's own sign-in)}.
+    Unused for SESSION_DAYS: gone."""
+
+    def __init__(self, path):
+        self.path = path
+        self._lock = threading.Lock()
+        self._homes = _read(path, {})
+
+    def add(self, acct, token, fresh_for=900):
+        import dpapi
+        key, now = secrets.token_urlsafe(32), int(time.time())
+        with self._lock:
+            self._homes = {k: v for k, v in self._homes.items() if v.get("seen", 0) > now - SESSION_DAYS * 86400}
+            self._homes[_token_key(key)] = {"acct": str(acct), "token": dpapi.protect(token), "uids": [],
+                                            "since": now, "seen": now, "fresh": now + fresh_for}
+            _write(self.path, self._homes)
+        return key
+
+    def get(self, key):
+        """(entry copy, its plex.tv token) or (None, None)."""
+        import dpapi
+        h = self._homes.get(_token_key(key or "")) if key else None
+        if not h or h.get("seen", 0) <= time.time() - SESSION_DAYS * 86400:
+            return None, None
+        try:
+            return dict(h, uids=list(h.get("uids") or [])), dpapi.unprotect(h["token"])
+        except (OSError, KeyError, ValueError):    # (copied from another PC or Windows account)
+            return None, None
+
+    def can(self, key, uid):
+        """May whoever holds this key, signed in here as `uid` (None: nobody yet), pick from its Home now?"""
+        h = self._homes.get(_token_key(key or "")) if key else None
+        if not h or h.get("seen", 0) <= time.time() - SESSION_DAYS * 86400:
+            return False
+        return h.get("fresh", 0) > time.time() or bool(uid and uid in (h.get("uids") or []))
+
+    def used(self, key, uid=None):
+        """It switched someone in just now: `uid` signed in through it, and its fresh time over."""
+        with self._lock:
+            h = self._homes.get(_token_key(key or ""))
+            if not h:
+                return
+            h["seen"], h["fresh"] = int(time.time()), 0
+            if uid and uid not in h.setdefault("uids", []):
+                h["uids"].append(uid)
+            _write(self.path, self._homes)
+
+    def drop(self, key):
+        with self._lock:
+            if self._homes.pop(_token_key(key or ""), None) is not None:
+                _write(self.path, self._homes, forget=True)
+
+    def drop_uid(self, uid):
+        """This person can't switch from any device now (signed out everywhere, or removed)."""
+        with self._lock:
+            gone = [k for k, h in self._homes.items() if uid in (h.get("uids") or [])]
+            for k in gone:
+                h = self._homes[k]
+                h["uids"] = [u for u in h["uids"] if u != uid]
+                if not h["uids"]:
+                    del self._homes[k]
+            if gone:
+                _write(self.path, self._homes, forget=True)
+
+    def clear(self):
+        with self._lock:
+            self._homes = {}
+            _write(self.path, self._homes, forget=True)
+
+
 class Prefs:
     """Each person's own StormAmp settings that follow them to every device (prefs.json):
     uid -> {"pins": [playlist ids, in the order pinned], "favourite": a Plex playlist's id or

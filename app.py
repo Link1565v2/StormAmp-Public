@@ -49,7 +49,7 @@ from datetime import datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import plexauth
-from auth import COOKIE, KEY_LOCK_DAYS, OWNER, SESSION_DAYS, Auth, Prefs, Users
+from auth import COOKIE, KEY_LOCK_DAYS, OWNER, SESSION_DAYS, Auth, Homes, Prefs, Users
 from browse import Browser, merge_artists
 from matcher import Library, WithRest, artists_agree, clean, core, find_duplicates, norm, primary_artist, same_title
 from parsers import parse_backup_filename, parse_file
@@ -286,6 +286,7 @@ places = lastplace.Places(os.path.join(DATA, "lastplace.json"))   # each player'
 lent = lent_mod.Lent(os.path.join(DATA, "lent"), log=lambda m: print(m, flush=True))
 LENT_PATH = re.compile(r"/api/lent/([A-Za-z0-9_-]{22,64})")
 users = Users(os.path.join(DATA, "users.json"))
+homes = Homes(os.path.join(DATA, "homes.json"))   # Plex Home sign-ins kept on devices, to switch user (plex_home_pick)
 prefs = Prefs(os.path.join(DATA, "prefs.json"))
 shares = sharesmod.Shares(os.path.join(DATA, "shares.json"))   # (playlists shared between people: shares.py)
 PL_SONGS = {}   # Add to Playlist's ticks: playlist id -> ((updatedAt, count), its songs' ratingKeys)
@@ -7241,9 +7242,10 @@ def start_plex_signin(ip, forward_url, link=False):
     return nonce, pin["code"] if link else plexauth.auth_url(cid, pin["code"], forward_url)
 
 
-def finish_plex_signin(nonce):
+def finish_plex_signin(nonce, home=False):
     """(user id, name) once the person has signed in on Plex's page. Only accounts the
-    Plex server is shared with (including its music) get in."""
+    Plex server is shared with (including its music) get in. With `home` (a page that can show Select User): an
+    account in a Plex Home gives ("home", the device's new home key, its users) instead, for them to pick from."""
     with _pin_lock:
         pending = _pins.get(nonce or "")
     if not pending or pending["exp"] < time.time():
@@ -7259,7 +7261,142 @@ def finish_plex_signin(nonce):
     def checked():
         with _pin_lock:
             _pins.pop(nonce, None)
+    if home:
+        h = plex_home_start(token)
+        if h:
+            checked()
+            return ("home",) + h
     return plex_token_signin(token, checked)
+
+
+# ---------------------------------------------------------------- Plex Home: Select User (26 Dec 2026)
+# An account in a Plex Home can be any of its users, managed ones too, as in Plex's own apps: after Plex's sign-in,
+# Select User (the PIN asked for in StormAmp when they have a Home PIN), with "Always use this account" (the device's
+# choice, kept in the page); then Switch User in Activity, from whoever's in. The account's plex.tv token is kept for
+# that, encrypted, with the device (auth.Homes, its key in the HOME_COOKIE): the user's choice, switching instant as
+# in Plex. Only someone signed in on that device through it can switch (a device signed out from Signed-In Devices
+# can't come back in this way), and only for SESSION_DAYS unused. A StormAmp Profile PIN is asked for too, when the
+# Home user has no Home PIN (but not for the account itself, picked straight after its own sign-in): a Home user can become the owner, as in Plex, and that's
+# what the owner's PIN is for.
+HOME_COOKIE = "ppe_home"
+HOME_WRONG = 5                 # wrong Home PINs from one device in 15 minutes
+_home_wrongs = {}              # home key's hash -> times of wrong Home PINs
+_home_people = {}              # home key's hash -> its users as plex.tv last gave them (their pictures)
+
+
+def _hk(key):
+    return hashlib.sha256((key or "").encode()).hexdigest()
+
+
+def home_uid(u):
+    """The StormAmp person a Home user signs in as: the owner's Plex account is the owner."""
+    return OWNER if str(u["id"]) == str(auth.settings.get("ownerPlexId") or "") else "plex:" + str(u["id"])
+
+
+def plex_home_start(token):
+    """Just signed in with Plex: (the device's new home key, the Home's users) when the account is in a Plex Home of
+    two or more, else None - signed in as the account, as always. A Home plex.tv won't list isn't a reason to stop."""
+    cid = plex_client_id()
+    try:
+        people = plexauth.home_users(cid, token)
+    except plexauth.PlexAuthError as e:
+        print(f"Plex Home: couldn't list its users ({e}): signing in as the account", flush=True)
+        return None
+    if len(people) < 2:
+        return None
+    try:
+        acct = plexauth.account(cid, token)
+    except plexauth.PlexAuthError as e:
+        raise ApiError(502, str(e))
+    key = homes.add(acct["id"], token)
+    _home_people[_hk(key)] = people
+    return key, people
+
+
+def _home_pin_needed(u, h, caller):
+    """"plex" (their Home PIN), "stormamp" (their Profile PIN here) or None, to pick this Home user from here."""
+    target = home_uid(u)
+    if target == caller:
+        return None
+    if u.get("protected"):
+        return "plex"
+    # (the account itself, picked just after its own sign-in, has proved who it is: not once someone else is in)
+    if not (caller is None and str(u["id"]) == str(h.get("acct"))) and owner_pin_set(target):
+        return "stormamp"
+    return None
+
+
+def home_view(people, h, caller):
+    """The Home's users for Select User: no plex.tv addresses, no tokens."""
+    return [{"id": u["id"], "name": u["name"], "admin": bool(u.get("admin")), "managed": bool(u.get("restricted")),
+             "face": bool(u.get("thumb")), "current": bool(caller) and home_uid(u) == caller,
+             "pin": _home_pin_needed(u, h, caller)} for u in people]
+
+
+def plex_home_users(key, caller):
+    """(entry, its plex.tv token, the Home's users, asked of plex.tv now)."""
+    if not homes.can(key, caller):
+        raise ApiError(404, "Sign in with Plex to pick from your Plex Home.")
+    h, tok = homes.get(key)
+    if not h:
+        raise ApiError(404, "Sign in with Plex to pick from your Plex Home.")
+    try:
+        people = plexauth.home_users(plex_client_id(), tok)
+    except plexauth.PlexAuthError as e:
+        if getattr(e, "status", None) in (401, 403):
+            homes.drop(key)
+            raise ApiError(401, "Plex has signed this device out of your Plex Home. Sign in with Plex again.")
+        raise ApiError(502, str(e))
+    _home_people[_hk(key)] = people
+    return h, tok, people
+
+
+def plex_home_pick(key, caller, user_id, pin, ip, check=False):
+    """Become this Home user: their StormAmp user id, or {"pin": "plex"|"stormamp", "error"} when a PIN is needed
+    (or was wrong). `check`: only whether it would work, PIN and all - nothing signed in."""
+    h, tok, people = plex_home_users(key, caller)
+    u = next((p for p in people if p["id"] == str(user_id or "")), None)
+    if not u:
+        raise ApiError(404, "They aren't in this Plex Home now.")
+    need, pin = _home_pin_needed(u, h, caller), str(pin or "").strip()
+    if need and not pin:
+        return {"pin": need, "error": f"Enter {u['name']}'s {'Plex Home PIN' if need == 'plex' else 'PIN'}"}
+    if need == "stormamp":
+        ok = owner_pin_try(pin, ip, home_uid(u))
+        if ok is None:
+            raise ApiError(429, "Too many wrong PINs. Try again later")
+        if not ok:
+            return {"pin": need, "error": "That's not the PIN"}
+    kh, now = _hk(key), time.time()
+    if need == "plex":
+        with _pin_lock:
+            wrong = [t for t in _home_wrongs.get(kh, []) if t > now - 900]
+            _home_wrongs[kh] = wrong
+        if len(wrong) >= HOME_WRONG:
+            raise ApiError(429, "Too many wrong PINs. Try again later")
+    if check and need != "plex":
+        return home_uid(u)
+    cid = plex_client_id()
+    try:
+        utok = plexauth.switch_home_user(cid, tok, u["id"], pin if need == "plex" else None)
+    except plexauth.PlexAuthError as e:
+        # (the account's token was taken just now, listing the Home: plex.tv turning the switch down is the PIN.
+        # Which code it gives a wrong one isn't known for sure without a real Home PIN: these four are taken as that)
+        if need == "plex" and getattr(e, "status", None) in (400, 401, 403, 422):
+            with _pin_lock:
+                _home_wrongs.setdefault(kh, []).append(now)
+            return {"pin": need, "error": "That's not their Plex Home PIN"}
+        if getattr(e, "status", None) in (401, 403):
+            homes.drop(key)
+            raise ApiError(401, "Plex has signed this device out of your Plex Home. Sign in with Plex again.")
+        raise ApiError(502, str(e))
+    if check:
+        return home_uid(u)
+    uid, _ = plex_token_signin(utok)
+    utok = None
+    homes.used(key, uid)
+    print(f"Plex Home: {u['name']} picked on a device", flush=True)
+    return uid
 
 
 def plex_token_signin(token, checked=None):
@@ -7342,7 +7479,9 @@ def stormlight_signin(token, device, ip, secure, home, device_id=None):
         raise ApiError(403, "Signing in from StormLight is turned off in StormAmp (Services › StormLight).")
     if not secure and not home:
         raise ApiError(403, "StormLight signs in over https from outside the home network.")
-    if not _within(_stormlight_asks, signin_net(ip), 10, 900):
+    # (30 from the home network, 26 Dec 2026: a family switching who's watching in StormLight signs in each time; 10
+    # from outside, as before)
+    if not _within(_stormlight_asks, signin_net(ip), 30 if home else 10, 900):
         raise ApiError(429, "Too many sign-in attempts. Try again in a few minutes.")
     if not home and not _within(_stormlight_outside, "*", 60, 60):
         raise ApiError(429, "A lot of people are signing in just now. Try again in a minute.")
@@ -7598,6 +7737,7 @@ def _adopt(p, old):
             for who in list(lent.people):       # (everyone's signed out: their lent songs go, lent.py)
                 lent.drop_person(who)
             users.clear()
+            homes.clear()                       # (the old server's Plex Home sign-ins)
             _checked.clear()
             auth.save_setting("ownerName", None)
             auth.save_setting("ownerPin", None)     # (the old server's owner's: the new one sets their own)
@@ -7828,6 +7968,7 @@ def plex_for(uid, force=False):
         if ended:
             drop_grants(uid)
         users.remove(uid)
+        homes.drop_uid(uid)             # (no switching back in through a Plex Home either)
         queues.drop_person(uid)
         places.drop_person(uid)
         lent.drop_person(uid)
@@ -7942,6 +8083,7 @@ GUIDE_DOCS = {"README.md": "StormAmp", "CHANGELOG.md": "What's New", "docker/REA
               "libation-helper/README.md": "Libation helper (Audible)", "transcriber/README.md": "Read-along transcriber"}
 
 OPEN_API = {"/api/session", "/api/find", "/api/home/proof", "/api/logout", "/api/plex/start", "/api/plex/tvstart", "/api/plex/finish",
+            "/api/plex/home", "/api/plex/home/face", "/api/plex/home/pick",     # (Select User, just after Plex's sign-in)
             "/api/stormlight/signin", "/api/marquee/signin",
             "/api/profiles", "/api/profiles/switch", "/api/profiles/forget",
             "/api/setup/start", "/api/setup/servers", "/api/setup/connect",
@@ -8652,6 +8794,32 @@ class Handler(BaseHTTPRequestHandler):
                        **SECURITY_HEADERS}
             self._pipe(r, headers)
 
+    def _home_face(self, key, caller):
+        """A Plex Home user's picture, for Select User: from plex.tv's own addresses only, as for parties."""
+        if not homes.can(key, caller):
+            raise ApiError(404, "No picture")
+        uid = str(urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("id", [""])[0])
+        u = next((x for x in _home_people.get(_hk(key)) or [] if x["id"] == uid), None)
+        url = (u or {}).get("thumb") or ""
+        host = urllib.parse.urlsplit(url).hostname or ""
+        got = None
+        if url.startswith("https://") and (host == "plex.tv" or host.endswith(".plex.tv")):
+            fk = "home:" + uid
+            with _faces_lock:
+                kept = _faces.get(fk)
+            if kept and time.time() - kept[0] < (FACE_KEEP if kept[1] else FACE_MISS):
+                got = kept[1]
+            else:
+                try:
+                    got = _face_fetch(url)
+                except Exception:                                   # noqa: BLE001
+                    got = None
+                with _faces_lock:
+                    _faces[fk] = (time.time(), got)
+        if not got:
+            raise ApiError(404, "No picture")
+        return self._send(200, got[0], got[1], headers={"Cache-Control": "private, max-age=21600"})
+
     def _profiles(self):
         """The people signed in on this device: {slot: session token}."""
         c = http.cookies.SimpleCookie()
@@ -8920,7 +9088,9 @@ class Handler(BaseHTTPRequestHandler):
                                              "error": None if plex else _plex_why(uid == OWNER)},
                                     "server": server_info() if uid == OWNER else None,
                                     "can": can_info(uid) if uid else None, "atmos": atmos_info() if uid else None,
-                                    "version": VERSION if uid else None})   # (Settings › About, for everyone)
+                                    "version": VERSION if uid else None,    # (Settings › About, for everyone)
+                                    # (Switch User in Activity: this device keeps a Plex Home sign-in they came in by)
+                                    "plexHome": bool(uid) and LAN and homes.can(self._token(HOME_COOKIE), uid)})
         if p == "/api/setup/start" and self.command == "POST":
             if not current_server_id() and self._via_proxy():
                 raise ApiError(403, "Set up the Plex server from your home network.")
@@ -8946,10 +9116,41 @@ class Handler(BaseHTTPRequestHandler):
             nonce, code = start_plex_signin(self._ip(), None, link=True)
             return self._send(200, {"code": code}, headers={"Set-Cookie": self._cookie(nonce, 900, PIN_COOKIE, "Lax")})
         if p == "/api/plex/finish" and self.command == "POST":
-            uid, _ = finish_plex_signin(self._token(PIN_COOKIE))
+            b = self._body()
+            got = finish_plex_signin(self._token(PIN_COOKIE), home=b.get("home") is True)
+            if got[0] == "home":
+                # (an account in a Plex Home: Select User next. "always": the Home user this device always uses,
+                # picked at once when no PIN's needed for them)
+                _, key, people = got
+                h, _ = homes.get(key)
+                cookies = [self._cookie(key, SESSION_DAYS * 86400, HOME_COOKIE), self._cookie("", 0, PIN_COOKIE, "Lax")]
+                want = next((u for u in people if u["id"] == str(b.get("always") or "")), None)
+                if not (want and h and not _home_pin_needed(want, h, None)):
+                    return self._send(200, {"pick": True, "users": home_view(people, h or {}, None),
+                                            "ask": want["id"] if want else None}, headers={"Set-Cookie": cookies})
+                uid = plex_home_pick(key, None, want["id"], None, self._ip())
+            else:
+                uid, cookies = got[0], [self._cookie("", 0, PIN_COOKIE, "Lax")]
             token = auth.new_session(uid, device_label(self.headers.get("User-Agent")))
             return self._send(200, {"loggedIn": True, "user": user_info(uid)}, headers={"Set-Cookie": [
-                self._cookie(token, SESSION_DAYS * 86400), self._cookie("", 0, PIN_COOKIE, "Lax")]})
+                self._cookie(token, SESSION_DAYS * 86400), *cookies]})
+        if p == "/api/plex/home" and self.command == "GET":
+            caller = auth.user(self._token())
+            key = self._token(HOME_COOKIE)
+            h, _, people = plex_home_users(key, caller)
+            return self._send(200, {"users": home_view(people, h, caller)})
+        if p == "/api/plex/home/face" and self.command == "GET":
+            return self._home_face(self._token(HOME_COOKIE), auth.user(self._token()))
+        if p == "/api/plex/home/pick" and self.command == "POST":
+            b, caller, key = self._body(), auth.user(self._token()), self._token(HOME_COOKIE)
+            got = plex_home_pick(key, caller, b.get("id"), b.get("pin"), self._ip(), check=b.get("check") is True)
+            if isinstance(got, dict):
+                return self._send(403, got)
+            if b.get("check") is True:
+                return self._send(200, {"ok": True})
+            token = auth.new_session(got, device_label(self.headers.get("User-Agent")))
+            return self._send(200, {"loggedIn": True, "user": user_info(got), "slot": profile_slot(got)},
+                              headers={"Set-Cookie": self._cookie(token, SESSION_DAYS * 86400)})
         if p in ("/api/stormlight/signin", "/api/marquee/signin") and self.command == "POST":
             # StormLight (stormlight_signin): no cookie of its own, the session's cookie handed back for its
             # built-in browser to keep, which then opens StormAmp's pages signed in
@@ -8963,7 +9164,12 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/api/logout" and self.command == "POST":
             self._lent_out(auth.user(self._token()) if LAN else None)
             auth.logout(self._token())
-            return self._send(200, {"loggedIn": False}, headers={"Set-Cookie": self._cookie("", 0)})
+            cookies = [self._cookie("", 0)]
+            if LAN and self._token(HOME_COOKIE) and not any(auth.user(t) for t in self._profiles().values()):
+                # (nobody left signed in on this device: its Plex Home sign-in goes with them)
+                homes.drop(self._token(HOME_COOKIE))
+                cookies.append(self._cookie("", 0, HOME_COOKIE))
+            return self._send(200, {"loggedIn": False}, headers={"Set-Cookie": cookies})
         raise ApiError(404, "Not found")
 
     def _mirror_status(self, body):

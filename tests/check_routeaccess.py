@@ -114,7 +114,7 @@ REMOTE = [("POST", "/api/remote/state"), ("GET", "/api/remote/continue"), ("POST
           ("POST", "/api/remote/command"), ("GET", "/api/remote/playlists"), ("GET", "/api/remote/playlist"),
           ("GET", "/api/remote/find"), ("POST", "/api/remote/play")]
 OPEN_API = {"/api/session", "/api/find", "/api/home/proof", "/api/logout", "/api/plex/start", "/api/plex/tvstart",
-            "/api/plex/finish", "/api/stormlight/signin", "/api/marquee/signin", "/api/profiles", "/api/profiles/switch", "/api/profiles/forget",
+            "/api/plex/finish", "/api/plex/home", "/api/plex/home/face", "/api/plex/home/pick", "/api/stormlight/signin", "/api/marquee/signin", "/api/profiles", "/api/profiles/switch", "/api/profiles/forget",
             "/api/setup/start", "/api/setup/servers", "/api/setup/connect",
             "/api/tvsetup/wait", "/api/tvsetup/done", "/api/tvsetup/ticket", "/api/tvsetup/wrong", "/api/tvsetup/finish"}
 PARTY_OPEN = {("POST", "/api/party/join"), ("GET", "/api/party/at")}

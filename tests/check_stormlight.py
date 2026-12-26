@@ -147,12 +147,18 @@ def refused(name, status, *a):
 
 
 refused("plain http from outside the home network: refused", 403, "plex-account-token", "StormLight on PC", "8.8.8.8", False, False)
-for _ in range(10):
+for _ in range(30):
     try:
         app.stormlight_signin("bad token!", "", "10.9.9.9", False, True)
     except app.ApiError:
         pass
-refused("ten tries in 15 minutes from one network, then 429", 429, "plex-account-token", "", "10.9.9.9", False, True)
+refused("30 tries in 15 minutes from one home network, then 429", 429, "plex-account-token", "", "10.9.9.9", False, True)
+for _ in range(10):
+    try:
+        app.stormlight_signin("bad token!", "", "8.9.9.9", True, False)
+    except app.ApiError:
+        pass
+refused("ten from one network outside, then 429", 429, "plex-account-token", "", "8.9.9.9", True, False)
 for i in range(60):
     try:
         app.stormlight_signin("bad token!", "", f"8.8.{i}.1", True, False)

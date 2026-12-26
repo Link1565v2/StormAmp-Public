@@ -7,7 +7,8 @@
    token that only works on this server, or nothing if it isn't shared with them).
    owned_servers(): when setting the app up, the servers the account owns.
 The account token is used only for those calls and then dropped; only the server access
-is kept (encrypted, see auth.Users).
+is kept (encrypted, see auth.Users). Except an account in a Plex Home (home_users), whose
+token the device keeps (encrypted, auth.Homes) to switch between its users, as Plex does.
 """
 import json
 import urllib.error
@@ -86,6 +87,63 @@ def shared_people(client_id, token, machine_id):
                     "thumb": u.attrib.get("thumb") or "",
                     "home": u.attrib.get("home") in ("1", "true")})
     return out
+
+
+# Plex Home (26 Dec 2026): an account in a Plex Home can be any of its users, managed ones (no sign-in of their own)
+# included, as in Plex's own "Select User". plex.tv's older calls, as python-plexapi makes them: the Home's users,
+# and switching to one (with their Home PIN, if they have one) for that user's own account token.
+class HomeError(PlexAuthError):
+    def __init__(self, msg, status=None):
+        super().__init__(msg)
+        self.status = status
+
+
+def _home(method, url, client_id, token):
+    headers = {"Accept": "application/xml", "X-Plex-Product": PRODUCT, "X-Plex-Version": "1.0",
+               "X-Plex-Client-Identifier": client_id, "X-Plex-Device-Name": "StormAmp server",
+               "X-Plex-Platform": "Web", "X-Plex-Token": token}
+    req = urllib.request.Request(url, method=method, headers=headers, data=b"" if method == "POST" else None)
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r:
+            body = r.read()
+    except urllib.error.HTTPError as e:
+        raise HomeError(f"plex.tv: HTTP {e.code}", e.code) from None
+    except (urllib.error.URLError, OSError) as e:
+        raise HomeError(f"Can't reach plex.tv ({getattr(e, 'reason', e)})") from None
+    try:
+        return ET.fromstring(body)
+    except ET.ParseError:
+        raise HomeError("plex.tv sent something this doesn't understand") from None
+
+
+def _yes(v):
+    return str(v or "").lower() in ("1", "true")
+
+
+def home_users(client_id, token):
+    """The Plex Home this account is in: [{"id", "uuid", "name", "thumb", "admin", "protected", "restricted",
+    "guest"}] ("protected": they have a Home PIN). [] for an account that isn't in a Home."""
+    out = []
+    for u in _home("GET", "https://plex.tv/api/home/users", client_id, token):
+        uid = str(u.attrib.get("id") or "")
+        if u.tag != "User" or not uid.isdigit():
+            continue
+        out.append({"id": uid, "uuid": u.attrib.get("uuid") or "",
+                    "name": u.attrib.get("title") or u.attrib.get("username") or "Plex user",
+                    "thumb": u.attrib.get("thumb") or "", "admin": _yes(u.attrib.get("admin")),
+                    "protected": _yes(u.attrib.get("protected")), "restricted": _yes(u.attrib.get("restricted")),
+                    "guest": _yes(u.attrib.get("guest"))})
+    return out
+
+
+def switch_home_user(client_id, token, user_id, pin=None):
+    """That Home user's own account token. A wrong or missing Home PIN: HomeError with status 401 or 403."""
+    q = "?" + urllib.parse.urlencode({"pin": pin}) if pin else ""
+    r = _home("POST", f"https://plex.tv/api/home/users/{int(user_id)}/switch{q}", client_id, token)
+    tok = r.attrib.get("authenticationToken") or r.attrib.get("authToken")
+    if not tok:
+        raise HomeError("plex.tv didn't switch to them")
+    return tok
 
 
 def new_pin(client_id, strong=True):
