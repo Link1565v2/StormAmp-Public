@@ -130,6 +130,7 @@ function run(w, frames, o) {
   w.VizBounce.next(); s = run(w, 5, {}); bad(s[4].logo === "bluray" && w.pics.indexOf("bounce-bluray.png") >= 0, "...then the Blu-ray logo");
   w.VizBounce.next(); s = run(w, 5, {}); bad(s[4].logo === "cd" && w.pics.indexOf("bounce-cd.png") >= 0, "...then the Compact Disc logo");
   w.VizBounce.next(); s = run(w, 5, {}); bad(s[4].logo === "win98" && w.pics.indexOf("bounce-windows.png") >= 0, "...then the Windows 98 flag");
+  w.VizBounce.next(); s = run(w, 5, {}); bad(s[4].logo === "win98mono", "...then the Windows 98 flag in one colour");
   w.VizBounce.next(); s = run(w, 5, {}); bad(s[4].logo === "storm", "...then StormAmp's");
   w.VizBounce.next(); s = run(w, 5, {}); bad(s[4].logo === "dvd", "...and round to the DVD logo");
   w.VizBounce.next(); s = run(w, 5, {});
@@ -141,7 +142,7 @@ function run(w, frames, o) {
   s = run(t, 60 * 150, {});
   const swaps = s.slice(1).filter((x, i) => x.logo !== s[i].logo);
   bad(s[0].logo === "dvd" && swaps.length >= 2 && swaps.every((x) => x.hits > 0) && swaps[0].logo === "dvdaudio" && swaps[1].logo === "bluray", "Take Turns: the next one after a minute, at a wall (" + swaps.map((x) => x.logo).join() + " in 2.5 minutes)");
-  for (const lg of ["dvdaudio", "bluray", "cd", "win98"]) { const o = world({ seed: 9 }); o.VizCfg.c.bounce.logo = lg; o.VizBounce._seed(9); const r = run(o, 300, {});
+  for (const lg of ["dvdaudio", "bluray", "cd", "win98", "win98mono"]) { const o = world({ seed: 9 }); o.VizCfg.c.bounce.logo = lg; o.VizBounce._seed(9); const r = run(o, 300, {});
     bad(r.every((x) => x.drawn && x.logo === lg && x.x + x.w <= 1280.01 && x.y + x.h <= 720.01), lg + ": shown, on the screen");
     const k = o.VIZ_BOUNCE_PICS[lg].k || 1; bad(Math.abs(r[5].w * r[5].h / (s[0].w * s[0].h) / (k * k) - 1) < 0.02, lg + ": the DVD logo's area, times its k squared"); }
   const m = world({ seed: 7 }); m.VizBounce._seed(7); run(m, 10, {});

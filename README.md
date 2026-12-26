@@ -2204,8 +2204,8 @@ Details: [windows/README.md](windows/README.md).
   wall (its hue at least 60 degrees from the last). Its size and speed follow the reference video (about 17.5% of a 16:9
   screen's width, about a sixth of the width a second). *Logo*: *DVD Video* (the usual), *DVD Audio*, *Blu-ray Disc*,
   *Compact Disc* (white-on-clear pictures, `static/bounce-dvd.png`, `bounce-dvdaudio.png`, `bounce-bluray.png`, `bounce-cd.png`, tinted as it goes),
-  *Windows 98* (`bounce-windows.png`: its black parts tinted, its four panes in their own colours; those logos are all
-  their owners' trademarks), *StormAmp* (drawn from `tools/logo-mark.svg`, the bolt a lighter shade) or *Take Turns*
+  *Windows 98* (`bounce-windows.png`: its black parts tinted, its four panes in their own colours), *Windows 98 (One
+  Colour)* (the same flag, its panes a lighter shade of the colour; those logos are all their owners' trademarks), *StormAmp* (drawn from `tools/logo-mark.svg`, the bolt a lighter shade) or *Take Turns*
   (the next one at the first wall after a minute); the next-shape button goes on to the next logo. Into a corner exactly:
   its colour glides round the colours for a few seconds while soft rings and sparks spread from the corner
   (*Corner Celebration*; never a flash). The music only quickens it a little, at most 30%, eased over a couple of seconds;
