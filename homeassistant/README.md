@@ -94,3 +94,10 @@ Or from the StormAmp folder, `python tests\run_all.py --ha` (or `run_all.py home
 
 Home Assistant itself only runs on Linux; on Windows that check puts `tests\winstubs` (stand-in `fcntl` and
 `resource` modules, just enough for the harness to import) on the path.
+
+## No warranty
+
+The Home Assistant integration is provided **as is, with no warranty of any kind**, and you use it **at
+your own risk**, as with all of StormAmp (see [No warranty](../README.md#no-warranty) in the main README). The
+StormAmp authors aren't liable for any loss or damage from using it. The full terms are sections 15 and 16 of
+the [AGPL-3.0](../LICENSE).
