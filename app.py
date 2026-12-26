@@ -8080,6 +8080,31 @@ def ha_integration_zip():
     return buf.getvalue()
 
 
+# The pictures in the guide page's documents (2026-12-26: they were only on GitHub)
+GUIDE_PICS = os.path.join(HERE, "docs", "screenshots")
+
+
+def guide_pictures():
+    """{name: [width, height]} of the guides' PNGs that this server has. The sizes are for the page to keep each
+    one's place before it has loaded, so a link to a part of the guide lands on it."""
+    found = {}
+    try:
+        names = sorted(os.listdir(GUIDE_PICS))
+    except OSError:
+        return found                 # (none here: the guide shows its words alone)
+    for name in names:
+        if not re.fullmatch(r"[a-z0-9-]+\.png", name):
+            continue
+        try:
+            with open(os.path.join(GUIDE_PICS, name), "rb") as f:
+                head = f.read(24)
+        except OSError:
+            continue
+        if len(head) == 24 and head.startswith(b"\x89PNG\r\n\x1a\n"):
+            found[name] = [int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big")]
+    return found
+
+
 # The guide page's documents (guide.html, /api/guide?doc=): the README and the others it links to, by their paths
 # in the program folder. Nothing else is ever read for it. (installer/build.ps1 keeps these in the installer.)
 GUIDE_DOCS = {"README.md": "StormAmp", "CHANGELOG.md": "What's New", "docker/README.md": "Linux and Docker", "linux-installer/README.md": "StormAmp Server Setup for Linux", "android/README.md": "Android app", "android/wear/README.md": "Watch app",
@@ -11676,6 +11701,14 @@ class Handler(BaseHTTPRequestHandler):
     def _api_guide(self, p, q, m):
         # (guide.html, the README as a searchable page: whoever's signed in, 2026-11-13)
         # ?doc= one of the other READMEs it links to (only these: GUIDE_DOCS; the installer keeps them)
+        # ?picture= one of the pictures in them (docs/screenshots, by its name: only what guide_pictures lists)
+        pics = guide_pictures()
+        if "picture" in q:
+            name = q["picture"][0]
+            if name not in pics:
+                raise ApiError(404, "The guide has no such picture")
+            with open(os.path.join(GUIDE_PICS, name), "rb") as f:
+                return self._send(200, f.read(), "image/png", headers={"Cache-Control": "private, max-age=3600"})
         doc = (q.get("doc", ["README.md"])[0] or "README.md")
         if doc not in GUIDE_DOCS:
             raise ApiError(404, "The guide has no such page")
@@ -11684,8 +11717,8 @@ class Handler(BaseHTTPRequestHandler):
                 text = f.read()
         except OSError:
             raise ApiError(404, f"This StormAmp has no {doc}")
-        return self._send(200, {"markdown": text, "doc": doc, "title": GUIDE_DOCS[doc], "version": VERSION},
-                          headers={"Cache-Control": "no-store"})
+        return self._send(200, {"markdown": text, "doc": doc, "title": GUIDE_DOCS[doc], "version": VERSION,
+                                "pictures": pics}, headers={"Cache-Control": "no-store"})
 
     def _api_dashboard(self, p, q, m):
         try:

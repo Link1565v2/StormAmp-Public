@@ -45,6 +45,8 @@ body.guide { display: block; height: auto; min-height: 100%; }
 .gv .gdoc .anchor { position: absolute; left: -22px; padding-right: 6px; color: var(--muted); text-decoration: none; opacity: 0; font-weight: 400; }
 .gv .gdoc :is(h2, .gv h3, .gv h4):hover .anchor { opacity: 1; }
 .gv .gdoc p { margin: 0 0 12px; }
+.gv .gdoc .gpic { margin: 4px 0 16px; }
+.gv .gdoc .gpic img { display: block; max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); }
 .gv .gdoc ul, .gv .gdoc ol { margin: 0 0 12px; padding-left: 24px; }
 .gv .gdoc li { margin: 3px 0; }
 .gv .gdoc li > ul, .gv .gdoc li > ol { margin: 4px 0 6px; }

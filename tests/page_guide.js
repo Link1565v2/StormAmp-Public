@@ -56,13 +56,20 @@ console.log("Nothing in the README gets in as HTML");
   ok(G.render("Use `<b>**not bold**</b>` here").includes("<code>&lt;b&gt;**not bold**&lt;/b&gt;</code>"), "`code` is shown as text: no bold made in it");
 }
 
-console.log("The README's pictures (for GitHub) are left out");
+console.log("Pictures: the guides' own shown, GitHub's banner and anything else left out");
 {
   const h = G.render('<p align="center">\n<picture>\n<source media="(prefers-color-scheme: dark)" srcset="branding/a.png">\n' +
     '<img src="branding/b.png" alt="StormAmp" width="360">\n</picture>\n</p>\n\n# StormAmp\n\nText.\n\n![Now Playing](docs/screenshots/np.png)\n\nMore.');
   ok(h === '<h1 id="stormamp">StormAmp</h1>\n<p>Text.</p>\n<p>More.</p>', "a banner's HTML lines and a picture line leave nothing behind");
   ok(!G.render("<img src=x onerror=alert(1)> and words").includes("<img"), "...but HTML with words on the line is still text");
   ok(G.render("Look at ![this](x.png) here").includes("Look at"), "...and a picture inside a sentence keeps the sentence");
+  const pics = { "np.png": [1640, 680] };
+  const one = '<p class="gpic"><img src="/api/guide?picture=np.png" alt="Now Playing" width="1640" height="680" loading="lazy" decoding="async"></p>';
+  ok(G.render("Text.\n\n![Now Playing](docs/screenshots/np.png)\n\nMore.", pics) === "<p>Text.</p>\n" + one + "\n<p>More.</p>", "a picture this server has is shown, with its size");
+  ok(G.render("![Now Playing](../docs/screenshots/np.png)", pics) === one && G.render("![Now Playing](../../docs/screenshots/np.png)", pics) === one, "...from a README in a folder too");
+  ok(G.render("![x](docs/screenshots/gone.png)", pics) === "" && G.render("![x](docs/screenshots/constructor)", pics) === "", "one it hasn't got: nothing");
+  ok(G.render("![x](https://a.com/np.png)", pics) === "" && G.render("![x](docs/screenshots/../np.png)", pics) === "", "...nor one from anywhere else");
+  ok(G.render('![a" onerror="b](docs/screenshots/np.png)', pics).includes('alt="a&quot; onerror=&quot;b"'), "a quote in its words can't add to its HTML");
 }
 
 console.log("Links");

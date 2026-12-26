@@ -347,6 +347,18 @@ check("...an API key never reaches them", st in (401, 403), st)
 friend = app.auth.new_session(FRIEND)
 st, err, _ = call("GET", "/api/status", cookie=friend)
 check("(b) the friend's session works (a route for everyone)", st == 200, (st, err))
+# (the guides' pictures, 26 Dec 2026: anyone signed in, and only what's in docs/screenshots)
+st, err, b = call("GET", "/api/guide", cookie=friend)
+pics = json.loads(b).get("pictures") or {}
+check("the guide says which pictures this server has, with their sizes",
+      "setup-server.png" in pics and all(len(s) == 2 and min(s) > 0 for s in pics.values()), pics)
+st, err, b = call("GET", "/api/guide?picture=setup-server.png", cookie=friend)
+check("...and gives them to someone signed in", st == 200 and b.startswith(b"\x89PNG"), (st, err))
+st, err, _ = call("GET", "/api/guide?picture=setup-server.png")
+check("...not to anyone else", st == 401, (st, err))
+bad = [(n, st) for n in ("../../settings.json", "..%2F..%2FREADME.md", "how-it-fits.svg", "gone.png", "C:/x.png", "")
+       for st, _, _ in [call("GET", "/api/guide?picture=" + n + "&doc=README.md", cookie=friend)] if n and st != 404]
+check("...and nothing but those", not bad, bad)
 bad = [(m, p, st, e) for m, p, own in SAMPLES if own for st, e, _ in [call(m, p, cookie=friend)] if st != 403]
 check("(b) a non-owner gets a 403 from every owner-only route", not bad, bad)
 

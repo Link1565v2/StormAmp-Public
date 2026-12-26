@@ -90,7 +90,14 @@ function mount(root, opts = {}) {
     return `<div class="tw"><table><thead><tr>${cells(rows[0]).map((h) => `<th>${inline(h)}</th>`).join("")}</tr></thead><tbody>` +
       body.map((r) => `<tr>${cells(r).map((c) => `<td>${inline(c)}</td>`).join("")}</tr>`).join("") + "</tbody></table></div>";
   }
-  function render(md) {
+  // (a picture on a line of its own, from docs/screenshots: shown if this server has it (pics, /api/guide's
+  // {name: [width, height]}), its place kept while it loads; anything else, nothing)
+  function picture(l, pics) {
+    const m = /^\s*!\[([^\]]*)\]\((?:\.\.\/)*docs\/screenshots\/([a-z0-9-]+\.png)\)\s*$/.exec(l);
+    const size = m && Object.hasOwn(pics, m[2]) && pics[m[2]];
+    return size ? `<p class="gpic"><img src="/api/guide?picture=${m[2]}" alt="${esc(m[1])}" width="${+size[0]}" height="${+size[1]}" loading="lazy" decoding="async"></p>` : "";
+  }
+  function render(md, pics = {}) {
     const lines = md.replace(/\r\n?/g, "\n").split("\n");
     const out = [], ids = new Set();
     const slug = (t) => {
@@ -106,10 +113,10 @@ function mount(root, opts = {}) {
       const l = lines[i];
       let m;
       if (!l.trim()) { i++; continue; }
-      // (the README's pictures for GitHub, 2026-12-24: a line that's just a picture, ![..](..), or just the HTML that
-      // holds one, <p align>, <picture>, <source>, <img>, is left out here: the files aren't on this server, and as
-      // text they'd show as code. Never let in as HTML either.)
-      if (/^\s*(!\[[^\]]*\]\([^)\s]+\)|<\/?(p|picture|source|img)\b[^<>]*>)\s*$/i.test(l)) { i++; continue; }
+      // (a line that's just a picture, ![..](..): shown if it's one of the guides' own (picture()). One that isn't, and
+      // the HTML that holds GitHub's banner, <p align>, <picture>, <source>, <img>, is left out: as text they'd show as
+      // code. Never let in as HTML either.)
+      if (/^\s*(!\[[^\]]*\]\([^)\s]+\)|<\/?(p|picture|source|img)\b[^<>]*>)\s*$/i.test(l)) { const pic = picture(l, pics); if (pic) out.push(pic); i++; continue; }
       if ((m = /^(#{1,6}) +(.*?)\s*#*\s*$/.exec(l))) {
         const lv = m[1].length, id = slug(m[2].replace(/[`*]/g, ""));
         out.push(`<h${lv} id="${id}">${lv > 1 ? `<a class="anchor" href="#${id}" aria-label="Link to this part">#</a>` : ""}${inline(m[2])}</h${lv}>`);
@@ -358,7 +365,7 @@ function mount(root, opts = {}) {
     const main = g.doc === "README.md";
     $("#gSub").textContent = main ? `StormAmp ${g.version} · how it all works` : `${g.title} · StormAmp ${g.version}`;
     if (!main && !inApp) document.title = `${g.title} · StormAmp Guide`;
-    doc.innerHTML = (main ? "" : `<p class="gback"><a href="/guide.html">‹ The StormAmp Guide</a></p>`) + render(g.markdown) +
+    doc.innerHTML = (main ? "" : `<p class="gback"><a href="/guide.html">‹ The StormAmp Guide</a></p>`) + render(g.markdown, g.pictures || {}) +
       `<div class="gfoot">This page is the ${esc(g.doc)} that comes with StormAmp ${esc(g.version)}.</div>`;
     index();
     buildToc();
