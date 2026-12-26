@@ -66,15 +66,19 @@
       `<button class="ghost more" data-ytm-more="${esc(t.id)}" title="More" aria-label="More options">⋮</button></li>`;
   }
   // (2026-12-08) a tap shows its songs under it, as Tidal's now; its page is in its ⋮, Go to Album Page
-  function albumRow(a) {
+  // (o: Following's New Releases row, tidal.js folPage - 26 Dec 2026, the user: "the tidal ones and yt releases should
+  // be the exact same features": its own line under the title (Now on, Also on), and Dismiss before the ⋮)
+  function albumRow(a, f) {
+    f = f && typeof f === "object" ? f : null;          // (not .map's index)
     albumById[a.id] = a;
     const o = albums[a.id];
-    return `<div class="ytm-album"><div class="br-row" data-ytm-album="${esc(a.id)}" aria-expanded="${!!o?.open}" title="${o?.open ? "Hide its songs" : "Show its songs"}">${a.image ? `<img class="art" loading="lazy" decoding="async" alt="" src="${YTM_IMG(a.image)}">` : `<span class="art"></span>`}` +
-      `<div class="meta"><div>${badge(!!a.inLibrary)}${esc(a.title)}</div><div class="muted small">${[a.artist, a.year, a.type !== "Album" && a.type, a.explicit && "Explicit"].filter(Boolean).map(esc).join(" · ")}` +
-      `${a.incomplete ? ` · <b>you have ${a.libTracks} of ${a.of}</b>` : a.inLibrary ? " · you have it" : ""}</div></div>` +
+    return `<div class="ytm-album${f ? " ytm-fol" : ""}"${f ? ` data-ytm-fol="${esc(a.id)}"` : ""}><div class="br-row" data-ytm-album="${esc(a.id)}" aria-expanded="${!!o?.open}" title="${o?.open ? "Hide its songs" : "Show its songs"}">${a.image ? `<img class="art" loading="lazy" decoding="async" alt="" src="${YTM_IMG(a.image)}">` : `<span class="art"></span>`}` +
+      `<div class="meta"><div>${badge(!!a.inLibrary)}${a.new ? `<span class="tdr-new">New</span>` : ""}${esc(a.title)}</div><div class="muted small">` +
+      (f ? f.sub || "" : `${[a.artist, a.year, a.type !== "Album" && a.type, a.explicit && "Explicit"].filter(Boolean).map(esc).join(" · ")}` +
+      `${a.incomplete ? ` · <b>you have ${a.libTracks} of ${a.of}</b>` : a.inLibrary ? " · you have it" : ""}`) + `</div></div>` +
       // (the download as Tidal's: "⬇ Album", 2026-12-08)
       (dlOn() && !a.inLibrary ? `<button class="ghost" data-ytm-dlalbum="${esc(a.id)}" title="Download every song on it, with yt-dlp">⬇ ${esc(a.type || "Album")}</button>` : "") +
-      `<button class="ghost more" data-ytm-almore="${esc(a.id)}" title="More" aria-label="More options">⋮</button>` +
+      (f?.extra || "") + `<button class="ghost more" data-ytm-almore="${esc(a.id)}" title="More" aria-label="More options">⋮</button>` +
       `<span class="chev">${o?.open ? "▾" : "▸"}</span></div>` +
       (o?.open ? (o.error ? `<p class="muted small">${esc(o.error)}</p>` : !o.d ? `<p class="muted small">Getting its songs…</p>`
         : `<ul class="results ytm-tracks" data-ytm-inalbum="${esc(a.id)}">${o.d.tracks.map((t) => songRow(t, t.number)).join("")}</ul>`) : "") + `</div>`;
@@ -296,7 +300,7 @@
   }
   // (every row of a song on show drawn again: its download's state)
   const redrawRows = () => {
-    for (const li of document.querySelectorAll(".ytm-sec li[data-ytm-id]")) {
+    for (const li of document.querySelectorAll(".ytm-sec li[data-ytm-id], .ytm-fol li[data-ytm-id]")) {
       const t = seen[li.dataset.ytmId];
       if (t) li.outerHTML = t.isVideo ? videoRow(t) : songRow(t, li.querySelector(".br-n") ? t.number : undefined);
     }
@@ -313,6 +317,16 @@
     // (a whole release: Following's New Releases rows, tidal.js folPage, 26 Dec 2026)
     canAlbum: () => dlOn(),
     dlAlbum: (a) => dlAlbum(a),
+    // (Following's rows: drawn by albumRow, so the same as the search's - its songs under it, its ⋮ - kept to draw
+    // again when its songs open or close)
+    folRow: (a, f) => { folRows[a.id] = { a, f }; return albumRow(a, f); },
+  };
+  const folRows = {};
+  const folPaint = () => {
+    for (const el of document.querySelectorAll("[data-ytm-fol]")) {
+      const r = folRows[el.dataset.ytmFol];
+      if (r) el.outerHTML = albumRow(r.a, r.f);
+    }
   };
   // What YouTube Music has of an artist that the library hasn't (a library artist's On YouTube Music), into a playlist
   // (2026-12-08): their albums' songs in the order shown, then their songs, each once (app.js releasesSongs).
@@ -360,16 +374,16 @@
       `<ul class="results ytm-tracks" data-ytm-inalbum="${esc(d.id)}">${d.tracks.map((t) => songRow(t, t.number)).join("")}</ul></div>`;
   };
   // (its clicks: app.js's #brBody hands them here)
-  window.ytmPageClick = (ev) => { if (!ev.target.closest(".ytm-page")) return false; click(ev); return true; };
+  window.ytmPageClick = (ev) => { if (!ev.target.closest(".ytm-page, .ytm-fol")) return false; click(ev); return true; };
   const goAlbum = (id) => { const a = albumById[id]; brGo({ view: "ytmAlbum", key: id, label: a?.title || "Album" }); };
   function toggleSongs(id) {
     const o = (albums[id] ||= { d: null, error: null, open: false });
     o.open = !o.open;
-    render(); artistSec?.paint();
+    render(); artistSec?.paint(); folPaint();
     if (o.open && !o.d) {
       (async () => {
         try { o.d = await brGet(`/api/ytmfind/album/${encodeURIComponent(id)}`); } catch (e) { o.error = e.message; }
-        render(); artistSec?.paint();
+        render(); artistSec?.paint(); folPaint();
       })();
     }
   }

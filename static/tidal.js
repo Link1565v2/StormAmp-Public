@@ -2312,7 +2312,12 @@ function folPage(d) {
     `<div class="muted small">New releases on Tidal and YouTube Music from the artists you follow, as StormAmp finds them (it looks every few hours). Ones already in Plex are left out.` +
     ` Follow an artist on their page.</div></div></div>`;
   // (YouTube Music's: its album page, app.js "ytmAlbum")
-  const ytmRow = (a) => `<div class="br-row" data-fol-ytm="${esc(a.id)}" data-label="${esc(a.title)}" title="Open it (from YouTube Music)">` +
+  // (26 Dec 2026, the user: "the tidal ones and yt releases should be the exact same features": ytmfind.js's own album
+  // row - its songs under it on a tap, its ⋮, its download - with Following's line and Dismiss; the plain row below
+  // only if ytmfind.js isn't there)
+  const ytmRow = (a) => window.YtmSel?.folRow ? window.YtmSel.folRow({ ...a, type: tdrType(a.type) || "Album", new: !a.seen },
+    { sub: subAlso(a), extra: dismiss(a) }) : ytmPlain(a);
+  const ytmPlain = (a) => `<div class="br-row" data-fol-ytm="${esc(a.id)}" data-label="${esc(a.title)}" title="Open it (from YouTube Music)">` +
     `${a.image ? `<img class="art" loading="lazy" decoding="async" alt="" src="${extImg("ytm", a.image)}">` : `<span class="art"></span>`}` +
     `<div class="meta"><div><span class="src-tag ytm in-row" title="${a.inLibrary ? "On YouTube Music. You have this in your library too" : "On YouTube Music, not in your library"}">YT Music</span>` +
     `${a.seen ? "" : `<span class="tdr-new">New</span>`}${esc(a.title)}</div>` +
