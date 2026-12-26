@@ -73,7 +73,12 @@ function run(w, frames, o) {
   notes.cuts = { n: late.length, onBeat, worst: +Math.max.apply(null, off).toFixed(3) };
   bad(late.length >= 25 && onBeat >= late.length * 0.95, "the cuts land on the beat (" + onBeat + " of " + late.length + ")");
   bad(end.cuts === end.spawned - end.cubes, "every cube that came in was cut (" + end.cuts + " of " + (end.spawned - end.cubes) + ")");
-  bad(Math.max.apply(null, s.map((x) => x.halves)) <= 2 * 24 + 4 && Math.max.apply(null, s.map((x) => x.sparks)) <= 110 && Math.max.apply(null, s.map((x) => x.cubes)) <= 24, "never too many things at once");
+  bad(Math.max.apply(null, s.map((x) => x.halves)) <= 2 * 36 + 4 && Math.max.apply(null, s.map((x) => x.sparks)) <= 110 && Math.max.apply(null, s.map((x) => x.cubes)) <= 36, "never too many things at once");
+  // (Normal: a cube on every beat, now and then a pair)
+  notes.perBeat = +(end.spawned / s.beats.length).toFixed(2);
+  bad(end.spawned >= s.beats.length * 0.95, "a cube on every beat (" + end.spawned + " for " + s.beats.length + " beats)");
+  // (the blades never hold still between cuts: a person holding them)
+  { const b = w.VizSlice._blades()[0], d0 = b.dir.slice(); run(w, 20, { bpm: 120 }); notes.wobble = +Math.hypot(b.dir[0] - d0[0], b.dir[1] - d0[1], b.dir[2] - d0[2]).toFixed(3); bad(notes.wobble > 0.005, "the blades move like held ones, never frozen"); }
   bad(!w.count.nan && w.count.badAlpha === undefined, "no broken numbers drawn");
   // the blades: each cube cut by its own blade, the blade's tip near the cube when it's cut
   const w2 = world({ seed: 11 });
@@ -85,7 +90,7 @@ function run(w, frames, o) {
     if (due.length) {
       run(w2, 0, {});
       for (const d of due) {
-        const bl = w2.VizSlice._blades()[d.c.side], H = d.c.side ? [0.5, -0.95, 0.85] : [-0.5, -0.95, 0.85];
+        const bl = w2.VizSlice._blades()[d.c.side], H = bl.hilt;
         // (the blade's line passes near the cube's middle as it's cut)
         const C = [d.c.x - H[0], d.c.y - H[1], 2.9 - H[2]], k = C[0] * bl.dir[0] + C[1] * bl.dir[1] + C[2] * bl.dir[2];
         const dist = Math.hypot(C[0] - bl.dir[0] * k, C[1] - bl.dir[1] * k, C[2] - bl.dir[2] * k);

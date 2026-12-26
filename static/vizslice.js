@@ -48,7 +48,8 @@ const VizSlice = (() => {
     stage: "tunnel", bag: [], stageAt: 0, scroll: 0, period: 0.5, lastBeat: -99, nextTick: 0, ticks: 0, lastSide: 0, sideAt: [-9, -9],
     hue: 0, hueTo: 0, beats: 0, cuts: 0, spawned: 0, stats: {} };
   const CUBES = [], HALVES = [], SPARKS = [];
-  const BL = [0, 1].map((side) => ({ side, dir: rest(side), keys: [], last: side ? 0 : Math.PI, trail: [], busyTo: -9 }));
+  const BL = [0, 1].map((side) => ({ side, dir: rest(side), hilt: HILT[side].slice(), base: null, keys: [], last: side ? 0 : Math.PI, trail: [], busyTo: -9, fidgetAt: 0, cutAt: null,
+    ph: [0, 1, 2, 3, 4].map(() => Math.random() * TAU) }));
   let SPR = null;                                    // (the glows: little pictures made once)
 
   function rest(side) { const d = [side ? 0.42 : -0.42, 0.32, 1], l = Math.hypot(d[0], d[1], d[2]); return [d[0] / l, d[1] / l, d[2] / l]; }
@@ -113,28 +114,36 @@ const VizSlice = (() => {
     const gap = now - S.lastBeat;
     if (gap > 0.28 && gap < 2.4) {
       // (a beat every other tick, or two in a tick: still the same tempo)
-      let g = gap; while (g > S.period * 1.6 && g > 0.56) g /= 2; while (g < S.period * 0.62 && g < 1.2) g *= 2;
+      // (a gap of two or three beats, one or two not heard, is that many beats at the tempo it has)
+      let g = gap; const m = Math.round(gap / S.period);
+      if (m >= 2 && Math.abs(gap / m - S.period) < S.period * 0.15) g = gap / m;
+      else { while (g > S.period * 1.6 && g > 0.56) g /= 2; while (g < S.period * 0.62 && g < 1.2) g *= 2; }
       if (g > 0.3 && g < 1.2) S.period += (g - S.period) * 0.25;
     }
     S.lastBeat = now;
     // (the tick follows the beat: the next one a period on, unless one is due very soon anyway)
     if (S.nextTick - now > S.period * 0.35) S.nextTick = now + S.period;
   }
+  // a tick: a cube (or a pair) set off to arrive on a later beat. Normal: one on every beat while the music is on;
+  // Calm: every other beat; Busy: every beat, pairs more often, and an extra one on the half beat when it's loud
   function tick(now, busy, music, calm) {
     S.ticks++;
-    const C = VizCfg.c.slice, live = now - S.lastBeat < S.period * 4;
+    const C = VizCfg.c.slice, live = now - S.lastBeat < S.period * 4, r = Math.random;
     if (S.es < 0.04 && !live) return;                // (quiet: no cubes)
-    const want = (busy === "calm" ? 0.35 : busy === "busy" ? 0.9 : 0.62) * (live ? 1 : 0.5) * (0.55 + 0.6 * Math.min(1, S.es * 1.6));
-    if (Math.random() > want) return;
+    if (busy === "calm" && S.ticks % 2) return;
+    if (!live && r() > 0.6) return;                  // (beats not heard for a while: fewer, the tick going on)
     const v = 13 * clamp(+C.speed || 1, 0.4, 2.5) * (calm ? 0.6 : 1), travel = 3.1 * 13 / v;
-    const k = Math.max(1, Math.ceil(travel / S.period)), arrive = now + k * S.period;
-    const both = Math.random() < (busy === "busy" ? 0.4 : busy === "calm" ? 0.08 : 0.2) * (0.4 + Math.min(1, S.es * 1.5));
-    const sides = both ? [0, 1] : [Math.random() < 0.62 ? 1 - S.lastSide : S.lastSide];
-    const used = [];
+    const k = Math.max(1, Math.ceil(travel / S.period)), arrive = now + k * S.period, loud = Math.min(1, S.es * 1.5);
+    const both = r() < (busy === "busy" ? 0.55 : busy === "calm" ? 0.12 : 0.35) * (0.5 + 0.5 * loud);
+    spawn(arrive, v, both ? [0, 1] : [r() < 0.7 ? 1 - S.lastSide : S.lastSide]);
+    if (busy === "busy" && loud > 0.5 && r() < 0.5) spawn(arrive + S.period / 2, v, [1 - S.lastSide]);
+  }
+  function spawn(arrive, v, sides) {
+    const used = [], both = sides.length > 1;
     for (let i = 0; i < sides.length; i++) {
       let side = sides[i];
       if (arrive - S.sideAt[side] < 0.3) { if (both) continue; side = 1 - side; if (arrive - S.sideAt[side] < 0.3) continue; }
-      if (CUBES.length >= (S.lite ? 14 : 24)) break;
+      if (CUBES.length >= (S.lite ? 20 : 36)) break;
       // (warm cubes mostly in the left lanes, cool in the right; a pair never in the same place)
       let lx, ly, n = 0;
       do { lx = Math.random() < 0.7 ? (side ? 2 + Math.floor(Math.random() * 2) : Math.floor(Math.random() * 2)) : Math.floor(Math.random() * 4); ly = Math.random() < 0.55 ? 1 : Math.floor(Math.random() * 3); n++; }
@@ -227,29 +236,81 @@ const VizSlice = (() => {
     }
   }
 
-  // ---- the blades
-  // the blade's way of going: from where it is to just before the cube, through it, then back to rest
+  // ---- the blades, held as a person would: the hand (hilt) reaches toward each cube as the wrist swings the blade
+  // through it, with a wind-up, a follow-through past the cube and a loose way back; between cuts the arms never quite
+  // keep still (a wobble of a few sines, the hands dipping a little on the beat) and now and then shift to a new ready
+  // pose. The wobble all but stops at the moment of a cut, so the blade still goes through the cube. None of the wobble or
+  // the shifting with Reduce Motion.
+  const lerp3 = (a, b, e) => [a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e, a[2] + (b[2] - a[2]) * e];
+  const add3 = (a, b, k) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
+  const towards = (from, to) => norm([to[0] - from[0], to[1] - from[1], to[2] - from[2]]);
+  // a ready pose: the hand near its usual place, the blade up and out, a little different each time (aimed partway at
+  // `at`, the next cube of its colour, when one is coming)
+  function ready(side, at) {
+    const r = Math.random, H0 = HILT[side];
+    const h = [H0[0] + (r() - 0.5) * 0.18, H0[1] + (r() - 0.5) * 0.14 + 0.03, H0[2] + (r() - 0.3) * 0.12];
+    let d = rest(side);
+    d = norm([d[0] + (r() - 0.5) * 0.45, d[1] + (r() - 0.4) * 0.5, d[2]]);
+    if (at) d = norm(lerp3(d, towards(h, at), 0.4 + r() * 0.3));
+    return { d, h };
+  }
+  function nextFor(side, after) {
+    let best = null;
+    for (let i = 0; i < CUBES.length; i++) { const c = CUBES[i]; if (c.side === side && c.arrive > after && (!best || c.arrive < best.arrive)) best = c; }
+    return best;
+  }
+  // the blade's way of going for a cube: wind-up, the cut (through the cube at its arrival), follow-through, back to ready
   function plan(bl, cube, now) {
-    const C = [cube.x, cube.y, ZHIT], u = [Math.cos(cube.a), Math.sin(cube.a), 0], s = 0.75, H = HILT[bl.side];
-    const d0 = norm([C[0] - u[0] * s - H[0], C[1] - u[1] * s - H[1], C[2] - H[2]]), d1 = norm([C[0] + u[0] * s - H[0], C[1] + u[1] * s - H[1], C[2] - H[2]]);
-    const lead = Math.max(now + 0.02, Math.min(cube.arrive - 0.09, now + 0.42));
-    // (keeps what it's doing until now; then the wind-up, the cut, and back to rest)
-    const here = bladeDir(bl, now);
-    bl.keys = [{ t: now, d: here }, { t: lead, d: d0 }, { t: cube.arrive + 0.08, d: d1 }, { t: cube.arrive + 0.55, d: rest(bl.side) }];
-    bl.busyTo = cube.arrive + 0.08;
+    const r = Math.random, here = pose(bl, now), H0 = HILT[bl.side];
+    cube.a += (r() - 0.5) * 0.45;                    // (never quite the same angle twice; the cut follows the blade)
+    const C = [cube.x, cube.y, ZHIT], u = [Math.cos(cube.a), Math.sin(cube.a), 0], s = 0.55 + r() * 0.4, half = 0.05 + r() * 0.05;
+    // (the hand reaches out toward the cube, further for a far one, pulled back along the cut before it and carried on after)
+    const hc = [H0[0] + (cube.x - H0[0]) * (0.25 + r() * 0.2), H0[1] + (cube.y - H0[1]) * (0.2 + r() * 0.15) + 0.08, H0[2] + 0.1 + r() * 0.1];
+    const hw = add3(hc, u, -(0.1 + r() * 0.1)), he = add3(hc, u, 0.12 + r() * 0.12);
+    const d0 = towards(hw, add3(C, u, -s)), d1 = towards(he, add3(C, u, s));
+    const over = towards(add3(he, u, 0.08), [C[0] + u[0] * s * (1.7 + r() * 0.6), C[1] + u[1] * s * (1.7 + r() * 0.6) - 0.15, C[2] - 0.3]);
+    const t0 = cube.arrive - half, lead = Math.max(now + 0.04, t0 - 0.05 - r() * 0.12);
+    const nx = nextFor(bl.side, cube.arrive + 0.05), back = ready(bl.side, nx ? [nx.x, nx.y, ZHIT] : null);
+    bl.keys = [{ t: now, d: here.d, h: here.h }, { t: lead, d: lerp3(here.d, d0, 0.85), h: lerp3(here.h, hw, 0.8) }, { t: t0, d: d0, h: hw, cut: 1 },
+      { t: cube.arrive + half, d: d1, h: he }, { t: cube.arrive + half + 0.1 + r() * 0.08, d: over, h: add3(he, u, 0.06) },
+      { t: cube.arrive + 0.45 + r() * 0.3, d: back.d, h: back.h }];
+    bl.cutAt = [t0 - 0.04, cube.arrive + half];
+    bl.busyTo = cube.arrive + half;
     cube.planned = true;
   }
-  function bladeDir(bl, now) {
+  // between cuts: now and then a shift to another ready pose
+  function fidget(bl, now) {
     const K = bl.keys;
-    if (!K.length || now >= K[K.length - 1].t) return K.length ? K[K.length - 1].d : rest(bl.side);
-    if (now <= K[0].t) return K[0].d;
+    if ((K.length && now < K[K.length - 1].t) || now < bl.fidgetAt) return;
+    const r = Math.random, nx = nextFor(bl.side, now), here = pose(bl, now), to = ready(bl.side, nx ? [nx.x, nx.y, ZHIT] : null);
+    bl.keys = [{ t: now, d: here.d, h: here.h }, { t: now + 0.25 + r() * 0.35, d: to.d, h: to.h }];
+    bl.fidgetAt = now + 0.4 + r() * 1.3;
+  }
+  // where the blade is going at `now` by its plan (hand and direction), before the wobble
+  function pose(bl, now) {
+    const K = bl.keys;
+    if (!K.length) return { d: bl.base ? bl.base.d : rest(bl.side), h: bl.base ? bl.base.h : HILT[bl.side] };
+    if (now >= K[K.length - 1].t) return { d: K[K.length - 1].d, h: K[K.length - 1].h };
+    if (now <= K[0].t) return { d: K[0].d, h: K[0].h };
     for (let i = 1; i < K.length; i++) if (now < K[i].t) {
       const a = K[i - 1], b = K[i], u = (now - a.t) / Math.max(1e-3, b.t - a.t);
-      // (the cut itself quick and even; the wind-up and the way back eased)
-      const e = i === 2 ? u : u * u * (3 - 2 * u);
-      return norm([a.d[0] + (b.d[0] - a.d[0]) * e, a.d[1] + (b.d[1] - a.d[1]) * e, a.d[2] + (b.d[2] - a.d[2]) * e]);
+      // (the cut itself quick and even; the rest eased)
+      const e = a.cut ? u : u * u * (3 - 2 * u);
+      return { d: norm(lerp3(a.d, b.d, e)), h: lerp3(a.h, b.h, e) };
     }
-    return K[K.length - 1].d;
+    return { d: K[K.length - 1].d, h: K[K.length - 1].h };
+  }
+  const wob = (t, p) => Math.sin(t * 1.7 + p) * 0.55 + Math.sin(t * 3.9 + p * 1.3) * 0.3 + Math.sin(t * 7.3 + p * 2.1) * 0.15;
+  function move(bl, now, calm) {
+    if (!calm) fidget(bl, now);
+    const P = pose(bl, now); bl.base = P;
+    // (the wobble: more when it's louder, hardly any through a cut)
+    const inCut = bl.cutAt && now > bl.cutAt[0] && now < bl.cutAt[1];
+    const A = calm ? 0 : (0.035 + 0.045 * Math.min(1, S.es * 1.5)) * (inCut ? 0.12 : 1), ph = bl.ph;
+    const t = now * (0.9 + 0.25 * bl.side);
+    bl.dir = norm([P.d[0] + wob(t, ph[0]) * A * 1.4, P.d[1] + wob(t, ph[1]) * A * 1.4, P.d[2]]);
+    const dipb = calm ? 0 : S.swell * 0.025;
+    bl.hilt = [P.h[0] + wob(t, ph[2]) * A * 0.9, P.h[1] + wob(t, ph[3]) * A * 0.7 - dipb, P.h[2] + wob(t, ph[4]) * A * 0.5];
   }
   // a quad strip piece in perspective, from p to q, `w` wide at 1 away
   function beam(g, p, q, w) {
@@ -259,7 +320,7 @@ const VizSlice = (() => {
     g.beginPath(); g.moveTo(ax + nx * wa, ay + ny * wa); g.lineTo(bx + nx * wb, by + ny * wb); g.lineTo(bx - nx * wb, by - ny * wb); g.lineTo(ax - nx * wa, ay - ny * wa); g.closePath(); g.fill();
   }
   function drawBlade(g, bl, col, lite, light) {
-    const H = HILT[bl.side], d = bl.dir, T = [H[0] + d[0] * BLADE, H[1] + d[1] * BLADE, H[2] + d[2] * BLADE];
+    const H = bl.hilt, d = bl.dir, T = [H[0] + d[0] * BLADE, H[1] + d[1] * BLADE, H[2] + d[2] * BLADE];
     // the trail of the last tenth of a second or so
     if (!lite && bl.trail.length > 1) {
       for (let i = 1; i < bl.trail.length; i++) {
@@ -330,15 +391,30 @@ const VizSlice = (() => {
     g.globalAlpha = clamp(0.2 * light * (0.7 + 0.5 * S.es), 0, 0.45);
     glow2(g, cols, S.hue, vx - R * 0.8, vy - R * 0.4, R * 1.6, R * 0.8);
     g.globalAlpha = 1;
-    // the floor: a grid running toward the viewer, fading far off
-    const gap = 2, off = S.scroll % gap;
+    // the floor: one tidy track the cubes come down (a dark runway, its edges in the blades' colours, faint lane lines and
+    // bars coming toward the viewer, all fading in from far off and out before they reach the viewer); nothing loose
+    // beside it
+    const TW = 1.3, Z0 = 1.6, Z1 = ZFOG * 0.6, gap = lite ? 4 : 2, off = S.scroll % gap;
+    g.globalCompositeOperation = "source-over";
+    g.fillStyle = "rgba(14,10,30,0.7)";
+    { g.beginPath(); let p = proj(-TW, FLOOR, Z0); g.moveTo(p[0], p[1]); p = proj(TW, FLOOR, Z0); g.lineTo(p[0], p[1]); p = proj(TW, FLOOR, Z1); g.lineTo(p[0], p[1]); p = proj(-TW, FLOOR, Z1); g.lineTo(p[0], p[1]); g.closePath(); g.fill(); }
+    g.globalCompositeOperation = "lighter";
     g.lineWidth = lw;
-    for (let pass = 0; pass < 2; pass++) {
-      g.beginPath();
-      if (pass === 0) for (let x = -4; x <= 4; x++) seg(g, x * 0.75, FLOOR, 0.5, x * 0.75, FLOOR, ZFOG * 0.6);
-      else for (let z = gap - off; z < ZFOG * 0.6; z += gap) seg(g, -3.2, FLOOR, z, 3.2, FLOOR, z);
-      g.strokeStyle = rgba(main, 0.16 * light);
-      g.stroke();
+    g.beginPath(); for (let x = -1; x <= 1; x++) seg(g, x * TW / 1.5, FLOOR, Z0 + 1, x * TW / 1.5, FLOOR, Z1);
+    g.strokeStyle = rgba(main, 0.07 * light); g.stroke();
+    for (let z = gap - off + Z0; z < Z1; z += gap) {
+      const a = fogAt(z) * clamp((z - Z0) / 3, 0, 1);
+      if (a <= 0.02) continue;
+      g.beginPath(); seg(g, -TW, FLOOR, z, TW, FLOOR, z); g.strokeStyle = rgba(main, 0.2 * a * light); g.stroke();
+    }
+    for (let sd = 0; sd < 2; sd++) {
+      const x = sd ? TW : -TW;
+      // (fading in from the viewer's end, in steps, so the edges don't run into the blades)
+      const zs = [Z0, 2.4, 3.4, 5, Z1], fa = [0.15, 0.4, 0.75, 1];
+      for (let q = 0; q < 4; q++) {
+        g.fillStyle = rgba(cols[sd], 0.6 * fa[q] * light); beam(g, [x, FLOOR, zs[q]], [x, FLOOR, zs[q + 1]], 0.018);
+        if (!lite) { g.fillStyle = rgba(cols[sd], 0.12 * fa[q] * light); beam(g, [x, FLOOR, zs[q]], [x, FLOOR, zs[q + 1]], 0.08); }
+      }
     }
     // the floor's glow under the cutting place
     g.globalAlpha = clamp(0.35 * light * (0.6 + 0.8 * S.bass), 0, 0.8);
@@ -385,14 +461,15 @@ const VizSlice = (() => {
         }
       }
     }
-    // the lasers: from the far corners, sweeping slowly
+    // the lasers, sweeping slowly
+    // (up into the dark from behind the far end of the track, fanning out: never across the floor)
     const nl = st === "arena" ? (lite ? 3 : 5) : (lite ? 0 : 2);
     if (nl) {
       for (let s = -1; s <= 1; s += 2) {
-        const o = proj(s * 4.2, 2.8 * S.tall, ZFOG * 0.75), ox = o[0], oy = o[1];
+        const o = proj(s * 2.2, FLOOR + 0.3, ZFOG * 0.62), ox = o[0], oy = o[1];
         for (let i = 0; i < nl; i++) {
-          const sw = calm ? 0 : Math.sin(S.t * (0.25 + i * 0.07) + i * 1.7 + (s > 0 ? 1 : 0)) * 0.35;
-          const ang = Math.PI / 2 + s * (0.25 + i * 0.22) + sw, L = Math.max(W, H) * 1.4, ex = ox + Math.cos(ang) * L, ey = oy + Math.sin(ang) * L;
+          const sw = calm ? 0 : Math.sin(S.t * (0.25 + i * 0.07) + i * 1.7 + (s > 0 ? 1 : 0)) * 0.22;
+          const ang = -Math.PI / 2 + s * (0.12 + i * 0.2) + sw, L = Math.max(W, H) * 1.4, ex = ox + Math.cos(ang) * L, ey = oy + Math.sin(ang) * L;
           const wdt = Math.max(1, F / 500) * (1 + i * 0.3);
           g.fillStyle = rgba(s < 0 ? main : other, 0.22 * light);
           g.beginPath(); g.moveTo(ox, oy); g.lineTo(ex - wdt * 6 * Math.sin(ang), ey + wdt * 6 * Math.cos(ang)); g.lineTo(ex + wdt * 6 * Math.sin(ang), ey - wdt * 6 * Math.cos(ang)); g.closePath(); g.fill();
@@ -417,7 +494,7 @@ const VizSlice = (() => {
     backdrop(W, H);
     // (not drawn for a while - another visualiser, Now Playing shut - comes back in from the dark, nothing left mid-air)
     const nowMs = typeof performance !== "undefined" && performance.now ? performance.now() : Date.now();
-    if (nowMs - S.shown > 1500 && S.shown) { S.dip = 1; S.dipDir = -1; CUBES.length = HALVES.length = SPARKS.length = 0; BL.forEach((b) => { b.keys = []; b.dir = rest(b.side); b.trail = []; }); }
+    if (nowMs - S.shown > 1500 && S.shown) { S.dip = 1; S.dipDir = -1; CUBES.length = HALVES.length = SPARKS.length = 0; BL.forEach((b) => { b.keys = []; b.base = null; b.dir = rest(b.side); b.hilt = HILT[b.side].slice(); b.trail = []; }); }
     if (!S.shown) { S.stage = stageNow() === "turns" ? nextStage() : stageNow(); S.stageAt = 0; }
     S.shown = nowMs;
     S.t += dt;
@@ -455,8 +532,8 @@ const VizSlice = (() => {
       if (!c.planned && c.arrive - now < 0.5 && now >= bl.busyTo - 0.05) plan(bl, c, now);
     }
     for (let b = 0; b < 2; b++) {
-      const bl = BL[b]; bl.dir = bladeDir(bl, now);
-      const Hh = HILT[b];
+      const bl = BL[b]; move(bl, now, calm);
+      const Hh = bl.hilt;
       bl.trail.push({ t: now, m: [Hh[0] + bl.dir[0] * BLADE * 0.35, Hh[1] + bl.dir[1] * BLADE * 0.35, Hh[2] + bl.dir[2] * BLADE * 0.35], e: [Hh[0] + bl.dir[0] * BLADE, Hh[1] + bl.dir[1] * BLADE, Hh[2] + bl.dir[2] * BLADE] });
       while (bl.trail.length > 12 || (bl.trail.length && now - bl.trail[0].t > 0.2)) bl.trail.shift();
     }

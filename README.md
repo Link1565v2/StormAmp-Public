@@ -2186,7 +2186,12 @@ Details: [windows/README.md](windows/README.md).
   on the beat, a warm blade on the left and a cool one on the right each cutting the cubes of its colour as they arrive;
   the halves (the cube really cut in two, the cut face glowing) tumble away with sparks. In time: the beats are followed as
   a steady tick (the time between them learned, a missed beat carried), and a cube set off on one tick arrives on a
-  later one, so the cuts land on the beat while the tempo holds. *Stage*: *Light Tunnel* (frames coming by), *Pillar
+  later one, so the cuts land on the beat while the tempo holds (a gap of two or three beats counts as that many). Normal:
+  a cube on every beat, now and then a pair; *Calm* every other beat; *Busy* more pairs and one on the half beat when
+  it's loud. The arms move like a player's: the hand reaches toward each cube while the wrist winds up and swings
+  through and past it, then goes back loosely to a ready pose that varies; between cuts they wobble a little and shift
+  now and then (none of that with Reduce Motion). The cubes come down one track, its edges in the blades' colours; the
+  lasers point up, never across it. *Stage*: *Light Tunnel* (frames coming by), *Pillar
   Hall*, *Open Arena* (a ring far off lit by the levels, sweeping lasers) or *Take Turns* (the usual: a new one every four
   minutes and on the next-shape button), also in the visualiser menu. *Colours* (By The Theme, else Ember And Ice; or
   Rose And Mint, Gold And Violet, Lime And Magenta), *Cubes* (Calm, Normal, Busy), *Speed* (they still arrive on the
