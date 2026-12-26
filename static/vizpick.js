@@ -34,6 +34,7 @@ const VIZ_PICK_SUBS = {
   scope: { k: "shape", auto: null, list: () => VIZ_SCOPE_SHAPES },
   aqua: { k: "scene", auto: ["turns", "Take Turns"], list: () => (typeof VIZ_AQUA_SCENES !== "undefined" ? VIZ_AQUA_SCENES : null) },
   maze: { k: "walls", auto: ["turns", "Take Turns"], list: () => VIZ_MAZE_WALLS },   // (a new look with each maze, or one held)
+  slice: { k: "stage", auto: ["turns", "Take Turns"], list: () => (typeof VIZ_SLICE_STAGES !== "undefined" ? VIZ_SLICE_STAGES : null) },   // (Neon Slice: the stage)
 };
 // Whether Thunderstorm's picture key is in a theme's page of the menu (a theme there: in VIZ_THEMES, not hidden), so
 // it's left out of the pictures above them.

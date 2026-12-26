@@ -408,7 +408,7 @@ function vizPage(o) {
   // what each file brings when it comes (stand-ins: a WebGL one that says what's done to it)
   const kind = (name, bad) => () => { if (bad) throw new Error("no good"); const v = { name, lostNow: false, lost: () => v.lostNow, free() { freed.push(name); }, draw() { drawn.push(name); }, next() {} }; made.push(name); return v; };
   const brings = { "vizshapes.js": () => vm.runInContext("const VizShapes = {};", sb), "vizflow.js": () => { sb.VizFlow = kind("flow", o.badFlow); }, "vizmesh.js": () => { sb.VizMesh = kind("waves"); },
-    "vizpipes.js": () => { sb.VizPipes = kind("pipes"); }, "vizvapor.js": () => vm.runInContext("const VizVapor = { draw() {} };", sb), "vizpsalm.js": () => vm.runInContext("const VizPsalm = { draw() {} };", sb), "vizmaze.js": () => vm.runInContext("const VizMaze = { draw() {} };", sb), "vizaqua.js": () => vm.runInContext("const VizAqua = { draw() {} };", sb), "vizgazer.js": () => { sb.VizGazer = kind("gazer"); } };
+    "vizpipes.js": () => { sb.VizPipes = kind("pipes"); }, "vizvapor.js": () => vm.runInContext("const VizVapor = { draw() {} };", sb), "vizpsalm.js": () => vm.runInContext("const VizPsalm = { draw() {} };", sb), "vizmaze.js": () => vm.runInContext("const VizMaze = { draw() {} };", sb), "vizaqua.js": () => vm.runInContext("const VizAqua = { draw() {} };", sb), "vizslice.js": () => vm.runInContext("const VizSlice = { draw() {} };", sb), "vizgazer.js": () => { sb.VizGazer = kind("gazer"); } };
   const P = { sb, scripts, asked, timers, log, drawn, made, freed, $, Viz: sb.Viz,
     // the files still coming: each comes, but for the ones named in fail (those fail). All in order, as the browser does
     land(fail = []) { for (const s of scripts.slice()) { if (s.done) continue; s.done = true; const f = s.src.replace(/\?.*$/, ""); if (fail.includes(f)) s.onerror(); else { brings[f](); s.onload(); } } },
@@ -454,7 +454,7 @@ function vizPage(o) {
   p.Viz.show("pipes"); ok(p.frame() === "pipes", "Pipes, whose file came, works");
   p.Viz.show("vapor"); ok(p.frame() === "vapor", "and Vaporwave");
   p.Viz.stepStyle(1); ok(p.Viz.style() === "bars", `the next one on from Vaporwave: past Waves, round to Bars (A to Z since 2 Dec; ${p.Viz.style()})`);
-  p.Viz.show("lava"); p.Viz.stepStyle(1); p.Viz.stepStyle(1); p.Viz.stepStyle(1); p.Viz.stepStyle(1); ok(p.Viz.style() === "pipes", `...and on from Lava Lamp: Maze, Mist, Oscilloscope, Pipes (${p.Viz.style()})`);
+  p.Viz.show("lava"); p.Viz.stepStyle(1); p.Viz.stepStyle(1); p.Viz.stepStyle(1); p.Viz.stepStyle(1); p.Viz.stepStyle(1); ok(p.Viz.style() === "pipes", `...and on from Lava Lamp: Maze, Mist, Neon Slice (2026-12-26), Oscilloscope, Pipes (${p.Viz.style()})`);
   const a0 = p.asked.length;
   for (let i = 0; i < 5; i++) p.Viz.sync();
   ok(p.asked.length === a0, "while Now Playing stays open: not asked for again (sync runs every 2 s)");

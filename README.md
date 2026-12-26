@@ -1869,7 +1869,7 @@ Details: [windows/README.md](windows/README.md).
   level, and its name beside the row above. The menu is made from the visualisers' own lists (`VIZ_STYLES`,
   `VIZ_PICK_SUBS`, `VIZ_THEMES`), so a new scene, shape or theme shows in it by itself (`tests/check_vizpick.py`).
   The TVs keep their remote's own way (up and down for the scene, left and right for the visualiser). Tapping the art goes
-  round the cover, *Aquarium*, *Bars*, *Fire*, *Flow*, *Lava Lamp*, *Maze*, *Mist*, *Oscilloscope*, *Pipes*, *Psalms*, *Spikes*, *Star Gazer*, *Starfield*, *Thunderstorm*, *Vaporwave*, *Waves* (A to Z, as the menu lists them, since 2 Dec) and back to the cover (a tap on the visualiser's right half: the next; on its left half, 2026-12-01: the one before, the cover before the first); on changing, or coming on, its
+  round the cover, *Aquarium*, *Bars*, *Fire*, *Flow*, *Lava Lamp*, *Maze*, *Mist*, *Neon Slice*, *Oscilloscope*, *Pipes*, *Psalms*, *Spikes*, *Star Gazer*, *Starfield*, *Thunderstorm*, *Vaporwave*, *Waves* (A to Z, as the menu lists them, since 2 Dec) and back to the cover (a tap on the visualiser's right half: the next; on its left half, 2026-12-01: the one before, the cover before the first); on changing, or coming on, its
   name shows small in the top left for a couple of seconds. The first four are 2D, in the
   spirit of the classic desktop players' (`static/vizclassic.js`, over the dimmed art):
   *Bars*, the music's spectrum, with lighting effects like an RGB keyboard's (static, a wave
@@ -2156,7 +2156,21 @@ Details: [windows/README.md](windows/README.md).
   the life passing between them: schools of dozens of little fish turning as one (drawing together a little on beats), an
   octopus, and a whale, a shark, a grouper, a barracuda and a turtle crossing far off, 3D bodies made as the fish are
   (`static/aqua-life.webp`). Its buildings, signs and animals are StormAmp's own.
-  `tests/check_vizaqua.py` checks it. *Star Gazer* (`static/vizgazer.js`, WebGL, 2026-12-19): the night sky as a
+  `tests/check_vizaqua.py` checks it.
+  *Neon Slice* (`static/vizslice.js`, 2026-12-26; StormAmp's own take on the VR rhythm-slicing games, no game's names,
+  markings or art): a dark neon stage running away from the viewer, glowing cubes (each with a plain diamond) flying in
+  on the beat, a warm blade on the left and a cool one on the right each cutting the cubes of its colour as they arrive;
+  the halves (the cube really cut in two, the cut face glowing) tumble away with sparks. In time: the beats are followed as
+  a steady tick (the time between them learned, a missed beat carried), and a cube set off on one tick arrives on a
+  later one, so the cuts land on the beat while the tempo holds. *Stage*: *Light Tunnel* (frames coming by), *Pillar
+  Hall*, *Open Arena* (a ring far off lit by the levels, sweeping lasers) or *Take Turns* (the usual: a new one every four
+  minutes and on the next-shape button), also in the visualiser menu. *Colours* (By The Theme, else Ember And Ice; or
+  Rose And Mint, Gold And Violet, Lime And Magenta), *Cubes* (Calm, Normal, Busy), *Speed* (they still arrive on the
+  beat) and *Follow The Music*. The lights swell at most 22% on a beat, eased in over a quarter second, at least 400 ms
+  apart; with Reduce Motion none, no sparks, slower cubes. Plain 2D canvas, no shadows or filters, glows from small
+  pictures made once; lite draws about 40% less (fewer frames, lasers and sparks, no blade trails). On an upright screen
+  the stage is taller. It's in `viz.html` too, so StormLight's big screen can show it. `tests/check_vizslice.py` checks it.
+  *Star Gazer* (`static/vizgazer.js`, WebGL, 2026-12-19): the night sky as a
   timelapse filmed overnight, at the pace of one: the whole sky turns slowly round its pole over a landscape that
   stays still, with the Milky Way, the Magellanic Clouds and small shooting stars (short and thin, with a fading tail,
   never two within 4 seconds). The brightest 150 or so stars are the real ones, placed from memory (so about right,

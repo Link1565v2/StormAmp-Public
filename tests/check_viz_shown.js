@@ -61,7 +61,7 @@ function load(saved, extra) {
   const z = load();
   let told = 0;
   z.VizCfg.onChange(() => { told++; });
-  z.VizCfg.take({ shown: { aqua: false, spikes: false, psalm: false, nonsense: false } });   // (Aquarium off, 2026-12-26: it comes before Bars A to Z, and these go round to Bars)
+  z.VizCfg.take({ shown: { aqua: false, slice: false, spikes: false, psalm: false, nonsense: false } });   // (Aquarium off, 2026-12-26: it comes before Bars A to Z, and these go round to Bars)
   ok(told === 1, "the person's settings from the server tell viz.js and tvviz.js");
   ok(!z.vizOn("spikes") && !z.vizOn("psalm") && z.vizOn("bars"), "the server's switches taken: Spikes and Psalms off, Bars on");
   ok(!("nonsense" in z.VizCfg.c.shown), "a switch for no visualiser isn't taken");
@@ -105,7 +105,7 @@ function web(z, init, gl, full, missing) {
 // (audit 18 Dec: and Save A Picture, the menu's since 11 Dec (b60aec9), which this took for a visualiser, "shot")
 const listed = (p) => p.tree().filter((it) => it.pick && it.pick.kind !== "resetall" && it.pick.kind !== "shot").map((it) => it.id.slice(2));   // (and Reset All, 2026-12-02, left out)
 {
-  const z = load({ shown: { aqua: false, fire: false, psalm: false, waves: false } });
+  const z = load({ shown: { aqua: false, slice: false, fire: false, psalm: false, waves: false } });
   // (A to Z since 2026-12-02, the user's: Aquarium (2026-12-26; off here), Bars, Fire, Flow, Lava Lamp, Maze (2026-12-05), Mist, Oscilloscope, Pipes, Psalms, Spikes,
   // Star Gazer (2026-12-19), Starfield, Thunderstorm, Vaporwave, Waves)
   const names = z.VIZ_STYLES.map((x) => x[1]);
@@ -131,7 +131,7 @@ const listed = (p) => p.tree().filter((it) => it.pick && it.pick.kind !== "reset
   v.nextStyle(); ok(v.style === "vapor" && v.toggled() === 1, "not full screen, tap on Vaporwave with Waves off: to the cover, not to Waves");
 }
 {
-  const z = load({ shown: { aqua: false, fire: false } });
+  const z = load({ shown: { aqua: false, slice: false, fire: false } });
   const v = web(z, "flow", true, false);
   v.nextStyle(-1); ok(v.style === "bars" && v.toggled() === 0, "not full screen, a tap on the left of Flow: Fire (off) passed over, back to Bars");
   v.nextStyle(-1); ok(v.style === "bars" && v.toggled() === 1, "...and on the left of Bars, the first: to the cover");
@@ -144,11 +144,11 @@ const listed = (p) => p.tree().filter((it) => it.pick && it.pick.kind !== "reset
   ok(!listed(v).includes("storm"), "and the dropdown filled again without it");
   z.VizCfg.c.shown.storm = true; z.VizCfg.save();
   ok(v.style === "vapor" && listed(v).includes("storm"), "turned on again: back in the dropdown, the one showing left as it is");
-  z.VizCfg.take({ shown: { aqua: false, vapor: false, waves: false } });
+  z.VizCfg.take({ shown: { aqua: false, slice: false, vapor: false, waves: false } });
   ok(v.style === "bars", "turned off on another device (the server's settings): on past Waves (off), round to Bars");
 }
 {
-  const z = load({ shown: { aqua: false, bars: false, spikes: false, mist: false, fire: false, storm: false, stars: false, scope: false, lava: false, maze: false, vapor: false, psalm: false, pipes: false, gazer: false } });
+  const z = load({ shown: { aqua: false, slice: false, bars: false, spikes: false, mist: false, fire: false, storm: false, stars: false, scope: false, lava: false, maze: false, vapor: false, psalm: false, pipes: false, gazer: false } });
   const v = web(z, "waves", false, true);
   v.setPicked(); v.pickFill();
   ok(listed(v).join() === "off", "only Flow and Waves on, no WebGL here: the dropdown has only the cover");
@@ -170,7 +170,7 @@ const TVW = cut(read("tvviz.js"), "  var works = function (s)", "  var glNow = "
 const TVSTEP = cut(read("tvviz.js"), "  function step(by) {", "\n  // from the app:", "tvviz.js's step()");
 ok(/vizOn\(s\) &&/.test(TVW), "tvviz.js: works() asks vizOn first");
 {
-  const z = load({ shown: { aqua: false, scope: false, spikes: false } });
+  const z = load({ shown: { aqua: false, slice: false, scope: false, spikes: false } });
   const t = vm.runInContext(`(function () {
     var style = "mist", titled = null, isOpen = true, said = 0;
     var styles = VIZ_STYLES.map(function (s) { return s[0]; });

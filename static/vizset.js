@@ -75,6 +75,9 @@ const VIZ_DEFAULTS = {
   // Aquarium (vizaqua.js, 2026-12-26): how many fish (VIZ_AQUA_COUNTS), how fast they swim, how much it follows the music, the bubbles, the light coming down and its ripples on
   // the gravel (off to start with: the old reef-tank screensavers had none)
   aqua: { scene: "reef", fish: "few", speed: 1, music: 1, bubbles: true, rays: false, themes: false },   // (themes: Themes On The Aquarium, off to start with, the user's: vizThemed)
+  // Neon Slice (vizslice.js, 2026-12-26): the stage (VIZ_SLICE_STAGES, or "turns": a new one every few minutes and with the next-shape button), the blades' colours
+  // (VIZ_SLICE_COLOURS; "theme:" a theme's while one is on), how many cubes, how fast they come, how much the lights follow the music
+  slice: { stage: "turns", colours: "theme:ember", busy: "some", speed: 1, music: 1 },
   // Star Gazer (vizgazer.js, 2026-12-19): which sky (south or north), which way it looks (east, west or pole), what stands along the bottom (hills, mountains or none), the
   // night (deep: always dark; whole: Dusk To Dawn), the camera (still, or pan: Slow Pan), how fast it turns (and pans), the twinkle, the Milky Way's brightness, how often a
   // shooting star (0 none), how much it follows the music
@@ -126,12 +129,12 @@ const VIZ_THEME_MIX = [["mix", "Mix Them"], ["turns", "Take Turns (3 Minutes Eac
 const VIZ_THEME_MIX_NOTE = "When a holiday is on as well as the song's own theme or one set to Always. Take Turns starts on the song's. ANZAC Day always shows alone.";
 // Settings › Visualisers: the one whose settings are showing (Mist and Fire share a page)
 // (A to Z, as VIZ_STYLES, 2026-12-02)
-const VIZ_EDIT = [["aqua", "Aquarium"], ["bars", "Bars"], ["flow", "Flow"], ["lava", "Lava Lamp"], ["maze", "Maze"], ["mist", "Mist And Fire"], ["scope", "Oscilloscope"], ["pipes", "Pipes"],
+const VIZ_EDIT = [["aqua", "Aquarium"], ["bars", "Bars"], ["flow", "Flow"], ["lava", "Lava Lamp"], ["maze", "Maze"], ["mist", "Mist And Fire"], ["slice", "Neon Slice"], ["scope", "Oscilloscope"], ["pipes", "Pipes"],
   ["psalm", "Psalms"], ["spikes", "Spikes"], ["gazer", "Star Gazer"], ["stars", "Starfield"], ["storm", "Thunderstorm"], ["vapor", "Vaporwave"], ["waves", "Waves"]];
 // The visualisers, in the order a tap goes through them (where there's no WebGL, Flow, Waves, Pipes and Star Gazer are passed over)
 // (A to Z by name since 2026-12-02, the user's: the menu, Settings, the taps, arrows and the TV's remote all go round in
 // this order; a new one goes in at its place by name)
-const VIZ_STYLES = [["aqua", "Aquarium"], ["bars", "Bars"], ["fire", "Fire"], ["flow", "Flow"], ["lava", "Lava Lamp"], ["maze", "Maze"], ["mist", "Mist"], ["scope", "Oscilloscope"],
+const VIZ_STYLES = [["aqua", "Aquarium"], ["bars", "Bars"], ["fire", "Fire"], ["flow", "Flow"], ["lava", "Lava Lamp"], ["maze", "Maze"], ["mist", "Mist"], ["slice", "Neon Slice"], ["scope", "Oscilloscope"],
   ["pipes", "Pipes"], ["psalm", "Psalms"], ["spikes", "Spikes"], ["gazer", "Star Gazer"], ["stars", "Starfield"], ["storm", "Thunderstorm"], ["vapor", "Vaporwave"], ["waves", "Waves"]];
 // (the WebGL ones: where there's no WebGL, Bars instead)
 const VIZ_GL = ["flow", "waves", "pipes", "gazer"];
@@ -899,6 +902,12 @@ function vizSettings(only) {
       ${row("Bubbles", "A stream of bubbles rising from the rock.", sw("aqua.bubbles"), "label")}
       ${row("Light Rays", "Soft light coming down from the surface, and its ripples on the gravel. Off to start with, as in the old reef-tank screensavers.", sw("aqua.rays"), "label")}
       ${row("Themes", "A holiday's or song's theme over the tank: its falling snow, flyers and the like. Off to start with: just the tank.", sw("aqua.themes"), "label")}`)}
+    ${panel("slice", `
+      ${row("Stage", "Light Tunnel: glowing frames coming by. Pillar Hall: pillars of light down both sides. Open Arena: a great ring far off and lasers sweeping. Take Turns: a new one every four minutes, and with the next-shape button.", sel("slice.stage", [["turns", "Take Turns"]].concat(typeof VIZ_SLICE_STAGES !== "undefined" ? VIZ_SLICE_STAGES : [])))}
+      ${row("Colours", "The two blades and their cubes, one warm and one cool. By The Theme: a theme's colours while one is on, else the pair picked.", sel("slice.colours", (typeof VIZ_SLICE_COLOURS !== "undefined" ? VIZ_SLICE_COLOURS : [["ember", "Ember And Ice"]]).map((p) => ["theme:" + p[0], "By The Theme (Else " + p[1] + ")"]).slice(0, 1).concat((typeof VIZ_SLICE_COLOURS !== "undefined" ? VIZ_SLICE_COLOURS : []).map((p) => [p[0], p[1]]))))}
+      ${row("Cubes", "How many cubes come in on the beats. Louder music brings a few more, and now and then one for each blade together.", sel("slice.busy", typeof VIZ_SLICE_BUSY !== "undefined" ? VIZ_SLICE_BUSY : [["some", "Normal"]]))}
+      ${row("Speed", "How fast the cubes fly in. They still arrive on the beat.", slider("slice.speed", 0.4, 2.5, 0.05))}
+      ${row("Follow The Music", "How much the lights follow the music: a soft swell on the beats and brighter when it's louder. Always eased, never a flash. With Reduce Motion on in the device's settings, none, and the cubes come slower.", slider("slice.music", 0, 1, 0.05))}`)}
     ${panel("pipes", `
       ${row("Colours", "By The Theme: the theme's colours while one's on, else new ones for each screen. Any: new colours for each screen. One picked always shows.", sel("pipes.colour", abc([["theme:any", "By The Theme"], ["any", "Any (Changing)"], ...VIZ_PALETTES.map(([v, l]) => [v, l])], 2)))}
       ${row("Speed", "How fast they grow. Louder music grows them faster.", slider("pipes.speed", 0.25, 3, 0.05))}
