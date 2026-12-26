@@ -107,6 +107,13 @@ SAMPLES = [  # (method, path with its query, owner only?): one or more for every
     ("GET", "/api/rip", False), ("POST", "/api/rip/owned", False), ("GET", "/api/rip/accuraterip?tracks=x", False), ("GET", "/api/rip/offset", False),
     # (added 12-18 Dec without samples; audit 2026-12-18: Top Tracks, and the delete-on-both-sides job the page follows)
     ("GET", "/api/browse/artist/123/top", False), ("GET", "/api/playlists/delete/0123456789ab", False),
+    # (Thunderstorm's own pictures, 26 Dec 2026: stormpics.py. The Custom ones are the owner's to change and anyone's to
+    # see; rtc is each person's own devices finding their linked folder. And the AI helper, the owner's: aihelp.py)
+    ("GET", "/api/stormpics", False), ("POST", "/api/stormpics/upload", O), ("POST", "/api/stormpics/replace", O),
+    ("POST", "/api/stormpics/edit", O), ("POST", "/api/stormpics/order", O), ("POST", "/api/stormpics/delete", O),
+    ("POST", "/api/stormpics/ai", O), ("GET", "/api/stormpics/rtc/hosts", False), ("GET", "/api/stormpics/rtc/inbox?wait=0", False),
+    ("POST", "/api/stormpics/rtc/host", False), ("POST", "/api/stormpics/rtc/bye", False), ("POST", "/api/stormpics/rtc/send", False),
+    ("GET", "/api/aihelper", O), ("POST", "/api/aihelper", O), ("POST", "/api/aihelper/test", O), ("POST", "/api/aihelper/forget", O),
 ]
 REMOTE = [("POST", "/api/remote/state"), ("GET", "/api/remote/continue"), ("POST", "/api/remote/continue"),
           ("POST", "/api/remote/continue/forget"), ("POST", "/api/remote/bye"), ("GET", "/api/remote/wait"),
@@ -359,6 +366,12 @@ check("...not to anyone else", st == 401, (st, err))
 bad = [(n, st) for n in ("../../settings.json", "..%2F..%2FREADME.md", "how-it-fits.svg", "gone.png", "C:/x.png", "")
        for st, _, _ in [call("GET", "/api/guide?picture=" + n + "&doc=README.md", cookie=friend)] if n and st != 404]
 check("...and nothing but those", not bad, bad)
+# (a Thunderstorm Custom picture's own file, outside /api/: signed in only. There's none here, so 404 is past the door)
+pic = "/stormpics/0123456789-0123456789.webp"
+st, _, _ = call("GET", pic)
+check("a Custom picture's file: not to anyone who isn't signed in", st == 401, st)
+st, _, _ = call("GET", pic, cookie=friend)
+check("...someone signed in is let past", st == 404, st)
 bad = [(m, p, st, e) for m, p, own in SAMPLES if own for st, e, _ in [call(m, p, cookie=friend)] if st != 403]
 check("(b) a non-owner gets a 403 from every owner-only route", not bad, bad)
 
