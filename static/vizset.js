@@ -74,7 +74,7 @@ const VIZ_DEFAULTS = {
   maze: { walls: "turns", colour: "both", speed: 1, size: 12, pulse: 1, objects: true, flips: true, map: false },
   // Aquarium (vizaqua.js, 2026-12-26): how many fish (VIZ_AQUA_COUNTS), how fast they swim, how much it follows the music, the bubbles, the light coming down and its ripples on
   // the gravel (off to start with: the old reef-tank screensavers had none)
-  aqua: { fish: "some", speed: 1, music: 1, bubbles: true, rays: false },
+  aqua: { fish: "few", speed: 1, music: 1, bubbles: true, rays: false, themes: false },   // (themes: Themes On The Aquarium, off to start with, the user's: vizThemed)
   // Star Gazer (vizgazer.js, 2026-12-19): which sky (south or north), which way it looks (east, west or pole), what stands along the bottom (hills, mountains or none), the
   // night (deep: always dark; whole: Dusk To Dawn), the camera (still, or pan: Slow Pan), how fast it turns (and pans), the twinkle, the Milky Way's brightness, how often a
   // shooting star (0 none), how much it follows the music
@@ -118,6 +118,9 @@ const VIZ_DEFAULTS = {
     dotd: "season", dbz: "band", christian: "band", rangers: "band", zelda: "band", mario: "band", topgun: "band", pokemon: "band", sonic: "band", doom: "band", starwars: "band", sims: "band", hp: "band", fvj: "band", codegeass: "band", gundam: "band", yugioh: "band", fourthwing: "band", gta: "band", halo: "band", kiss: "band", linkinpark: "band", bfmv: "band", deftones: "band", tdg: "band", disturbed: "band", ssp: "band",
     metallica: "band", pinkfloyd: "band", acdc: "band", foofighters: "band", everlong64: "band", shootingstars: "band", cnc: "band", marvel: "band", valentine: "season", stpatricks: "season", anzac: "season" },
 };
+// A theme's effects (and its name in the label) over this visualiser? Never Star Gazer; Aquarium only with its Themes switch on
+// (2026-12-26, the user's: "disable themes on the aquarium by default")
+function vizThemed(style) { return style !== "gazer" && (style !== "aqua" || !!(VizCfg.c.aqua && VizCfg.c.aqua.themes === true)); }
 // When Both Apply: a holiday, and a song's own theme or one set to Always
 const VIZ_THEME_MIX = [["mix", "Mix Them"], ["turns", "Take Turns (3 Minutes Each)"], ["song", "Song's Theme Wins"], ["holiday", "Holiday Wins"]];
 const VIZ_THEME_MIX_NOTE = "When a holiday is on as well as the song's own theme or one set to Always. Take Turns starts on the song's. ANZAC Day always shows alone.";
@@ -893,7 +896,8 @@ function vizSettings(only) {
       ${row("Speed", "How fast they swim. A little quicker as the music gets louder.", slider("aqua.speed", 0.25, 3, 0.05))}
       ${row("Follow The Music", "How much the fish, the bubbles and the light follow the music: a fish or two darting ahead on the beats, more bubbles when it's louder, and with Light Rays on, the light brightening with the levels. Always slow and soft, never a flash. With Reduce Motion on in the device's settings, none.", slider("aqua.music", 0, 1, 0.05))}
       ${row("Bubbles", "A stream of bubbles rising from the rock.", sw("aqua.bubbles"), "label")}
-      ${row("Light Rays", "Soft light coming down from the surface, and its ripples on the gravel. Off to start with, as in the old reef-tank screensavers.", sw("aqua.rays"), "label")}`)}
+      ${row("Light Rays", "Soft light coming down from the surface, and its ripples on the gravel. Off to start with, as in the old reef-tank screensavers.", sw("aqua.rays"), "label")}
+      ${row("Themes", "A holiday's or song's theme over the tank: its falling snow, flyers and the like. Off to start with: just the tank.", sw("aqua.themes"), "label")}`)}
     ${panel("pipes", `
       ${row("Colours", "By The Theme: the theme's colours while one's on, else new ones for each screen. Any: new colours for each screen. One picked always shows.", sel("pipes.colour", abc([["theme:any", "By The Theme"], ["any", "Any (Changing)"], ...VIZ_PALETTES.map(([v, l]) => [v, l])], 2)))}
       ${row("Speed", "How fast they grow. Louder music grows them faster.", slider("pipes.speed", 0.25, 3, 0.05))}

@@ -2120,17 +2120,21 @@ Details: [windows/README.md](windows/README.md).
   `tests/check_vizmaze.py` checks it. *Aquarium* (`static/vizaqua.js`, 2026-12-26; after the old reef-tank
   screensavers): a reef tank seen straight on through the glass. The tank is one still photo-real picture
   (`static/aqua-reef.webp`: rock and coral heaped left and right, open water in the middle, gravel along the front) and the
-  fish come from a sheet of eight 3D-rendered reef fish (`static/aqua-fish.webp`); both were made for StormAmp with an
-  image generator, nobody's screenshots or models. Each fish is drawn in thin strips along a spine that a swimming wave
-  runs down from head to tail, so the whole body bends as it swims, the tail fin most; fish further back are smaller and
-  hazier, they turn round (narrowing through the turn) and drift up and down, and a clownfish pair stays at the
-  anemone. Bubbles rise from the rock. The music, gently: the fish swim a little quicker when it's louder (smoothed over a
-  second or two), one or two dart ahead on a beat, the bubbles come faster; with *Light Rays* on (off to start with),
+  fish's looks come from a sheet of eight reef fish (`static/aqua-fish.webp`); both were made for StormAmp with an image
+  generator, nobody's screenshots or models. Each fish is a solid 3D body made from its picture: as thick at each point as
+  that is far in from the outline, so full in the middle and thin at the fins, the picture on both sides. They swim where
+  they like, near the glass or far back, turning gently (head on only in a turn), swaying side to side, most at the tail;
+  the far ones are hazier and pass behind the reef (`static/aqua-reef-mask.png`: where the reef is). A clownfish pair
+  stays at the anemone, and a dense column of bubbles rises from the rock. Drawn with WebGL; without it the same bodies in
+  the same poses are worked out in the page (`softDraw`), within a few milliseconds a frame: on a slow device the fish
+  take turns at being drawn afresh, moving all the while. The music, gently: the fish swim a little quicker when it's
+  louder (smoothed over a second or two), one or two dart ahead on a beat, the bubbles come faster; with *Light Rays* on,
   soft beams and ripples on the gravel brighten with the levels and swell a little on beats, never a flash, none with
-  Reduce Motion. Settings under Aquarium: *Fish* (Few, Some, Lots), *Speed*, *Follow The Music*, *Bubbles*, *Light
-  Rays*; the next-shape button brings a new set of fish through a dip to dark. 2D canvas, so it runs on the TVs too;
-  lite (vizqual.js's lower levels) has fewer fish and bubbles and fewer strips a fish. On an upright screen the tank
-  keeps its foot and left heap, the water carried on above. `tests/check_vizaqua.py` checks it. *Star Gazer* (`static/vizgazer.js`, WebGL, 2026-12-19): the night sky as a
+  Reduce Motion. Settings under Aquarium: *Fish* (Few, the usual: three; Some; Lots), *Speed*, *Follow The Music*,
+  *Bubbles*, *Light Rays* and *Themes* (a holiday's or song's theme over the tank), those two off to start with; the
+  next-shape button brings a new set of fish through a dip to dark. Lite (vizqual.js's lower levels) has plainer bodies
+  and fewer bubbles. On an upright screen the tank keeps its foot and left heap, the water carried on above.
+  `tests/check_vizaqua.py` checks it. *Star Gazer* (`static/vizgazer.js`, WebGL, 2026-12-19): the night sky as a
   timelapse filmed overnight, at the pace of one: the whole sky turns slowly round its pole over a landscape that
   stays still, with the Milky Way, the Magellanic Clouds and small shooting stars (short and thin, with a fading tail,
   never two within 4 seconds). The brightest 150 or so stars are the real ones, placed from memory (so about right,

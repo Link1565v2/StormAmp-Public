@@ -18,16 +18,25 @@ function world(opt) {
       if (k in t) return t[k];
       if (k === "createLinearGradient" || k === "createRadialGradient") return () => grad;
       if (k === "createImageData") return (w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) });
+      if (k === "getImageData") return (x, y, w, h) => { const d = new Uint8ClampedArray(w * h * 4); for (let i = 3; i < d.length; i += 4) d[i] = (i >> 2) % w > w / 8 && (i >> 2) % w < w * 7 / 8 ? 255 : 0; return { width: w, height: h, data: d }; };
       if (k === "drawImage") return () => { count.drawImage++; };
       return () => {};
     },
     set(t, k, v) { t[k] = v; return true; } });
+  // (a WebGL that takes anything, counting what's made and drawn)
+  const glOf = (n) => new Proxy({}, { get: (t, k) => {
+    if (/^[A-Z_0-9]+$/.test(String(k))) return String(k);
+    if (/^create/.test(String(k))) return () => { n.glMade = (n.glMade || 0) + 1; return {}; };
+    if (k === "drawElements") return () => { n.glDrawn = (n.glDrawn || 0) + 1; };
+    if (k === "uniformMatrix4fv") return (l, f, m) => { n.at.push([m[12], m[13], m[14]]); if (Array.from(m).some((v) => !isFinite(v))) n.nan = true; };
+    return () => (/^get(Shader|Program)Parameter$/.test(String(k)) ? true : 1); } });
+  count.at = [];
   const clock = { t: 1000 }, M = {};
   for (const k of Object.getOwnPropertyNames(Math)) M[k] = Math[k];
   M.random = seeded(opt.seed || 7);
-  const ctx = { console, Math: M, JSON, Date, Float32Array, Uint8Array, Uint8ClampedArray, Int16Array, Int32Array, Array, Object, Map, Set, Number, String, isNaN, parseInt,
-    document: { createElement: () => { count.canvases++; return { width: 0, height: 0, getContext: (k) => (k === "2d" ? ctx2d() : null) }; } },
-    localStorage: { getItem: () => null, setItem() {} }, performance: { now: () => clock.t },
+  const ctx = { console, Math: M, JSON, Date, Float32Array, Uint8Array, Uint8ClampedArray, Int16Array, Int32Array, Uint16Array, isFinite, Array, Object, Map, Set, Number, String, isNaN, parseInt,
+    document: { createElement: () => { count.canvases++; return { width: 0, height: 0, addEventListener() {}, getContext: (k) => (k === "2d" ? ctx2d() : k === "webgl" && !opt.noGl ? glOf(count) : null) }; } },
+    localStorage: { getItem: () => null, setItem() {} }, performance: { now: () => (clock.t += opt.slow || 0) },   // (slow: every look at the clock costs this many ms)
     // (pictures: there at once, or (noPics) never)
     Image: function () { const im = { width: 2000, height: 1000, onload: null }; Object.defineProperty(im, "src", { set(v) { im._src = v; ctx.pics.push(v); if (!opt.noPics && im.onload) im.onload(); }, get() { return im._src; } }); return im; },
     pics: [],
@@ -35,7 +44,7 @@ function world(opt) {
   ctx.window = ctx;
   vm.createContext(ctx);
   for (const f of ["vizset.js", "vizaqua.js", "vizscene.js", "vizclassic.js"])
-    vm.runInContext(read(f) + "\n;this.VizCfg = VizCfg; this.VIZ_STYLES = VIZ_STYLES; this.VIZ_EDIT = VIZ_EDIT; this.VIZ_DEFAULTS = VIZ_DEFAULTS;" +
+    vm.runInContext(read(f) + "\n;this.VizCfg = VizCfg; this.VIZ_STYLES = VIZ_STYLES; this.VIZ_EDIT = VIZ_EDIT; this.VIZ_DEFAULTS = VIZ_DEFAULTS; this.vizThemed = vizThemed;" +
       (f === "vizaqua.js" ? "this.VizAqua = VizAqua; this.vizAquaGlow = vizAquaGlow; this.VIZ_AQUA_GLOW = VIZ_AQUA_GLOW; this.VIZ_AQUA_BEAT_GAP = VIZ_AQUA_BEAT_GAP; this.VIZ_AQUA_COUNTS = VIZ_AQUA_COUNTS;" : "") +
       (f === "vizscene.js" ? "this.VizScene = VizScene;" : "") + (f === "vizclassic.js" ? "this.VizClassic = VizClassic;" : ""), ctx, { filename: f });
   ctx.clock = clock; ctx.count = count; ctx.g = ctx2d();
@@ -57,6 +66,44 @@ function run(w, frames, o) {
   return out;
 }
 
+// ---- the fish in 3D (WebGL), and themes left off it
+{
+  const w = world();
+  const s = run(w, 120, { W: 1920, H: 1080, beatEvery: 30 });
+  bad(s[119].d3 && s[119].fish === 5, "WebGL: three 3D fish and the clownfish pair (" + JSON.stringify([s[119].d3, s[119].fish]) + ")");
+  const made = w.count.glMade, canv = w.count.canvases;
+  w.count.at.length = 0;
+  run(w, 3600, { W: 1920, H: 1080, beatEvery: 30 });
+  bad(w.count.glMade === made && w.count.canvases === canv, "a minute of swimming: nothing made again");
+  bad(!w.count.nan && w.count.at.length >= 3600 * 5, "every fish drawn every frame, no broken numbers");
+  const z = w.count.at.map((p) => -p[2]), zMin = Math.min(...z.slice(0, 18000)), zMax = Math.max(...z.slice(0, 18000));
+  bad(zMin > 1 && zMax < 4 && zMax - zMin > 0.8, "they swim near and far, and stay in the tank (" + zMin.toFixed(2) + " to " + zMax.toFixed(2) + ")");
+  bad(w.count.at.every((p) => Math.abs(p[0]) * 2.2 / -p[2] < 1.78 / 2 + 0.6 && p[1] * 2.2 / -p[2] > -0.6 && p[1] * 2.2 / -p[2] < 0.6), "never lost off the sides, under the gravel or over the top");
+  notes.depth = [+zMin.toFixed(2), +zMax.toFixed(2)];
+  const c = w.VizCfg.c.aqua;
+  bad(c.themes === false && !w.vizThemed("aqua") && w.vizThemed("bars") && !w.vizThemed("gazer"), "no themes on the Aquarium to start with; the others as they were");
+  c.themes = true; bad(w.vizThemed("aqua"), "...and its Themes switch turns them on"); c.themes = false;
+  for (const f of ["viz.js", "tvviz.js"]) bad((read(f).match(/vizThemed\(/g) || []).length === 3, f + " asks vizThemed for the effects, the name and the new-theme label");
+}
+
+// ---- the same fish with no WebGL, worked out in the page itself (softDraw)
+{
+  const a = world({ seed: 3 }), b = world({ seed: 3, noGl: true });
+  a.VizAqua._seed(9); b.VizAqua._seed(9);
+  const x = run(a, 60, { W: 640, H: 360 }).pop(), y = run(b, 60, { W: 640, H: 360 }).pop();
+  bad(y.soft && !y.d3 && x.d3 && y.fish === x.fish && y.fish === 5, "no WebGL: the same five fish (" + JSON.stringify([y.soft, y.fish, x.fish]) + ")");
+  const at = (w) => JSON.stringify(w.VizAqua._fish().map((f) => f.pos.concat(f.yaw, f.ph).map((v) => +v.toFixed(6))));
+  bad(at(a) === at(b), "...in the same places, turned the same way");
+  const canv = b.count.canvases; run(b, 120, { W: 640, H: 360 });
+  bad(b.count.canvases - canv <= 5, "...and no canvas made frame by frame (" + (b.count.canvases - canv) + ")");
+  const px = b.VizAqua._fish().map((f) => f.soft.drawn);
+  bad(px.every((n) => n > 40), "...each with a picture of its own, not empty (" + px.join() + ")");
+  const slow = world({ seed: 3, noGl: true, slow: 12 }); run(slow, 40, { W: 640, H: 360 });
+  const before = slow.VizAqua._fish().map((f) => f.soft.n); run(slow, 10, { W: 640, H: 360 });
+  const fresh = slow.VizAqua._fish().map((f, i) => f.soft.n - before[i]);
+  bad(fresh.reduce((p, n) => p + n, 0) === 10 && Math.min(...fresh) === 2, "a slow device: one fish drawn afresh a frame, turn about (" + fresh.join() + ")");
+}
+
 // ---- the light on the beat, for photosensitivity: eased, capped, beats apart, never a jump
 {
   const w = world();
@@ -75,7 +122,7 @@ function run(w, frames, o) {
   bad(maxStep < 0.03, "the light changes only a little from one frame to the next (" + maxStep.toFixed(4) + ")");
   bad(minGap >= w.VIZ_AQUA_BEAT_GAP - 20, "swells at least " + w.VIZ_AQUA_BEAT_GAP + " ms apart (" + Math.round(minGap) + ")");
   bad(w.vizAquaGlow(0) === 0 && w.vizAquaGlow(100) > 0 && w.vizAquaGlow(100) < 1 && w.vizAquaGlow(2900) < 0.01, "a swell eases in from nothing and fades away");
-  bad(s[s.length - 1].fish >= 5, "fish in the tank, with the anemone's pair (" + s[s.length - 1].fish + ")");
+  bad(s[s.length - 1].fish >= 3, "fish in the tank, with the anemone's pair (" + s[s.length - 1].fish + ")");
   bad(w.pics.indexOf("aqua-reef.webp") >= 0 && w.pics.indexOf("aqua-fish.webp") >= 0 && s[s.length - 1].tank && s[s.length - 1].sheet, "the tank's picture and the fish sheet asked for");
   bad(s[s.length - 1].home, "a 16:9 screen: the anemone on it, the pair at home");
   bad(s[s.length - 1].rays === 0 && !s[s.length - 1].caustics, "Light Rays off to start with");
@@ -158,12 +205,12 @@ function run(w, frames, o) {
   const set = read("vizset.js"), viz = read("viz.js"), tvv = read("tvviz.js"), tv = read("tv.html"), vh = read("viz.html"), sw = read("sw.js"), me = read("vizaqua.js");
   const panel = set.slice(set.indexOf('${panel("aqua"'), set.indexOf("`)}", set.indexOf('${panel("aqua"')));
   const labels = (panel.match(/row\("([^"]+)"/g) || []).map((x) => x.slice(5, -1));
-  bad(labels.join() === "Fish,Speed,Follow The Music,Bubbles,Light Rays", "its settings page (" + labels.join(", ") + ")");
+  bad(labels.join() === "Fish,Speed,Follow The Music,Bubbles,Light Rays,Themes", "its settings page (" + labels.join(", ") + ")");
   bad(labels.every((l) => l.split(" ").every((x) => /^[A-Z]/.test(x))), "its labels in Title Case");
   bad(/aqua: \["vizaqua\.js"\]/.test(viz) && /"vizaqua\.js"/.test(viz.slice(viz.indexOf("VIZ_LATER"), viz.indexOf("VIZ_LATER") + 400)), "viz.js reads the file when it's wanted");
   bad(/style === "aqua" && typeof VizAqua !== "undefined" \? VizAqua/.test(viz) && /style === "aqua" && typeof VizAqua !== "undefined"\) return VizAqua/.test(tvv), "the next-shape buttons and the TV remote make a new tank");
   bad(tv.indexOf('<script src="vizaqua.js"></script>') >= 0 && tv.indexOf("vizaqua.js") < tv.indexOf("vizscene.js") && vh.indexOf("/vizaqua.js") >= 0, "tv.html and viz.html load it before vizscene.js");
-  bad(sw.indexOf('"/vizaqua.js"') >= 0 && sw.indexOf('"/aqua-reef.webp"') >= 0 && sw.indexOf('"/aqua-fish.webp"') >= 0, "sw.js keeps it and its pictures");
+  bad(sw.indexOf('"/vizaqua.js"') >= 0 && sw.indexOf('"/aqua-reef.webp"') >= 0 && sw.indexOf('"/aqua-fish.webp"') >= 0 && sw.indexOf('"/aqua-reef-mask.png"') >= 0, "sw.js keeps it and its pictures");
   bad(fs.existsSync(path.join(STATIC, "aqua-reef.webp")) && fs.existsSync(path.join(STATIC, "aqua-fish.webp")), "its pictures are there");
   bad(!/microsoft|windows|\bxp\b|plus!/i.test(me), "no other maker's names in it");
   bad(!/\?\.|\?\?|catch \{/.test(me.replace(/\/\/.*$/gm, "")), "nothing the 2019 TVs' Chrome 63 can't read (?. ?? catch {})");

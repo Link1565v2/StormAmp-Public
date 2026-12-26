@@ -229,7 +229,7 @@ const Viz = (() => {
   function announce() {
     const shown = (VIZ_GL.indexOf(style) >= 0 && !glNow()) || !lateHas(style) ? "bars" : style;   // (no WebGL here, or its file didn't come: Bars instead)
     themeTold = VizTheme.label();
-    label.textContent = (VIZ_STYLES.find(([v]) => v === shown)?.[1] || "") + (themeTold && shown !== "gazer" ? ` · ${themeTold}` : "");
+    label.textContent = (VIZ_STYLES.find(([v]) => v === shown)?.[1] || "") + (themeTold && vizThemed(shown) ? ` · ${themeTold}` : "");
     if (isFull && !full.dataset.hinted) { full.dataset.hinted = "1"; label.append(hint); }   // (how, the first time this visit)
     Object.assign(label.style, isFull ? { left: "calc(18px + env(safe-area-inset-left))", top: "calc(14px + var(--sa-t, env(safe-area-inset-top)))" } : { left: `${artBox().left + 10}px`, top: `${artBox().top + 8}px` });
     label.classList.remove("fading"); label.hidden = false;
@@ -640,11 +640,11 @@ const Viz = (() => {
     const pt = curTrack();
     VizTheme.track(pt);                               // (a book's: its author, title and series, viztheme.js)
     const th = VizTheme.now();
-    if (VizTheme.label() !== themeTold) { if (VizTheme.label()) announce(); else themeTold = null; }   // (a new theme: its name, briefly)
+    if (VizTheme.label() !== themeTold) { if (VizTheme.label() && vizThemed(style)) announce(); else themeTold = null; }   // (a new theme: its name, briefly)
     VizTheme.showing(style);                          // (C&C's Tiberium is left off Thunderstorm)
     VizTheme.scenery(style === "vapor" && typeof VizVapor !== "undefined" && VizVapor.scenery ? VizVapor.scenery()   // (Vaporwave: its skyline, for the sky things;
       : style === "storm" && typeof VizScene !== "undefined" && VizScene.stormScenery ? VizScene.stormScenery() : null);   // Thunderstorm: its picture's sky, for the flyers)
-    if (th && VizTheme.uses("effects") && !(gv && gv === gazer)) {   // (Star Gazer: nothing of a theme's over it, 2026-12-19, the user's)
+    if (th && VizTheme.uses("effects") && !(gv && gv === gazer) && (gv || vizThemed(style))) {   // (Star Gazer: nothing of a theme's over it, 2026-12-19, the user's)
       cvFx.hidden = false;
       Object.assign(cvFx.style, { left: c.style.left, top: c.style.top, width: c.style.width, height: c.style.height });
       const fs = Math.min(dpr, (Q.px >= 2560 ? 1920 : Q.px >= 1600 ? 1440 : Q.px < 960 ? 720 : 960) / Math.max(w, h)), fw = Math.round(w * fs), fh = Math.round(h * fs);

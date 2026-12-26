@@ -191,7 +191,7 @@ for (const sky of ["south", "north"]) for (const look of ["east", "west", "pole"
   const viz = read("viz.js"), tv = read("tvviz.js"), page = read("tv.html");
   bad(/VIZ_LATER = \[[^\]]*"vizgazer\.js"/.test(viz) && /gazer: \["vizgazer\.js"\]/.test(viz), "viz.js reads the file when it's wanted");
   bad(/vizgazer\.js"><\/script>[\s\S]*tvviz\.js"/.test(page) && read("sw.js").indexOf('"/vizgazer.js"') >= 0, "tv.html loads it before tvviz.js; the app keeps it for offline");
-  for (const [n, s] of [["viz.js", viz], ["tvviz.js", tv]]) bad(/style === "gazer" && gazerOk\(\) \? gazer/.test(s) && /gv === gazer \? cvGazer/.test(s) && /uses\("effects"\) && !\(gv && gv === gazer\)/.test(s) && /shown !== "gazer"/.test(s), n + " shows it on its own canvas, no theme's effects or name over it");
+  for (const [n, s] of [["viz.js", viz], ["tvviz.js", tv]]) bad(/style === "gazer" && gazerOk\(\) \? gazer/.test(s) && /gv === gazer \? cvGazer/.test(s) && /uses\("effects"\) && !\(gv && gv === gazer\)/.test(s) && /themeTold && vizThemed\(shown\)/.test(s) && /function vizThemed\(style\) \{ return style !== "gazer" &&/.test(fs.readFileSync(path.join(__dirname, "..", "static", "vizset.js"), "utf8")), n + " shows it on its own canvas, no theme's effects or name over it");
   bad((tv.match(/<canvas( hidden)?><\/canvas>/g) || []).length === 7 && /cvFx = cs\[6\]/.test(tv), "tvviz.js: a canvas for each, the effects' the last");
   bad(/return gv && gv\.next \? gv : null;/.test(tv) && /return v && v\.next \? v : null;/.test(viz), "one with nothing to step to isn't stepped (the TVs' Starfield too)");
 }

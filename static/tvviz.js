@@ -248,7 +248,7 @@ var TvViz = (function () {
     var shown = VIZ_GL.indexOf(style) >= 0 && !glNow() ? "bars" : style;
     var n = VIZ_STYLES.filter(function (s) { return s[0] === shown; })[0];
     themeTold = VizTheme.label();
-    label.querySelector(".tvz-n").textContent = (n ? n[1] : "") + (themeTold && shown !== "gazer" ? " · " + themeTold : "");
+    label.querySelector(".tvz-n").textContent = (n ? n[1] : "") + (themeTold && vizThemed(shown) ? " · " + themeTold : "");
     label.querySelector("small").hidden = !help;
     label.classList.remove("fading"); label.hidden = false;
     clearTimeout(labelTimer);
@@ -342,11 +342,11 @@ var TvViz = (function () {
     var pt = cur();
     VizTheme.track(pt);                               // (a book's too)
     var th = VizTheme.now(), tl = VizTheme.label();
-    if (tl !== themeTold) { if (tl) announce(false); else themeTold = null; }   // (a new theme: its name, briefly)
+    if (tl !== themeTold) { if (tl && vizThemed(style)) announce(false); else themeTold = null; }   // (a new theme: its name, briefly)
     VizTheme.showing(style);                          // (C&C's Tiberium is left off Thunderstorm)
     VizTheme.scenery(style === "vapor" && typeof VizVapor !== "undefined" && VizVapor.scenery ? VizVapor.scenery()   // (Vaporwave: its skyline, for the sky things;
       : style === "storm" && typeof VizScene !== "undefined" && VizScene.stormScenery ? VizScene.stormScenery() : null);   // Thunderstorm: its picture's sky, for the flyers)
-    if (th && VizTheme.uses("effects") && !(gv && gv === gazer)) {   // (Star Gazer: nothing of a theme's over it)
+    if (th && VizTheme.uses("effects") && !(gv && gv === gazer) && (gv || vizThemed(style))) {   // (Star Gazer: nothing of a theme's over it)
       if (cvFx.hidden) cvFx.hidden = false;
       var fs = Math.min(1, (TIZEN ? 640 : 960) * Math.min(1, Q.px / 800) / Math.max(w, h)), fw = Math.round(w * fs), fh = Math.round(h * fs);
       if (cvFx.width !== fw || cvFx.height !== fh) { cvFx.width = fw; cvFx.height = fh; }

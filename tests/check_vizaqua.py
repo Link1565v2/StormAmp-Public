@@ -6,9 +6,13 @@ stand-in canvases, on their own clock, fed made-up music. Checks:
   frame, swells at least VIZ_AQUA_BEAT_GAP apart; none with Reduce Motion or Follow The Music at 0.
 - The fish: there, quicker when it's louder, never a jump in pace; slower with Reduce Motion; Fish (Few to Lots)
   changes how many, the tank staying. Bubbles and Light Rays off: none.
+- The 3D fish: three and the clownfish pair, near and far, never lost out of the tank; nothing made again frame by
+  frame. With no WebGL (softDraw): the same fish in the same places, each with a picture of its own; on a slow device
+  they take turns at being drawn afresh.
+- Themes left off it unless its Themes switch is on.
 - The picture: the tank's picture and the fish sheet asked for (nothing broken while they aren't there); no canvas
-  made frame by frame; the fish's pictures made at the size they're drawn, and not again for vizqual.js's steps (a size
-  down or up, lite on and off); an upright screen keeps the tank's foot and its left heap, water carried on above.
+  made frame by frame, nor for vizqual.js's steps (a size down or up, lite on and off); an upright screen keeps the
+  tank's foot and its left heap, water carried on above.
 - Light Rays: off to start with; on, five beams and the ripples (lite: two beams, no ripples).
 - The next-shape button: a dip to dark and a new set of fish.
 - The wiring: the lists (A to Z), its settings page and Title Case labels, viz.js reading the file when it's wanted,
