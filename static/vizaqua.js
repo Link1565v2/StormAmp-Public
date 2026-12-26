@@ -56,9 +56,15 @@ const VIZ_AQUA_SHEET = "aqua-fish.webp";
 // The scenes (2026-12-26, the user's: "I want variants"): the reef, and a sunken city: an art deco one on the sea floor, seen
 // through a window, with far-off sea life going by. Its pictures are StormAmp's own too, made for it as the reef's were:
 // the far city, the near buildings on their own (aqua-city-near.webp: life passes between the two), and the big animals.
-const VIZ_AQUA_SCENES = [["reef", "Coral Reef"], ["city", "Sunken City"]];
+// Then two more reefs, for two pictures the user sent ("Add these backgrounds too"): a deep blue one with a rock arch, and a
+// bright turquoise one; drawn anew for StormAmp in the same spirit (the pictures sent were other makers' products).
+const VIZ_AQUA_SCENES = [["reef", "Coral Reef"], ["blue", "Deep Blue Reef"], ["turq", "Turquoise Reef"], ["city", "Sunken City"]];
 const VIZ_AQUA_CITY = { src: "aqua-city-far.webp", near: "aqua-city-near.webp", w: 1920, h: 1080, gravel: 1000, anem: [-900, 0], bub: [480, 1080], upright: 0.5 };
 const VIZ_AQUA_LIFE = "aqua-life.webp";
+// The other reefs, as VIZ_AQUA_TANK: near: where the reef is in the picture; haze: the water's colour over the far fish;
+// first: the fish each has to begin with
+const VIZ_AQUA_BLUE = { src: "aqua-blue.webp", near: "aqua-blue-mask.png", w: 1920, h: 1080, gravel: 1000, anem: [1480, 905], bub: [1110, 690], upright: 0.12, haze: [28, 98, 176], first: ["ytang", "regal", "emperor"] };
+const VIZ_AQUA_TURQ = { src: "aqua-turq.webp", near: "aqua-turq-mask.png", w: 1920, h: 1080, gravel: 1000, anem: [1145, 905], bub: [985, 690], upright: 0.42, haze: [52, 170, 196], first: ["emperor", "idol", "hawk"] };
 // (as VIZ_AQUA_FISH, on aqua-life.webp; wide: how thick its body is, to the fish's)
 const VIZ_AQUA_BIG = [
   { id: "whale", box: [25, 175, 541, 233], base: [101, 238], L: 0.95, v: 0.075, wide: 1, beat: 0.28 },
@@ -82,8 +88,9 @@ const VizAqua = (() => {
   const canvas = (w, h) => { const c = document.createElement("canvas"); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; };
   const COUNT = { few: 3, some: 5, lots: 9 };
   const S = { z: 1, lite: false, seed: 0, A: 1, H: 0, W: 0, sprH: 0, t: 0, es: 0, lvl: 0, beatAt: -99, swell: 0, left: 0, glow: 0, dip: 1, dipDir: -1, shown: 0, sets: 0, fishSet: null, stats: {} };
-  const PS = { reef: {}, city: {} };                    // (each scene's pictures, asked for when it first shows)
-  let P = PS.reef, T0 = VIZ_AQUA_TANK, city = false;    // (the scene showing)
+  const PS = { reef: {}, blue: {}, turq: {}, city: {} };   // (each scene's pictures, asked for when it first shows)
+  const TANKS = { reef: VIZ_AQUA_TANK, blue: VIZ_AQUA_BLUE, turq: VIZ_AQUA_TURQ, city: VIZ_AQUA_CITY };
+  let P = PS.reef, T0 = VIZ_AQUA_TANK, at0 = "reef", city = false;    // (the scene showing)
   let V = null;          // where the tank's picture goes on this screen: { s, dx, dy, gravel, anem:[x,y], bub:[x,y], home } (tank heights)
   let F = [];            // the fish
   let BUB = [];          // the bubbles
@@ -95,7 +102,7 @@ const VizAqua = (() => {
     P.asked = true;
     const get = (src, done) => { const m = new Image(), at = P; m.onload = () => { done(at); }; m.src = src; return m; };
     P.tank = get(T0.src, (at) => { at.tankOk = true; });
-    P.reef = get(city ? T0.near : VIZ_AQUA_REEF, (at) => { at.reefOk = true; });
+    P.reef = get(T0.near || VIZ_AQUA_REEF, (at) => { at.reefOk = true; });
     P.sheet = get(city ? VIZ_AQUA_LIFE : VIZ_AQUA_SHEET, (at) => { at.sheetOk = true; if (at === P) S.sprH = 0; });
   }
   // where the tank goes: as big as it needs to be to fill the width (and on an upright screen at least 62% of the height),
@@ -162,7 +169,7 @@ const VizAqua = (() => {
   const D0 = 2.2, NEAR = 1.35, FAR = 3.6;                // (how far the glass's picture plane is, and the nearest and furthest fish, in tank heights)
   // the water between us and a fish: its colour, where it starts to show and where it's at its most, how much that is, and how
   // much light there is on them (the city: deep and dim, so they're shapes in the murk)
-  const HAZE = () => (city ? { c: [30, 108, 100], a: 1.2, b: 7.8, most: 0.8, lit: 0.22 } : { c: [64, 158, 184], a: D0 * 0.85, b: FAR + 0.4, most: 0.55, lit: 1 });
+  const HAZE = () => (city ? { c: [30, 108, 100], a: 1.2, b: 7.8, most: 0.8, lit: 0.22 } : { c: T0.haze || [64, 158, 184], a: D0 * 0.85, b: FAR + 0.4, most: 0.55, lit: 1 });
   const VS = "attribute vec3 aP;attribute vec3 aN;attribute vec2 aT;uniform mat4 uM;uniform vec4 uW;uniform vec2 uK;uniform vec4 uC;varying vec2 vT;varying vec3 vN;varying float vD;" +
     // uW: phase, waves along the body, sway, the tail's extra; uK: where the tail starts, bend (turning); uC: aspect, 1/tan, size, -
     "void main(){float u=0.5-aP.x;float a=uW.z*(0.12+u*u)+uW.w*smoothstep(uK.x-0.08,uK.x+0.08,u);float th=uW.x-u*uW.y;" +
@@ -319,7 +326,7 @@ const VizAqua = (() => {
   }
   function stock(n) {
     if (city) return stockCity(n);
-    const rnd = rng(S.seed * 31 + 7), kinds = ["trigger", "powder", "idol", "ytang", "regal", "emperor", "hawk", "clown"];
+    const rnd = rng(S.seed * 31 + 7), all = ["trigger", "powder", "idol", "ytang", "regal", "emperor", "hawk", "clown"], one = T0.first || all.slice(0, 3), kinds = one.concat(all.filter((x) => one.indexOf(x) < 0));
     F = [];
     // (the old screensaver's three first, then the others)
     const extra = kinds.slice(3), k0 = Math.floor(rnd() * extra.length);
@@ -509,7 +516,7 @@ const VizAqua = (() => {
   // Which scene (Settings: Scene; Take Turns: the next every VIZ_AQUA_TURN seconds, and on the next-shape button), changed in the
   // dark of a dip, and its pictures put in place of the last one's.
   function scene(C, dt) {
-    const pick = C.scene || "reef", list = VIZ_AQUA_SCENES.map((x) => x[0]), now = city ? "city" : "reef";
+    const pick = C.scene || "reef", list = VIZ_AQUA_SCENES.map((x) => x[0]), now = at0;
     S.sceneT = (S.sceneT || 0) + (dt > 0 ? Math.min(dt, 0.1) : 1 / 60);
     let want = pick;
     if (pick === "turns") {
@@ -521,7 +528,7 @@ const VizAqua = (() => {
     if (want === now) { S.first = true; return; }
     if (S.first && S.dip < 0.99) { if (S.dipDir <= 0) S.dipDir = 1; return; }     // (dark first; the first time there's nothing to hide)
     S.first = true; S.sceneT = 0; S.turnTo = want; S.dip = 1; S.dipDir = -1;
-    city = want === "city"; P = PS[want]; T0 = city ? VIZ_AQUA_CITY : VIZ_AQUA_TANK;
+    at0 = want; city = want === "city"; P = PS[want]; T0 = TANKS[want];
     if (G3.gl && G3.tex) G3.gl.deleteTexture(G3.tex);
     G3.tex = null; G3.mesh = {}; G3.cut = null; G3.map = null; G3.reefTried = false; SW.kind = {};
     V = null; F = []; BUB = []; SCH = []; OCT = null; S.fishSet = null; S.sprH = 0;
@@ -791,7 +798,7 @@ const VizAqua = (() => {
     if (S.dip > 0) { g.fillStyle = "rgba(0,0,0," + S.dip.toFixed(3) + ")"; g.fillRect(0, 0, W, H); }
     g.imageSmoothingEnabled = smooth;
     const st = S.stats;
-    st.fish = nFish; st.scene = city ? "city" : "reef"; st.schools = SCH.length; st.octo = OCT ? 1 : 0; st.d3 = d3; st.soft = !d3 && !SW.bad; st.softMs = SW.cost; st.bubbles = BUB.length; st.sprH = S.sprH; st.rays = rays ? (lite ? 2 : FX.rays.length) : 0; st.caustics = rays && !lite;
+    st.fish = nFish; st.scene = at0; st.schools = SCH.length; st.octo = OCT ? 1 : 0; st.d3 = d3; st.soft = !d3 && !SW.bad; st.softMs = SW.cost; st.bubbles = BUB.length; st.sprH = S.sprH; st.rays = rays ? (lite ? 2 : FX.rays.length) : 0; st.caustics = rays && !lite;
     st.dip = S.dip; st.glow = S.glow; st.light = light; st.pace = pace; st.sets = S.sets; st.seed = S.seed; st.lite = lite; st.tank = P.tankOk; st.sheet = P.sheetOk;
     st.view = V ? [+V.s.toFixed(4), Math.round(V.dx), Math.round(V.dy)] : null; st.home = !!(V && V.home);
   }

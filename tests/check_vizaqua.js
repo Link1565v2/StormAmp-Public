@@ -130,11 +130,16 @@ function run(w, frames, o) {
     const back = run(w, 200, { W: 640, H: 360 });
     bad(back.some((x) => x.dip > 0.95) && back[199].scene === "reef" && back[199].fish === 5 && back[199].dip === 0, "back to the reef through the dark, its own fish again");
     c.scene = "turns"; run(w, 30, { W: 640, H: 360 }); w.VizAqua.next();
-    bad(run(w, 200, { W: 640, H: 360 }).pop().scene === "city", "Take Turns: the next-shape button goes to the other scene");
+    bad(run(w, 200, { W: 640, H: 360 }).pop().scene === "blue", "Take Turns: the next-shape button goes to the next scene");
     const t = run(w, 60 * 190, { W: 320, H: 180 });
-    bad(t[60 * 100].scene === "city" && t[t.length - 1].scene === "reef", "...and three minutes does");
+    bad(t[60 * 100].scene === "blue" && t[t.length - 1].scene === "turq", "...and three minutes does");
+    for (const [v, src] of [["blue", "aqua-blue"], ["turq", "aqua-turq"]]) {
+      const o = world({ seed: 4 }); o.VizCfg.c.aqua.scene = v;
+      const e = run(o, 90, { W: 640, H: 360 }).pop();
+      bad(e.scene === v && e.fish === 5 && o.pics.indexOf(src + ".webp") >= 0 && o.pics.indexOf(src + "-mask.png") >= 0 && o.pics.indexOf("aqua-reef.webp") < 0, "the " + v + " reef: its own pictures, five fish (" + JSON.stringify([e.scene, e.fish, o.pics]) + ")");
+    }
   }
-  for (const f of ["aqua-city-far.webp", "aqua-city-near.webp", "aqua-life.webp", "aqua-reef-mask.png"]) bad(fs.existsSync(path.join(STATIC, f)) && read("sw.js").indexOf('"/' + f + '"') >= 0, f + " is there, and sw.js keeps it");
+  for (const f of ["aqua-city-far.webp", "aqua-city-near.webp", "aqua-life.webp", "aqua-reef-mask.png", "aqua-blue.webp", "aqua-blue-mask.png", "aqua-turq.webp", "aqua-turq-mask.png"]) bad(fs.existsSync(path.join(STATIC, f)) && read("sw.js").indexOf('"/' + f + '"') >= 0, f + " is there, and sw.js keeps it");
 }
 
 // ---- the light on the beat, for photosensitivity: eased, capped, beats apart, never a jump

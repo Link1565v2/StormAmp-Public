@@ -2135,8 +2135,10 @@ Details: [windows/README.md](windows/README.md).
   *Bubbles*, *Light Rays* and *Themes* (a holiday's or song's theme over the tank), those two off to start with; the
   next-shape button brings a new set of fish through a dip to dark. Lite (vizqual.js's lower levels) has plainer bodies
   and fewer bubbles. On an upright screen the tank keeps its foot and left heap, the water carried on above.
-  *Scene* picks *Coral Reef* (that), *Sunken City* or *Take Turns* (the other one every three minutes, and on the
-  next-shape button), also in the visualiser menu. Sunken City: an art deco city on the sea floor through a dark window
+  *Scene* picks *Coral Reef* (that), *Deep Blue Reef*, *Turquoise Reef*, *Sunken City* or *Take Turns* (the next one every
+  three minutes, and on the next-shape button), also in the visualiser menu. The two other reefs are the same tank with
+  their own picture, water colour and first three fish (`static/aqua-blue.webp` and `static/aqua-turq.webp`, each with a
+  `-mask.png`; the blue one's arch is see-through, fish behind it showing in it), made for StormAmp too. Sunken City: an art deco city on the sea floor through a dark window
   frame, in two pictures (`static/aqua-city-far.webp`, and the near buildings on their own, `static/aqua-city-near.webp`), with
   the life passing between them: schools of dozens of little fish turning as one (drawing together a little on beats), an
   octopus, and a whale, a shark, a grouper, a barracuda and a turtle crossing far off, 3D bodies made as the fish are
