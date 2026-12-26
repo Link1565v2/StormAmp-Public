@@ -19,6 +19,8 @@
 const fs = require("fs"), path = require("path"), vm = require("vm");
 const STATIC = process.env.STORMAMP_STATIC || path.join(__dirname, "..", "static");
 const read = (f) => fs.readFileSync(path.join(STATIC, f), "utf8").replace(/\r\n/g, "\n");
+// how many files viz.js reads once Now Playing opens (VIZ_LATER: more keep coming with each visualiser, 2026-12-26)
+const LATER_N = (/const VIZ_LATER = \[([^\]]*)\]/.exec(read("viz.js"))[1].match(/"[^"]+"/g) || []).length;
 let fails = 0;
 const ok = (c, what) => { console.log(`  ${c ? "ok  " : "FAIL"} ${what}`); if (!c) fails++; };
 const cut = (src, a, b, what) => { const i = src.indexOf(a), j = src.indexOf(b, i + 1); if (i < 0 || j < 0) { ok(false, `${what}: not found`); return ""; } return src.slice(i, j); };
@@ -408,7 +410,7 @@ function vizPage(o) {
   // what each file brings when it comes (stand-ins: a WebGL one that says what's done to it)
   const kind = (name, bad) => () => { if (bad) throw new Error("no good"); const v = { name, lostNow: false, lost: () => v.lostNow, free() { freed.push(name); }, draw() { drawn.push(name); }, next() {} }; made.push(name); return v; };
   const brings = { "vizshapes.js": () => vm.runInContext("const VizShapes = {};", sb), "vizflow.js": () => { sb.VizFlow = kind("flow", o.badFlow); }, "vizmesh.js": () => { sb.VizMesh = kind("waves"); },
-    "vizpipes.js": () => { sb.VizPipes = kind("pipes"); }, "vizvapor.js": () => vm.runInContext("const VizVapor = { draw() {} };", sb), "vizpsalm.js": () => vm.runInContext("const VizPsalm = { draw() {} };", sb), "vizmaze.js": () => vm.runInContext("const VizMaze = { draw() {} };", sb), "vizaqua.js": () => vm.runInContext("const VizAqua = { draw() {} };", sb), "vizslice.js": () => vm.runInContext("const VizSlice = { draw() {} };", sb), "vizgazer.js": () => { sb.VizGazer = kind("gazer"); } };
+    "vizpipes.js": () => { sb.VizPipes = kind("pipes"); }, "vizvapor.js": () => vm.runInContext("const VizVapor = { draw() {} };", sb), "vizpsalm.js": () => vm.runInContext("const VizPsalm = { draw() {} };", sb), "vizmaze.js": () => vm.runInContext("const VizMaze = { draw() {} };", sb), "vizaqua.js": () => vm.runInContext("const VizAqua = { draw() {} };", sb), "vizbounce.js": () => vm.runInContext("const VizBounce = { draw() {} };", sb), "vizslice.js": () => vm.runInContext("const VizSlice = { draw() {} };", sb), "vizgazer.js": () => { sb.VizGazer = kind("gazer"); } };
   const P = { sb, scripts, asked, timers, log, drawn, made, freed, $, Viz: sb.Viz,
     // the files still coming: each comes, but for the ones named in fail (those fail). All in order, as the browser does
     land(fail = []) { for (const s of scripts.slice()) { if (s.done) continue; s.done = true; const f = s.src.replace(/\?.*$/, ""); if (fail.includes(f)) s.onerror(); else { brings[f](); s.onload(); } } },
@@ -432,9 +434,9 @@ function vizPage(o) {
   ok(!p.asked.length, "...nor when Now Playing opens there (no visualiser can show)");
   p = vizPage({ store: { "ppe.viz": "1", "ppe.vizStyle": "flow" } });
   p.open();
-  ok(p.asked.length === 8 && p.asked[0] === "vizshapes.js?v=700" && !p.Viz.running(), "Now Playing opened: the eight (Maze's too, 2026-12-05, Star Gazer's 2026-12-19) asked for, the shapes first, with the page's version; the visualiser waits");
+  ok(p.asked.length === LATER_N && p.asked[0] === "vizshapes.js?v=700" && !p.Viz.running(), "Now Playing opened: all " + LATER_N + " (Maze's too, 2026-12-05, Star Gazer's 2026-12-19) asked for, the shapes first, with the page's version; the visualiser waits");
   p.open(); p.open();
-  ok(p.asked.length === 8, "...once");
+  ok(p.asked.length === LATER_N, "...once");
   p.land();
   ok(p.Viz.running() && p.frame() === "flow" && p.made.join() === "flow", "they come: Flow, as it was left, made and drawn");
 }
@@ -453,7 +455,7 @@ function vizPage(o) {
   p.Viz.show("psalm"); ok(p.Viz.style() === "flow", "Psalms can't be gone to");
   p.Viz.show("pipes"); ok(p.frame() === "pipes", "Pipes, whose file came, works");
   p.Viz.show("vapor"); ok(p.frame() === "vapor", "and Vaporwave");
-  p.Viz.stepStyle(1); ok(p.Viz.style() === "bars", `the next one on from Vaporwave: past Waves, round to Bars (A to Z since 2 Dec; ${p.Viz.style()})`);
+  p.Viz.stepStyle(1); ok(p.Viz.style() === "aqua", `the next one on from Vaporwave: past Waves, round to Aquarium, the first (A to Z since 2 Dec; ${p.Viz.style()})`);
   p.Viz.show("lava"); p.Viz.stepStyle(1); p.Viz.stepStyle(1); p.Viz.stepStyle(1); p.Viz.stepStyle(1); p.Viz.stepStyle(1); ok(p.Viz.style() === "pipes", `...and on from Lava Lamp: Maze, Mist, Neon Slice (2026-12-26), Oscilloscope, Pipes (${p.Viz.style()})`);
   const a0 = p.asked.length;
   for (let i = 0; i < 5; i++) p.Viz.sync();
@@ -470,7 +472,7 @@ function vizPage(o) {
   p.Viz.sync(); p.open(false); p.open();
   ok(p.asked.slice(a1).join() === "vizpsalm.js?v=700", "shut and opened once more: only Psalms asked for");
   p.land(); p.Viz.show("psalm");
-  ok(p.Viz.style() === "psalm" && p.frame() === "psalm" && p.scripts.length === 8, `it comes: Psalms shows (the ones that failed taken out of the page: eight scripts in it, ${p.scripts.length})`);
+  ok(p.Viz.style() === "psalm" && p.frame() === "psalm" && p.scripts.length === LATER_N, `it comes: Psalms shows (the ones that failed taken out of the page: ${LATER_N} scripts in it, ${p.scripts.length})`);
   p.open(false); p.open();
   ok(p.asked.length === a1 + 1, "all here: nothing asked for any more");
 }
@@ -489,7 +491,7 @@ function vizPage(o) {
 {
   // the wait has an end
   let p = vizPage({ store: { "ppe.viz": "1", "ppe.vizStyle": "bars" }, npHidden: false });
-  ok(p.asked.length === 8 && !p.Viz.running(), "the files slow to come: the visualiser waits...");
+  ok(p.asked.length === LATER_N && !p.Viz.running(), "the files slow to come: the visualiser waits...");
   const WAIT = +(/const LATE_WAIT = (\d+);/.exec(read("viz.js")) || [])[1];
   const waits = p.timers.filter((t) => t.on && t.ms === WAIT && WAIT >= 1000 && WAIT <= 10000);
   ok(waits.length === 1, `...but not for ever (${waits.map((t) => t.ms / 1000 + " s").join()})`);

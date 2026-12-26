@@ -518,6 +518,7 @@ var TvViz = (function () {
     if (style === "psalm" && typeof VizPsalm !== "undefined") return VizPsalm;
     if (style === "maze" && typeof VizMaze !== "undefined") return VizMaze;   // (a new maze)
     if (style === "aqua" && typeof VizAqua !== "undefined") return VizAqua;   // (a new tank)
+    if (style === "bounce" && typeof VizBounce !== "undefined") return VizBounce;   // (the other logo)
     if (style === "slice" && typeof VizSlice !== "undefined") return VizSlice;   // (the next stage)
     var gv = glNow();
     return gv && gv.next ? gv : null;                 // (Star Gazer, and the TVs' own Starfield: none)

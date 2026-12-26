@@ -155,7 +155,7 @@ function worker(src) {
 
   // ---------------------------------------------------------------- M21: the visualiser files, read when wanted
   console.log("M21: the big visualiser files");
-  const LATE = ["vizshapes.js", "vizflow.js", "vizmesh.js", "vizvapor.js", "vizpsalm.js", "vizpipes.js", "vizmaze.js", "vizaqua.js", "vizslice.js", "vizgazer.js"];   // (Maze's too, 2026-12-05, and Star Gazer's, 2026-12-19)
+  const LATE = ["vizshapes.js", "vizflow.js", "vizmesh.js", "vizvapor.js", "vizpsalm.js", "vizpipes.js", "vizmaze.js", "vizaqua.js", "vizbounce.js", "vizslice.js", "vizgazer.js"];   // (Maze's too, 2026-12-05, and Star Gazer's, 2026-12-19)
   const page = read("index.html"), sw = read("sw.js");
   ok(LATE.every((f) => !page.includes(`<script src="${f}`)), "index.html doesn't read Flow, Waves, Pipes, Vaporwave, Psalms or their shapes at launch");
   ok(["vizset.js", "viztheme.js", "vizscene.js", "vizclassic.js", "viz.js"].every((f) => page.includes(`<script src="${f}?v=`)), "...the rest of the visualiser still is");

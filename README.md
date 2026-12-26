@@ -1869,7 +1869,7 @@ Details: [windows/README.md](windows/README.md).
   level, and its name beside the row above. The menu is made from the visualisers' own lists (`VIZ_STYLES`,
   `VIZ_PICK_SUBS`, `VIZ_THEMES`), so a new scene, shape or theme shows in it by itself (`tests/check_vizpick.py`).
   The TVs keep their remote's own way (up and down for the scene, left and right for the visualiser). Tapping the art goes
-  round the cover, *Aquarium*, *Bars*, *Fire*, *Flow*, *Lava Lamp*, *Maze*, *Mist*, *Neon Slice*, *Oscilloscope*, *Pipes*, *Psalms*, *Spikes*, *Star Gazer*, *Starfield*, *Thunderstorm*, *Vaporwave*, *Waves* (A to Z, as the menu lists them, since 2 Dec) and back to the cover (a tap on the visualiser's right half: the next; on its left half, 2026-12-01: the one before, the cover before the first); on changing, or coming on, its
+  round the cover, *Aquarium*, *Bars*, *Bouncing Logo*, *Fire*, *Flow*, *Lava Lamp*, *Maze*, *Mist*, *Neon Slice*, *Oscilloscope*, *Pipes*, *Psalms*, *Spikes*, *Star Gazer*, *Starfield*, *Thunderstorm*, *Vaporwave*, *Waves* (A to Z, as the menu lists them, since 2 Dec) and back to the cover (a tap on the visualiser's right half: the next; on its left half, 2026-12-01: the one before, the cover before the first); on changing, or coming on, its
   name shows small in the top left for a couple of seconds. The first four are 2D, in the
   spirit of the classic desktop players' (`static/vizclassic.js`, over the dimmed art):
   *Bars*, the music's spectrum, with lighting effects like an RGB keyboard's (static, a wave
@@ -2170,6 +2170,17 @@ Details: [windows/README.md](windows/README.md).
   apart; with Reduce Motion none, no sparks, slower cubes. Plain 2D canvas, no shadows or filters, glows from small
   pictures made once; lite draws about 40% less (fewer frames, lasers and sparks, no blade trails). On an upright screen
   the stage is taller. It's in `viz.html` too, so StormLight's big screen can show it. `tests/check_vizslice.py` checks it.
+  *Bouncing Logo* (`static/vizbounce.js`, 2026-12-26; after the old DVD players'
+  screensaver): a logo drifting at 45 degrees on black, bouncing off the edges, a new soft colour each time it touches a
+  wall (its hue at least 60 degrees from the last). Its size and speed follow the reference video (about 17.5% of a 16:9
+  screen's width, about a sixth of the width a second). *Logo*: *DVD Video* (the usual), *DVD Audio*, *Blu-ray Disc*,
+  *Compact Disc* (white-on-clear pictures, `static/bounce-dvd.png`, `bounce-dvdaudio.png`, `bounce-bluray.png`, `bounce-cd.png`, tinted as it goes; those logos
+  are their owners' trademarks), *StormAmp* (drawn from `tools/logo-mark.svg`, the bolt a lighter shade) or *Take Turns*
+  (the next one at the first wall after a minute); the next-shape button goes on to the next logo. Into a corner exactly:
+  its colour glides round the colours for a few seconds while soft rings and sparks spread from the corner
+  (*Corner Celebration*; never a flash). The music only quickens it a little, at most 30%, eased over a couple of seconds;
+  nothing on the beats. With Reduce Motion on, half the speed and just the colour glide. *Size*, *Speed* and *Follow The
+  Music* too. One small picture a frame, so it runs as it is on phones and TVs. `tests/check_vizbounce.py` checks it.
   *Star Gazer* (`static/vizgazer.js`, WebGL, 2026-12-19): the night sky as a
   timelapse filmed overnight, at the pace of one: the whole sky turns slowly round its pole over a landscape that
   stays still, with the Milky Way, the Magellanic Clouds and small shooting stars (short and thin, with a fading tail,

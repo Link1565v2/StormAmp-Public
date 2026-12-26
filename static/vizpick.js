@@ -33,6 +33,7 @@ const VIZ_PICK_SUBS = {
   waves: { k: "shape", turns: -1, auto: [-1, "Any Shape"], list: () => VIZ_NAMES.meshes.map((n, i) => [i, n]), themes: true },
   scope: { k: "shape", auto: null, list: () => VIZ_SCOPE_SHAPES },
   aqua: { k: "scene", auto: ["turns", "Take Turns"], list: () => (typeof VIZ_AQUA_SCENES !== "undefined" ? VIZ_AQUA_SCENES : null) },
+  bounce: { k: "logo", auto: ["turns", "Take Turns"], list: () => VIZ_BOUNCE_LOGOS.filter((l) => l[0] !== "turns") },   // (Bouncing Logo: which logo)
   maze: { k: "walls", auto: ["turns", "Take Turns"], list: () => VIZ_MAZE_WALLS },   // (a new look with each maze, or one held)
   slice: { k: "stage", auto: ["turns", "Take Turns"], list: () => (typeof VIZ_SLICE_STAGES !== "undefined" ? VIZ_SLICE_STAGES : null) },   // (Neon Slice: the stage)
 };

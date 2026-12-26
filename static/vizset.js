@@ -75,6 +75,9 @@ const VIZ_DEFAULTS = {
   // Aquarium (vizaqua.js, 2026-12-26): how many fish (VIZ_AQUA_COUNTS), how fast they swim, how much it follows the music, the bubbles, the light coming down and its ripples on
   // the gravel (off to start with: the old reef-tank screensavers had none)
   aqua: { scene: "reef", fish: "few", speed: 1, music: 1, bubbles: true, rays: false, themes: false },   // (themes: Themes On The Aquarium, off to start with, the user's: vizThemed)
+  // Bouncing Logo (vizbounce.js, 2026-12-26): which logo (VIZ_BOUNCE_LOGOS: the DVD Video logo to start with, the user's), its size, how fast, how much the music
+  // quickens it, the corner celebration
+  bounce: { logo: "dvd", size: 1, speed: 1, music: 1, party: true },
   // Neon Slice (vizslice.js, 2026-12-26): the stage (VIZ_SLICE_STAGES, or "turns": a new one every few minutes and with the next-shape button), the blades' colours
   // (VIZ_SLICE_COLOURS; "theme:" a theme's while one is on), how many cubes, how fast they come, how much the lights follow the music
   slice: { stage: "turns", colours: "theme:ember", busy: "some", speed: 1, music: 1 },
@@ -129,15 +132,17 @@ const VIZ_THEME_MIX = [["mix", "Mix Them"], ["turns", "Take Turns (3 Minutes Eac
 const VIZ_THEME_MIX_NOTE = "When a holiday is on as well as the song's own theme or one set to Always. Take Turns starts on the song's. ANZAC Day always shows alone.";
 // Settings › Visualisers: the one whose settings are showing (Mist and Fire share a page)
 // (A to Z, as VIZ_STYLES, 2026-12-02)
-const VIZ_EDIT = [["aqua", "Aquarium"], ["bars", "Bars"], ["flow", "Flow"], ["lava", "Lava Lamp"], ["maze", "Maze"], ["mist", "Mist And Fire"], ["slice", "Neon Slice"], ["scope", "Oscilloscope"], ["pipes", "Pipes"],
+const VIZ_EDIT = [["aqua", "Aquarium"], ["bars", "Bars"], ["bounce", "Bouncing Logo"], ["flow", "Flow"], ["lava", "Lava Lamp"], ["maze", "Maze"], ["mist", "Mist And Fire"], ["slice", "Neon Slice"], ["scope", "Oscilloscope"], ["pipes", "Pipes"],
   ["psalm", "Psalms"], ["spikes", "Spikes"], ["gazer", "Star Gazer"], ["stars", "Starfield"], ["storm", "Thunderstorm"], ["vapor", "Vaporwave"], ["waves", "Waves"]];
 // The visualisers, in the order a tap goes through them (where there's no WebGL, Flow, Waves, Pipes and Star Gazer are passed over)
 // (A to Z by name since 2026-12-02, the user's: the menu, Settings, the taps, arrows and the TV's remote all go round in
 // this order; a new one goes in at its place by name)
-const VIZ_STYLES = [["aqua", "Aquarium"], ["bars", "Bars"], ["fire", "Fire"], ["flow", "Flow"], ["lava", "Lava Lamp"], ["maze", "Maze"], ["mist", "Mist"], ["slice", "Neon Slice"], ["scope", "Oscilloscope"],
+const VIZ_STYLES = [["aqua", "Aquarium"], ["bars", "Bars"], ["bounce", "Bouncing Logo"], ["fire", "Fire"], ["flow", "Flow"], ["lava", "Lava Lamp"], ["maze", "Maze"], ["mist", "Mist"], ["slice", "Neon Slice"], ["scope", "Oscilloscope"],
   ["pipes", "Pipes"], ["psalm", "Psalms"], ["spikes", "Spikes"], ["gazer", "Star Gazer"], ["stars", "Starfield"], ["storm", "Thunderstorm"], ["vapor", "Vaporwave"], ["waves", "Waves"]];
 // (the WebGL ones: where there's no WebGL, Bars instead)
 const VIZ_GL = ["flow", "waves", "pipes", "gazer"];
+// Bouncing Logo's logos (its settings, and the visualiser menu: vizpick.js)
+const VIZ_BOUNCE_LOGOS = [["dvd", "DVD Video"], ["dvdaudio", "DVD Audio"], ["bluray", "Blu-ray Disc"], ["cd", "Compact Disc"], ["storm", "StormAmp"], ["turns", "Take Turns"]];
 // Oscilloscope's shapes (its settings, and the visualiser menu: vizpick.js)
 const VIZ_SCOPE_SHAPES = [["line", "Line"], ["circle", "Circle"], ["xy", "Lissajous (X–Y)"]];
 // Maze's walls and sizes (its settings, and the visualiser menu: vizpick.js)
@@ -908,6 +913,12 @@ function vizSettings(only) {
       ${row("Cubes", "How many cubes come in on the beats. Louder music brings a few more, and now and then one for each blade together.", sel("slice.busy", typeof VIZ_SLICE_BUSY !== "undefined" ? VIZ_SLICE_BUSY : [["some", "Normal"]]))}
       ${row("Speed", "How fast the cubes fly in. They still arrive on the beat.", slider("slice.speed", 0.4, 2.5, 0.05))}
       ${row("Follow The Music", "How much the lights follow the music: a soft swell on the beats and brighter when it's louder. Always eased, never a flash. With Reduce Motion on in the device's settings, none, and the cubes come slower.", slider("slice.music", 0, 1, 0.05))}`)}
+    ${panel("bounce", `
+      ${row("Logo", "What bounces: the DVD Video logo, as the old DVD players' screensaver, the DVD Audio, Blu-ray Disc or Compact Disc logo, or StormAmp's own. Take Turns: the next one at the first wall it hits after a minute. The next-shape button goes on to the next one.", sel("bounce.logo", VIZ_BOUNCE_LOGOS))}
+      ${row("Size", "How big the logo is.", slider("bounce.size", 0.5, 2, 0.05))}
+      ${row("Speed", "How fast it drifts. A little quicker as the music gets louder.", slider("bounce.speed", 0.25, 3, 0.05))}
+      ${row("Follow The Music", "How much louder music quickens it, eased over a couple of seconds so the pace never jumps. Nothing on the beats: no flashes. With Reduce Motion on in the device's settings, none, and half the speed.", slider("bounce.music", 0, 1, 0.05))}
+      ${row("Corner Celebration", "When it goes right into a corner: its colour glides round the colours and soft rings and sparks spread from the corner. With Reduce Motion on, just the colour.", sw("bounce.party"), "label")}`)}
     ${panel("pipes", `
       ${row("Colours", "By The Theme: the theme's colours while one's on, else new ones for each screen. Any: new colours for each screen. One picked always shows.", sel("pipes.colour", abc([["theme:any", "By The Theme"], ["any", "Any (Changing)"], ...VIZ_PALETTES.map(([v, l]) => [v, l])], 2)))}
       ${row("Speed", "How fast they grow. Louder music grows them faster.", slider("pipes.speed", 0.25, 3, 0.05))}

@@ -1065,6 +1065,7 @@ const VizScene = (() => {
     else if (style === "psalm") { if (typeof VizPsalm !== "undefined") VizPsalm.draw(g, f); }   // (Psalms: vizpsalm.js)
     else if (style === "maze") { if (typeof VizMaze !== "undefined") VizMaze.draw(g, f); }   // (Maze: vizmaze.js)
     else if (style === "aqua") { if (typeof VizAqua !== "undefined") VizAqua.draw(g, f); }   // (Aquarium: vizaqua.js)
+    else if (style === "bounce") { if (typeof VizBounce !== "undefined") VizBounce.draw(g, f); }   // (Bouncing Logo: vizbounce.js)
     else if (style === "slice") { if (typeof VizSlice !== "undefined") VizSlice.draw(g, f); }   // (Neon Slice: vizslice.js)
     else lava(g, f);
   }
@@ -1073,7 +1074,7 @@ const VizScene = (() => {
   // (viz.js, tvviz.js). Thunderstorm's pictures are let go, as when another of these is drawn; back, its picture loads
   // again (the drawn sky until it's there). Only ever asked while Thunderstorm isn't the one being drawn.
   function away() { if (shown === "storm") { freePics(new Set()); stormForget(); shown = ""; } }
-  return { draw, away, styles: ["storm", "stars", "scope", "lava", "vapor", "psalm", "maze", "aqua", "slice"], stormLast: () => ST.lastStrike, stormScenery: () => ST.sky || null, stormPic: () => ST.pic, stormFrameKey: () => ST.frameKey || "", stormSnow: () => !!ST.snow, stormBolts: () => ST.bolts.length,
+  return { draw, away, styles: ["storm", "stars", "scope", "lava", "vapor", "psalm", "maze", "aqua", "bounce", "slice"], stormLast: () => ST.lastStrike, stormScenery: () => ST.sky || null, stormPic: () => ST.pic, stormFrameKey: () => ST.frameKey || "", stormSnow: () => !!ST.snow, stormBolts: () => ST.bolts.length,
     storm: { next: () => stormStep(1), prev: () => stormStep(-1),
       // (the picture the arrows went on to, while it stands in for the one picked; null: none - the menu's tick)
       stepped: () => (SP.override >= 0 && SP.overrideFor === VizCfg.c.storm.pic ? PK[SP.override] : null),
