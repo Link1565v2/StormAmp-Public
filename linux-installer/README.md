@@ -52,16 +52,74 @@ applications menu, or run this in a terminal:
 
 On a machine with no screen, `stormamp-server-setup setup` asks the same things in the terminal.
 
-## Using the window
+## Setting StormAmp up, step by step
 
-1. **Server:** choose **Install Docker** if it isn't there. Debian 12 has no compose plugin of its own, so
-   choose *Docker's Own Packages* there.
-2. **Folders:** add the ones you want. For each, choose a folder on this machine or a network share.
-3. **Settings:** the port, time zone, Plex's address, and where StormAmp comes from.
-4. **Server:** choose **Save And Start**. The first build takes a few minutes; the Log page shows it.
-5. **Open StormAmp**, then choose **Set up: choose your Plex server**.
+The window has four pages: **Server**, **Folders**, **Settings** and **Log**. Nothing is saved until you choose **Save And
+Start**. A box that's wrong keeps what you typed and says why underneath.
 
-To change something later, change it and choose **Save And Start** again.
+### 1. Install Docker
+
+![The Server page before Docker is there, with Install Docker](../docs/screenshots/setup-docker.png)
+
+On the **Server** page, choose **Install Docker**, and type your password when it's asked for. If it says Docker is already
+installed and running, go to step 2.
+
+- **Install From:** *This System's Own Packages* is right for most. On Debian 12, choose *Docker's Own Packages*, as Debian 12
+  has no compose plugin of its own.
+- **Let Me Use Docker Without A Password** saves being asked each time, and automatic updates of StormAmp need it. It takes
+  effect once you've signed out of this machine and in again. It's also as powerful as root: see [Permission](#permission).
+
+### 2. Choose your folders
+
+![The Folders page: the data folder, and a music folder on this machine](../docs/screenshots/setup-folders.png)
+
+On the **Folders** page, turn on the ones you want. Only the **Data Folder** is needed, and it's filled in for you. Music plays
+through Plex without the rest; they're for what changes your files, like downloads.
+
+- **Folder On This Machine** is where the folder really is. **Browse…** picks it.
+- **Folder Inside StormAmp** is the name StormAmp sees it by. Make it the same as the path Plex uses for that folder, and
+  there's nothing more to set up.
+- **Read Only** stops StormAmp changing anything in it.
+
+**For a folder on a NAS or another computer,** change **Where It Is** to **A Network Share**:
+
+![A music videos folder on a network share, with its server, share name, username and password](../docs/screenshots/setup-share.png)
+
+- **Share Type:** SMB for Windows, Samba and most NAS boxes, or NFS.
+- **Server:** its name or address, like `nas.local` or `192.168.1.20`. Leave the port empty unless it isn't the usual one.
+- **Share:** the name it's shared under, and a folder in it if you like, such as `Music/Library`.
+- **Username** and **Password:** ones that can open the share, and write to it if StormAmp should change files there.
+- **Mount It At:** where it appears on this machine. The one filled in is fine; the folder has to be empty or not there yet.
+
+What each folder is for is in [the table below](#what-each-folder-is-for).
+
+### 3. Look over the settings
+
+![The Settings page: port, machine names, time zone, Plex's address and where StormAmp comes from](../docs/screenshots/setup-settings.png)
+
+Most people can leave the **Settings** page as it is.
+
+- **Port:** change it if something else uses 8765.
+- **Machine Names:** if StormAmp says "Bad host" when you open it by a name, put that name here.
+- **Time Zone:** when nightly jobs run. It's taken from this machine.
+- **Plex's Address:** leave it empty and choose your Plex server in StormAmp instead.
+- **StormAmp From:** its source on GitHub, built here. You can use a source folder of your own or a ready-made image.
+- **Install Folder:** where Setup keeps StormAmp's files. `/opt/stormamp` unless you choose another.
+
+### 4. Save and start
+
+![The Server page with StormAmp running, and its address](../docs/screenshots/setup-server.png)
+
+Back on the **Server** page, choose **Save And Start**. The first build takes a few minutes, and the **Log** page shows how it's
+going. When it's done, Setup offers to run StormAmp as a service and look for updates.
+
+Then choose **Open StormAmp**, choose **Set up: choose your Plex server**, and sign in with the Plex account that owns the
+server. On a phone or another computer at home, open `http://<this machine's address>:8765`.
+
+**To change something later,** open Setup, change it and choose **Save And Start** again. **Start**, **Stop** and **Restart** are
+there too.
+
+## What each folder is for
 
 | Folder | Inside StormAmp | For |
 |---|---|---|
@@ -96,6 +154,8 @@ StormAmp, under **Books**.
 Only the data and backups folders are made if they're missing. For the others, Setup says there's no folder there.
 
 ## Updates and running as a service
+
+![Updates And Service, and This Setup App with a newer Setup available](../docs/screenshots/setup-updates.png)
 
 These are under **Updates And Service** on the Server page. After the first **Save And Start**, Setup also offers to
 install StormAmp as a service.
@@ -135,6 +195,26 @@ After the first **Save And Start**, saying yes to the service turns this on as w
 It installs the same package the command above would, from StormAmp's GitHub and nowhere else, and only if it's newer and
 its SHA-256 matches. Automatic updates run as root (`stormamp-setup-update.timer`), as installing any package does. If
 one fails, Setup stays as it was and tries again the next day. From 1.0.4 or before, run the command above once more to get this.
+
+## If something goes wrong
+
+The **Log** page has everything Setup did, and why it stopped. For StormAmp's own messages, choose **Show Server Log**
+there.
+
+| What you see | What to do |
+|---|---|
+| Install does nothing when you double-click the package | Use [the quick way](#installing-it) in a terminal, once |
+| "Another program is still installing or updating packages" | Let it finish, or close it, then try again |
+| "This release has no Docker compose plugin of its own" | Under **Install From**, choose *Docker's Own Packages* |
+| pacman says a file wasn't found | Bring Arch up to date (`sudo pacman -Syu`), then try again |
+| "The share didn't mount" | Check the server, share name, username and password. The Log says which was refused |
+| "Already has files in it, and mounting the share there would hide them" | Choose an empty or new folder under **Mount It At** |
+| StormAmp says "Bad host" | Put the name you opened it by in **Settings > Machine Names**, then **Save And Start** |
+| StormAmp can't change or delete files | The account it runs as (yours) needs to be able to write to that folder |
+| StormAmp can't reach Plex | See [Plex on the same machine](../docker/README.md#plex-on-the-same-machine), or [on another](../docker/README.md#plex-on-a-different-kind-of-computer) |
+
+Still stuck? [Report it on GitHub](https://github.com/Link1565v2/StormAmp-Public/issues) with what the Log says, leaving out
+anything private.
 
 ## The command line
 

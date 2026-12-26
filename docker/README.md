@@ -13,13 +13,16 @@ your Linux version and what the log says. Leave out passwords and anything else 
 
 StormAmp Server Setup, for Debian, Ubuntu and Arch, does the steps below for you: it installs Docker, asks for
 your music, music video and other folders, mounts network shares, and starts and updates the server. It has a window
-and a command line. To install and open it, in a terminal:
+and a command line. [Its guide](../linux-installer/README.md) goes through it step by step, with pictures. To install and open
+it, in a terminal:
 
     curl -fsSL https://raw.githubusercontent.com/Link1565v2/StormAmp-Public/main/linux-installer/get.sh | sh
 
 To open it again later, choose **StormAmp Server Setup** in the applications menu, or run `stormamp-server-setup`.
 From Setup 1.0.5 it can update both StormAmp and itself, by a button or by itself, so that command is only needed once.
 There's also a package to download and double-click: see [StormAmp Server Setup](../linux-installer/README.md).
+
+![StormAmp Server Setup, with StormAmp running](../docs/screenshots/setup-server.png)
 
 ## Setting it up by hand
 
