@@ -99,6 +99,14 @@ The server updates itself from this repository's releases, each one signed and c
   [Home Assistant](../homeassistant/README.md)
 - **[What's New](../CHANGELOG.md):** the newest changes first.
 
+## No warranty
+
+StormAmp is provided **as is, with no warranty of any kind**, and you use all of it (the server, the web app,
+the Android, watch, Windows and TV apps, and the Home Assistant integration) **at your own risk**. It changes
+your Plex playlists and song details, syncs with Tidal, YouTube Music and Spotify, and can download and delete
+files, so keep backups of your music and playlists. The StormAmp authors aren't liable for any loss or damage
+from using it. The full terms are sections 15 and 16 of the [AGPL-3.0](../LICENSE).
+
 ## Licence
 
 StormAmp is free software under the [GNU AGPL-3.0](../LICENSE). If you run a changed StormAmp for other

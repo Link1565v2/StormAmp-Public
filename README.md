@@ -4924,6 +4924,14 @@ The remaining tests run against the live Plex server:
 - `python tests\check_details.py`: the same for the poster and description (sets, clears,
   uploads PNG and JPEG posters, back to the collage), then deletes the playlist.
 
+## No warranty
+
+StormAmp is provided **as is, with no warranty of any kind**, and you use all of it (the server, the web app,
+the Android, watch, Windows and TV apps, and the Home Assistant integration) **at your own risk**. It changes
+your Plex playlists and song details, syncs with Tidal, YouTube Music and Spotify, and can download and delete
+files, so keep backups of your music and playlists. The StormAmp authors aren't liable for any loss or damage
+from using it. The full terms are sections 15 and 16 of the [AGPL-3.0](LICENSE).
+
 ## Licence
 
 Copyright (C) 2026 the StormAmp authors.
