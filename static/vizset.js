@@ -142,7 +142,7 @@ const VIZ_STYLES = [["aqua", "Aquarium"], ["bars", "Bars"], ["bounce", "Bouncing
 // (the WebGL ones: where there's no WebGL, Bars instead)
 const VIZ_GL = ["flow", "waves", "pipes", "gazer"];
 // Bouncing Logo's logos (its settings, and the visualiser menu: vizpick.js)
-const VIZ_BOUNCE_LOGOS = [["dvd", "DVD Video"], ["dvdaudio", "DVD Audio"], ["bluray", "Blu-ray Disc"], ["cd", "Compact Disc"], ["storm", "StormAmp"], ["turns", "Take Turns"]];
+const VIZ_BOUNCE_LOGOS = [["dvd", "DVD Video"], ["dvdaudio", "DVD Audio"], ["bluray", "Blu-ray Disc"], ["cd", "Compact Disc"], ["win98", "Windows 98"], ["storm", "StormAmp"], ["turns", "Take Turns"]];
 // Oscilloscope's shapes (its settings, and the visualiser menu: vizpick.js)
 const VIZ_SCOPE_SHAPES = [["line", "Line"], ["circle", "Circle"], ["xy", "Lissajous (X–Y)"]];
 // Maze's walls and sizes (its settings, and the visualiser menu: vizpick.js)
@@ -914,7 +914,7 @@ function vizSettings(only) {
       ${row("Speed", "How fast the cubes fly in. They still arrive on the beat.", slider("slice.speed", 0.4, 2.5, 0.05))}
       ${row("Follow The Music", "How much the lights follow the music: a soft swell on the beats and brighter when it's louder. Always eased, never a flash. With Reduce Motion on in the device's settings, none, and the cubes come slower.", slider("slice.music", 0, 1, 0.05))}`)}
     ${panel("bounce", `
-      ${row("Logo", "What bounces: the DVD Video logo, as the old DVD players' screensaver, the DVD Audio, Blu-ray Disc or Compact Disc logo, or StormAmp's own. Take Turns: the next one at the first wall it hits after a minute. The next-shape button goes on to the next one.", sel("bounce.logo", VIZ_BOUNCE_LOGOS))}
+      ${row("Logo", "What bounces: the DVD Video logo, as the old DVD players' screensaver, the DVD Audio, Blu-ray Disc or Compact Disc logo, the Windows 98 flag (its panes keep their colours), or StormAmp's own. Take Turns: the next one at the first wall it hits after a minute. The next-shape button goes on to the next one.", sel("bounce.logo", VIZ_BOUNCE_LOGOS))}
       ${row("Size", "How big the logo is.", slider("bounce.size", 0.5, 2, 0.05))}
       ${row("Speed", "How fast it drifts. A little quicker as the music gets louder.", slider("bounce.speed", 0.25, 3, 0.05))}
       ${row("Follow The Music", "How much louder music quickens it, eased over a couple of seconds so the pace never jumps. Nothing on the beats: no flashes. With Reduce Motion on in the device's settings, none, and half the speed.", slider("bounce.music", 0, 1, 0.05))}

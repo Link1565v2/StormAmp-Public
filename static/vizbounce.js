@@ -8,7 +8,8 @@
 // The logos (Settings: Logo, the user's: the DVD logo to start with, "also add the stormamp logo", "include the bluray logo
 // and compact disk", "include the dvd audio one as well"): the DVD Video logo (static/bounce-dvd.png: cut from the user's
 // reference video), the DVD Audio, Blu-ray Disc and Compact Disc Digital Audio logos (bounce-dvdaudio.png, bounce-bluray.png,
-// bounce-cd.png: from the user's pictures in the media folder), all
+// bounce-cd.png: from the user's pictures in the media folder), the Windows 98 flag (bounce-windows.png, from the user's picture:
+// its black parts tinted, as the others, its four panes kept in their own colours, since black would vanish on black), all
 // white on clear and tinted here, and StormAmp's own mark (drawn from tools/logo-mark.svg's paths, so it's sharp at any
 // size; its bolt a lighter shade of the same colour, the user's pick). Take Turns: the next one at the first wall hit
 // after a minute. The next-shape button goes on to the next one now.
@@ -31,8 +32,10 @@ const VIZ_BOUNCE_MARK = {
   bolt: "M 297.746 0.186 L 392.600 0.870 C 361.816 50.707 325.259 100.543 289.900 150.940 L 385.600 147.900 C 292.458 250.930 193.315 353.960 97.880 456.990 L 97.010 456.990 C 134.084 383.687 180.100 310.383 220.300 237.080 L 151.716 242.339 Z"
 };
 // the logos from pictures (white on clear, 1024 wide), and the order Take Turns and the next-shape button go in
-const VIZ_BOUNCE_PICS = { dvd: { src: "bounce-dvd.png", w: 1024, h: 455 }, dvdaudio: { src: "bounce-dvdaudio.png", w: 1024, h: 606 }, bluray: { src: "bounce-bluray.png", w: 1024, h: 540, k: 1.2 }, cd: { src: "bounce-cd.png", w: 1024, h: 619, k: 1.15 } };   // (k: a little bigger, their strokes being finer)
-const VIZ_BOUNCE_ORDER = ["dvd", "dvdaudio", "bluray", "cd", "storm"];
+const VIZ_BOUNCE_PICS = { dvd: { src: "bounce-dvd.png", w: 1024, h: 455 }, dvdaudio: { src: "bounce-dvdaudio.png", w: 1024, h: 606 }, bluray: { src: "bounce-bluray.png", w: 1024, h: 540, k: 1.2 }, cd: { src: "bounce-cd.png", w: 1024, h: 619, k: 1.15 },
+  // (two: the picture is two halves side by side, its black parts on the left (tinted) and its coloured panes on the right (kept as they are))
+  win98: { src: "bounce-windows.png", w: 860, h: 745, two: true, k: 1.35 } };   // (k: a little bigger, their strokes being finer)
+const VIZ_BOUNCE_ORDER = ["dvd", "dvdaudio", "bluray", "cd", "win98", "storm"];
 
 // A soft, fairly light colour for a wall hit (as the video's: pale cyan, lilac, butter, pink, tan, sage, sky, coral...),
 // its hue at least 60 degrees from the last one's. rnd: 0..1 numbers. Returns [hue, sat, light].
@@ -99,9 +102,11 @@ const VizBounce = (() => {
       g.setTransform(1, 0, 0, 1, 0, 0);
     } else if (picOk(logo)) {
       g.imageSmoothingEnabled = true; if ("imageSmoothingQuality" in g) g.imageSmoothingQuality = "high";
-      g.drawImage(P[logo].im, 1, 1, w, h);
+      const pic = VIZ_BOUNCE_PICS[logo];
+      g.drawImage(P[logo].im, 0, 0, pic.w, pic.h, 1, 1, w, h);
       g.globalCompositeOperation = "source-in"; g.fillStyle = css(rgb); g.fillRect(0, 0, cw, ch);
       g.globalCompositeOperation = "source-over";
+      if (pic.two) g.drawImage(P[logo].im, pic.w, 0, pic.w, pic.h, 1, 1, w, h);   // (its own colours over the tinted part)
     } else return null;                                // (its picture not here yet: nothing for a moment)
     sprKey = key;
     return spr;
