@@ -9,7 +9,7 @@
 // and compact disk", "include the dvd audio one as well"): the DVD Video logo (static/bounce-dvd.png: cut from the user's
 // reference video), the DVD Audio, Blu-ray Disc and Compact Disc Digital Audio logos (bounce-dvdaudio.png, bounce-bluray.png,
 // bounce-cd.png: from the user's pictures in the media folder), the Windows 98 flag (bounce-windows.png, from the user's picture:
-// its black parts tinted, as the others, its four panes kept in their own colours, since black would vanish on black), all
+// its frame and squares, tinted as the others, the four panes left blank, the user's pick), all
 // white on clear and tinted here, and StormAmp's own mark (drawn from tools/logo-mark.svg's paths, so it's sharp at any
 // size; its bolt a lighter shade of the same colour, the user's pick). Take Turns: the next one at the first wall hit
 // after a minute. The next-shape button goes on to the next one now.
@@ -33,11 +33,9 @@ const VIZ_BOUNCE_MARK = {
 };
 // the logos from pictures (white on clear, 1024 wide), and the order Take Turns and the next-shape button go in
 const VIZ_BOUNCE_PICS = { dvd: { src: "bounce-dvd.png", w: 1024, h: 455 }, dvdaudio: { src: "bounce-dvdaudio.png", w: 1024, h: 606 }, bluray: { src: "bounce-bluray.png", w: 1024, h: 540, k: 1.2 }, cd: { src: "bounce-cd.png", w: 1024, h: 619, k: 1.15 },
-  // (two: the picture is two halves side by side, its black parts on the left (tinted) and its coloured panes on the right (kept as they are))
-  win98: { src: "bounce-windows.png", w: 860, h: 745, two: true, k: 1.35 },
-  // (the same flag all in the wall's colour, its panes a lighter shade of it: the user wanted both)
-  win98mono: { src: "bounce-windows.png", w: 860, h: 745, two: true, mono: true, k: 1.35 } };   // (k: a little bigger, their strokes being finer)
-const VIZ_BOUNCE_ORDER = ["dvd", "dvdaudio", "bluray", "cd", "win98", "win98mono", "storm"];
+  // (the Windows 98 flag: its frame and squares only, the four panes left blank, the user's pick)
+  win98: { src: "bounce-windows.png", w: 860, h: 745, k: 1.35 } };   // (k: a little bigger, their strokes being finer)
+const VIZ_BOUNCE_ORDER = ["dvd", "dvdaudio", "bluray", "cd", "win98", "storm"];
 
 // A soft, fairly light colour for a wall hit (as the video's: pale cyan, lilac, butter, pink, tan, sage, sky, coral...),
 // its hue at least 60 degrees from the last one's. rnd: 0..1 numbers. Returns [hue, sat, light].
@@ -61,12 +59,11 @@ const VizBounce = (() => {
   const S = { x: -1, y: 0, dx: 1, dy: 1, col: null, logo: "", turnAt: 0, t: 0, loud: 0, party: -1, px: 0, py: 0,
     hits: 0, corners: 0, sparks: [], held: "", heldFor: "", stats: {} };
   const P = {};                                       // the logos' pictures, each asked for when first wanted: { im, ok }
-  let spr = null, spr2 = null, sprKey = "", paths = null;
+  let spr = null, sprKey = "", paths = null;
 
   function ask(logo) {
     const pic = VIZ_BOUNCE_PICS[logo];
     if (!pic || P[logo] || typeof Image === "undefined") return;
-    for (const k in P) if (VIZ_BOUNCE_PICS[k].src === pic.src) { P[logo] = P[k]; return; }   // (the two Windows 98 ones: one picture)
     const p = P[logo] = { im: new Image(), ok: false };
     p.im.onload = () => { p.ok = true; sprKey = ""; }; p.im.src = pic.src;
   }
@@ -105,21 +102,9 @@ const VizBounce = (() => {
       g.setTransform(1, 0, 0, 1, 0, 0);
     } else if (picOk(logo)) {
       g.imageSmoothingEnabled = true; if ("imageSmoothingQuality" in g) g.imageSmoothingQuality = "high";
-      const pic = VIZ_BOUNCE_PICS[logo];
-      g.drawImage(P[logo].im, 0, 0, pic.w, pic.h, 1, 1, w, h);
+      g.drawImage(P[logo].im, 1, 1, w, h);
       g.globalCompositeOperation = "source-in"; g.fillStyle = css(rgb); g.fillRect(0, 0, cw, ch);
       g.globalCompositeOperation = "source-over";
-      if (pic.two && !pic.mono) g.drawImage(P[logo].im, pic.w, 0, pic.w, pic.h, 1, 1, w, h);   // (its own colours over the tinted part)
-      else if (pic.two) {                               // (one colour: the panes in a lighter shade of it, as StormAmp's bolt, so they still show)
-        if (!spr2) spr2 = document.createElement("canvas");
-        if (spr2.width !== cw || spr2.height !== ch) { spr2.width = cw; spr2.height = ch; }
-        const q = spr2.getContext("2d");
-        q.globalCompositeOperation = "source-over"; q.clearRect(0, 0, cw, ch);
-        q.drawImage(P[logo].im, pic.w, 0, pic.w, pic.h, 1, 1, w, h);
-        q.globalCompositeOperation = "source-in"; q.fillStyle = css(rgb2 || rgb); q.fillRect(0, 0, cw, ch);
-        q.globalCompositeOperation = "source-over";
-        g.drawImage(spr2, 0, 0);
-      }
     } else return null;                                // (its picture not here yet: nothing for a moment)
     sprKey = key;
     return spr;
@@ -210,7 +195,7 @@ const VizBounce = (() => {
       }
       S.sparks = keep; g.globalAlpha = 1;
     }
-    const im = sprite(S.logo, lw, lh, rgb, S.logo === "storm" || S.logo === "win98mono" ? rgb2 : null);
+    const im = sprite(S.logo, lw, lh, rgb, S.logo === "storm" ? rgb2 : null);
     if (im) g.drawImage(im, Math.round(x) - 1, Math.round(y) - 1);
     S.stats = { logo: S.logo, x: x, y: y, w: lw, h: lh, dx: S.dx, dy: S.dy, sp: sp, hue: col[0], rgb: rgb, hits: S.hits, corners: S.corners,
       party: partyAge < PARTY, sparks: S.sparks.length, drawn: !!im, loud: S.loud };
