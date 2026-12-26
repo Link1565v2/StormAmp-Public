@@ -144,6 +144,44 @@ try:
         check("on, through the proxy set up here: refused", not ok(h))
     finally:
         app.ytm_plain_http = real_f
+    # ---- Plex's database with a server chosen in setup, as every Plex is in Docker
+    import sqlite3
+    base = os.path.join(T, "plexdata")
+    db = os.path.join(base, "Plex Media Server", "Plug-in Support", "Databases", "com.plexapp.plugins.library.db")
+    os.makedirs(os.path.dirname(db))
+    con = sqlite3.connect(db)
+    con.execute("create table play_queue_generators (id integer primary key, playlist_id, metadata_item_id, 'order')")
+    con.executemany("insert into play_queue_generators values (?, ?, ?, ?)",
+                    [(1, 50, 900, 1.0), (2, 50, 901, 2.0), (3, 50, 900, 3.0), (4, 60, 900, 1.0)])
+    con.commit()
+    con.close()
+    listed = [{"itemId": "1", "ratingKey": "900"}, {"itemId": "2", "ratingKey": "901"}]     # (Plex shows 900 once)
+    real = (os.name, app.plex_config, app._folders, app.database_path)
+    app.plex_config, app._folders, app.database_path = lambda: {"url": "http://192.0.2.1:32400"}, lambda: {}, plex.database_path
+    real_reg = plex.winreg
+    os.environ["STORMAMP_PLEX_DATA"] = base
+    try:
+        plex.winreg, os.name = None, "posix"
+        found = app.hidden_duplicates("50", listed)
+        other = app.hidden_duplicates("50", [{"itemId": "1", "ratingKey": "777"}])
+        more = app.hidden_duplicates("50", listed + [{"itemId": "9", "ratingKey": "905"}])
+        none = app.hidden_duplicates("50", [])
+        clean = app.hidden_duplicates("60", [{"itemId": "4", "ratingKey": "900"}])
+        used = app.plex_db_elsewhere()
+        del os.environ["STORMAMP_PLEX_DATA"]
+        unset, elsewhere = app.hidden_duplicates("50", listed), app.plex_db_elsewhere()
+        os.environ["STORMAMP_PLEX_DATA"] = base
+        os.name = "nt"
+        win = app.plex_db_elsewhere()
+    finally:
+        os.name, app.plex_config, app._folders, app.database_path = real
+        plex.winreg = real_reg
+        os.environ.pop("STORMAMP_PLEX_DATA", None)
+    check("Plex's data folder is used for a server chosen in setup", found == [{"itemId": "3", "ratingKey": "900"}], found)
+    check("... and a playlist with nothing hidden says so", clean == [] and not used, clean)
+    check("another Plex's database isn't believed", other is None and more is None and none is None, (other, more, none))
+    check("without the folder a chosen server's is elsewhere, as before", unset is None and elsewhere)
+    check("on Windows a chosen server's is always elsewhere, as before", win)
 finally:
     shutil.rmtree(T, ignore_errors=True)
 

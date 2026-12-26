@@ -1282,6 +1282,13 @@ def edit_refresh(result):
 
 
 # ---------------------------------------------------------------- hidden duplicates
+def plex_db_elsewhere():
+    """Whether Plex's database can't be read here: a server chosen in setup is taken to be another machine's, except
+    on Linux with Plex's data folder given to StormAmp (STORMAMP_PLEX_DATA). In Docker every Plex is one chosen in
+    setup, on the same machine or not. Which Plex the folder is from is checked by hidden_duplicates."""
+    return bool(plex_config()) and (os.name == "nt" or not os.environ.get("STORMAMP_PLEX_DATA"))
+
+
 def db_playlist_rows(pid):
     """(itemId, ratingKey) for every row of the playlist, straight from the Plex DB (read-only).
 
@@ -1289,8 +1296,8 @@ def db_playlist_rows(pid):
     second row that the API never returns. Returns None if the DB can't be read.
     """
     db = plex_db()
-    if plex_config() or not os.path.exists(db):
-        return None  # only for the Plex server on this PC
+    if plex_db_elsewhere() or not os.path.exists(db):
+        return None  # only for the Plex server on this machine
     try:
         con = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=5)
         try:
@@ -1307,6 +1314,12 @@ def hidden_duplicates(pid, visible_items):
     rows = db_playlist_rows(pid)
     if rows is None:
         return None
+    if plex_config():
+        # A folder from some other Plex would have different entries under this playlist's number, and these can be
+        # removed: so every entry Plex lists has to be in it, for the same song.
+        listed = {(str(t["itemId"]), str(t["ratingKey"])) for t in visible_items}
+        if not listed <= set(rows) or (rows and not listed):
+            return None
     seen = {t["itemId"] for t in visible_items}
     return [{"itemId": i, "ratingKey": k} for i, k in rows if i not in seen]
 
@@ -1440,7 +1453,7 @@ def folder_settings():
     video = video_folder()
     return {"snapshots": f.get("snapshots") or "", "plexDb": f.get("plexDb") or "",
             "defaults": {"snapshots": SNAPSHOTS, "plexDb": database_path()},
-            "plexDbFound": os.path.isfile(plex_db()), "plexElsewhere": bool(plex_config()),
+            "plexDbFound": os.path.isfile(plex_db()), "plexElsewhere": plex_db_elsewhere(),
             "pathMap": path_pairs(), "folderFor": f.get("folderFor") or {},
             "music": music, "video": video,
             # (what the pairs and the overrides are for: these are the parts that need the files)

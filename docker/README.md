@@ -53,7 +53,8 @@ deleting songs. Mounting it at the same path Plex uses is simplest; otherwise ad
 ## Plex on the same machine
 
 Mount Plex's data folder read-only and set `STORMAMP_PLEX_DATA`, as `compose.yaml` shows, for what's
-read from Plex's own database (playlist entries Plex hides). With `STORMAMP_PLEX_URL` set as well
+read from Plex's own database (playlist entries Plex hides). It's used once you've chosen that Plex in StormAmp;
+a folder from a different Plex is ignored. With `STORMAMP_PLEX_URL` set as well
 (this machine's address, not `127.0.0.1`, which inside Docker is the container itself), StormAmp uses
 that Plex without being set up. The account in `user:` has to be able to read the folder.
 
