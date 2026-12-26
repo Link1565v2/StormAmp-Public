@@ -93,6 +93,36 @@ If something doesn't work:
   to use that Plex without being set up. But it reads Plex's settings file, `Preferences.xml`, which often only Plex's own
   account can read. Leave the address empty and choose Plex in StormAmp instead.
 
+## Plex on a different kind of computer
+
+StormAmp on Windows with Plex on Linux, or StormAmp on Linux with Plex on Windows: both are fine, as StormAmp talks to Plex
+over the network. Neither has been fully tested yet.
+
+Either way:
+
+- Open StormAmp, choose **Set up: choose your Plex server** and sign in with the Plex account that owns it.
+- Plex's computer has to be on, and its firewall has to let port 32400 in.
+- Playing, playlists, syncs, the visualiser and Apple Lossless for iPhones need no shared folders. Only what changes your
+  music files does: downloads, making Atmos songs stereo, moving music videos and deleting songs.
+- Repeats of a song that Plex hides in a playlist aren't listed, as that needs Plex's database on the same machine.
+
+**StormAmp on Windows, Plex on Linux:**
+
+1. On the Linux machine, share the music folder with Samba, for an account that can write to it.
+2. In StormAmp, choose **Settings > Folders > Find My Music Folder**, sign in to that machine, and turn on **Let StormAmp
+   Change Files**. It links Plex's path to the share for you.
+
+**StormAmp on Linux, Plex on Windows:**
+
+1. On the Windows PC, share the music folder, with permission to change files.
+2. In StormAmp Server Setup, add it under **Folders > Music** as a network share, then choose **Save And Start**. Setup
+   connects it now and at every start-up.
+3. In StormAmp, in **Settings > Folders > Where Plex's Files Are**, add the pair: what Plex says, like `M:\Music`, and
+   `/music`.
+4. Leave **Plex's Data Folder** off in Setup.
+
+Add the share in Setup, not with **Find My Music Folder**: on a Linux server that only covers making Atmos songs stereo.
+
 ## YouTube Music
 
 There's no browser in the container, so the sign-in is copied from yours: the YouTube Music page says

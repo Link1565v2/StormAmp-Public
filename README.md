@@ -109,6 +109,8 @@ case it missed something. **Refresh Library** reads it again now.
   then pick it from the list or type its address (`192.168.1.20`, `192.168.1.20:32400`,
   or a full `http://` / `https://` address), like Tautulli. The first setup only works from
   the home network.
+  StormAmp on Windows with Plex on Linux, or the other way round: see
+  [Plex on a different kind of computer](docker/README.md#plex-on-a-different-kind-of-computer).
 - To change it later: **Settings > Plex > Plex Server > Change…** Only the owner
   of the server in use can change it (the setup sign-in must be that Plex account).
   The login page offers it too while the server can't be reached.
