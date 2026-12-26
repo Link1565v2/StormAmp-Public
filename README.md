@@ -2512,6 +2512,44 @@ Details: [windows/README.md](windows/README.md).
   answers of 2 KB or more for clients that accept it: a 2,339-song playlist is 1 MB plain and
   0.14 MB gzipped. (The Android app's own requests take gzip without being asked.)
 
+### Your own Thunderstorm pictures
+
+Thunderstorm can storm over your own pictures as well as its built-in ones. Open Thunderstorm's settings and choose
+**Your Pictures**. They show in the picture list and the visualiser menu under three groups:
+
+- **Custom** (the server's owner only adds them; everyone sees them): **Add Pictures…** uploads JPEG, PNG, WebP or
+  GIF pictures up to 25 MB (40 at most). The server checks each is really a picture (no SVG or anything else), turns
+  it upright and makes two WebP copies, one up to 1920x1440 and a small one up to 960x720 for phones, TVs and Lite
+  mode. Anything else in the file (camera details, where a photo was taken) is left out. They're served only to
+  people signed in, and each device keeps a copy (a new version of a picture has a new address). Rename, move up or
+  down, **Replace…** (strike points kept if the new picture is the same shape) or **Delete**.
+  Kept in the data folder's `storm-custom` (`stormpics.py`).
+- **On This Device** (anyone): kept on that phone, PC or browser only, never uploaded. Made smaller on the device
+  (WebP, or JPEG on an iPhone). Up to 20 pictures and 40 MB (10 and 15 MB on an iPhone).
+- **From My PC** (the Windows app): **Link A Folder** picks a folder of pictures on the PC. Your other devices
+  signed in as you get them straight from the PC over the home network (WebRTC, no outside servers): the StormAmp
+  server only passes the messages that start the link, never a picture. A device checks when it opens, every 10
+  minutes and when it comes back on screen; **Sync Pictures From My PC** turns it off for that device, **Sync Now**
+  checks at once. Pictures stay on the devices when the PC is off. Strike points are kept beside each picture as
+  `<picture>.storm.json`; points changed on a phone go back to the PC (held until it's on), and if both changed, the
+  PC's are kept and the phone says so. Older TVs may not manage the link.
+
+**Strike points** say where the lightning lands: each a line from the cloud to a peak, tower or roof (in hundredths
+of the picture, like the built-in pictures' `sites`). **Edit Strike Points** shows them over the picture: drag
+either end, tap an empty place to add one, select one and press Delete (or **Delete Point**), **Clear All**. A new
+Custom picture gets a guess from the skyline (where the sky meets what's below it); it's usually right on a clear skyline
+and poor where people stand in front or there's no sky, so **Guess Again** or move them. **Plain Bolts** instead
+strikes anywhere, top to bottom: On This Device and From My PC pictures start with it.
+
+### AI Helper
+
+Settings › Server › **AI Helper** (the owner only) links an AI service to the server: OpenAI (ChatGPT), Claude,
+Gemini, or Ollama on a PC of your own. Paste its API key (Ollama needs only its address); it's kept encrypted on
+the server and never sent back to a browser. **Test Connection** checks it, **Forget** removes it. With
+**Strike Points From AI** on, **Ask AI** in a Custom picture's strike point editor sends the AI a small copy of the
+picture and puts the strike points it gives on the skyline for you to check. Only Custom pictures are ever sent
+(`aihelp.py`).
+
 ### Tracks kept ahead
 
 Like Plexamp, the player keeps the next tracks of the play queue on the device (5 on phones

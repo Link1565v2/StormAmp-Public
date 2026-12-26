@@ -1004,6 +1004,7 @@ const SET_GO = {
   "People": () => peopleDialog(),
   "Deleted Songs": () => LibDel.page(),
   "Music Libraries": () => musicLibrariesDialog(),
+  "AI Helper": () => window.StormPicsUI.aiDialog(),
 };
 const SET_GO_RE = new RegExp(`Settings › (?:(?:Server|Plex) › )?(${Object.keys(SET_GO).join("|")})`);
 const setGoIn = (msg) => document.body.classList.contains("is-owner") ? SET_GO_RE.exec(String(msg ?? ""))?.[1] : undefined;

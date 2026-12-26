@@ -213,6 +213,13 @@ public class Bridge
     });
 
     // ---- updating (Settings' App version, and the page's asking: answers by ppeUpdate, as Android's)
+    // ---- Thunderstorm's From My PC pictures (StormPics.cs, 26 Dec 2026): the linked folder, read by stormpics.js
+    public string stormFolder() => _f.Storm.List();
+    public void stormPickFolder(int id) => _f.Later(() => _f.Tell("ppeStormDone", id, _f.Storm.Pick()));
+    public void stormUnlink() => _f.Storm.Unlink();
+    public bool stormSavePoints(string name, string json) => _f.Storm.SavePoints(name, json);
+    public string stormHostName() => Environment.MachineName;
+
     public string appUpdate() => _f.Updates.Info();
     public void checkUpdate() => _f.Updates.Check(force: true);
     public void updateAskDone() => _f.Updates.Asked = false;

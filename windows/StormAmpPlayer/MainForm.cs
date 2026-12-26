@@ -28,6 +28,8 @@ public sealed class MainForm : Form
     public Discord Discord { get; }
     /// <summary>Rip CD: a disc in this PC's drive, ripped into the library or a folder here (CdRip.cs).</summary>
     public CdRip Rip { get; }
+    /// <summary>Thunderstorm's From My PC pictures: the linked folder (StormPics.cs).</summary>
+    public StormPics Storm { get; }
     /// <summary>The window over the whole monitor: F11, the page's Full Screen button, a full-screen visualiser or video.</summary>
     public FullScreen Full { get; }
     public KeepScreenOn Awake { get; }
@@ -81,6 +83,7 @@ public sealed class MainForm : Form
         Discord = new Discord(Set, new AlbumArt());
         // Rip CD: the drive read here, the disc's details and other formats from the server (at home from there too)
         Rip = new CdRip(d => new WinCdReader(d), new RipServer(api), Path.Combine(Settings.DataDir, "rip-work"));
+        Storm = new StormPics(this);
         Rip.Changed += json => Later(() => { if (_ready) _ = _web.ExecuteScriptAsync($"window.ppeRip && ppeRip({json})"); });
         _tray.BalloonTipClicked += (_, _) => ToastClicked();
         _tray.BalloonTipClosed += (_, _) => { _toastAction = null; _toastTimer.Stop(); _toastTimer.Interval = 1500; _toastTimer.Start(); };
@@ -564,6 +567,7 @@ public sealed class MainForm : Form
             string? file = null;
             if (p.StartsWith("/__pc/dl/")) file = Downloads.File(p["/__pc/dl/".Length..]);
             else if (p.StartsWith("/__pc/l/") && long.TryParse(p["/__pc/l/".Length..], out var id)) file = Music.FileFor(id);
+            else if (p.StartsWith("/__pc/storm/")) file = Storm.FileFor(p["/__pc/storm/".Length..]);   // (a linked-folder picture: StormPics.cs)
             if (file == null) { e.Response = env.CreateWebResourceResponse(null, 404, "Not Found", "Cache-Control: no-store"); return; }
             e.Response = FileResponse(env, file, e.Request.Headers.Contains("Range") ? e.Request.Headers.GetHeader("Range") : null);
         }
@@ -739,6 +743,10 @@ public sealed class MainForm : Form
             case ".ogg": case ".oga": case ".opus": return "audio/ogg";
             case ".wav": return "audio/wav";
             case ".webm": return "audio/webm";
+            case ".jpg": case ".jpeg": return "image/jpeg";
+            case ".png": return "image/png";
+            case ".webp": return "image/webp";
+            case ".gif": return "image/gif";
         }
         var b = new byte[12];
         int n = fs.Read(b, 0, 12); fs.Position = 0;

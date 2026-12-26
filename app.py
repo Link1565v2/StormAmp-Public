@@ -98,6 +98,8 @@ import atmosconv
 import netfs
 import netfolder as netfolder_mod
 import paths as pathmap
+import stormpics
+import aihelp
 import ytmpeople
 import infoproviders
 import metaedit
@@ -289,6 +291,9 @@ users = Users(os.path.join(DATA, "users.json"))
 homes = Homes(os.path.join(DATA, "homes.json"))   # Plex Home sign-ins kept on devices, to switch user (plex_home_pick)
 prefs = Prefs(os.path.join(DATA, "prefs.json"))
 shares = sharesmod.Shares(os.path.join(DATA, "shares.json"))   # (playlists shared between people: shares.py)
+storm_pics = stormpics.Pics(DATA)   # Thunderstorm's Custom pictures, the owner's (stormpics.py, 26 Dec 2026)
+ai_helper = aihelp.AiHelper(DATA)   # the AI helper the owner links (aihelp.py)
+storm_rtc = stormpics.Rtc()         # the Windows app's linked folder: a person's devices finding it (stormpics.py)
 PL_SONGS = {}   # Add to Playlist's ticks: playlist id -> ((updatedAt, count), its songs' ratingKeys)
 
 
@@ -7587,7 +7592,8 @@ def _plex_why(owner):
 # ---- while Plex is off (2026-11-23: the server now outlives a sign-out, and Plex may not). What doesn't need Plex
 # carries on for whoever's already signed in. This is a list of what may, so anything not named here (and anything
 # added later) still waits for Plex. Syncs are not on it: they must never run on a Plex they can't read.
-PLEX_FREE = {"_api_status", "_api_services", "_api_server_restart", "_api_server_update", "_api_prefs",
+PLEX_FREE = {"_api_status", "_api_stormpics", "_api_stormpics_upload", "_api_stormpics_edit", "_api_stormpics_ai",
+             "_api_stormpics_rtc", "_api_aihelper", "_api_services", "_api_server_restart", "_api_server_update", "_api_prefs",
              "_api_push_config", "_api_push_register", "_api_push_forget", "_api_notify", "_api_sessions",
              "_api_sessions_end", "_api_queues_forget", "_api_queues_keep", "_api_queues_list", "_api_queues_one",
              "_api_streamkey", "_api_home_secret", "_api_book_stream", "_api_book_track", "_api_thumb_book",
@@ -9793,6 +9799,9 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(302, b"", "text/plain", headers={
                         "Location": f"/?party={m_party[1].upper()}", "Cache-Control": "no-store"})
                 return self._static("/party.html")
+            m_sp = re.fullmatch(r"/stormpics/([0-9a-f]{10}-[0-9a-f]{10}(?:-s)?\.webp)", p)
+            if m_sp:                                  # a Thunderstorm Custom picture (stormpics.py): signed in only
+                return self._storm_pic_file(m_sp[1])
             if not p.startswith("/api/"):
                 return self._static(p)
             if p.startswith("/api/party/"):
@@ -9814,6 +9823,8 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiError(404, "Not found")
         except ApiError as e:
             self._send(e.status, {"error": self._said(e)})
+        except (stormpics.PicError, aihelp.AiError) as e:
+            self._send(e.status, {"error": str(e)})
         except readalong.ReadAlongError as e:
             self._send(e.status if e.status in (400, 403, 404, 409) else 502, {"error": str(e)})
         except audible.AudibleError as e:
@@ -11064,6 +11075,97 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiError(404, "That song isn't here") from None
         finally:
             lent.tidy()                 # (one withdrawn while it was being sent: deleted now)
+
+    # ---- Thunderstorm's own pictures (stormpics.py, 26 Dec 2026, the user's): the owner's Custom pictures (anyone
+    # signed in sees them), the AI helper that can suggest their strike points (aihelp.py, the owner's), and the go-
+    # between for the Windows app's linked folder (stormpics.Rtc: only the messages that start a link, never a picture)
+    def _api_stormpics(self, p, q, m):
+        return self._send(200, storm_pics.listing(), headers={"Cache-Control": "no-store"})
+
+    def _raw_upload(self, limit):
+        """A request's body as it came (a picture), its length said and within limit."""
+        raw = (self.headers.get("Content-Length") or "").strip()
+        if self.headers.get("Transfer-Encoding") or not (raw.isascii() and raw.isdigit()) or len(raw) > 12:
+            self.close_connection = True
+            raise ApiError(411, "Content-Length is needed")
+        n = int(raw)
+        if n > limit:
+            self.close_connection = True        # (what it's sending isn't read)
+            raise ApiError(413, f"That picture is over {limit // (1024 * 1024)} MB")
+        try:
+            self.connection.settimeout(self.BODY_WAIT)
+            data = self.rfile.read(n)
+        finally:
+            self.connection.settimeout(None)
+        self._body_read = b""                   # (read here, not by _body or _drain)
+        if len(data) < n:
+            self.close_connection = True
+            raise ApiError(400, "The picture didn't all arrive")
+        return data
+
+    def _api_stormpics_upload(self, p, q, m):
+        one = lambda k: q.get(k, [""])[0]
+        data = self._raw_upload(stormpics.MAX_BYTES)
+        if p.endswith("/replace"):
+            return self._send(200, storm_pics.replace(one("id"), data))
+        return self._send(200, storm_pics.add(data, one("name")))
+
+    def _api_stormpics_edit(self, p, q, m):
+        body = self._body()
+        if p.endswith("/order"):
+            storm_pics.order(body.get("ids"))
+        elif p.endswith("/delete"):
+            storm_pics.delete(str(body.get("id") or ""))
+        else:
+            return self._send(200, storm_pics.edit(str(body.get("id") or ""), body))
+        return self._send(200, storm_pics.listing())
+
+    def _api_stormpics_ai(self, p, q, m):
+        body = self._body()
+        if not ai_helper.status()["strikes"]:
+            raise ApiError(400, "Strike points from the AI helper are switched off: Settings › Server › AI Helper")
+        path, _ = storm_pics.big_path(str(body.get("id") or ""))
+        text = ai_helper.ask(stormpics.AI_PROMPT, stormpics.jpeg_for_ai(path))
+        return self._send(200, {"sites": stormpics.ai_sites(text)})
+
+    def _api_stormpics_rtc(self, p, q, m):
+        if self.api_scope:
+            raise ApiError(403, "Not with an API key")
+        one = lambda k, d="": q.get(k, [d])[0]
+        if p.endswith("/hosts"):
+            return self._send(200, storm_rtc.listing(self.uid), headers={"Cache-Control": "no-store"})
+        if p.endswith("/inbox"):
+            try:
+                after, wait = int(one("after", "0")), float(one("wait", "0"))
+            except ValueError:
+                raise ApiError(400, "Bad numbers") from None
+            return self._send(200, storm_rtc.inbox(self.uid, one("id"), after, wait), headers={"Cache-Control": "no-store"})
+        body = self._body()
+        if p.endswith("/host"):
+            return self._send(200, storm_rtc.host(self.uid, body))
+        if p.endswith("/bye"):
+            return self._send(200, storm_rtc.bye(self.uid, body))
+        return self._send(200, storm_rtc.send(self.uid, body))
+
+    def _api_aihelper(self, p, q, m):
+        if p.endswith("/test"):
+            return self._send(200, ai_helper.test())
+        if p.endswith("/forget"):
+            return self._send(200, ai_helper.forget())
+        if self.command == "POST":
+            return self._send(200, ai_helper.save(self._body()))
+        return self._send(200, ai_helper.status())
+
+    def _storm_pic_file(self, name):
+        """/stormpics/<id>-<v>[-s].webp: kept by a browser for good (a picture replaced is a new name)."""
+        if LAN and not auth.user(self._token()):
+            raise ApiError(401, "Please log in")
+        f = storm_pics.file(name)
+        if not f:
+            raise ApiError(404, "Not found")
+        with open(f, "rb") as fh:
+            data = fh.read()
+        return self._send(200, data, "image/webp", headers={"Cache-Control": "private, max-age=31536000, immutable"})
 
     def _api_lent_put(self, p, q, m):
         """The phone uploads a lent song: straight to disk a piece at a time, never whole in memory. The length
@@ -12862,6 +12964,21 @@ API_ROUTES = [
     ("POST", "/api/library/deleted", "_api_library_delete", True),
     ("POST", "/api/library/refresh", "_api_library_refresh"),
     ("GET", "/api/playlists", "_api_playlists"),
+    ("GET", "/api/stormpics", "_api_stormpics"),
+    ("POST", "/api/stormpics/upload", "_api_stormpics_upload", True),
+    ("POST", "/api/stormpics/replace", "_api_stormpics_upload", True),
+    ("POST", "/api/stormpics/edit", "_api_stormpics_edit", True),
+    ("POST", "/api/stormpics/order", "_api_stormpics_edit", True),
+    ("POST", "/api/stormpics/delete", "_api_stormpics_edit", True),
+    ("POST", "/api/stormpics/ai", "_api_stormpics_ai", True),
+    ("GET", "/api/stormpics/rtc/hosts", "_api_stormpics_rtc"),
+    ("GET", "/api/stormpics/rtc/inbox", "_api_stormpics_rtc"),
+    ("POST", "/api/stormpics/rtc/host", "_api_stormpics_rtc"),
+    ("POST", "/api/stormpics/rtc/bye", "_api_stormpics_rtc"),
+    ("POST", "/api/stormpics/rtc/send", "_api_stormpics_rtc"),
+    (None, "/api/aihelper", "_api_aihelper", True),
+    ("POST", "/api/aihelper/test", "_api_aihelper", True),
+    ("POST", "/api/aihelper/forget", "_api_aihelper", True),
     (None, "/api/prefs", "_api_prefs"),
     ("GET", "/api/push/config", "_api_push_config"),
     ("POST", "/api/push/register", "_api_push_register"),
@@ -13103,6 +13220,9 @@ def main():
     ytm_people = ytmpeople.People(os.path.join(os.path.dirname(os.path.abspath(a.settings)), "ytm-people.json"))
     tidal_people = ytmpeople.People(os.path.join(os.path.dirname(os.path.abspath(a.settings)), "tidal-people.json"))
     spotify_people = ytmpeople.People(os.path.join(os.path.dirname(os.path.abspath(a.settings)), "spotify-people.json"))
+    global storm_pics, ai_helper
+    storm_pics = stormpics.Pics(os.path.dirname(os.path.abspath(a.settings)))
+    ai_helper = aihelp.AiHelper(os.path.dirname(os.path.abspath(a.settings)))
     musicservices.forget_google()   # (the old Google client and sign-ins: not used since August 2025)
     reading = readalong.ReadAlong(os.path.join(os.path.dirname(os.path.abspath(a.settings)), "readalong"), books, transcriber_cfg)
     global upd

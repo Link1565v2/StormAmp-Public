@@ -347,7 +347,7 @@ function run2d(W, style, secs, loud, opt) {
       `${k}'s Christmas version: ${f} is there (and small), kept for offline`);
     if (X.sites) bad(X.sites.length >= 7 && X.sites.every((t) => t.every((n) => n >= 0 && n <= 100) && t[3] - t[1] >= 4), `${k}'s Christmas version: its own strike places come down out of the sky`);
   }
-  bad(/sel\("storm\.pic", abc\(\[\["theme", "By The Theme"\], \["turns", "Take Turns"\]\]\.concat\(VIZ_STORM_PICS\), 2\)\)/.test(set), "Settings: a Picture choice with By The Theme, Take Turns and every picture");   // (A to Z past the first two, 2026-12-02)
+  bad(/sel\("storm\.pic", abc\(\[\["theme", "By The Theme"\], \["turns", "Take Turns"\]\]\.concat\(VIZ_STORM_PICS\.filter\(\(\[k\]\) => !\(typeof VIZ_STORM_PIC !== "undefined" && VIZ_STORM_PIC\[k\] && VIZ_STORM_PIC\[k\]\.gone\)\)\), 2\)\)/.test(set), "Settings: a Picture choice with By The Theme, Take Turns and every picture (but a person's own since deleted)");   // (A to Z past the first two, 2026-12-02)
   const g = ctx2d("main"), cv = { width: 1280, height: 720 };
   const frames = (secs, cb) => { for (let i = 0; i < secs * 60; i++) { W.clock.t += 1000 / 60; const lv = music(0.8, W.clock.t);
     W.VizClassic.draw("storm", g, cv, { lite: false, W: 1280, H: 720, dpr: 1, lv, pk: lv, beat: i % 24 === 0 ? 1 : 0, energy: 0.5, t: W.clock.t / 1000, dt: 1 / 60, n: 64, step: 1 }); if (cb) cb(); } };

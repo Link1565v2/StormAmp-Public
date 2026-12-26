@@ -2888,3 +2888,23 @@ html.ios-app body:has(.player:not([hidden])) .toast { bottom: calc(84px + var(--
   .cont-bar .cont-art { width: 34px; height: 34px; }
   .pv-head .art.big { width: 80px; height: 80px; }
 }
+
+/* Thunderstorm's own pictures (stormpicsui.js, 26 Dec 2026): Your Pictures, Strike Points, AI Helper */
+.sp-page .set-h:first-child { margin-top: 0; }
+.sp-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.sp-list { display: flex; flex-direction: column; gap: 8px; margin: 6px 0 14px; }
+.sp-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 6px; border-radius: 10px; background: var(--card, rgba(127,127,127,0.08)); }
+.sp-thumb { width: 96px; height: 64px; object-fit: cover; border-radius: 6px; flex: none; background: #000; }
+.sp-mid { flex: 1 1 160px; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.sp-mid input.sp-name { width: 100%; max-width: 320px; }
+.sp-mid b.sp-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+.sp-btns button[data-do="up"], .sp-btns button[data-do="down"] { min-width: 36px; }
+.sp-sw { display: flex; gap: 8px; align-items: center; margin: 8px 0; }
+.sp-mode { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 8px 0; }
+.sp-mode label { display: flex; gap: 6px; align-items: center; }
+.sp-cvbox { width: 100%; display: flex; justify-content: center; }
+.sp-cvbox canvas { touch-action: none; border-radius: 8px; cursor: crosshair; max-width: 100%; }
+.sp-ai .set-lbl { display: flex; flex-direction: column; gap: 4px; margin: 10px 0 2px; font-weight: 600; }
+.sp-ai .set-lbl input, .sp-ai .set-lbl select { font-weight: normal; max-width: 420px; }
+@media (max-width: 520px) { .sp-thumb { width: 72px; height: 48px; } .sp-btns { width: 100%; } }

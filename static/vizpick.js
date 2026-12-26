@@ -23,7 +23,7 @@
 // are read once Now Playing opens, viz.js VIZ_LATER).
 const VIZ_PICK_SUBS = {
   // (Thunderstorm's: its own pictures; a theme's only in that theme's page, 2026-12-02, the user's: vizPickStormThemed)
-  storm: { k: "pic", turns: "turns", auto: [["theme", "By The Theme"], ["turns", "Take Turns"]], list: () => (typeof VIZ_STORM_PICS !== "undefined" ? VIZ_STORM_PICS.filter(([v]) => !vizHolyHid("pic", v) && !vizPickStormThemed(v)) : null), themes: true },
+  storm: { k: "pic", turns: "turns", auto: [["theme", "By The Theme"], ["turns", "Take Turns"]], list: () => (typeof VIZ_STORM_PICS !== "undefined" ? VIZ_STORM_PICS.filter(([v]) => !vizHolyHid("pic", v) && !vizPickStormThemed(v) && !vizPickStormGone(v)) : null), themes: true },
   vapor: { k: "scene", turns: "turns", auto: ["turns", "Take Turns"], list: () => (typeof VIZ_VAPOR_SCENES !== "undefined" ? VIZ_VAPOR_SCENES : null),
     // (each scene's looks, a level further: the theme's look held for that scene only, vizvapor.js)
     looks: (val) => (typeof vizVaporLooks !== "undefined" && ["grid", "drive", "city", "sea"].indexOf(val) >= 0 ? vizVaporLooks(val) : null),
@@ -48,8 +48,13 @@ function vizPickStormThemed(key) {
 // under Anime), one of VIZ_PICK_GROUPS; or none
 function vizPickStormGroup(key) {
   const g = typeof VIZ_STORM_GROUP !== "undefined" && VIZ_STORM_GROUP[key];
-  return g && (g === "places" || VIZ_PICK_GROUPS.some(([x]) => x === g)) ? g : null;   // (places: Real World Locations)
+  return g && (g === "places" || VIZ_PICK_OWN_GROUPS.some(([x]) => x === g) || VIZ_PICK_GROUPS.some(([x]) => x === g)) ? g : null;   // (places: Real World Locations)
 }
+// The person's own Thunderstorm pictures (stormpics.js, 26 Dec 2026, the user's): the owner's Custom ones on the server,
+// the ones added On This Device, and those synced From My PC (the Windows app's linked folder), each a group of its own
+const VIZ_PICK_OWN_GROUPS = [["custom", "Custom"], ["device", "On This Device"], ["pc", "From My PC"]];
+// (one deleted stays in VIZ_STORM_PICS, marked gone: left out of the menu)
+function vizPickStormGone(key) { return typeof VIZ_STORM_PIC !== "undefined" && !!(VIZ_STORM_PIC[key] && VIZ_STORM_PIC[key].gone); }
 // The themes' groups, A to Z (2026-12-02, the user's), in the Theme menu and Flow's, Waves' and Thunderstorm's pages
 const VIZ_PICK_GROUPS = [["anime", "Anime"], ["bands", "Bands"], ["books", "Books"], ["fun", "Games"], ["days", "Holidays"], ["films", "Movies"], ["faith", "Religion"]];   // (Anime: Code Geass, Gundam, Dragon Ball Z, 2026-12-04, the user's)   // (Games and Movies apart, 2026-12-03; Books: Fourth Wing, 2026-12-03, the user's)   // (Religion: the Christian theme, 2026-12-02, the user's)
 // Themes whose shapes and pictures go under Real World Locations, not their own group (2026-12-03, the user's:
@@ -102,11 +107,11 @@ function vizPickThemeShapes(v, k, ticked, showing) {
       return { id: `ts:${v}:${th.id}`, label: th.name, note: every && rows.length > 1 ? "All" : c.length > 1 ? `${c.length} Ticked` : c.length ? c[0].label : "",
         box: true, checked: every, some: !!c.length && !every, kids: rows, pick: { kind: "tick", v, k, vals, on: !every, stay: true } };
   };
-  for (const [g, gname] of VIZ_PICK_GROUPS.concat([["places", "Real World Locations"]])) {
+  for (const [g, gname] of VIZ_PICK_GROUPS.concat([["places", "Real World Locations"]], storm ? VIZ_PICK_OWN_GROUPS : [])) {
     // (Thunderstorm's pictures with no theme that sit in this group all the same, among the themes A to Z: Akira, the cities)
     // (2026-12-05, the user's: one with a show, VIZ_STORM_SHOW, in a page of its own named for it, as a theme's are:
     // Death Note's three under Death Note, Akira under Akira; one without, a city, a row of its own)
-    const free = storm ? VIZ_STORM_PICS.filter(([i]) => vizPickStormGroup(i) === g && !vizHolyHid("pic", i)).map(([i]) => i) : [];
+    const free = storm ? VIZ_STORM_PICS.filter(([i]) => vizPickStormGroup(i) === g && !vizHolyHid("pic", i) && !vizPickStormGone(i)).map(([i]) => i) : [];
     const showOf = (i) => (typeof VIZ_STORM_SHOW !== "undefined" && VIZ_STORM_SHOW[i]) || "";
     const shows = [...new Set(free.map(showOf).filter(Boolean))].map((n) => page({ id: "-" + n.toLowerCase().replace(/[^a-z0-9]+/g, ""), name: n, keys: free.filter((i) => showOf(i) === n) }));
     const loose = free.filter((i) => !showOf(i)).map((i) => one(i, "-", vizPickCase(name(i)))).concat(shows);

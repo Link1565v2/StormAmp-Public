@@ -835,7 +835,8 @@ function vizSettings(only) {
       ${row("Mist Colour", COLOUR_SAYS, pal("mist.colour"))}
       ${row("Fire Colour", COLOUR_SAYS, pal("fire.colour"))}`)}
     ${panel("storm", `
-      ${row("Picture", "What the storm is over. By The Theme: the theme's own pictures while it has some, else the night mountains. Take Turns: a new one every Picture Duration (the theme's own while it has some). One picked always shows, whatever theme is on. The next-shape button goes on to the next picture.", sel("storm.pic", abc([["theme", "By The Theme"], ["turns", "Take Turns"]].concat(VIZ_STORM_PICS), 2)))}
+      ${row("Picture", "What the storm is over. By The Theme: the theme's own pictures while it has some, else the night mountains. Take Turns: a new one every Picture Duration (the theme's own while it has some). One picked always shows, whatever theme is on. The next-shape button goes on to the next picture.", sel("storm.pic", abc([["theme", "By The Theme"], ["turns", "Take Turns"]].concat(VIZ_STORM_PICS.filter(([k]) => !(typeof VIZ_STORM_PIC !== "undefined" && VIZ_STORM_PIC[k] && VIZ_STORM_PIC[k].gone))), 2)))}
+      ${typeof StormPicsUI !== "undefined" ? row("Your Pictures", "Add pictures of your own: On This Device (kept here only), From My PC (a folder the Windows app links, synced to your other devices on the home network), and, for the server's owner, Custom ones on the server for everyone. Each can have its own strike points.", `<button type="button" id="vzPics">Open…</button>`) : ""}
       ${row("Picture Duration", "How long each picture shows while they take turns (Take Turns, ticked ones, or a theme's own), before the next one comes in.", sel("storm.turnFor", VIZ_TURN_FOR))}
       ${row("Shuffle", "While they take turns (Take Turns, ticked ones, or a theme's own), a random order: each comes once before any comes again, never the same one twice running. Off: the same order every time.", sw("storm.shuffle"), "label")}
       ${row("Picture Fit", "Whole Scene: on a narrow screen (a phone held upright, the square cover), the picture shrinks where it has to so what it's of shows, with a blurred copy round it; on a screen wider than the picture (a PC monitor, a TV), the whole picture shows top to bottom, the blurred copy at its sides. Fill Screen: it always fills the screen, cropping what doesn't fit.", sel("storm.fit", [["whole", "Whole Scene"], ["fill", "Fill Screen"]]))}
@@ -1128,6 +1129,11 @@ function vizSettings(only) {
       const showing = () => (typeof Viz !== "undefined" ? Viz.style() : "bars");
       editFor(showing());          // (starts on the one showing)
       b.querySelector("#vzNext").onclick = () => { if (typeof Viz !== "undefined") Viz.next(); };
+      const vp = b.querySelector("#vzPics");
+      if (vp) vp.onclick = () => { $("#dlg").close(); setTimeout(async () => {   // (its own page, "‹ Visualisers" to come back)
+        dlgFrom = { back: vizSettings, until: Date.now() + 20000, label: "Visualisers" };
+        try { await StormPicsUI.open(); } finally { dlgFrom = null; }
+      }); };
       b.querySelector("#vzFrameReset").onclick = () => { VizCfg.c.storm.frame = {}; VizCfg.save(); if (typeof toast === "function") toast("Every picture back as it fits"); };
       b.querySelector("#vzReset").onclick = () => { VizCfg.reset(); if (ql) { VizQual.set("auto"); ql.value = "auto"; } note.textContent = SHOWN_NOTE; fill_(b); songRows(); infoRows(); themeNow(); };
       b.querySelector("#vzThemes").onclick = () => { $("#dlg").close(); setTimeout(async () => {   // (its own page, "‹ Visualisers" to come back)

@@ -307,6 +307,7 @@
       if (e.status === 401 || e.status === 403) { document.title = "Not Signed In"; return; }
       return setTimeout(start, 5000);                  // (StormAmp starting again, or out of reach a moment)
     }
+    if (window.StormPics) StormPics.start();           // (Thunderstorm's own pictures: asked for only once signed in)
     const kept = get("ppe.vizStyle"), d = VizCfg.c.startStyle;
     style = names.includes(kept) ? kept : "bars";
     if (names.includes(d) && works(d)) style = d;

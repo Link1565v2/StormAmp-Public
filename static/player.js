@@ -3732,6 +3732,7 @@ async function playerSettings() {
       ${document.body.classList.contains("is-owner") ? net("Deleted Songs", "Songs you deleted from the library: put them back, or remove their files for good.", `<button type="button" id="dDeleted">Open…</button>`, "div", "delete remove trash bin recycle undo restore put back") : ""}
       ${document.body.classList.contains("is-owner") ? net("Genres", "The genres Plex has on your albums: see which albums have one, and take it off them.", `<button type="button" id="dGenres">Open…</button>`) : ""}
       ${document.body.classList.contains("is-owner") ? net("Push Notifications", "The Firebase project the phone app's job notifications come through: set it up here.", `<button type="button" id="dPushSetup">Open…</button>`, "div", "firebase fcm google push notifications phone android set up service account google-services") : ""}
+      ${document.body.classList.contains("is-owner") && window.StormPicsUI ? row("AI Helper", "An AI (OpenAI, Claude, Gemini or Ollama on your own PC) the server can ask for help: for now, suggesting Thunderstorm's strike points.", `<button type="button" id="dAiHelper">Open…</button>`, "div", "ai artificial intelligence chatgpt openai claude anthropic gemini google ollama api key llm") : ""}
       ${document.body.classList.contains("is-owner") ? net("Year Videos For Everyone", "On 1 December, everyone's year so far as a video, and a notification when it's ready.", `<button type="button" id="dYvAuto">Open…</button>`) : ""}
       ${net("Server Updates", `This is StormAmp ${esc(S.server?.version || "")}. New versions: whether and when they're fetched and installed.`, `<button type="button" id="dUpdates">Open…</button>`, "div", "update upgrade version release beta roll back")}
       ${net("Restart", "Restart StormAmp's server on the PC: after updating it, or if something's stuck.", `<button type="button" id="dRestart">Restart…</button>`, "div", "reboot stuck")}
@@ -4032,6 +4033,8 @@ async function playerSettings() {
       if (gen) gen.onclick = sub(genresDialog);
       const yva = b.querySelector("#dYvAuto");
       if (yva) yva.onclick = sub(fyAutoDialog);
+      const aih = b.querySelector("#dAiHelper");
+      if (aih) aih.onclick = sub(() => window.StormPicsUI.aiDialog());
       const psh = b.querySelector("#dPushSetup");
       if (psh) psh.onclick = sub(pushSetupDialog);
       const tpay = b.querySelector("#dTidalPay");

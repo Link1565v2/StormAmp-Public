@@ -584,14 +584,17 @@ const VizScene = (() => {
       delete PICS[f];
     }
   }
+  // (a picture of the person's own, stormpics.js, has a smaller copy too: the one used the lighter way, a TV's or a
+  // weak device's, 26 Dec 2026)
+  const picFile = (P) => (ST.lite && P.small) || P.file;
   function picFiles(key, xm) {
     const P = VIZ_STORM_PIC[key] ? (xm && VIZ_STORM_XMAS[key] || VIZ_STORM_PIC[key]) : null;
-    return new Set(P ? [P.file, P.anim && P.anim.file].filter(Boolean) : []);
+    return new Set(P ? [picFile(P), P.anim && P.anim.file].filter(Boolean) : []);
   }
   function picture(key, xm) {                           // (xm: its Christmas version, if it has one)
     const P = VIZ_STORM_PIC[key] ? (xm && VIZ_STORM_XMAS[key] || VIZ_STORM_PIC[key]) : null;
     if (P && P.anim) loaded(P.anim.file);               // (its moving part, loading alongside)
-    return P ? loaded(P.file) : null;
+    return P ? loaded(picFile(P)) : null;
   }
   // Which picture: the one picked (or the next-shape button's), else taking turns; a change dips to dark and back, like
   // Psalms' scenes, the new one switched in at the dark once it's loaded (or after 3 s, the drawn sky till it comes).
@@ -599,19 +602,24 @@ const VizScene = (() => {
   // taking turns, under By The Theme (the usual) and Take Turns, unless Theme Pictures is off (VIZ_STORM_THEME); the next-shape
   // button goes round them. A picture picked always shows, whatever theme is on (the user's, 2026-12-01).
   const PK = VIZ_STORM_PICS.map((p) => p[0]);
-  // (a picture hidden now: The Cross without Christian Visualisers And Themes, vizHolyHid)
-  const hid = (i) => i >= 0 && typeof vizHolyHid === "function" && vizHolyHid("pic", PK[i]);
+  // (the person's own pictures, stormpics.js, 26 Dec 2026: added to VIZ_STORM_PICS once they're known, never taken out
+  // of it, so the places here stay put; one deleted is marked gone, and hidden)
+  const syncPK = () => { while (PK.length < VIZ_STORM_PICS.length) PK.push(VIZ_STORM_PICS[PK.length][0]); };
+  // (one of theirs picked that isn't on this device, or not yet known, or gone: as By The Theme)
+  const lost = (k) => typeof k === "string" && /^[cdf]-/.test(k) && (!VIZ_STORM_PIC[k] || VIZ_STORM_PIC[k].gone);
+  // (a picture hidden now: The Cross without Christian Visualisers And Themes, vizHolyHid; one of theirs gone)
+  const hid = (i) => i >= 0 && ((VIZ_STORM_PIC[PK[i]] && VIZ_STORM_PIC[PK[i]].gone) || (typeof vizHolyHid === "function" && vizHolyHid("pic", PK[i])));
   const onFrom = (i, by) => { let j = i; for (let n = 0; n < PK.length; n++) { j = (j + by + PK.length) % PK.length; if (!hid(j)) return j; } return 0; };
   const SP = { at: -1, turnT: 0, to: -1, dipAt: -1e9, override: -1, overrideFor: "", xm: false, visit: -1, visitFor: "", visitFrom: -1, bag: {} };   // (bag: Shuffle's, vizTurnNext)   // (visit: one tapped in the menu, VizVisit)   // (xm: the Christmas version showing)
   // (the pictures ticked in the visualiser menu, two or more, as places in PK (2026-12-02, the user's): taking turns with
   // just them, whatever theme's on; vizPool)
   function tickedPics(C) {
-    const l = C.pic === "turns" || C.pic === "theme" ? vizPool(C, (k) => PK.indexOf(k) >= 0 && !hid(PK.indexOf(k))) : null;
+    const l = C.pic === "turns" || C.pic === "theme" || lost(C.pic) ? vizPool(C, (k) => PK.indexOf(k) >= 0 && !hid(PK.indexOf(k))) : null;
     return l ? l.map((k) => PK.indexOf(k)) : null;
   }
   const tickSt = {};                                   // (vizPoolNew's: the ticked list last seen)
   function themePics(C) {                              // (the theme's pictures, as places in PK; null: none, or a picture picked)
-    if (C.themePics === false || (C.pic !== "theme" && C.pic !== "turns")) return null;
+    if (C.themePics === false || (C.pic !== "theme" && C.pic !== "turns" && !lost(C.pic))) return null;
     try {
       const id = typeof VizTheme !== "undefined" && VizTheme.id ? VizTheme.id() : null, set = id && VIZ_STORM_THEME[id];
       return set && VizTheme.uses("shapes") ? set.map((k) => PK.indexOf(k)).filter((i) => i >= 0 && !hid(i)) : null;
@@ -645,7 +653,7 @@ const VizScene = (() => {
     if (SP.visit >= 0) want = SP.visit;
     else if (ring) { SP.override = -1; want = ring.indexOf(SP.to) >= 0 ? SP.to : ring.indexOf(SP.at) >= 0 ? SP.at : ring[Math.floor(Math.random() * ring.length)]; }
     else if (SP.override >= 0 && SP.overrideFor === C.pic && !hid(SP.override)) want = SP.override;
-    else { SP.override = -1; const i = PK.indexOf(C.pic); want = i >= 0 && !hid(i) ? i : C.pic === "theme" || i >= 0 ? 0 : SP.at >= 0 && !hid(SP.at) ? SP.at : firstPic(); }   // (one hidden, picked: the night mountains)   // (By The Theme, none on: the night mountains)
+    else { SP.override = -1; const i = PK.indexOf(C.pic); want = i >= 0 && !hid(i) ? i : C.pic === "theme" || i >= 0 || lost(C.pic) ? 0 : SP.at >= 0 && !hid(SP.at) ? SP.at : firstPic(); }   // (one hidden, picked: the night mountains)   // (By The Theme, none on: the night mountains)
     if (SP.at < 0) { SP.at = want; SP.xm = xm; }
     // Christmas coming or going: a picture with a Christmas version dips to dark and back to the other; one without
     // just follows
@@ -670,6 +678,7 @@ const VizScene = (() => {
   // the next-shape button: on to the next picture (or back), until the Picture setting changes (a theme's: round its own)
   function stormStep(by) {
     SP.visit = -1;                                    // (one tapped in the menu: the arrows on from it)
+    syncPK();
     const C = VizCfg.c.storm, ring = tickedPics(C) || themePics(C), from = SP.to >= 0 ? SP.to : Math.max(0, SP.at);
     let to;
     if (ring && ring.length) { const i = ring.indexOf(from); to = ring[i < 0 ? 0 : (i + by + ring.length) % ring.length]; }
@@ -741,7 +750,8 @@ const VizScene = (() => {
   const stormForget = () => { if (ST.back) { ST.back.width = ST.back.height = 1; ST.back = null; } ST.backKey = ST.backSeen = ""; };
   function storm(g, f) {
     const W = f.W, H = f.H, dpr = f.dpr, lv = f.lv, dt = f.dt, t = f.t, C = VizCfg.c.storm, P = C.colour, calm = still();
-    ST.W = W; ST.H = H;
+    ST.W = W; ST.H = H; ST.lite = !!f.lite;
+    syncPK();
     if (!ST.stars) stormSize();
     const nd = stormMany(f.lite);
     const now = f.t * 1000;

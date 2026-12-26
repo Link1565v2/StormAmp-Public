@@ -54,6 +54,8 @@ public sealed class Settings
     public string DiscordAppId { get; set; } = "";
     /// <summary>Rip CD: the folder rips to a folder go in (Rip To Folder). Empty: Music\StormAmp Rips, until another's chosen.</summary>
     public string RipFolder { get; set; } = "";
+    /// <summary>Thunderstorm's From My PC pictures: the folder linked in Your Pictures (StormPics.cs). Empty: none.</summary>
+    public string StormFolder { get; set; } = "";
     /// <summary>Rip CD: each drive's read offset (by its maker and model), as last ripped with or set from AccurateRip.</summary>
     public Dictionary<string, int> RipOffsets { get; set; } = new();
     /// <summary>The window where it was: x, y, width, height.</summary>

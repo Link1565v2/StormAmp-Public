@@ -222,7 +222,8 @@ def main():
         check("Reset All asks, then the person's own settings are back", m["ask"] == ["heading", "pick"] and m["reset"] == ["", "ice", 0, ["Mine / 1"], "{}"], (m["ask"], m["reset"]))
         check("levels asked for the library song only", lev and all(a.startswith("/api/vizlevels/123?") for a in lev), lev)
         check("each piece of them once a play (the song's put on twice, in a page opened twice)", all(lev.count(a) <= 4 for a in lev), lev)
-        check("nothing else asked for, nothing saved", all(a.startswith(("/api/prefs", "/api/vizlevels/", "/api/thumb?a=9&")) for a in asked), asked)
+        check("nothing else asked for, nothing saved (Thunderstorm's own pictures and PCs offering some only read)",
+              all(a.startswith(("/api/prefs", "/api/vizlevels/", "/api/thumb?a=9&")) or a in ("/api/stormpics", "/api/stormpics/rtc/hosts") for a in asked), asked)
     o, asked = run(exe, srv.server_port, False)
     check("signed out: says so, and no stormViz", o.get("first") == "Not Signed In" and o.get("hook") is None, o)
     check("signed out: asked once, then left alone", asked == ["/api/prefs"], asked)
