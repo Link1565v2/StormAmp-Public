@@ -15,7 +15,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GLib, Gtk, Pango  # noqa: E402
 
-from . import APP_ID, VERSION, core  # noqa: E402
+from . import APP_ID, VERSION, core, updates  # noqa: E402
 
 CSS = b"""
 .field-title { font-weight: bold; }
@@ -182,7 +182,7 @@ class FolderEditor(Gtk.Box):
             if optional:
                 self.use = Gtk.Switch(active=bool(entry.get("enabled")), valign=Gtk.Align.CENTER)
                 top.append(self.use)
-                top.append(Gtk.Label(label="Use This Folder", xalign=0, hexpand=True))
+                top.append(Gtk.Label(label=core.ADD_FOLDER[prefix.split(".")[1]], xalign=0, hexpand=True))
                 self.use.connect("notify::active", lambda *_: self._shown())
             else:
                 self.use = None
@@ -207,6 +207,14 @@ class FolderEditor(Gtk.Box):
         self.host.set_text(entry.get("host", ""))
         self.host.row.append(browse_button(window, self.host))
         self.body.append(self.host)
+        self.finder = None
+        if prefix == "folders.plexdata":
+            self.finder = Gtk.Button(label="Find It For Me", valign=Gtk.Align.CENTER)
+            self.finder.connect("clicked", lambda _b: self.find_plex())
+            self.host.row.append(self.finder)
+            self._set_hint(self.host, "The folder that holds \"Plex Media Server\".")
+            self.use.connect("notify::active", lambda *_: self.use.get_active() and not self.host.text()
+                             and self.find_plex())
 
         self.share_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         self.kind = dropdown(["SMB (Windows, Samba, most NAS)", "NFS"], 1 if sh.get("kind") == "nfs" else 0)
@@ -257,6 +265,31 @@ class FolderEditor(Gtk.Box):
         self._kind_changed()
         self._shown()
 
+    def find_plex(self):
+        """Looks for Plex's data folder and fills it in. What's in the box stays if there's nothing to put there."""
+        self.finder.set_sensitive(False)
+        self._set_hint(self.host, "Looking for Plex…")
+
+        def show(found):
+            self.finder.set_sensitive(True)
+            if found:
+                self.host.set_text(found)
+                self.host.error("")
+                self._set_hint(self.host, "Found Plex's data folder on this machine.")
+            else:
+                self._set_hint(self.host, "Plex's data folder wasn't found on this machine. If Plex is on another "
+                               "computer, turn this off. If it runs in Docker here, choose the folder its /config "
+                               "is kept in.")
+            return False
+
+        def look():
+            try:
+                found = core.find_plex_data()
+            except OSError:
+                found = None
+            GLib.idle_add(show, found)
+        threading.Thread(target=look, daemon=True).start()
+
     def _kind_changed(self):
         nfs = self.kind.get_selected() == 1
         self.port_hint.set_text("Usual: %d" % core.SHARE_PORTS["nfs" if nfs else "smb"])
@@ -287,6 +320,10 @@ class FolderEditor(Gtk.Box):
         e = dict(old)
         if self.use is not None:
             e["enabled"] = self.use.get_active()
+        if self.finder and self.where.get_selected() == 0 and self.host.text():
+            right = core.plex_data_folder(self.host.text())
+            if right != self.host.text().rstrip("/"):
+                self.host.set_text(right)            # (the folder above or below it was chosen)
         e["host"] = self.host.text()
         e["target"] = self.target.text()
         e["readOnly"] = self.ro.get_active()
@@ -433,7 +470,7 @@ class Window(Adw.ApplicationWindow):
         self.b_restart.connect("clicked", lambda _b: self.compose_job("Restarting StormAmp", ["restart"]))
         self.b_update = Gtk.Button(label="Update StormAmp")
         self.b_update.connect("clicked", lambda _b: self.job("Updating StormAmp",
-                                                             lambda r: core.update(r, self.settings)))
+                                                             lambda r: updates.update(r, self.settings)))
         self.b_open = Gtk.Button(label="Open StormAmp")
         self.b_open.connect("clicked", self.on_open)
         g.add(button_row(self.b_apply, self.b_start, self.b_stop, self.b_restart, self.b_update, self.b_open))
@@ -444,7 +481,60 @@ class Window(Adw.ApplicationWindow):
         hint.add_css_class("field")
         g.add(hint)
         p.add(g)
+
+        s = self.settings
+        g = group("Updates And Service")
+        self.updates_label = Gtk.Label(xalign=0, wrap=True)
+        self.updates_label.add_css_class("field")
+        g.add(self.updates_label)
+        self.b_check = Gtk.Button(label="Check For Updates")
+        self.b_check.connect("clicked", self.on_check)
+        self.b_notes = Gtk.Button(label="See The Release")
+        self.b_notes.connect("clicked", lambda _b: self.open_address(updates.load_state(self.settings).get("url")))
+        g.add(button_row(self.b_check, self.b_notes))
+        self.modes = ["off", "tell", "auto"]
+        self.f_updates = dropdown(["Don't Look", "Tell Me", "Install It For Me"], self.modes.index(s["updates"])
+                                  if s["updates"] in self.modes else 0)
+        self.f_hour = dropdown(["%02d:00" % h for h in range(24)], s["updateHour"])
+        self.hour_label = Gtk.Label(label="Look Each Day After")
+        self.updates_field = Field("When There's A Newer StormAmp", "", widget=self.f_updates,
+                                   suffix=[self.hour_label, self.f_hour])
+        g.add(self.updates_field)
+        self.mode_hint = Gtk.Label(xalign=0, wrap=True)
+        self.mode_hint.add_css_class("field-hint")
+        self.updates_field.append(self.mode_hint)
+        self.f_updates.connect("notify::selected", lambda *_: self._mode_shown())
+        sbox = Gtk.Box(spacing=6)
+        sbox.add_css_class("field")
+        self.f_service = Gtk.CheckButton(active=bool(s["service"]), valign=Gtk.Align.START)
+        self.f_service.update_property([Gtk.AccessibleProperty.LABEL], ["Run StormAmp As A System Service"])
+        sbox.append(self.f_service)
+        sbox.append(Gtk.Label(xalign=0, wrap=True, hexpand=True, label=(
+            "Run StormAmp As A System Service (stormamp-server.service). It starts with this machine either way. As a "
+            "service it's also stopped cleanly at shutdown, shows in systemctl, and starts again after a restart even if "
+            "you'd stopped it.")))
+        g.add(sbox)
+        self.b_background = Gtk.Button(label="Save Updates And Service")
+        self.b_background.connect("clicked", self.on_background)
+        g.add(button_row(self.b_background))
+        if not core.has_systemd():
+            for w in (self.f_updates, self.f_hour, self.f_service):
+                w.set_sensitive(False)
+            self.no_systemd = True
+        self._mode_shown()
+        p.add(g)
         self.stack.add_titled(p, "server", "Server").set_icon_name("network-server-symbolic")
+
+    def _mode_shown(self):
+        i = self.f_updates.get_selected()
+        self.hour_label.set_visible(i > 0)
+        self.f_hour.set_visible(i > 0)
+        self.mode_hint.set_text("This machine doesn't use systemd, so Setup can't look by itself here." if
+                                getattr(self, "no_systemd", False) else [
+            "Setup only looks when you choose Check For Updates.",
+            "Setup looks once a day, even when it's closed, and shows a desktop notification if you're signed in here.",
+            "It's installed at that time (or when this machine is next on), which restarts StormAmp and stops anything playing for a moment. If the new "
+            "version doesn't start, the one before is put back. Needs the docker group."][i])
 
     def _build_folders(self):
         p = page("Folders")
@@ -458,7 +548,9 @@ class Window(Adw.ApplicationWindow):
             g.add(ed)
             p.add(g)
         self.extra_group = group("Other Folders", "Anything else StormAmp should see, e.g. a Tidarr or downloads "
-                                 "folder kept apart from the music, at a folder inside StormAmp of your choosing.")
+                                 "folder kept apart from the music, at a folder inside StormAmp of your choosing. "
+                                 "Audiobooks don't need one: StormAmp gets them from Audiobookshelf, which you "
+                                 "connect in StormAmp under Books.")
         self.extra_eds = []
         add = Gtk.Button(label="Add A Folder", halign=Gtk.Align.START)
         add.add_css_class("field")
@@ -601,6 +693,7 @@ class Window(Adw.ApplicationWindow):
         s["plex"] = {"scheme": "https" if self.plex_scheme.get_selected() == 1 else "http",
                      "host": self.f_plex.text(), "port": self.plex_port.get_text().strip()}
         s["source"] = ["github", "folder", "image"][self.src.get_selected()]
+        self._gather_background(s)
         s["sourceFolder"] = self.f_srcdir.text()
         s["image"] = self.f_image.text()
         s["installFolder"] = os.path.expanduser(self.f_install.text()).rstrip("/") or "/"
@@ -616,6 +709,11 @@ class Window(Adw.ApplicationWindow):
             ed.prefix = "extra.%d" % i          # (after a Remove, the ones below move up)
         s["extra"] = [ed.value(getattr(ed, "entry_data", {})) for ed in self.extra_eds]
         return s
+
+    def _gather_background(self, s):
+        s["service"] = self.f_service.get_active()
+        s["updates"] = self.modes[self.f_updates.get_selected()]
+        s["updateHour"] = self.f_hour.get_selected()
 
     def passwords(self):
         out = {}
@@ -725,6 +823,8 @@ class Window(Adw.ApplicationWindow):
             core.apply(r, s, before=before, passwords=pws)
             self.settings, self.saved = s, copy.deepcopy(s)
             GLib.idle_add(self._forget_passwords)
+            if core.has_systemd() and not s["offered"]:
+                GLib.idle_add(self._offer_service)
         self.job("Saving and starting StormAmp", go)
 
     def _forget_passwords(self):
@@ -735,9 +835,71 @@ class Window(Adw.ApplicationWindow):
                 ed.pw.entry.set_property("placeholder-text", "Saved: leave empty to keep it")
         return False
 
+    def _offer_service(self):
+        """Once, after the first save: a service, and being told of updates."""
+        if self.busy:                        # (the save is just finishing)
+            GLib.timeout_add(200, self._offer_service)
+            return False
+        s = self.settings
+        s["offered"] = True
+        core.save_settings(s)
+        if s["service"] and (s["updates"] != "off" or s["source"] == "folder"):
+            return False                     # chosen already
+        looks = s["updates"] == "off" and s["source"] != "folder"
+        d = Gtk.MessageDialog(transient_for=self, modal=True, text="Install StormAmp As A Service?", secondary_text=(
+            "StormAmp is running, and starts with this machine. As a system service it's also stopped cleanly at "
+            "shutdown and shows in systemctl.%s\n\nYou can change this later under Updates And Service on the Server page."
+            % (" Setup will also look for updates once a day and tell you." if looks else "")))
+        d.add_button("Not Now", Gtk.ResponseType.CANCEL)
+        d.add_button("Install As A Service", Gtk.ResponseType.ACCEPT).add_css_class("suggested-action")
+
+        def answered(_d, what):
+            d.destroy()
+            if what == Gtk.ResponseType.ACCEPT:
+                self.f_service.set_active(True)
+                if looks:
+                    self.f_updates.set_selected(1)
+                self.on_background(None)
+        d.connect("response", answered)
+        d.present()
+        return False
+
+    def on_background(self, _b):
+        s = copy.deepcopy(self.settings)
+        self._gather_background(s)
+        s["offered"] = True
+
+        def go(r):
+            core.set_background(r, s)
+            core.save_settings(s)
+            self.settings, self.saved = s, copy.deepcopy(s)
+        self.job("Saving updates and service", go)
+
+    def on_check(self, _b):
+        self.b_check.set_sensitive(False)
+        self.updates_label.set_text("Looking for updates…")
+        s = self.settings
+
+        def look():
+            try:
+                updates.check(s)
+            except OSError as e:
+                GLib.idle_add(self.toast, "Couldn't keep what was found: %s" % e)
+            GLib.idle_add(self._checked)
+        self.checking = True
+        threading.Thread(target=look, daemon=True).start()
+
+    def _checked(self):
+        self.checking = False
+        self._sensitive()
+        return False
+
     def on_open(self, _b):
+        self.open_address(core.web_address(self.settings))
+
+    def open_address(self, url):
         try:
-            Gio.AppInfo.launch_default_for_uri(core.web_address(self.settings), None)
+            Gio.AppInfo.launch_default_for_uri(url, None)
         except GLib.Error as e:
             self.toast("Couldn't open a browser: %s" % e.message)
 
@@ -843,6 +1005,14 @@ class Window(Adw.ApplicationWindow):
         self.b_restart.set_sensitive(free and ok and made and status in ("running", "unknown"))
         self.b_update.set_sensitive(free and ok and made)
         self.b_open.set_sensitive(made)
+        checking = getattr(self, "checking", False)
+        ust = updates.load_state(self.settings) if made else {}
+        if not checking:
+            self.updates_label.set_text(updates.describe(self.settings, ust) if made else
+                                        "Setup can look for updates once StormAmp is set up.")
+        self.b_check.set_sensitive(free and made and not checking and self.settings["source"] != "folder")
+        self.b_notes.set_visible(bool(ust.get("url")) and bool(ust.get("newer") or ust.get("setup") or ust.get("failed")))
+        self.b_background.set_sensitive(free and made and core.has_systemd())
 
 
 class App(Adw.Application):

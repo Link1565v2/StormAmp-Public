@@ -8,7 +8,7 @@ import shutil
 import subprocess
 import sys
 
-from . import VERSION, core
+from . import VERSION, core, updates
 
 
 def ask(prompt, default="", check=None):
@@ -41,11 +41,11 @@ def choose(prompt, options, default=0):
     return int(v) - 1
 
 
-def ask_folder(title, why, e, default_target, default_mount, passwords, optional=True):
+def ask_folder(title, why, e, default_target, default_mount, passwords, optional=True, key=""):
     print("\n== %s ==\n%s" % (title, why))
     e = dict(e)
     if optional:
-        e["enabled"] = yes("Use this folder?", bool(e.get("enabled")))
+        e["enabled"] = yes("%s?" % core.ADD_FOLDER[key].capitalize().replace("plex's", "Plex's"), bool(e.get("enabled")))
         if not e["enabled"]:
             return e
     sh = e.get("share") or {}
@@ -80,13 +80,26 @@ def ask_folder(title, why, e, default_target, default_mount, passwords, optional
         e["share"] = sh
     else:
         e["share"] = None
-        e["host"] = ask("Folder on this machine", e.get("host", ""), lambda v: core.check_path(v, "The folder"))
+        host = e.get("host", "")
+        if key == "plexdata" and not host:
+            host = core.find_plex_data() or ""
+            print("Found Plex's data folder." if host else "Plex's data folder wasn't found on this machine.")
+        e["host"] = ask("Folder on this machine", host, lambda v: core.check_path(v, "The folder"))
+        if key == "plexdata":
+            e["host"] = core.plex_data_folder(e["host"])
     if not optional and default_target == "/data":
         return e                     # always /data, and always written to
     e["target"] = ask("Folder inside StormAmp", e.get("target") or default_target,
                       lambda v: core.check_path(v, "The folder inside StormAmp"))
     e["readOnly"] = yes("Read only (StormAmp can't change anything in it)?", bool(e.get("readOnly")))
     return e
+
+
+UPDATE_MODES = ["Don't look", "Look each day and tell me", "Look each day and install it"]
+
+
+def check_hour(v):
+    return None if str(v).isdigit() and int(v) <= 23 else "A number from 0 to 23."
 
 
 def interactive(s):
@@ -99,7 +112,7 @@ def interactive(s):
         s["folders"]["data"]["host"] = os.path.join(s["installFolder"], "data")
     for key, title, target, _ro, why in core.FOLDERS:
         s["folders"][key] = ask_folder(title, why, s["folders"][key], target, "/mnt/stormamp/" + key, passwords,
-                                       optional=key != "data")
+                                       optional=key != "data", key=key)
     extra = []
     for i, e in enumerate(s.get("extra") or []):
         print("\nOther folder %d: %s -> %s" % (i + 1, core.host_folder(e), e["target"]))
@@ -132,6 +145,17 @@ def interactive(s):
                                 lambda v: core.check_settings(dict(s, sourceFolder=v)).get("sourceFolder"))
     elif s["source"] == "image":
         s["image"] = ask("Image", s["image"], lambda v: core.check_settings(dict(s, image=v)).get("image"))
+    if core.has_systemd():
+        first = not s["offered"]
+        s["service"] = yes("Run StormAmp as a system service (it starts with this machine either way; this way systemctl "
+                           "looks after it too)?", s["service"] or first)
+        if s["source"] != "folder":
+            modes = ["off", "tell", "auto"]
+            s["updates"] = modes[choose("When there's a newer StormAmp?", UPDATE_MODES,
+                                        1 if first else modes.index(s["updates"]))]
+            if s["updates"] != "off":
+                s["updateHour"] = int(ask("Hour of the day to look (0 to 23)", s["updateHour"], check_hour))
+        s["offered"] = True
     return s, passwords
 
 
@@ -157,6 +181,13 @@ def main(argv=None):
     sub.add_parser("stop", help="stop StormAmp")
     sub.add_parser("restart", help="restart StormAmp")
     sub.add_parser("update", help="fetch or pull the newest StormAmp and start it")
+    p = sub.add_parser("check-updates", help="look for a newer StormAmp")
+    p.add_argument("--scheduled", action="store_true", help=argparse.SUPPRESS)
+    p = sub.add_parser("updates", help="choose what happens each day: off, tell (look and say) or auto (install it)")
+    p.add_argument("mode", choices=["off", "tell", "auto"])
+    p.add_argument("--at", type=int, metavar="HOUR", help="the hour to look, 0 to 23 (default: 4)")
+    p = sub.add_parser("service", help="run StormAmp as a system service, or not")
+    p.add_argument("mode", choices=["on", "off"])
     sub.add_parser("apply", help="save again from the saved settings (after changing them in the window)")
     p = sub.add_parser("logs", help="show the server's log")
     p.add_argument("-f", "--follow", action="store_true")
@@ -201,7 +232,15 @@ def main(argv=None):
             else:
                 print("StormAmp (%s): %s, %s" % (s["installFolder"], core.status(s) if st["access"] else "unknown",
                                                  core.web_address(s)))
-        elif a.cmd in ("start", "stop", "restart", "update", "logs", "apply", "open", "compose"):
+                bg = core.background_state()
+                print("System service: %s. Updates: %s." % (
+                    "yes" if bg["service"] == s["installFolder"] else "no",
+                    "looked for each day after %02d:00, %s" % (bg["hour"] or 0, "installed" if s["updates"] == "auto"
+                                                               else "you're told")
+                    if bg["updates"] == s["installFolder"] else "not looked for"))
+                print(updates.describe(s, updates.load_state(s)))
+        elif a.cmd in ("start", "stop", "restart", "update", "logs", "apply", "open", "compose", "check-updates",
+                       "updates", "service"):
             if not found:
                 print("StormAmp isn't set up yet: run stormamp-server-setup setup first.")
                 return 1
@@ -210,7 +249,27 @@ def main(argv=None):
             elif a.cmd in ("stop", "restart"):
                 r.docker(s, [a.cmd])
             elif a.cmd == "update":
-                core.update(r, s)
+                updates.update(r, s)
+            elif a.cmd == "check-updates":
+                if a.scheduled:
+                    updates.scheduled(r, s)
+                else:
+                    st = updates.check(s)
+                    print(updates.describe(s, st))
+                    return 1 if st.get("error") else 0
+            elif a.cmd in ("updates", "service"):
+                if a.cmd == "service":
+                    s["service"] = a.mode == "on"
+                else:
+                    s["updates"] = a.mode
+                    s["updateHour"] = s["updateHour"] if a.at is None else a.at
+                s["offered"] = True
+                errs = core.check_settings(s)
+                if errs:
+                    print_errors(errs)
+                    return 1
+                core.set_background(r, s)
+                core.save_settings(s)
             elif a.cmd == "apply":
                 core.apply(r, s, before=s)
             elif a.cmd == "compose":

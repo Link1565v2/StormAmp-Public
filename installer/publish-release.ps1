@@ -63,6 +63,13 @@ $extras = @(
     @{ from = "apk\StormAmp.apk";        as = "StormAmp-Android-$($andro.versionName).apk" },
     @{ from = "apk\StormAmpWatch.apk";   as = "StormAmp-Watch-$($watch.versionName).apk" },
     @{ from = "pcapp\StormAmpSetup.exe"; as = "StormAmp-Windows-App-Setup-$($win.version).exe" })
+# StormAmp Server Setup for Linux, as linux-installer/packaging/make-packages.sh last built it. (get.sh names the
+# release it downloads from, so it keeps working whether or not a newer release has them.)
+$lin = [regex]::Match((Get-Content (Join-Path $root "linux-installer\get.sh") -Raw), '(?m)^VERSION=(\S+)').Groups[1].Value
+foreach ($n in @("stormamp-server-setup_${lin}_all.deb", "stormamp-server-setup-$lin-1-any.pkg.tar.zst")) {
+    if (Test-Path (Join-Path $root "linux-installer\dist\$n")) { $extras += @{ from = "linux-installer\dist\$n"; as = $n } }
+    else { Write-Host "Leaving out $n`: it isn't in linux-installer\dist" }
+}
 if ($DryRun) {
     Write-Host "Dry run: StormAmp $cur -> $Version$(if ($Beta) { ' (beta)' }) would publish on $repo, with:"
     $extras | ForEach-Object { Write-Host "  $($_.as)" }

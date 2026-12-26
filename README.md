@@ -259,7 +259,13 @@ commit is by then, so one waiter covers every commit made meanwhile) and writes 
 StormAmp's server also runs on Linux, in Docker: see [Linux and Docker](docker/README.md) for
 setting it up and what works differently there.
 [StormAmp Server Setup](linux-installer/README.md) is an app for Debian, Ubuntu and Arch that does it for you:
-it installs Docker, asks for your folders, mounts them and starts the server.
+it installs Docker, asks for your folders, mounts them and starts the server. To install and open it, in a terminal:
+
+    curl -fsSL https://raw.githubusercontent.com/Link1565v2/StormAmp-Public/main/linux-installer/get.sh | sh
+
+To open it again later, choose **StormAmp Server Setup** in the applications menu, or run:
+
+    stormamp-server-setup
 
 ## Run as a Windows service
 

@@ -12,16 +12,23 @@ input, so a network share's password is never on a command line or in a log. Ver
   mount-share          a systemd .mount unit for an SMB or NFS share, its password in a root-only file under
                        /etc/stormamp/credentials, started now and at every start-up, with Docker waiting for it
   unmount-share        that undone
+  background           a systemd service that starts and stops StormAmp with the machine, and a daily timer
+                       that looks for updates, each made or removed; both run as the person, not root
   build                docker build of StormAmp's source
   compose              docker compose in the install folder (only the commands Setup uses)
 
 It's deliberately standalone (only Python's standard library) and checks everything it's given."""
+import fcntl
+import grp
 import hashlib
 import json
 import os
+import pwd
 import re
+import struct
 import subprocess
 import sys
+import time
 
 UNIT_DIR = "/etc/systemd/system"
 CRED_DIR = "/etc/stormamp/credentials"
@@ -94,8 +101,45 @@ def apt_has(pkg):
     return m.group(1) if m and m.group(1) != "(none)" else None
 
 
+APT_LOCKS = ("/var/lib/dpkg/lock-frontend", "/var/lib/apt/lists/lock")
+
+
+def lock_holder(path):
+    """The process holding one of apt's locks: "apt (2476)", or None when it's free."""
+    try:
+        with open(path, "rb") as f:
+            got = fcntl.fcntl(f, fcntl.F_GETLK, struct.pack("hhqqi4x", fcntl.F_WRLCK, os.SEEK_SET, 0, 0, 0))
+    except OSError:
+        return None
+    kind, _, _, _, pid = struct.unpack("hhqqi4x", got)
+    if kind == fcntl.F_UNLCK:
+        return None
+    try:
+        with open("/proc/%d/comm" % pid) as f:
+            return "%s (process %d)" % (f.read().strip(), pid)
+    except OSError:
+        return "process %d" % pid
+
+
+def apt(*args, wait=120):
+    # Only one program at a time can install packages: automatic updates, or an install left open somewhere.
+    end, told = time.monotonic() + wait, None
+    while True:
+        who = next(filter(None, map(lock_holder, APT_LOCKS)), None)
+        if not who:
+            break
+        if time.monotonic() >= end:
+            raise Refused("Another program is still installing or updating packages: %s. Finish or close it, then try "
+                          "again." % who)
+        if who != told:
+            say("Waiting for another program that's installing or updating packages: %s" % who)
+            told = who
+        time.sleep(1)
+    run(["apt-get", "-o", "DPkg::Lock::Timeout=60"] + list(args), env=APT_ENV)
+
+
 def apt_install(pkgs, recommends=False):
-    run(["apt-get", "install", "-y"] + ([] if recommends else ["--no-install-recommends"]) + pkgs, env=APT_ENV)
+    apt("install", "-y", *([] if recommends else ["--no-install-recommends"]), *pkgs)
 
 
 def pacman(pkgs):
@@ -119,7 +163,7 @@ def install_docker(req):
         # Arch's docker-compose package is the compose plugin (docker compose).
         pacman(["docker", "docker-compose", "docker-buildx"])
     elif fam == "debian":
-        run(["apt-get", "update"], env=APT_ENV)
+        apt("update")
         if method == "docker-repo":
             if installed("docker.io"):
                 raise Refused("Docker is already installed from this system's own packages (docker.io), and Docker's "
@@ -174,7 +218,7 @@ def docker_repo():
     with open("/etc/apt/sources.list.d/docker.list", "w") as f:
         f.write("deb [arch=%s signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/%s %s stable\n"
                 % (arch, distro, codename))
-    run(["apt-get", "update"], env=APT_ENV)
+    apt("update")
 
 
 def install_share_tools(req):
@@ -182,7 +226,7 @@ def install_share_tools(req):
     if fam == "arch":
         pacman(["cifs-utils" if kind == "smb" else "nfs-utils"])
     elif fam == "debian":
-        run(["apt-get", "update"], env=APT_ENV)
+        apt("update")
         apt_install(["cifs-utils" if kind == "smb" else "nfs-common"])
     else:
         raise Refused("Only Arch and Debian/Ubuntu are known.")
@@ -384,6 +428,110 @@ def unmount_share(req):
     say("Unmounted %s." % mp)
 
 
+# ------------------------------------------------------------------ a service, and the daily look for updates
+
+SERVICE, LOOK, TIMER = "stormamp-server.service", "stormamp-server-updates.service", "stormamp-server-updates.timer"
+SETUP = "/usr/bin/stormamp-server-setup"
+
+
+def unit_arg(v):
+    # One word of an ExecStart line.
+    return '"%s"' % v.replace("\\", "\\\\").replace('"', '\\"').replace("%", "%%").replace("$", "$$")
+
+
+def unit_folder(name):
+    """The install folder a unit of ours is for, or None if there's no such unit."""
+    path = os.path.join(UNIT_DIR, name)
+    if not os.path.exists(path):
+        return None
+    with open(path) as f:
+        text = f.read()
+    m = re.search(r"^# Folder: (.*)$", text, re.M)
+    if not text.startswith(MARK) or not m:
+        raise Refused("%s wasn't made by StormAmp Server Setup: leaving it alone." % path)
+    return m.group(1)
+
+
+def write_unit(name, lines):
+    path = os.path.join(UNIT_DIR, name)
+    with open(path + ".tmp", "w") as f:
+        f.write("\n".join(lines) + "\n")
+    os.chmod(path + ".tmp", 0o644)
+    os.replace(path + ".tmp", path)
+
+
+def service_lines(folder, who, stops=True):
+    # Wants, not Requires: Docker being stopped for an upgrade mustn't take this with it. The container's own restart
+    # policy brings it back then.
+    return ["%s: starts StormAmp with this machine, and stops it cleanly." % MARK, "# Folder: %s" % folder,
+            "[Unit]", "Description=StormAmp music server", "Wants=docker.service network-online.target",
+            "After=docker.service network-online.target", "StartLimitIntervalSec=600", "StartLimitBurst=10", "",
+            "[Service]", "Type=oneshot", "RemainAfterExit=yes"] + who + [
+            "WorkingDirectory=%s" % unit_value(folder), "ExecStart=/usr/bin/docker compose up -d"] + (
+            ["ExecStop=/usr/bin/docker compose stop"] if stops else []) + [
+            "Restart=on-failure", "RestartSec=15", "TimeoutStartSec=600", "TimeoutStopSec=90", "",
+            "[Install]", "WantedBy=multi-user.target"]
+
+
+def background(req):
+    folder, user = path_ok(req.get("folder"), "install folder"), user_ok(req.get("user"))
+    was = path_ok(req["replaces"], "install folder") if req.get("replaces") else folder
+    hour = int_ok(req.get("hour"), "The hour")
+    if hour > 23:
+        raise Refused("The hour has to be from 0 to 23.")
+    if not os.path.isdir("/run/systemd/system"):
+        raise Refused("This machine doesn't use systemd.")
+    try:
+        pwd.getpwnam(user)
+        grp.getgrnam("docker")
+    except KeyError as e:
+        raise Refused("There's no such account or group: %s" % e)
+    if not os.path.isfile(os.path.join(folder, "compose.yaml")):
+        raise Refused("There's no compose.yaml in %s." % folder)
+    # As the person whose folder it is, with the use of Docker: nothing here runs as root.
+    who = ["User=%s" % user, "SupplementaryGroups=docker"]
+    have = {n: unit_folder(n) for n in (SERVICE, LOOK, TIMER)}
+    for n, want in ((SERVICE, req.get("service")), (LOOK, req.get("updates")), (TIMER, req.get("updates"))):
+        if want and have[n] not in (None, folder, was):
+            raise Refused("This machine already looks after a StormAmp in %s. Turn that off in Setup first (its install "
+                          "folder is on the Settings page)." % have[n])
+    if req.get("service"):
+        write_unit(SERVICE, service_lines(folder, who))
+        systemctl("daemon-reload")
+        systemctl("enable", SERVICE)
+        systemctl("restart" if have[SERVICE] not in (None, folder) else "start", SERVICE)
+        say("StormAmp is a system service: %s." % SERVICE)
+    elif have[SERVICE] in (folder, was):
+        # Without its ExecStop first, so that taking the service away doesn't stop StormAmp.
+        write_unit(SERVICE, service_lines(have[SERVICE], who, stops=False))
+        systemctl("daemon-reload")
+        systemctl("disable", "--now", SERVICE)
+        os.remove(os.path.join(UNIT_DIR, SERVICE))
+        systemctl("daemon-reload")
+        say("StormAmp isn't a system service any more. It's still running, and starts when Docker does.")
+    if req.get("updates"):
+        write_unit(LOOK, ["%s: looks for a newer StormAmp." % MARK, "# Folder: %s" % folder,
+                          "[Unit]", "Description=Look for a newer StormAmp", "Wants=network-online.target",
+                          "After=network-online.target docker.service", "ConditionPathExists=%s" % SETUP, "",
+                          "[Service]", "Type=oneshot"] + who + [
+                          "ExecStart=%s --install-folder %s check-updates --scheduled" % (SETUP, unit_arg(folder))])
+        write_unit(TIMER, ["%s: when to look for a newer StormAmp." % MARK, "# Folder: %s" % folder, "# Hour: %d" % hour,
+                           "[Unit]", "Description=Look for a newer StormAmp each day", "",
+                           "[Timer]", "OnCalendar=*-*-* %02d:00:00" % hour, "RandomizedDelaySec=15min",
+                           "Persistent=true", "", "[Install]", "WantedBy=timers.target"])
+        systemctl("daemon-reload")
+        systemctl("enable", TIMER)
+        systemctl("restart", TIMER)
+        say("Updates are looked for each day, soon after %02d:00." % hour)
+    elif have[TIMER] in (folder, was):
+        systemctl("disable", "--now", TIMER)
+        for n in (TIMER, LOOK):
+            if os.path.exists(os.path.join(UNIT_DIR, n)):
+                os.remove(os.path.join(UNIT_DIR, n))
+        systemctl("daemon-reload")
+        say("Updates aren't looked for any more.")
+
+
 # ------------------------------------------------------------------ docker compose
 
 def build(req):
@@ -415,6 +563,7 @@ VERBS = {
     "prepare-folder": prepare_folder,
     "mount-share": mount_share,
     "unmount-share": unmount_share,
+    "background": background,
     "build": build,
     "compose": compose,
 }

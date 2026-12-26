@@ -37,9 +37,13 @@ FOLDERS = [
      "A folder of your own for the nightly playlist backups (choose /backups in StormAmp's Settings › "
      "Playlist Backups). Without it they're kept in the data folder."),
     ("plexdata", "Plex's Data Folder", "/plexdata", True,
-     "The folder that holds \"Plex Media Server\", read only, when Plex runs on this machine: for the "
-     "playlist entries only Plex's own database has."),
+     "Only if Plex runs on this machine; leave it off if Plex is on another computer. It's where Plex keeps its "
+     "own database, which StormAmp reads (and never changes) to find repeats of a song that Plex hides in a "
+     "playlist."),
 ]
+# What each one's switch says: turning it on is adding it, not using one that's been chosen already.
+ADD_FOLDER = {"music": "Add A Music Folder", "videos": "Add A Music Videos Folder",
+              "backups": "Add A Playlist Backups Folder", "plexdata": "Add Plex's Data Folder"}
 FOLDER_KEYS = [f[0] for f in FOLDERS]
 SHARE_PORTS = {"smb": 445, "nfs": 2049}
 
@@ -70,6 +74,10 @@ def default_settings():
         "gid": gid if uid else 1000,
         "folders": folders,
         "extra": [],                   # [{"host", "target", "readOnly", "share"}]
+        "service": False,              # a systemd service of its own
+        "updates": "off",              # off | tell | auto
+        "updateHour": 4,
+        "offered": False,              # whether running as a service has been offered
     }
 
 
@@ -109,7 +117,10 @@ def load_settings(install=None):
     """The settings saved in the install folder, over the defaults (so a newer version's new keys are filled in).
     Returns (settings, found)."""
     s = default_settings()
-    install = install or install_folder_remembered() or DEFAULT_INSTALL
+    remembered = install_folder_remembered()
+    if remembered and not install and not os.path.isdir(remembered):
+        remembered = None                    # (deleted since: start again from the usual place)
+    install = install or remembered or DEFAULT_INSTALL
     s["installFolder"] = install
     path = os.path.join(install, SETTINGS_NAME)
     try:
@@ -256,6 +267,10 @@ def check_settings(s):
                 raise ValueError
         except (TypeError, ValueError):
             errs[f] = "A number (the account's id, e.g. 1000)."
+    if s.get("updates") not in ("off", "tell", "auto"):
+        errs["updates"] = "off, tell or auto."
+    if not isinstance(s.get("updateHour"), int) or not 0 <= s["updateHour"] <= 23:
+        errs["updateHour"] = "An hour from 0 to 23."
     src = s.get("source")
     if src == "folder":
         p = s.get("sourceFolder", "")
@@ -319,11 +334,94 @@ def check_there(s):
             os.stat(e["host"])
             if not os.path.isdir(e["host"]):
                 errs[where + ".host"] = "That's a file, not a folder."
+            elif where == "folders.plexdata" and _has_plex(plex_data_folder(e["host"])) is False:
+                errs[where + ".host"] = "There's no \"Plex Media Server\" folder in it."
         except PermissionError:
             pass                             # it may well be there: this account just can't look
         except OSError:
             errs[where + ".host"] = "There's no folder there."
     return errs
+
+
+# ------------------------------------------------------------ Plex's data folder
+
+PLEX_INNER = "Plex Media Server"
+PLEX_SUPPORT = "Library/Application Support"
+PLEX_PLACES = [                              # where each package of Plex keeps it
+    "/var/lib/plexmediaserver/" + PLEX_SUPPORT,                       # Plex's own .deb
+    "/var/lib/plex",                                                  # Arch (AUR)
+    "/var/lib/plex/" + PLEX_SUPPORT,
+    "/var/snap/plexmediaserver/common/" + PLEX_SUPPORT,               # Snap
+]
+
+
+def _has_plex(base):
+    """True, False, or None when this account isn't allowed to look."""
+    try:
+        os.stat(os.path.join(base, PLEX_INNER))
+        return os.path.isdir(os.path.join(base, PLEX_INNER))
+    except PermissionError:
+        return None
+    except OSError:
+        return False
+
+
+def plex_data_folder(path):
+    """The folder that holds "Plex Media Server", from that folder, from the one inside it, or from the one above
+    (a Plex container's /config): whichever of them was chosen."""
+    path = path.rstrip("/") or path
+    if os.path.basename(path) == PLEX_INNER:
+        return os.path.dirname(path)
+    if not _has_plex(path) and _has_plex(os.path.join(path, PLEX_SUPPORT)):
+        return os.path.join(path, PLEX_SUPPORT)
+    return path
+
+
+def _plex_service_folder():
+    """Where Plex's service was told to keep its data, if it says."""
+    if not shutil.which("systemctl"):
+        return None
+    out = run(["systemctl", "show", "plexmediaserver", "-p", "Environment", "--value"],
+              stderr=subprocess.DEVNULL).stdout
+    try:
+        for word in shlex.split(out):
+            if word.startswith("PLEX_MEDIA_SERVER_APPLICATION_SUPPORT_DIR="):
+                return word.split("=", 1)[1]
+    except ValueError:
+        pass
+    return None
+
+
+def _plex_containers():
+    """The folders on this machine that Plex containers keep their /config in."""
+    if not shutil.which("docker"):
+        return []
+    ids = run(["docker", "ps", "-aq"], stderr=subprocess.DEVNULL).stdout.split()
+    if not ids:
+        return []
+    try:
+        found = json.loads(run(["docker", "inspect"] + ids, stderr=subprocess.DEVNULL).stdout)
+    except ValueError:
+        return []
+    out = []
+    for c in found:
+        if "plex" in ((c.get("Config") or {}).get("Image") or "").lower():
+            out += [os.path.join(m["Source"], PLEX_SUPPORT) for m in c.get("Mounts") or []
+                    if m.get("Destination") == "/config" and m.get("Source")]
+    return out
+
+
+def find_plex_data():
+    """Plex's data folder on this machine, or None. Looks where its service says, where its packages keep it, and in
+    Plex's Docker containers (when this account may use Docker)."""
+    hidden = None
+    for base in [_plex_service_folder()] + PLEX_PLACES + _plex_containers():
+        there = _has_plex(base) if base else False
+        if there:
+            return base
+        if there is None:
+            hidden = hidden or base          # something's there that only Plex's account can see into
+    return hidden
 
 
 def host_folder(e):
@@ -590,11 +688,14 @@ class Runner:
                                 stdin_text=self._password + "\n" + json.dumps(request), own_session=True)
         return self._stream(["sudo", "-n", HELPER], stdin_text=json.dumps(request), own_session=True)
 
-    def docker(self, s, args):
-        """docker compose in the install folder: as this account if it can use Docker, otherwise through the helper."""
+    def can_use_docker(self):
         if self.docker_direct is None:
             self.docker_direct = run(["docker", "info", "--format", "{{.ServerVersion}}"]).returncode == 0
-        if self.docker_direct:
+        return self.docker_direct
+
+    def docker(self, s, args):
+        """docker compose in the install folder: as this account if it can use Docker, otherwise through the helper."""
+        if self.can_use_docker():
             code = self.cmd(["docker", "compose"] + args, cwd=s["installFolder"])
             if code:
                 raise SetupError("docker compose %s didn't work: the lines above say why." % " ".join(args))
@@ -603,10 +704,8 @@ class Runner:
 
     def build(self, s, pull=False):
         """Builds StormAmp's image from its source."""
-        if self.docker_direct is None:
-            self.docker_direct = run(["docker", "info", "--format", "{{.ServerVersion}}"]).returncode == 0
         ctx = build_context(s)
-        if self.docker_direct:
+        if self.can_use_docker():
             if self.cmd(["docker", "build"] + (["--pull"] if pull else []) + ["-t", image_name(s), ctx]):
                 raise SetupError("StormAmp couldn't be built: the lines above say why.")
         else:
@@ -752,27 +851,64 @@ def apply(r, s, before=None, passwords=None):
         forget_shares(r, before, s)
     mount_shares(r, s, passwords or {})
     prepare_folders(r, s)
-    save_settings(s)
-    r.say("Writing " + write_compose(s))
-    fetch_source(r, s)
-    if s["source"] == "image":
-        r.docker(s, ["pull"])
-    else:
-        r.build(s)
-    # A share that was mounted again isn't seen by a container that's already running, so it's made again.
-    shares = any(e.get("share") for _l, e in mounts(s))
-    r.docker(s, ["up", "-d", "--remove-orphans"] + (["--force-recreate"] if shares else []))
+    from . import updates
+    with updates.only_one(s):
+        save_settings(s)
+        r.say("Writing " + write_compose(s))
+        fetch_source(r, s)
+        if s["source"] == "image":
+            r.docker(s, ["pull"])
+        else:
+            r.build(s)
+        # A share that was mounted again isn't seen by a container that's already running, so it's made again.
+        shares = any(e.get("share") for _l, e in mounts(s))
+        r.docker(s, ["up", "-d", "--remove-orphans"] + (["--force-recreate"] if shares else []))
+        if os.path.exists(updates.state_path(s)):    # (this fetched the newest too)
+            updates.save_state(s, dict(updates.load_state(s), newer=False, failed=None))
     r.say("StormAmp is starting: open %s" % web_address(s))
+    set_background(r, s, before)
 
 
-def update(r, s):
-    """A newer StormAmp: the latest source built again, or the image pulled again, and the container replaced."""
-    fetch_source(r, s)
-    if s["source"] == "image":
-        r.docker(s, ["pull"])
-    else:
-        r.build(s, pull=True)
-    r.docker(s, ["up", "-d", "--remove-orphans"])
+# ---------------------------------------------------------------- a service, and the daily look for updates
+
+UNIT_DIR = "/etc/systemd/system"
+SERVICE_UNIT, TIMER_UNIT = "stormamp-server.service", "stormamp-server-updates.timer"
+
+
+def has_systemd():
+    return os.path.isdir("/run/systemd/system")
+
+
+def background_state():
+    """What the helper has set up: {"service": the install folder it runs, or None, "updates": the folder it looks
+    for updates for, or None, "hour"}."""
+    def notes(name):
+        try:
+            with open(os.path.join(UNIT_DIR, name)) as f:
+                return dict(re.findall(r"^# (Folder|Hour): (.*)$", f.read(), re.M))
+        except OSError:
+            return {}
+    t = notes(TIMER_UNIT)
+    return {"service": notes(SERVICE_UNIT).get("Folder"), "updates": t.get("Folder"),
+            "hour": int(t["Hour"]) if t.get("Hour", "").isdigit() else None}
+
+
+def set_background(r, s, before=None):
+    """Makes the service and the updates timer what the settings say. Asks for nothing when they already are."""
+    folder, looks = s["installFolder"], s["updates"] != "off" and s["source"] != "folder"
+    now = background_state()
+    mine = {folder, before["installFolder"]} if before else {folder}
+    if (now["service"] == folder if s["service"] else now["service"] not in mine) and (
+            (now["updates"] == folder and now["hour"] == int(s["updateHour"])) if looks else now["updates"] not in mine):
+        return
+    if not has_systemd():
+        if s["service"] or looks:
+            raise SetupError("This machine doesn't use systemd, so StormAmp can't be a service here or be checked for "
+                             "updates by itself. It still starts when Docker does.")
+        return
+    r.helper({"verb": "background", "folder": folder, "replaces": before["installFolder"] if before else "",
+              "user": pwd.getpwuid(os.getuid()).pw_name, "service": bool(s["service"]), "updates": looks,
+              "hour": int(s["updateHour"])})
 
 
 def web_address(s):

@@ -13,25 +13,44 @@ It:
 
 ## Installing it
 
-There are no ready-made packages yet. Get StormAmp's source, then:
+**The quick way,** in a terminal, on Debian, Ubuntu and Arch:
 
-**Debian and Ubuntu:**
+    curl -fsSL https://raw.githubusercontent.com/Link1565v2/StormAmp-Public/main/linux-installer/get.sh | sh
 
-    sh linux-installer/packaging/debian/build-deb.sh
-    sudo apt install ./linux-installer/dist/stormamp-server-setup_1.0.0_all.deb
+(No curl? `wget -qO-` in place of `curl -fsSL`.) It downloads the package, checks it, asks for your password to
+install it and what it needs, then opens Setup. Run it again later to update Setup.
 
-**Arch:**
+**By downloading the package:** get the newest `stormamp-server-setup` file from
+[StormAmp's releases](https://github.com/Link1565v2/StormAmp-Public/releases): the `.deb` for Debian and Ubuntu, the
+`.pkg.tar.zst` for Arch. Double-click it, or install it in a terminal, in the folder it's in:
 
-    cd linux-installer/packaging/arch
-    makepkg -si
+    sudo apt install ./stormamp-server-setup_*_all.deb          # Debian, Ubuntu
+    sudo pacman -U stormamp-server-setup-*-any.pkg.tar.zst      # Arch
 
-Then open **StormAmp Server Setup** from the applications menu, or run `stormamp-server-setup`.
+**If you double-click it and Install does nothing,** the desktop has nothing running that can ask for your password.
+That's common on remote and virtual desktops. Use either of the terminal ways above instead. Setup itself is fine
+there: it asks in its own window.
+
+**If it says it couldn't get a lock,** another install or update is running, or is waiting for an answer in another
+window. Finish or close it, then try again.
+
+**From StormAmp's source:** `sh linux-installer/packaging/debian/build-deb.sh` makes the `.deb` (in
+`linux-installer/dist`), or `makepkg -si` in `linux-installer/packaging/arch` builds and installs it on Arch.
+
+## Starting it
+
+The quick way opens Setup for you. After that, or if you installed it another way, choose **StormAmp Server Setup** in the
+applications menu, or run this in a terminal:
+
+    stormamp-server-setup
+
+On a machine with no screen, `stormamp-server-setup setup` asks the same things in the terminal.
 
 ## Using the window
 
 1. **Server:** choose **Install Docker** if it isn't there. Debian 12 has no compose plugin of its own, so
    choose *Docker's Own Packages* there.
-2. **Folders:** turn on the ones you want. For each, choose a folder on this machine or a network share.
+2. **Folders:** add the ones you want. For each, choose a folder on this machine or a network share.
 3. **Settings:** the port, time zone, Plex's address, and where StormAmp comes from.
 4. **Server:** choose **Save And Start**. The first build takes a few minutes; the Log page shows it.
 5. **Open StormAmp**, then choose **Set up: choose your Plex server**.
@@ -51,13 +70,56 @@ Tidarr saves into the music folder, so it needs no folder of its own unless you 
 inside StormAmp is best the same as the path Plex uses. Otherwise add the pair in StormAmp's **Settings >
 Folders**.
 
+**Plex's Data Folder** is only for when Plex runs on this machine; leave it off if Plex is on another computer. Setup
+looks for it when you turn it on, or when you choose **Find It For Me**. It's the folder that holds "Plex Media Server":
+
+| Plex from | Its data folder |
+|---|---|
+| Plex's own package (Debian, Ubuntu) | `/var/lib/plexmediaserver/Library/Application Support` |
+| Arch (AUR) | `/var/lib/plex` |
+| Snap | `/var/snap/plexmediaserver/common/Library/Application Support` |
+| Docker | `Library/Application Support` in the folder its `/config` is kept in |
+
+Setup remembers your choices once you've chosen **Save And Start**, and has them filled in the next time you open it,
+even after updating Setup. A network share's password is kept too, where only root can read it.
+
+Audiobooks don't need a folder: StormAmp gets them from Audiobookshelf over the network. Connect it in
+StormAmp, under **Books**.
+
 Only the data and backups folders are made if they're missing. For the others, Setup says there's no folder there.
+
+## Updates and running as a service
+
+These are under **Updates And Service** on the Server page. After the first **Save And Start**, Setup also offers to
+install StormAmp as a service.
+
+**When There's A Newer StormAmp:**
+- **Don't Look:** Setup only looks when you choose **Check For Updates**.
+- **Tell Me:** Setup looks once a day, even when it's closed. If you're signed in to this machine's desktop you get a
+  notification; otherwise it says so when you next open Setup.
+- **Install It For Me:** it's installed at the time you choose, or when the machine is next on, which
+  restarts StormAmp. If the new version doesn't
+  answer within five minutes, the one before is put back, and that version isn't tried again unless you choose
+  **Update StormAmp**. A StormAmp you've stopped is left alone.
+
+New means a release, not every change to the source. **Update StormAmp** gets the newest source, which can be a little
+later than the release. Setup says when there's a newer Setup too, but doesn't install that itself. With your own source
+folder, updating is up to you.
+
+**Run StormAmp As A System Service:** StormAmp starts with this machine either way, because Docker starts it. As a service
+(`stormamp-server.service`) it's also stopped cleanly at shutdown, shows in `systemctl`, and starts again after a restart
+even if you'd stopped it. Turning it off leaves StormAmp running.
+
+Both run as you, with the use of Docker (the `docker` group), not as root, and need systemd.
 
 ## The command line
 
     stormamp-server-setup setup            asks for everything, then saves and starts
     stormamp-server-setup status           is Docker running, is StormAmp running
     stormamp-server-setup start | stop | restart | update
+    stormamp-server-setup check-updates    look for a newer StormAmp now
+    stormamp-server-setup updates off | tell | auto   (--at 4 for the hour to look)
+    stormamp-server-setup service on | off
     stormamp-server-setup logs -f          the server's log
     stormamp-server-setup compose          print the compose file
     stormamp-server-setup install-docker   (--docker-repo for Docker's own packages)
@@ -71,11 +133,15 @@ Only the data and backups folders are made if they're missing. For the others, S
   `compose.override.yaml` beside it.
 - **Network shares:** a systemd mount unit each, in `/etc/systemd/system`. Docker waits for them at start-up,
   and still starts if one can't be reached.
+- **Service and updates:** `stormamp-server.service`, `stormamp-server-updates.service` and
+  `stormamp-server-updates.timer` in `/etc/systemd/system`. What the last look found is in `updates.json` in the install
+  folder; `journalctl -u stormamp-server-updates` has the rest.
 - **Share passwords:** in `/etc/stormamp/credentials`, readable by root only. Never in the compose file, the
   settings or a log.
 
-Removing the package leaves StormAmp, its data and the mounts as they are. Before removing it, turn off the
-network shares you no longer want and save, which unmounts them.
+Removing the package leaves StormAmp, its data, its service and the mounts as they are, and updates aren't looked for
+any more. Before removing it, turn off the service and the network shares you no longer want and save, which removes
+them.
 
 ## Permission
 
@@ -90,5 +156,5 @@ group, which is as powerful as root: untick it if you'd rather be asked.
 
     cd linux-installer && python3 -m unittest discover -s tests
 
-Tried on Debian 12, Debian 13 and Arch in containers. Not yet tried: a real desktop (the password prompt), a
-real network share, Ubuntu, and ARM.
+Tried on Debian 12 and 13, Ubuntu 22.04 and 24.04 and Arch, on a Debian desktop, and with real SMB shares. Updates and the
+service were tried on Debian 13 and Arch with a stand-in for StormAmp. Not yet tried: GNOME or KDE, an NFS share, and ARM.

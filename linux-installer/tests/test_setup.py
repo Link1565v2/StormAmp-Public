@@ -238,6 +238,91 @@ exit 9""")
         self.assertIn("isn't allowed to use sudo", core.check_password("x"))
 
 
+class PlexFolder(unittest.TestCase):
+    def setUp(self):
+        self.d = tempfile.mkdtemp()
+        self.base = os.path.join(self.d, "config", "Library", "Application Support")
+        os.makedirs(os.path.join(self.base, "Plex Media Server"))
+
+    def find(self, places=(), service=None, containers=()):
+        with mock.patch.object(core, "PLEX_PLACES", list(places)), \
+                mock.patch.object(core, "_plex_service_folder", lambda: service), \
+                mock.patch.object(core, "_plex_containers", lambda: list(containers)):
+            return core.find_plex_data()
+
+    def test_found(self):
+        self.assertEqual(self.find(places=["/nope", self.base]), self.base)
+        self.assertEqual(self.find(service=self.base), self.base)
+        self.assertEqual(self.find(containers=[self.base]), self.base)
+        self.assertIsNone(self.find(places=["/nope"]))
+
+    def test_containers(self):
+        said = json.dumps([
+            {"Config": {"Image": "lscr.io/linuxserver/plex:latest"},
+             "Mounts": [{"Destination": "/config", "Source": self.d + "/config"}, {"Destination": "/tv", "Source": "/tv"}]},
+            {"Config": {"Image": "nginx"}, "Mounts": [{"Destination": "/config", "Source": "/x"}]}])
+        with mock.patch.object(core.shutil, "which", lambda n: n), mock.patch.object(
+                core, "run", lambda cmd, **kw: subprocess.CompletedProcess(cmd, 0, "a b" if "ps" in cmd else said)):
+            self.assertEqual(core._plex_containers(), [self.base])
+
+    def test_any_of_the_three(self):
+        for p in (self.base, self.base + "/", self.base + "/Plex Media Server", os.path.join(self.d, "config")):
+            self.assertEqual(core.plex_data_folder(p), self.base)
+        self.assertEqual(core.plex_data_folder("/nope"), "/nope")
+
+    def test_wrong_folder_said(self):
+        s = core.default_settings()
+        s["folders"]["plexdata"].update(enabled=True, host=self.d)
+        self.assertIn("Plex Media Server", core.check_there(s)["folders.plexdata.host"])
+        s["folders"]["plexdata"]["host"] = self.base
+        self.assertEqual(core.check_there(s), {})
+
+    def test_forgotten_install_folder(self):
+        p = os.path.join(self.d, "pointer")
+        with open(p, "w") as f:
+            f.write("/not/there\n")
+        with mock.patch.object(core, "POINTER", p):
+            self.assertEqual(core.load_settings()[0]["installFolder"], core.DEFAULT_INSTALL)
+
+
+class AptBusy(unittest.TestCase):
+    """The helper waits for whatever else is installing packages, and names it if it doesn't finish."""
+
+    def setUp(self):
+        self.h = load_helper()
+        self.lock = os.path.join(tempfile.mkdtemp(), "lock")
+        open(self.lock, "w").close()
+        self.h.APT_LOCKS = (self.lock,)
+        self.ran, self.said = [], []
+        self.h.run = lambda cmd, **kw: self.ran.append(cmd)
+        self.h.say = self.said.append
+
+    def hold(self, seconds):
+        p = subprocess.Popen([sys.executable, "-c", "import fcntl,sys,time; f=open(sys.argv[1],'w'); "
+                              "fcntl.lockf(f, fcntl.LOCK_EX); print(1, flush=True); time.sleep(float(sys.argv[2]))",
+                              self.lock, str(seconds)], stdout=subprocess.PIPE)
+        self.addCleanup(lambda: (p.kill(), p.wait(), p.stdout.close()))
+        p.stdout.readline()
+        return p.pid
+
+    def test_free(self):
+        self.h.apt("update")
+        self.assertEqual((len(self.ran), self.said), (1, []))
+
+    def test_waits(self):
+        pid = self.hold(1.5)
+        self.h.apt("install", "-y", "x", wait=20)
+        self.assertEqual(self.ran[0][-3:], ["install", "-y", "x"])
+        self.assertEqual(len(self.said), 1)
+        self.assertIn(str(pid), self.said[0])
+
+    def test_gives_up(self):
+        pid = self.hold(30)
+        with self.assertRaisesRegex(self.h.Refused, "process %d" % pid):
+            self.h.apt("update", wait=1)
+        self.assertEqual(self.ran, [])
+
+
 class Helper(unittest.TestCase):
     """The root helper's mount units, written into a scratch folder instead of /etc."""
 
@@ -351,6 +436,177 @@ class Helper(unittest.TestCase):
     def test_compose_allowlist(self):
         with self.assertRaises(self.h.Refused), mock.patch("sys.stdout", io.StringIO()):
             self.h.compose({"folder": self.d, "args": ["run", "--rm", "x", "sh"]})
+
+
+class Updates(unittest.TestCase):
+    """The daily look and the swap back, with a stand-in for GitHub and for docker."""
+
+    def setUp(self):
+        from stormamp_setup import updates
+        self.u = updates
+        self.d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.d)
+        self.s = settings(installFolder=self.d, updates="auto")
+        src = os.path.join(self.d, "src")
+        git = ["git", "-C", src, "-c", "user.name=t", "-c", "user.email=t@example.com"]
+        subprocess.run(["git", "init", "-q", src], check=True)
+        env = dict(os.environ, GIT_COMMITTER_DATE="2026-12-20T00:00:00Z")
+        subprocess.run(git + ["commit", "-q", "--allow-empty", "-m", "x"], check=True, env=env)
+        self.head = subprocess.run(git + ["rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+        self.feed("v1.0.9", "f" * 40, "2026-12-24T00:00:00Z")
+
+    def feed(self, tag, sha, date, setup="1.0.0"):
+        answers = {"/releases/latest": {"tag_name": tag, "assets": [
+            {"name": "stormamp-server-setup_%s_all.deb" % setup}, {"name": "other.exe"}]},
+            "/commits/" + tag: {"sha": sha, "commit": {"committer": {"date": date}}}}
+        p = mock.patch.object(self.u, "_get", side_effect=lambda path: answers[path])
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_newer_or_not(self):
+        st = self.u.check(self.s)
+        self.assertEqual((st["newer"], st["latest"], st["setup"], st["error"]), (True, "1.0.9", "", ""))
+        self.assertIn("1.0.9", self.u.describe(self.s, st))
+        self.feed("v1.0.9", "f" * 40, "2026-12-19T00:00:00Z")            # the source here is later than the release
+        self.assertFalse(self.u.check(self.s)["newer"])
+        self.feed("v1.0.9", self.head, "2027-01-01T00:00:00Z")
+        self.assertFalse(self.u.check(self.s)["newer"])
+        self.feed("v1.0.9", self.head, "2026-12-19T00:00:00Z", setup="9.10.0")
+        self.assertEqual(self.u.check(self.s)["setup"], "9.10.0")
+
+    def test_no_network_keeps_what_was_known(self):
+        self.u.check(self.s)
+        with mock.patch.object(self.u, "_get", side_effect=OSError("no route")):
+            st = self.u.check(self.s)
+        self.assertIn("no route", st["error"])
+        self.assertTrue(st["newer"])
+
+    def go(self, answers, fail_build=False):
+        """An update with a pretend Docker. Returns (what docker was asked, the error or None)."""
+        asked, images = [], {"now": "old"}
+        r = mock.Mock(docker_direct=True)
+        r.docker.side_effect = lambda s, a: asked.append(" ".join(a))
+
+        def build(s, pull=False):
+            asked.append("build")
+            if fail_build:
+                raise core.SetupError("no space")
+            images["now"] = "new"
+        r.build.side_effect = build
+
+        def run(cmd, **kw):
+            if cmd[:2] == ["docker", "tag"]:
+                asked.append(" ".join(cmd[1:]))
+            return mock.Mock(returncode=0, stdout=images["now"] + "\n")
+        with mock.patch.object(core, "run", run), mock.patch.object(core, "fetch_source"), \
+                mock.patch.object(self.u, "_answers", side_effect=answers):
+            try:
+                self.u.update(r, self.s)
+            except core.SetupError as e:
+                return asked, str(e)
+        return asked, None
+
+    def test_update_works(self):
+        self.u.check(self.s)
+        asked, err = self.go([None])
+        self.assertIsNone(err)
+        self.assertEqual(asked, ["tag old stormamp-previous", "build", "up -d --remove-orphans"])
+        st = self.u.load_state(self.s)
+        self.assertFalse(st["newer"])
+
+    def test_one_that_does_not_start_is_swapped_back_once(self):
+        self.u.check(self.s)
+        asked, err = self.go(["it didn't answer.", None])
+        self.assertIn("running again", err)
+        self.assertEqual(asked[-2:], ["tag stormamp-previous stormamp-local", "up -d --force-recreate"])
+        self.feed("v1.0.9", self.head, "2026-12-24T00:00:00Z")           # (its source is here now)
+        st = self.u.check(self.s)
+        self.assertTrue(st["newer"])
+        self.assertIn("put back", self.u.describe(self.s, st))
+        with mock.patch.object(self.u, "update") as up, mock.patch.object(core, "status", return_value="running"):
+            self.u.scheduled(mock.Mock(), self.s)                        # not tried again by itself
+            up.assert_not_called()
+            self.feed("v1.1.0", "e" * 40, "2026-12-29T00:00:00Z")        # the next release is
+            self.u.scheduled(mock.Mock(), self.s)
+            up.assert_called_once()
+
+    def test_failed_build_is_remembered(self):
+        self.u.check(self.s)
+        _asked, err = self.go([], fail_build=True)
+        self.assertIn("no space", err)
+        self.assertIn("no space", self.u.describe(self.s, self.u.load_state(self.s)))
+
+    def test_scheduled_leaves_a_stopped_one_and_tells_once(self):
+        with mock.patch.object(self.u, "update") as up, mock.patch.object(core, "status", return_value="stopped"):
+            self.u.scheduled(mock.Mock(), self.s)
+            up.assert_not_called()
+        self.s["updates"] = "tell"
+        with mock.patch.object(self.u, "tell", return_value=True) as tell:
+            self.u.scheduled(mock.Mock(), self.s)
+            self.u.scheduled(mock.Mock(), self.s)
+            self.assertEqual(tell.call_count, 1)
+
+    def test_one_at_a_time(self):
+        with self.u.only_one(self.s), self.assertRaises(core.SetupError):
+            with self.u.only_one(self.s):
+                pass
+
+
+class Background(unittest.TestCase):
+    def setUp(self):
+        self.h = load_helper()
+        self.d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.d)
+        self.h.UNIT_DIR = os.path.join(self.d, "units")
+        self.f = os.path.join(self.d, "My 100% StormAmp")
+        os.makedirs(self.h.UNIT_DIR)
+        os.makedirs(self.f)
+        open(os.path.join(self.f, "compose.yaml"), "w").close()
+        self.calls = []
+        self.h.systemctl = lambda *a: self.calls.append(a)
+        for p in (mock.patch.object(self.h.grp, "getgrnam"), mock.patch.object(self.h.pwd, "getpwnam"),
+                  mock.patch.object(self.h.os.path, "isdir", return_value=True),
+                  mock.patch.object(core, "UNIT_DIR", self.h.UNIT_DIR), mock.patch("sys.stdout", io.StringIO())):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def ask(self, **kw):
+        self.h.background(dict({"folder": self.f, "user": "me", "service": True, "updates": True, "hour": 4}, **kw))
+
+    def text(self, name):
+        with open(os.path.join(self.h.UNIT_DIR, name)) as f:
+            return f.read()
+
+    def test_made_and_removed(self):
+        self.ask()
+        t = self.text(self.h.SERVICE)
+        self.assertIn("User=me\nSupplementaryGroups=docker\n", t)
+        self.assertIn("WorkingDirectory=%s\n" % self.f.replace("%", "%%"), t)
+        self.assertIn('--install-folder "%s" check-updates --scheduled' % self.f.replace("%", "%%"), self.text(self.h.LOOK))
+        self.assertIn("OnCalendar=*-*-* 04:00:00", self.text(self.h.TIMER))
+        self.assertEqual(core.background_state(), {"service": self.f, "updates": self.f, "hour": 4})
+        r = mock.Mock()
+        core.set_background(r, settings(installFolder=self.f, service=True, updates="tell"))
+        r.helper.assert_not_called()                                    # nothing to change: no password asked for
+        self.ask(service=False, updates=False)
+        self.assertEqual(os.listdir(self.h.UNIT_DIR), [])
+
+    def test_refusals(self):
+        self.ask()
+        other = os.path.join(self.d, "other")
+        os.makedirs(other)
+        open(os.path.join(other, "compose.yaml"), "w").close()
+        for bad in (dict(folder=other), dict(hour=24), dict(user="a b"), dict(folder="/etc"), dict(folder="x")):
+            with self.assertRaises(self.h.Refused, msg=bad):
+                self.ask(**bad)
+        self.ask(folder=other, service=False, updates=False)            # another StormAmp's are left alone
+        self.assertEqual(core.background_state()["service"], self.f)
+        self.ask(folder=other, replaces=self.f)                         # moved there
+        self.assertEqual(core.background_state()["service"], other)
+        with open(os.path.join(self.h.UNIT_DIR, self.h.SERVICE), "w") as f:
+            f.write("[Service]\nExecStart=/mine\n")
+        with self.assertRaises(self.h.Refused):
+            self.ask()
 
 
 if __name__ == "__main__":

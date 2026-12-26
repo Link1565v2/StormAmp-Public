@@ -8,7 +8,12 @@ as they do to a Windows server. ARM is newer and less tried than Intel/AMD.
 
 StormAmp Server Setup, for Debian, Ubuntu and Arch, does the steps below for you: it installs Docker, asks for
 your music, music video and other folders, mounts network shares, and starts and updates the server. It has a window
-and a command line. See `linux-installer/README.md` in StormAmp's source.
+and a command line. To install and open it, in a terminal:
+
+    curl -fsSL https://raw.githubusercontent.com/Link1565v2/StormAmp-Public/main/linux-installer/get.sh | sh
+
+To open it again later, choose **StormAmp Server Setup** in the applications menu, or run `stormamp-server-setup`.
+There's also a package to download and double-click: see `linux-installer/README.md` in StormAmp's source.
 
 ## Setting it up by hand
 
