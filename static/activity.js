@@ -383,7 +383,7 @@ function closePane() {
   document.body.classList.remove("pane-open");
   return true;
 }
-const inAppPane = () => isTouch() || !!window.PlaylistsApp;
+const inAppPane = () => isTouch() || !!window.StormAmpApp;
 function openDash() {
   if (!inAppPane()) { window.open("/dashboard.html", "_blank"); return; }
   openPane("dash");

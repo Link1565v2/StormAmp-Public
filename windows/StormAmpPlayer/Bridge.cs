@@ -6,7 +6,7 @@ namespace StormAmpPlayer;
 
 /// <summary>
 /// What the page can ask of the app: window.StormAmpPC (put there for the StormAmp server's pages only, by the
-/// script in MainForm.Inject). The same names and answers as the Android app's bridge (window.PlaylistsApp)
+/// script in MainForm.Inject). The same names and answers as the Android app's bridge (window.StormAmpApp)
 /// where they do the same thing, so offline.js and local.js work with either: downloads (saveTrack…), Music on
 /// this PC (localCall…). Each call comes on the window's thread; the slow ones answer later, by
 /// ppeLocalDone / ppePcDone, so the page isn't held up.

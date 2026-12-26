@@ -16,7 +16,7 @@
 // - In the Android app: the app's own Cast code (CastLink.kt), which lists the Chromecasts
 //   on the network, so they show in "Play on…" by name.
 const Cast = (() => {
-  const A = window.PlaylistsApp;
+  const A = window.StormAmpApp;
   const AHEAD = 25, BEFORE = 5, WHOLE = 60, LOW = 5;
   // Nothing heard from the Chromecast for this long: the position stops running on here. It would
   // otherwise keep counting while the app is out of touch (asleep, the session gone) and end up

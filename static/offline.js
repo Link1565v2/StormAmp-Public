@@ -16,7 +16,7 @@
 const Offline = (() => {
   // (the Android app's, or the Windows app's (StormAmpPC, 2026-11-13): the same calls; the Windows one's files
   // play from /__pc/dl/<rk>, which the app answers from the download folder)
-  const App = window.PlaylistsApp?.saveTrack ? window.PlaylistsApp : window.StormAmpPC?.saveTrack ? window.StormAmpPC : null;
+  const App = window.StormAmpApp?.saveTrack ? window.StormAmpApp : window.StormAmpPC?.saveTrack ? window.StormAmpPC : null;
   const have = new Set();       // ratingKeys downloaded
   // The songs THIS address asked the app to fetch (review 5 Dec 2026). The app's folder is one for every address
   // the server has had; the records here go by address. A file with no record is only deleted if it's one of these:
@@ -120,7 +120,7 @@ const Offline = (() => {
   // removed (never added to or brought up to date). The songs kept ahead of the queue are as before, everywhere.
   const installed = () => { try { return navigator.standalone === true || matchMedia("(display-mode: standalone)").matches; } catch { return false; } };
   // (either app, even one too old to keep the files itself: as it was)
-  const can = !!App || !!window.PlaylistsApp || !!window.StormAmpPC || (appleDev && installed());
+  const can = !!App || !!window.StormAmpApp || !!window.StormAmpPC || (appleDev && installed());
 
   // (2026-11-11, an iPhone: Safari keeps a stored Blob as a file of its own beside the database, and lost
   // some: the record still there, reading its sound failing (NotFoundError). So there a copy's sound is

@@ -7964,7 +7964,7 @@ def device_label(ua):
     os_ = ("iPhone" if "iPhone" in ua else "iPad" if "iPad" in ua else "Android TV" if tv else "Android" if "Android" in ua
            else "Windows" if "Windows" in ua else "Mac" if "Macintosh" in ua else "ChromeOS" if "CrOS" in ua
            else "Linux" if "Linux" in ua else "")
-    if "PlaylistsApp" in ua:
+    if "StormAmpApp" in ua or "PlaylistsApp" in ua:   # (the second: an app from before 26 Dec 2026)
         m = re.search(r"Android [\d.]+; ([^;)]{2,40}?)(?: Build|[;)])", ua)       # (the phone's model, where it says)
         model = m.group(1).strip() if m and m.group(1).strip() not in ("K", "wv") else ""
         return ("StormAmp app on " + (model or os_ or "Android"))[:80]

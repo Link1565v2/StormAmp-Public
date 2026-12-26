@@ -2,13 +2,13 @@
 // Inside the Android app (see android/): playback runs in the app's own player, which
 // Android Auto, the lock screen and Bluetooth controls also drive. The web player's queue,
 // screens and settings stay; only its engine is swapped here for one that hands everything
-// to the app (window.PlaylistsApp) instead of <audio>. The app reports to Plex itself and
+// to the app (window.StormAmpApp) instead of <audio>. The app reports to Plex itself and
 // remembers the queue, so those parts of player.js are switched off.
 //
 // App -> page: window.ppeNative(state) with {index, playing, pos, dur, repeat}, plus
 // {queue, from, shuffled, orig} when the app changed the queue itself (e.g. from the car).
 (() => {
-  const A = window.PlaylistsApp;
+  const A = window.StormAmpApp;
   if (!A) return;
   document.documentElement.classList.add("in-app");
   if (A.saveTrack) document.documentElement.classList.add("app-dl");   // this version of the app downloads

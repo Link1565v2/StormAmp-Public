@@ -100,7 +100,7 @@ const MV = (() => {
   let backAt = 0, awayBig = false, handedAt = 0, takeTimer = 0;
   let pipBig = false, pipViz = false, toldApp = null;   // (picture-in-picture, below)
   // the whole screen can be had here (not on an iPhone, nor in an older Android app)
-  const canFull = () => document.fullscreenEnabled !== false && !!document.documentElement?.requestFullscreen && (!window.PlaylistsApp || !!window.PlaylistsApp.fullScreenVideo);
+  const canFull = () => document.fullscreenEnabled !== false && !!document.documentElement?.requestFullscreen && (!window.StormAmpApp || !!window.StormAmpApp.fullScreenVideo);
   // a tap on the video in the square: pause or play (2026-12-05; it made it big before)
   const tapSquare = () => { if (sq && !sq.big) togglePlay(); };
   // A new song that has a video (2026-12-05): the song waits, silent, till its video can play, and the video then
@@ -405,7 +405,7 @@ const MV = (() => {
   // the background: back on screen, what the page knows may be from before (the song paused from the lock
   // screen since, or on to the next). So a video taking over just after waits for the app's word (it's asked
   // for at once), a second and a half at most.
-  const fresh = () => !window.PlaylistsApp || !backAt || (window.ppeNativeAt || 0) > backAt || performance.now() - backAt > 1500;
+  const fresh = () => !window.StormAmpApp || !backAt || (window.ppeNativeAt || 0) > backAt || performance.now() - backAt > 1500;
   // the song takes back over from the video: from where the video was, playing if it was
   function give(away = false) {
     if (!own || !sq) return;
@@ -576,7 +576,7 @@ const MV = (() => {
   // video plays (it's told, tellApp), and says so (ppePip): the video big, nothing else showing; out of it,
   // as it was; the little window closed: the video stops (the song too, if it had only just taken over).
   function tellApp() {
-    const A = window.PlaylistsApp;
+    const A = window.StormAmpApp;
     if (!A?.videoState) return;
     const el = cur?.el || (sq && !sq.el.hidden ? sq.el : null);
     // (in the little window with no video, the visualiser or the cover in it: the song's play / pause for its
@@ -669,7 +669,7 @@ const MV = (() => {
       <div class="muted small mv-note"></div>`;
     const el = box.querySelector("video");
     // (older versions of the app have no full screen for it)
-    if (window.PlaylistsApp && !window.PlaylistsApp.fullScreenVideo) el.setAttribute("controlsList", "nofullscreen");
+    if (window.StormAmpApp && !window.StormAmpApp.fullScreenVideo) el.setAttribute("controlsList", "nofullscreen");
     let how = pick(artistKey, v);
     if (how) el.src = how.src;
     el.volume = Math.max(0.05, Math.min(1, volume));

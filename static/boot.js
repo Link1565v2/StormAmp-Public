@@ -1,3 +1,6 @@
+// The Android app is window.StormAmpApp here. A copy of the app from before 26 Dec 2026 calls itself PlaylistsApp.
+if (!window.StormAmpApp && window.PlaylistsApp) window.StormAmpApp = window.PlaylistsApp;
+
 // Before anything shows (index.html <head>). In the Android app the page sits between the
 // status bar and the navigation bar, which are often different heights; Android's own launch
 // screen centres the app's icon on the whole screen, so the loading screen's logo (#boot) is
@@ -11,7 +14,7 @@
   if (vp) vp.setAttribute("content", vp.getAttribute("content") + ", viewport-fit=cover");
 })();
 (function () {
-  var app = window.PlaylistsApp;
+  var app = window.StormAmpApp;
   if (!app || !app.bars) return;   // (a browser, or an older app)
   function place() {
     try {
@@ -60,7 +63,7 @@
 // the app says home is answering, and only bodies up to 8 MB (a bigger one goes to the web address as
 // usual). A beacon (sent as the page closes) becomes a fetch that outlives the page, the same way.
 (function () {
-  var app = window.PlaylistsApp;
+  var app = window.StormAmpApp;
   if (!app || !app.stashBody || !app.homeRoute || !window.fetch) return;   // (a browser, the Windows app, or an older app)
   var fetch0 = window.fetch.bind(window), LIMIT = 8 << 20;
   function b64(buf) {

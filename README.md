@@ -671,7 +671,7 @@ https://music.example.com (the sign-in returns to whichever address they started
   (asked once when the app's first on the other server: **Remove Them** or **Keep Them Hidden**; after that,
   **Settings › Old Downloads › Remove Old Downloads**). Books and music on the phone stay as they are. The
   phone app's own player and Android Auto, which play a downloaded file by its number whatever the screens
-  show, are told which are set aside and leave them alone too (`PlaylistsApp.setAside`, `Downloads.kt`; the
+  show, are told which are set aside and leave them alone too (`StormAmpApp.setAside`, `Downloads.kt`; the
   Windows app plays through the page, so it needs nothing more). The watch keeps its own music under its own
   sign-in, and does the same for it (`Store.kt` `aside`): it asks the server which Plex server it uses whenever
   it reaches it, sets what's kept aside while that's another one (songs stream instead), and **Library › On this
@@ -3939,7 +3939,7 @@ the boxes and the address and key stay as typed. Give Tidarr its own Plex settin
   screen): a queue track with `tidal` streams from `/api/tidarr/play/<id>` (Track.streamUrl),
   isn't reported to Plex or levelled by Plex's loudness, is fetched ahead into the cache like
   the rest, and its cover comes through ArtProvider's `tidal/` links. The web screens offer
-  it only to an app that says it can (`PlaylistsApp.playsTidal`, class `app-tidal`).
+  it only to an app that says it can (`StormAmpApp.playsTidal`, class `app-tidal`).
 - In an older Android app, and as a fallback, **▶ Preview** /
   **▶ Preview on Tidal** opens Tidal's own embeddable player
   (embed.tidal.com), docked above StormAmp's player, with **Open in Tidal ↗** (whole songs, in

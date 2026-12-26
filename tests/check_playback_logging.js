@@ -24,7 +24,7 @@ function page({ touch = true, android = false, pc = false, saved = null, storage
     removeItem: (k) => { if (storageBroken) throw new Error("blocked"); store.delete(k); },
   };
   const fetch = (url, o) => { posts.push({ url, lines: JSON.parse(o.body).lines }); return Promise.resolve({}); };
-  const env = { isTouch: () => touch, window: { PlaylistsApp: android ? { playLogging: () => false } : undefined, StormAmpPC: pc ? {} : undefined },
+  const env = { isTouch: () => touch, window: { StormAmpApp: android ? { playLogging: () => false } : undefined, StormAmpPC: pc ? {} : undefined },
     localStorage, fetch, navigator: {}, D: null,
     postHeaders: () => ({ "Content-Type": "application/json", "X-PPE": "1" }) };   // (app.js's)
   const names = Object.keys(env);

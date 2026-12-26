@@ -23,7 +23,7 @@ import java.util.concurrent.ConcurrentHashMap
  * screens work at home even with the web address down.
  *
  * Android doesn't show an app what a page sends with a request (a POST's body), so the page hands
- * it over first (static/boot.js: PlaylistsApp.stashBody) and names it in an X-PPE-Body header; a
+ * it over first (static/boot.js: StormAmpApp.stashBody) and names it in an X-PPE-Body header; a
  * request with a body and no such header is left to go to the web address as the page sent it.
  * A few paths always go to the web address ([Server.byHome]).
  */

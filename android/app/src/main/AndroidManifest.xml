@@ -82,11 +82,13 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
-            <!-- back from Plex's sign-in page in the browser -->
+            <!-- back from Plex's sign-in page in the browser. playlists-app is the old name: the server's
+                 app-return.html still uses it, as an app from before 26 Dec 2026 knows only that one -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="stormamp" android:host="return" />
                 <data android:scheme="playlists-app" android:host="return" />
             </intent-filter>
             <!-- the website's Open in App (stormamp://link/album/123), whatever the server's address. Share

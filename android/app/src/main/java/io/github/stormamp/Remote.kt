@@ -34,7 +34,7 @@ object Remote {
 
     /** As the person's apps show it: renamed from any of them, else the phone's own name. */
     private fun name(): String {
-        val p = Server.app.getSharedPreferences("playlists", android.content.Context.MODE_PRIVATE)
+        val p = Server.app.getSharedPreferences(Server.PREFS, android.content.Context.MODE_PRIVATE)
         p.getString("remoteName", null)?.let { return it }
         val own = runCatching { Settings.Global.getString(Server.app.contentResolver, "device_name") }.getOrNull()
         return own?.takeIf { it.isNotBlank() } ?: Build.MODEL
@@ -243,7 +243,7 @@ object Remote {
             }
             "stop" -> Hub.command("stop", "")
             "name" -> (arg as? String)?.trim()?.takeIf { it.isNotEmpty() }?.let {
-                Server.app.getSharedPreferences("playlists", android.content.Context.MODE_PRIVATE).edit()
+                Server.app.getSharedPreferences(Server.PREFS, android.content.Context.MODE_PRIVATE).edit()
                     .putString("remoteName", it.take(60)).apply()
             }
         }

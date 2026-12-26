@@ -231,7 +231,7 @@ async function fyDrawCard(d, shape) {
 async function fyShareCard(d) {
   if (!d?.plays) return;
   const name = `StormAmp ${d.year}${d.soFar ? " So Far" : ""}`, file = `stormamp-${d.year}.png`;
-  const A = window.PlaylistsApp, inApp = !!A, appShares = !!A?.sharePicture;
+  const A = window.StormAmpApp, inApp = !!A, appShares = !!A?.sharePicture;
   const blobOf = (c) => new Promise((res) => c.toBlob(res, "image/png"));
   // both shapes drawn once, when this opens (the user 2026-12-03: not again at each switch)
   const made = {};
@@ -286,7 +286,7 @@ async function fyShareCard(d) {
 async function fyShareVideo(d) {
   if (!d?.plays) return;
   const name = `StormAmp ${d.year}${d.soFar ? " So Far" : ""}`, file = `stormamp-${d.year}.mp4`;
-  const A = window.PlaylistsApp, inApp = !!A, appShares = !!A?.shareVideo;
+  const A = window.StormAmpApp, inApp = !!A, appShares = !!A?.shareVideo;
   let open = true, url = "", blob = null, vidEl = null;
   const shareable = (b) => { try { return !!navigator.canShare?.({ files: [new File([b], file, { type: "video/mp4" })] }); } catch { return false; } };
   await dialog(`Your ${d.year} as a Video`, `<div class="fy-card-wrap"><video id="fyVid" controls playsinline preload="metadata" hidden></video>` +

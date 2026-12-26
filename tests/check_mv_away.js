@@ -117,7 +117,7 @@ function world(opts = {}) {
   } : undefined;
   const env = {
     $: (q) => byId[q] || el(),
-    document, window: { PlaylistsApp: app, ppeNativeAt: 0, Player: undefined, addEventListener() {} },
+    document, window: { StormAmpApp: app, ppeNativeAt: 0, Player: undefined, addEventListener() {} },
     localStorage: { getItem: (k) => (k === "ppe.mvOn" ? "1" : null), setItem() {} },
     MutationObserver: class { constructor(fn) { W.npObserver = fn; } observe() {} },
     ResizeObserver: undefined,

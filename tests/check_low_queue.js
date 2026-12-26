@@ -183,7 +183,7 @@ both("\"Play next\" moves that song too", (c) => {
     const q = queueCode(src);
     const list = [...Array(20)].map((_, k) => song(100 + (round ? k % 5 : k)));     // (round: the same 5 songs four times over)
     q.S.pl = { queue: list, i: 5, from: "Friday" };
-    q.env.window.PlaylistsApp = {};                                // (in the app: its own player fills the queue)
+    q.env.window.StormAmpApp = {};                                // (in the app: its own player fills the queue)
     const t = q.S.pl.queue[8];
     q.queueClick({ target: { closest: (sel) => (sel === "button[data-qm]" ? { dataset: { qm: "8" } } : null) } });
     // the app played on and says its queue again: one gone from the front, every song a new object

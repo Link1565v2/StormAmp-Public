@@ -5,7 +5,7 @@
 // songs in library search, marked Phone. They play in the app's own player like the library's.
 //
 // Nothing about them goes to the server: names, paths, tags and plays stay on the phone. The phone
-// is asked through the app (PlaylistsApp.localCall, answered by ppeLocalDone), the app's player
+// is asked through the app (StormAmpApp.localCall, answered by ppeLocalDone), the app's player
 // leaves them out of what it tells the server (Hub.kt, Remote.kt), and player.js asks nothing of
 // the server for them (isLocal). As a last guard, any request this page makes that carries a phone
 // song (its "lcl_" key, a content:// link or "local":true) is stopped here, and said so in the log.
@@ -19,9 +19,9 @@
 // there (lmWords, app.js: names and titles kept as they are, `esc` marking them so), and choosing a folder is the
 // PC's "allowing".
 ((escG, toastG, dialogG) => {
-  const A = window.PlaylistsApp || window.StormAmpPC;
+  const A = window.StormAmpApp || window.StormAmpPC;
   if (!A || typeof A.localMusic !== "function" || !A.localMusic()) return;
-  const PC = !window.PlaylistsApp;
+  const PC = !window.StormAmpApp;
   // (anything from the music, the person's names: marked so "phone" in them stays as it is)
   const esc = PC ? (s) => escG(s).replace(/hone/gi, (m) => m[0] + "\u2063" + m.slice(1)) : escG;
   const W = PC ? (h) => lmWords(h).replace(/\u2063/g, "") : (h) => h;

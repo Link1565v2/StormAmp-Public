@@ -181,12 +181,14 @@ class MainActivity : ComponentActivity() {
             javaScriptEnabled = true
             domStorageEnabled = true
             mediaPlaybackRequiresUserGesture = false
-            userAgentString = "$userAgentString PlaylistsApp/1"
+            userAgentString = "$userAgentString StormAmpApp/1"
         }
         CookieManager.getInstance().setAcceptCookie(true)
         netTell()
         runCatching { getSystemService(android.net.ConnectivityManager::class.java)?.registerDefaultNetworkCallback(netWatch) }
-        web.addJavascriptInterface(Bridge(), "PlaylistsApp")
+        val bridge = Bridge()
+        web.addJavascriptInterface(bridge, "StormAmpApp")
+        web.addJavascriptInterface(bridge, "PlaylistsApp")   // (its name for the page of a server from before 26 Dec 2026)
         web.webViewClient = Client()
         // (the web app's own copy of itself, its service worker, asks for its files the same way: from home too)
         runCatching {
@@ -409,13 +411,13 @@ class MainActivity : ComponentActivity() {
         handleReturn(intent)
     }
 
-    /** playlists-app://return?to=plexlogin, from Plex's page once signed in; or "play ... on
+    /** stormamp://return?to=plexlogin (or playlists-app://return, its old name), from Plex's page once signed in; or "play ... on
      *  StormAmp" from the Assistant on the phone */
     private fun handleReturn(intent: Intent?) {
         if (intent?.action == MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) return playFromSearch(intent)
         val u = intent?.data ?: return
         // which sign-in (login or server setup) was noted when it started
-        if (u.scheme == "playlists-app") signInReturn = u.getQueryParameter("to")?.takeIf { it == "plexlogin" || it == "plexsetup" }
+        if (u.host == "return" && (u.scheme == "stormamp" || u.scheme == "playlists-app")) signInReturn = u.getQueryParameter("to")?.takeIf { it == "plexlogin" || it == "plexsetup" }
             ?: signInReturn ?: "plexlogin"
     }
 
@@ -684,7 +686,7 @@ class MainActivity : ComponentActivity() {
 
     private inner class Client : WebViewClient() {
         // the screens' requests: from the home address while it answers (HomeRoute). A frame inside the page from any
-        // other site is refused: Android gives the bridge (PlaylistsApp) to every frame, whatever site it's from, and
+        // other site is refused: Android gives the bridge (StormAmpApp) to every frame, whatever site it's from, and
         // none of its calls can tell who's asking (audit 2026-11-17; the pages put no such frame in the app either)
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
             tvSetupFile(request) ?: if (foreignFrame(request)) WebResourceResponse("text/plain", "utf-8", 403, "Forbidden", emptyMap(),
@@ -757,7 +759,7 @@ class MainActivity : ComponentActivity() {
 
     /** Plex's sign-in page in the phone's browser (Google and Apple sign-in don't work inside
      *  an app's WebView). Once signed in, Plex goes to the server's app-return.html, which
-     *  hands back to the app (playlists-app://return); or the user switches back. Either way
+     *  hands back to the app (.../return, handleReturn); or the user switches back. Either way
      *  the web app then finishes signing in (onResume). */
     private fun plexSignIn(url: String) {
         val to = if (url.contains("plexsetup")) "plexsetup" else "plexlogin"
@@ -787,12 +789,12 @@ class MainActivity : ComponentActivity() {
         web.loadDataWithBaseURL(null, """
             <html><body style="background:#1f1f1d;color:#ddd;font:16px sans-serif;padding:24px">
             <h3>Can't reach StormAmp</h3><p>${esc(Server.base)}<br><small>${esc(why)}</small></p>
-            <p><button onclick="PlaylistsApp.retry()" style="font-size:16px;padding:8px 16px">Try again</button>
-            <button onclick="PlaylistsApp.changeServer()" style="font-size:16px;padding:8px 16px">Change server</button></p>
+            <p><button onclick="StormAmpApp.retry()" style="font-size:16px;padding:8px 16px">Try again</button>
+            <button onclick="StormAmpApp.changeServer()" style="font-size:16px;padding:8px 16px">Change server</button></p>
             <p><small>Music already playing carries on.</small></p></body></html>""".trimIndent(), "text/html", "utf-8", null)
     }
 
-    /** What the web app can ask of the app (window.PlaylistsApp). Runs on a background
+    /** What the web app can ask of the app (window.StormAmpApp). Runs on a background
      *  thread; the player work is handed to the main thread by [Hub]. */
     /** The status bar's and navigation bar's heights (px), kept clear of the page. */
     @Volatile private var barsTop = 0
@@ -998,5 +1000,5 @@ class MainActivity : ComponentActivity() {
 private const val TV_SETUP_HOST = "appassets.androidplatform.net"
 private const val TV_SETUP = "http://$TV_SETUP_HOST/tvsetup/"
 /** The set-up screen's stand-in for Samsung's webapis.js: what tizen/launcher.js asks of it. */
-private const val TV_WEBAPIS = "window.webapis = { network: { getIp: function () { return PlaylistsApp.tvIp(); } }, " +
-    "tvName: function () { return PlaylistsApp.tvModel(); } };"
+private const val TV_WEBAPIS = "window.webapis = { network: { getIp: function () { return StormAmpApp.tvIp(); } }, " +
+    "tvName: function () { return StormAmpApp.tvModel(); } };"

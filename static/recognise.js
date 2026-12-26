@@ -10,8 +10,8 @@
 (() => {
   const LISTEN_S = 12;       // (Shazam's own window; recognise.py also checks a doubtful answer with its first and last 6 s)
   const btn = $("#btnRecog");
-  const appMic = () => { try { return window.PlaylistsApp?.mic?.() === true; } catch { return false; } };
-  const can = () => !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder && window.isSecureContext && (!window.PlaylistsApp || appMic()));
+  const appMic = () => { try { return window.StormAmpApp?.mic?.() === true; } catch { return false; } };
+  const can = () => !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder && window.isSecureContext && (!window.StormAmpApp || appMic()));
   btn.hidden = !can();
   if (btn.hidden) return;
 
@@ -112,7 +112,7 @@
     } catch (e) {
       if (!box?.isConnected || R.body !== box) return;          // (closed meanwhile: nothing to say it in)
       const blocked = e?.name === "NotAllowedError" || e?.name === "SecurityError";
-      const where = window.PlaylistsApp ? "Android's Settings › Apps › StormAmp › Permissions" : "the browser's site settings";
+      const where = window.StormAmpApp ? "Android's Settings › Apps › StormAmp › Permissions" : "the browser's site settings";
       return render(blocked ? `The microphone is blocked for StormAmp. Allow it in ${where}, then try again.` : `Couldn't use the microphone: ${esc(e?.message || e)}`);
     }
     // (the box closed while Android or the browser was asking for the microphone: it's let go at once, not left

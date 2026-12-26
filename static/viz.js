@@ -91,7 +91,7 @@ function vizLongPress(els, { open, can, began }) {
 }
 // ---- end long press
 const Viz = (() => {
-  const A = window.PlaylistsApp;
+  const A = window.StormAmpApp;
   const app = !!A?.spectrum;
   const desk = app || (!A && !isTouch() && !!window.AudioContext);
   const phone = !A && !desk && !!window.OfflineAudioContext;
@@ -740,7 +740,7 @@ const Viz = (() => {
     } catch (e) { if (typeof toast === "function") toast("Couldn't save the picture"); return; }
     const d = new Date(), pad = (x) => String(x).padStart(2, "0");
     const file = `StormAmp ${(VIZ_STYLES.find(([k]) => k === style) || [0, "Visualiser"])[1]} ${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.png`;
-    const A = window.PlaylistsApp;
+    const A = window.StormAmpApp;
     if (A && A.savePicture) {                       // (the phone app: into Pictures)
       const ok = A.savePicture(out.toDataURL("image/png").split(",")[1], file);
       if (typeof toast === "function") toast(ok ? "Saved to Pictures ✓" : "Couldn't save the picture");

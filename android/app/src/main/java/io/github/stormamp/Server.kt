@@ -28,7 +28,8 @@ class HttpError(val code: Int, msg: String) : IOException(msg)
  * at home, and not through the internet. [direct] makes a web address the one to use now.
  */
 object Server {
-    private const val PREFS = "playlists"
+    const val PREFS = "stormamp"
+    private const val OLD_PREFS = "playlists"
     /** (only an example: there's no default server) */
     const val EXAMPLE = "https://music.example.com"
     lateinit var app: Context
@@ -36,6 +37,7 @@ object Server {
     fun init(c: Context) {
         if (::app.isInitialized) return
         app = c.applicationContext
+        moveSettings(app, OLD_PREFS, PREFS)
         // a new connection (Wi-Fi to mobile data and back): the web address until the home
         // one's known to answer on it
         runCatching {
@@ -46,6 +48,25 @@ object Server {
                 })
         }
         checkHome()
+    }
+
+    /** The settings kept under the old name (until 26 Dec 2026: the server's address, this phone's id and name), into
+     *  the new one, once. The old file goes only when the new one is safely written, so if that fails it's tried
+     *  again next time; settings already in the new file are never written over. */
+    internal fun moveSettings(c: Context, from: String, to: String) {
+        val old = c.getSharedPreferences(from, Context.MODE_PRIVATE).all
+        if (old.isEmpty()) return
+        val now = c.getSharedPreferences(to, Context.MODE_PRIVATE)
+        val e = now.edit()
+        for ((k, v) in old) if (!now.contains(k)) when (v) {
+            is String -> e.putString(k, v)
+            is Boolean -> e.putBoolean(k, v)
+            is Int -> e.putInt(k, v)
+            is Long -> e.putLong(k, v)
+            is Float -> e.putFloat(k, v)
+            is Set<*> -> e.putStringSet(k, v.filterIsInstance<String>().toSet())
+        }
+        if (e.commit()) c.deleteSharedPreferences(from)
     }
 
     private val prefs get() = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

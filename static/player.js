@@ -77,12 +77,12 @@ if (!PS.aheadV) { if (PS.aheadQuality === "original") PS.aheadQuality = "stream"
 if (!PS.vizPhoneV) { PS.vizPhone = true; PS.vizPhoneV = 1; }
 for (const k of ["stream", "quality", "aheadQuality"]) if (!(k === "aheadQuality" && PS[k] === "stream") && PS[k] !== "original" && !MP3_KBPS.includes(PS[k])) PS[k] = PS[k] === "mp3" ? "320" : "original";
 // a quality as the Android app takes it: one from before the choice of bitrates knows only "mp3"
-const appQuality = (q) => q === "original" || typeof (window.PlaylistsApp || window.StormAmpPC)?.kbps === "function" ? q : "mp3";
+const appQuality = (q) => q === "original" || typeof (window.StormAmpApp || window.StormAmpPC)?.kbps === "function" ? q : "mp3";
 // what to add to a track's stream address for an MP3 of quality q
 const mp3Query = (q) => `fmt=mp3&kbps=${q === "mp3" ? "320" : q}`;
 // An iPhone's or iPad's browser can't seek in FLAC (it says it has, and plays on from where it
 // was): asked for the original, it gets a FLAC as Apple Lossless, the same audio (app.py, remuxed.py)
-const APPLE = !window.PlaylistsApp && (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
+const APPLE = !window.StormAmpApp && (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
 const origQuery = () => (APPLE ? "alac=1" : "");
 const saveSettings = () => { try { localStorage.setItem("ppe.player", JSON.stringify(PS)); } catch {} };
 // Plex's MP3 conversion in place of the original, by the Streaming setting (a browser only
@@ -114,7 +114,7 @@ const isMine = (t) => isLocal(t) && !isLent(t);    // (a file on THIS device: th
 // (review 5 Dec 2026: a page that is http itself no longer counts. The page's own security rules (media-src 'self')
 // refuse a sound from another address, so every such song failed. Only an app saying its page may.)
 const lentDirectOk = () => {
-  try { return !!(window.PlaylistsApp || window.StormAmpPC)?.lentDirect?.(); } catch { return false; }
+  try { return !!(window.StormAmpApp || window.StormAmpPC)?.lentDirect?.(); } catch { return false; }
 };
 const lentSrcs = (t) => {
   const a = [], l = t.lent;
@@ -183,7 +183,7 @@ let D = decks[0];                                 // the deck with the current t
 // Android app's own log is PlayLog.kt, with its switch in the same place): what the player does, into the server's log (POST /api/diag; sent every
 // 15 s and on hiding/showing). Off unless turned on, on each device (2026-11-24). A song stored on the device is
 // never named, and no line carries an address or file path: nothing personal of the device's reaches the server.
-const diagOn = (isTouch() && !window.PlaylistsApp) || !!window.StormAmpPC;     // (can this device log at all)
+const diagOn = (isTouch() && !window.StormAmpApp) || !!window.StormAmpPC;     // (can this device log at all)
 let diagWanted = false;
 try { diagWanted = localStorage.getItem("ppe.playLogging") === "1"; } catch {}
 function setDiagWanted(on) {
@@ -237,7 +237,7 @@ function relSave(body) {
 }
 // Settings' Logging section: the one place for the switch, whichever device this is (none where there's no log)
 function diagSettings(row, sw) {
-  const A = window.PlaylistsApp?.playLogging ? window.PlaylistsApp : null;
+  const A = window.StormAmpApp?.playLogging ? window.StormAmpApp : null;
   if (!A && !diagOn) return "";
   return `<h4 class="set-h">Logging</h4>
     <div class="set-card">${row("Playback Logging", `For tracking down playback problems on this device. Sends what the player does to StormAmp's server log.${A ? " In Android Auto, it adds the car's Wi-Fi readings and a Mark Glitch button." : ""} Library songs are named. Songs stored on this device never are.`,
@@ -249,7 +249,7 @@ function diagSettings(row, sw) {
 // Check Each Drive (AutoCheck.kt, 2026-11-30): a quiet notification when a car connects and Android Auto doesn't pick
 // StormAmp up. Needs Android's Nearby devices to hear the car's Bluetooth while StormAmp isn't running.
 function carSettings(row, sw) {
-  const A = window.PlaylistsApp;
+  const A = window.StormAmpApp;
   if (!A?.androidAuto?.()) return "";
   const check = A.carCheck ? row("Check Each Drive", "When the phone connects to Android Auto and StormAmp isn't picked up, a quiet notification says so. "
       + (A.carCheckAllowed() ? "It can't see Android Auto's settings, only whether StormAmp turned up, so the cause may be something else."
@@ -273,7 +273,7 @@ const LEND_MODES = [
     + "the server deletes its copy afterwards, within 6 hours at most. Title, artist and album pass through the server."],
 ];
 const lendModeNow = () => {
-  const A = window.PlaylistsApp;
+  const A = window.StormAmpApp;
   if (typeof A?.lendMode !== "function") return null;
   let m = "off"; try { m = String(A.lendMode() || "off"); } catch {}
   return LEND_MODES.some(([v]) => v === m) ? m : "off";
@@ -304,7 +304,7 @@ function carDialog() {
     <p class="car-why"><b>Why all this?</b> The runaround is Google's doing, not StormAmp's. Android Auto hides every app that doesn't come from Google's Play Store, and tucks the switch that allows them out of sight. Nothing is wrong with StormAmp or your phone.</p>
     <p class="muted small"><b>Already ticked, and StormAmp is still missing?</b> Untick <b>Unknown sources</b>, tick it again, then look in <b>Customise launcher</b> once more.</p></div>`, {
     ok: "", cancel: "Close",
-    onOpen: (b) => { b.querySelector("#dCarOpen").onclick = () => window.PlaylistsApp?.openAndroidAuto?.(); },
+    onOpen: (b) => { b.querySelector("#dCarOpen").onclick = () => window.StormAmpApp?.openAndroidAuto?.(); },
   });
 }
 const diagName = (t) => (t?.local ? "a song on this device" : t?.title || "-");   // (nothing of the device's own music)
@@ -539,7 +539,7 @@ function lentWatch(dk, src) {
 // 2026), which lets the screen sleep while it's minimised or in the tray: the page there still counts as showing.
 let wakeLock = null, wakeAsking = false, wakeOn = false;
 async function screenAwake() {
-  const A = window.PlaylistsApp, PC = window.StormAmpPC;
+  const A = window.StormAmpApp, PC = window.StormAmpPC;
   const video = typeof MV !== "undefined" && !!MV.videoPlaying?.();
   const viz = typeof Viz !== "undefined" && !!Viz.running?.() && !D.el.paused;
   const want = !document.hidden && (video || viz);
@@ -644,7 +644,7 @@ function playShuffled(tracks, order, from, shuf, opts) {
 // than the list once round - 14 Dec; off: to
 // its end, then Keep Playing). Only the list: nothing is downloaded for it (that's Tracks Ahead).
 // The Android app's own player does the same itself (QueueFill.kt), so not here then.
-const fillsHere = () => !window.PlaylistsApp;
+const fillsHere = () => !window.StormAmpApp;
 function startQueue(tracks, order, at, from, shuf) {
   const orig = S.mode.shuffle ? tracks.slice() : null;
   // (the Android app: the whole list goes to its player, which fills from it itself)
@@ -889,7 +889,7 @@ function finishFade() {
 // Settings › This App › StormAmp Server in the app: its web address and home one, and which it's using now
 function srvInfo() {
   let i = null;
-  try { i = window.PlaylistsApp?.serverInfo ? JSON.parse(window.PlaylistsApp.serverInfo()) : null; } catch {}
+  try { i = window.StormAmpApp?.serverInfo ? JSON.parse(window.StormAmpApp.serverInfo()) : null; } catch {}
   if (!i) return "Where the app finds StormAmp.";
   if (!i.home) return `${esc(i.web)}. No home address: add one to play straight from it on your Wi-Fi.`;
   return `${esc(i.web)}, and at home ${esc(i.home)}. Using the ${i.atHome ? "home address now (it answers)" : "web address now (the home one doesn't answer here)"}.`;
@@ -900,16 +900,16 @@ function srvInfo() {
 function aboutRows(app, pcs, row, net) {
   let appVer = "", where = location.origin, how = "";
   if (app) {
-    try { appVer = "StormAmp for Android " + (JSON.parse(window.PlaylistsApp.appUpdate()).installed || ""); } catch { appVer = "StormAmp for Android"; }
+    try { appVer = "StormAmp for Android " + (JSON.parse(window.StormAmpApp.appUpdate()).installed || ""); } catch { appVer = "StormAmp for Android"; }
     let i = null;
-    try { i = JSON.parse(window.PlaylistsApp.serverInfo()); } catch {}
+    try { i = JSON.parse(window.StormAmpApp.serverInfo()); } catch {}
     if (i) { const home = i.home && i.atHome; where = home ? i.home : i.web; how = home ? "the home address" : "the web address"; }
   } else if (pcs) {
     appVer = `StormAmp for Windows ${pcs.version || ""}`;
     const home = pcs.homeServer && pcs.atHome; where = home ? pcs.homeServer : pcs.server; how = home ? "the home address" : "the web address";
   }
   const row2 = (t, d, k) => row(t, d, "", "div", k);
-  const canUpd = app ? !!window.PlaylistsApp?.appUpdate : pcs ? !!window.StormAmpPC?.appUpdate : false;
+  const canUpd = app ? !!window.StormAmpApp?.appUpdate : pcs ? !!window.StormAmpPC?.appUpdate : false;
   const verRow = canUpd
     ? net("App Version", `${esc(appVer.replace(/\s*\S*\d\S*$/, ""))} <span id="dUpdInfo"></span>`, "", "div", "about version app android windows update upgrade check")
     : appVer ? row2("App Version", esc(appVer), "about version app android windows") : "";
@@ -2028,7 +2028,7 @@ function useFallback(i) {
 // a phone song's cover, from the phone (the app's bridge: a data: address; asked once a song and size)
 const localArts = new Map();
 function localArtSrc(t, s) {
-  const A = window.PlaylistsApp || window.StormAmpPC, id = String(t?.lart || "");
+  const A = window.StormAmpApp || window.StormAmpPC, id = String(t?.lart || "");
   if (!id || !A?.localArt || isLent(t)) return "";   // (a lent song: no cover comes with it, and none of this device's is its)
   const k = id + "/" + s;
   if (!localArts.has(k)) { let u = ""; try { u = A.localArt(id, s) || ""; } catch {} if (localArts.size > 300) localArts.clear(); localArts.set(k, u); }
@@ -2967,7 +2967,7 @@ async function renderNpInfo() {
   const info = (D.t === t && D.info) || await infoFor(t);
   const kept = await Offline.quality(t.ratingKey);
   // (downloaded: one you downloaded, playing from the device; the app always plays its file. Kept ahead isn't: that's Streaming)
-  const dl = isBook(t) ? null : window.PlaylistsApp || D.t !== t ? Offline.has(t.ratingKey) : !!D.blob && await Offline.fromDownload(t.ratingKey);
+  const dl = isBook(t) ? null : window.StormAmpApp || D.t !== t ? Offline.has(t.ratingKey) : !!D.blob && await Offline.fromDownload(t.ratingKey);
   if (curTrack() !== t) return;
   $("#npRate").hidden = isTidal(t) || isBook(t) || isLocal(t);   // (Tidal songs, books and the phone's aren't Plex's to rate)
   if (isLent(t)) { $("#npInfo").innerHTML = `<span class="np-q" title="Playing a song lent by your phone">From Your Phone</span> ${esc(t.year ? String(t.year) : "")}`; return; }
@@ -2994,7 +2994,7 @@ function qualityText(info, kept) {
   const khz = info.samplingRate ? `${+(info.samplingRate / 1000).toFixed(1)} kHz` : "";
   const text = lossless ? [name, info.bitDepth && `${info.bitDepth}-bit`, khz].filter(Boolean).join(" ")
     : [name, info.bitrate && `${info.bitrate} kbps`].filter(Boolean).join(" ");
-  const conv = kept ? kept !== "original" : window.PlaylistsApp ? PS.stream !== "original" && !PS.streamMobile : smallStream();
+  const conv = kept ? kept !== "original" : window.StormAmpApp ? PS.stream !== "original" && !PS.streamMobile : smallStream();
   const kb = kept ? (kept === "mp3" ? "320" : kept) : PS.stream;
   const same = codec === "mp3" && +kb >= (info.bitrate || 0);   // (an MP3 file at no more than that: no change worth showing)
   return { text: text + (conv && !same ? ` → MP3 ${kb}` : ""),
@@ -3633,7 +3633,7 @@ async function playerSettings() {
   // (a web browser can't download (offline.js `can`, 2026-11-20): no Download quality; Remove All Downloads only
   // while it still has some from before, saying how much; an iPhone in a Safari tab is told how to get them)
   const canDl = Offline.can, nDl = Offline.all(), someDl = !!(nDl.tracks || nDl.lists || nDl.books);
-  const app = !!window.PlaylistsApp;
+  const app = !!window.StormAmpApp;
   const PCA = window.StormAmpPC;   // (the Windows app: its own settings, 2026-11-13)
   let pcs = null;
   try { pcs = PCA ? JSON.parse(PCA.pcSettings()) : null; } catch {}
@@ -3672,7 +3672,7 @@ async function playerSettings() {
       ${row("Loudness levelling", "Uses Plex's loudness analysis. Automatic levels by album when you play through one, by track otherwise. It only turns tracks down.",
         `<select id="dLevel"><option value="off">Off</option><option value="auto">Automatic</option><option value="track">Track</option><option value="album">Album</option></select>`, "div", "volume normalise normalize replaygain loud quiet")}
       ${row("Equaliser", eqHere() ? (eqActive() ? `On: ${esc(EQ_PRESETS.find(([id]) => id === PS.eq.preset)?.[1] || "your own")}.` : "Off.") + " Bass, treble and the rest, as you like them."
-        : window.PlaylistsApp ? "Update the app to have it." : "In the Android app, on a computer, or on an iPhone: this browser would stop the music when the screen's off.",
+        : window.StormAmpApp ? "Update the app to have it." : "In the Android app, on a computer, or on an iPhone: this browser would stop the music when the screen's off.",
         `<button type="button" id="dEq" ${eqHere() ? "" : "disabled"}>Equaliser…</button>`, "div", "eq equalizer bass treble presets")}
     </div>
     <h4 class="set-h">Look</h4>
@@ -3738,12 +3738,12 @@ async function playerSettings() {
     </div>` : ""}
     ${app ? `<h4 class="set-h">This App</h4>
     <div class="set-card">${row("StormAmp Server", srvInfo(), `<button type="button" id="dApp">Change…</button>`, "div", "server address home web url change")}
-      ${window.PlaylistsApp?.notifyPrefs ? row("Notifications", "Downloads, uploads, syncs and backups as they go, new releases and app updates: each can be turned off.", `<button type="button" id="dNotify">Choose…</button>`) : ""}
+      ${window.StormAmpApp?.notifyPrefs ? row("Notifications", "Downloads, uploads, syncs and backups as they go, new releases and app updates: each can be turned off.", `<button type="button" id="dNotify">Choose…</button>`) : ""}
       ${row("Update on mobile data", "The app updates itself from StormAmp (about 7 MB each time). Off: updates wait for Wi-Fi.", sw("dUpdMobile", PS.updateMobile), "label")}
 </div>
-    ${window.PlaylistsApp?.localMusic?.() || typeof window.PlaylistsApp?.lendMode === "function" ? `<h4 class="set-h">Local Music</h4>
+    ${window.StormAmpApp?.localMusic?.() || typeof window.StormAmpApp?.lendMode === "function" ? `<h4 class="set-h">Local Music</h4>
     <div class="set-card">
-      ${window.PlaylistsApp?.localMusic?.() ? row("Search Music on This Phone", "Library search shows songs stored on this phone too, marked Phone. They're found and played on the phone: nothing about them goes to StormAmp. Android asks first. The songs themselves are in Library › On This Phone.", sw("dLocalSearch", window.PlaylistsApp.localSearch()), "label", "local music phone files on this phone offline device storage") : ""}
+      ${window.StormAmpApp?.localMusic?.() ? row("Search Music on This Phone", "Library search shows songs stored on this phone too, marked Phone. They're found and played on the phone: nothing about them goes to StormAmp. Android asks first. The songs themselves are in Library › On This Phone.", sw("dLocalSearch", window.StormAmpApp.localSearch()), "label", "local music phone files on this phone offline device storage") : ""}
       ${lendSettings(row)}
     </div>` : ""}` : ""}
     ${pcs ? `<h4 class="set-h">This App</h4>
@@ -3860,7 +3860,7 @@ async function playerSettings() {
         b.querySelector("#dPcServer").onclick = () => { $("#dlg").close(); PCA.changeServer(); };
       }
       const appBtn = b.querySelector("#dApp");
-      if (appBtn) appBtn.onclick = () => { $("#dlg").close(); window.PlaylistsApp.changeServer(); };
+      if (appBtn) appBtn.onclick = () => { $("#dlg").close(); window.StormAmpApp.changeServer(); };
       if (b.querySelector("#dUpdInfo")) {
         try { updShow(JSON.parse(UPD().appUpdate())); } catch {}
         b.querySelector("#dUpdCheck").onclick = () => { updShow({ ...updLast, state: "checking" }); UPD().checkUpdate(); };
@@ -4007,7 +4007,7 @@ async function playerSettings() {
       const car = b.querySelector("#dCar");
       if (car) car.onclick = sub(carDialog);
       const carAllow = b.querySelector("#dCarAllow");
-      if (carAllow) carAllow.onclick = () => window.PlaylistsApp.allowCarCheck();
+      if (carAllow) carAllow.onclick = () => window.StormAmpApp.allowCarCheck();
       const sess = b.querySelector("#dSessions");
       if (sess) sess.onclick = sub(sessionsDialog);
       const opin = b.querySelector("#dOwnerPin");
@@ -4070,18 +4070,18 @@ async function playerSettings() {
   const wl = body.querySelector("#dPlayLogWeb");           // (kept on this device)
   if (wl && wl.checked !== diagWanted) setDiagWanted(wl.checked);
   const cc = body.querySelector("#dCarCheck");             // (kept by the app itself: AutoCheck)
-  if (cc && cc.checked !== window.PlaylistsApp.carCheck()) window.PlaylistsApp.setCarCheck(cc.checked);
+  if (cc && cc.checked !== window.StormAmpApp.carCheck()) window.StormAmpApp.setCarCheck(cc.checked);
   const pl = body.querySelector("#dPlayLog");              // (kept by the app itself, for this phone: PlayLog)
-  if (pl && pl.checked !== window.PlaylistsApp.playLogging()) window.PlaylistsApp.setPlayLogging(pl.checked);
+  if (pl && pl.checked !== window.StormAmpApp.playLogging()) window.StormAmpApp.setPlayLogging(pl.checked);
   const ls = body.querySelector("#dLocalSearch");          // (kept by the app itself: LocalMusic; turned on, Android asks)
-  const LA = window.PlaylistsApp || window.StormAmpPC;
+  const LA = window.StormAmpApp || window.StormAmpPC;
   if (ls && ls.checked !== LA.localSearch()) { LA.setLocalSearch(ls.checked); if (ls.checked) window.LocalUI?.ask(); }
   // Play Phone Songs On Other Devices (kept by the app itself, for this phone). Turned off: what's lent now is taken back.
   const lend = body.querySelector("input[name=dLend]:checked");
   if (lend && lendModeNow() != null && lend.value !== lendModeNow()) {
     try {
-      window.PlaylistsApp.setLendMode(lend.value);
-      if (lend.value === "off") { if (window.ppeRemote?.lendOver) window.ppeRemote.lendOver(); else window.PlaylistsApp.lendEnd?.(); }
+      window.StormAmpApp.setLendMode(lend.value);
+      if (lend.value === "off") { if (window.ppeRemote?.lendOver) window.ppeRemote.lendOver(); else window.StormAmpApp.lendEnd?.(); }
     } catch {}
   }
   const pt = body.querySelector("#dPcTray");
@@ -4132,7 +4132,7 @@ function remotePrefsSet(a) {
 // Settings' App version: what the app's updater (Updater.kt; the Windows app's Updater.cs, 2026-11-13) says, as it
 // says it; and its asking: "Update found: download now?", then, once downloaded, "Install now?"
 let updLast = {}, updAsked = "", updWant = false;
-const UPD = () => window.PlaylistsApp?.appUpdate ? window.PlaylistsApp : window.StormAmpPC?.appUpdate ? window.StormAmpPC : null;
+const UPD = () => window.StormAmpApp?.appUpdate ? window.StormAmpApp : window.StormAmpPC?.appUpdate ? window.StormAmpPC : null;
 const updMb = (s) => s.size > 0 ? `about ${Math.max(1, Math.round(s.size / 1048576))} MB` : "a few MB";
 function updShow(s) {
   updLast = s || {};

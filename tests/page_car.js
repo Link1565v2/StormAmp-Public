@@ -17,11 +17,11 @@ function make(window) {
 }
 
 ok(make({}).carSettings(row) === "", "a browser (no app): no Android Auto section");
-ok(make({ PlaylistsApp: {} }).carSettings(row) === "", "an app from before this: no section");
-ok(make({ PlaylistsApp: { androidAuto: () => false } }).carSettings(row) === "", "a TV, or a phone without Android Auto: no section");
+ok(make({ StormAmpApp: {} }).carSettings(row) === "", "an app from before this: no section");
+ok(make({ StormAmpApp: { androidAuto: () => false } }).carSettings(row) === "", "a TV, or a phone without Android Auto: no section");
 
 let opened = 0;
-const w = make({ PlaylistsApp: { androidAuto: () => true, openAndroidAuto: () => { opened++; } } });
+const w = make({ StormAmpApp: { androidAuto: () => true, openAndroidAuto: () => { opened++; } } });
 const html = w.carSettings(row);
 ok(html.includes(">Android Auto</h4>") && html.includes('id="dCar"') && html.includes(">Show Me How…<"), "the phone app with Android Auto: the section, with its Show Me How… button");
 ok(/data-k="[^"]*unknown sources[^"]*"/.test(html) && /data-k="[^"]*car[^"]*"/.test(html), "Search Settings finds it by car and by unknown sources");
@@ -40,7 +40,7 @@ d.opts.onOpen({ querySelector: (q) => (q === "#dCarOpen" ? btn : null) });
 btn.onclick();
 ok(opened === 1, "the button opens Android Auto's settings through the app");
 // (an app that lost the function: the button does nothing, and doesn't throw)
-const w2 = make({ PlaylistsApp: { androidAuto: () => true } });
+const w2 = make({ StormAmpApp: { androidAuto: () => true } });
 w2.carDialog(); const b2 = {};
 w2.shown[0].opts.onOpen({ querySelector: () => b2 });
 let threw = false; try { b2.onclick(); } catch { threw = true; }

@@ -345,9 +345,9 @@ async function finishPlexLogin() {
 $("#btnLogout").onclick = async () => {
   if (!(await confirmLeave())) return;
   // (the phone app: its push address off this person, so their jobs aren't sent to a signed-out phone)
-  if (window.PlaylistsApp?.notifyPrefs) await api("/api/push/forget", { device: window.PlaylistsApp.deviceId() }).catch(() => {});
+  if (window.StormAmpApp?.notifyPrefs) await api("/api/push/forget", { device: window.StormAmpApp.deviceId() }).catch(() => {});
   stopPlayer();                                    // ends Now Playing in Plex too
-  try { window.PlaylistsApp?.lendEnd?.(); } catch {}   // (phone songs lent to another device: withdrawn, remote.js)
+  try { window.StormAmpApp?.lendEnd?.(); } catch {}   // (phone songs lent to another device: withdrawn, remote.js)
   await api("/api/logout", {});
   location.reload();
 };
@@ -356,7 +356,7 @@ $("#btnLogout").onclick = async () => {
 // (new releases, app updates). Each change is kept at once.
 async function notifyDialog() {
   let d;
-  const NA = window.PlaylistsApp?.notifyPrefs ? window.PlaylistsApp : window.StormAmpPC;   // (the Windows app's too, 2026-11-13)
+  const NA = window.StormAmpApp?.notifyPrefs ? window.StormAmpApp : window.StormAmpPC;   // (the Windows app's too, 2026-11-13)
   try { d = JSON.parse(NA.notifyPrefs()); } catch { return toast("Couldn't read the notification settings"); }
   const pushed = ["tidarr", "upload", "sync", "backup", "audible", "readalong"];
   const row = (k) => `<label class="sd-row"><span class="sd-what"><b>${esc(k.name)}</b></span><input type="checkbox" data-kind="${esc(k.id)}"${k.on ? " checked" : ""}></label>`;
@@ -588,7 +588,7 @@ async function apiKeysDialog() {
     </div>
     <h4 class="ak-ha">Home Assistant</h4>
     <p class="small">StormAmp's integration shows each of your players in Home Assistant, with what's on it and its controls. Unzip it into Home Assistant's config folder (it makes <code>custom_components/stormamp</code>), restart Home Assistant, then add StormAmp under Devices &amp; Services with a key from here.</p>
-    ${window.PlaylistsApp ? `<p class="muted small">Download it from StormAmp in a browser on your computer: Settings › API Keys.</p>`
+    ${window.StormAmpApp ? `<p class="muted small">Download it from StormAmp in a browser on your computer: Settings › API Keys.</p>`
       : `<p class="dlg-end" style="justify-content:flex-start"><button type="button" id="akHa">Download for Home Assistant</button></p>`}
     </div>`, { ok: "", cancel: "Close", onOpen: (b) => {
     const body = b.querySelector("#akBody"), name = b.querySelector("#akName"), make = b.querySelector("#akMake");
@@ -789,8 +789,8 @@ async function leavePerson() {
   try {
     const id = S.user?.id;
     let q = null, p = null, b = null;
-    if (window.PlaylistsApp) {                        // the Android app's player has the queue
-      const st = JSON.parse(window.PlaylistsApp.state());
+    if (window.StormAmpApp) {                        // the Android app's player has the queue
+      const st = JSON.parse(window.StormAmpApp.state());
       if (st?.queue?.length && st.index >= 0) {
         q = JSON.stringify({ q: st.queue.map((_, k) => k), i: st.index, from: st.from || "", orig: null, tracks: st.queue });
         p = JSON.stringify({ rk: st.queue[st.index].ratingKey, at: Math.floor(st.pos || 0) });
@@ -825,7 +825,7 @@ async function whoSwitch(slot) {
   catch (e) { return switchFailed(e); }
   sstore.set("ppe.chosen", slot);
   try { localStorage.setItem("ppe.switched", String(Date.now())); } catch {}   // (this browser's other tabs: followTab)
-  window.PlaylistsApp?.userChanged?.();               // (Android Auto shows their playlists)
+  window.StormAmpApp?.userChanged?.();               // (Android Auto shows their playlists)
   location.replace(location.pathname);                // a fresh start as them
 }
 async function askPin(say, check) {
@@ -869,7 +869,7 @@ async function whoForget(slot) {
   catch (e) { return toast("Couldn't remove them: " + e.message); }
   if (u) { try { for (const k of ["ppe.queue", "ppe.pos", "ppe.qbase"]) localStorage.removeItem(`${k}.${u.id}`); } catch {} }
   if (lstore.get("ppe.defaultProfile") === slot) lstore.set("ppe.defaultProfile", null);
-  if (me) { sstore.set("ppe.chosen", null); window.PlaylistsApp?.userChanged?.(); return location.replace(location.pathname); }
+  if (me) { sstore.set("ppe.chosen", null); window.StormAmpApp?.userChanged?.(); return location.replace(location.pathname); }
   toast(`${u ? u.name : "They"} can't listen on this device now (until they sign in again)`);
   try { await loadProfiles(); } catch {}
   W.armed = null;
@@ -902,7 +902,7 @@ async function whoAdd() {
         // signed in as them now: Plex was playing as the one before, so stop that
         if (W.entered) { stopPlayer(); }
         sstore.set("ppe.chosen", "current");
-        window.PlaylistsApp?.userChanged?.();
+        window.StormAmpApp?.userChanged?.();
         location.replace(location.pathname);
       }, 4000);
     };
@@ -1338,7 +1338,7 @@ function navRecord(here) {
 // page, with nothing said.
 const NAV_KEPT = "ppe.place", NAV_KEPT_MS = 10 * 60000;
 const navLoaded = history.state;                    // (the entry as the page was loaded: a reload's still has its page)
-const navApp = () => !!(window.StormAmpPC || window.PlaylistsApp || addedToHome());
+const navApp = () => !!(window.StormAmpPC || window.StormAmpApp || addedToHome());
 function navKeep() {
   if (nav.hold || !navApp()) return;
   const st = history.state;
@@ -1516,7 +1516,7 @@ const addedToHome = () => {
       || matchMedia("(display-mode: standalone), (display-mode: minimal-ui), (display-mode: fullscreen)").matches;
   } catch { return false; }
 };
-$("#navReload").hidden = !(window.StormAmpPC || window.PlaylistsApp || addedToHome());
+$("#navReload").hidden = !(window.StormAmpPC || window.StormAmpApp || addedToHome());
 $("#navReload").onclick = async () => {
   const playing = typeof audio !== "undefined" && !audio.paused;
   if (playing && !(await dialog("Refresh StormAmp?", "<p>Refreshing stops what's playing.</p>", { ok: "Refresh" }))) return;
@@ -1871,7 +1871,7 @@ function keepFav(id) {
   S.fav = id || null;
   try { S.fav ? localStorage.setItem("ppe.fav", S.fav) : localStorage.removeItem("ppe.fav"); } catch { /* (just not kept here) */ }
   // (the Android app's car button, for when it can't ask the server: PlaybackService.keptFavourite)
-  try { window.PlaylistsApp?.favourite?.(S.fav || ""); } catch { /* (an older app) */ }
+  try { window.StormAmpApp?.favourite?.(S.fav || ""); } catch { /* (an older app) */ }
   favRender();
 }
 // ---- the order of the header's mode tabs (Playlists, Library, Books...): each person's, on every
@@ -3752,7 +3752,7 @@ function linkKeep() {
 // there, the browser just comes back here. stormamp://link/... is the app's, whatever the server's address)
 function offerOpenInApp(kind, key) {
   const ua = navigator.userAgent;
-  if (!/Android/i.test(ua) || window.PlaylistsApp || /PlaylistsApp\//.test(ua) || /\b(TV|AFT\w*|BRAVIA|SMART-TV)\b/i.test(ua)) return;
+  if (!/Android/i.test(ua) || window.StormAmpApp || /(StormAmp|Playlists)App\//.test(ua) || /\b(TV|AFT\w*|BRAVIA|SMART-TV)\b/i.test(ua)) return;
   const back = `${location.origin}/?${kind}=${key}&inapp=0`;
   const bar = document.createElement("div");
   bar.className = "app-bar";
@@ -6188,7 +6188,7 @@ async function startOnce() {
 // Download): not asked again for 30 days (2026-11-10)
 async function offerAndroidApp() {
   const ua = navigator.userAgent, KEY = "ppe.apkOffer";
-  if (S.offline || !S.user || !/Android/i.test(ua) || window.PlaylistsApp || /PlaylistsApp\//.test(ua) || /\b(TV|AFT\w*|BRAVIA|SMART-TV)\b/i.test(ua)) return;
+  if (S.offline || !S.user || !/Android/i.test(ua) || window.StormAmpApp || /(StormAmp|Playlists)App\//.test(ua) || /\b(TV|AFT\w*|BRAVIA|SMART-TV)\b/i.test(ua)) return;
   try { if (Date.now() - Number(localStorage.getItem(KEY) || 0) < 30 * 864e5) return; } catch { return; }
   let rel;
   try { rel = await api("/api/app/android"); } catch { return; }
@@ -6226,7 +6226,7 @@ async function watchAppDialog() {
   try { rel = await api("/api/app/watch"); } catch (e) { toast(e.message, 6000); return; }
   if (!rel?.size) { toast("There's no watch app published on this StormAmp yet", 6000); return; }
   const mb = Math.max(1, Math.round(rel.size / 1048576));
-  const PA = window.PlaylistsApp;
+  const PA = window.StormAmpApp;
   if (PA?.watchFind) {                     // (the phone app: it installs it on the watch itself, no PC)
     const go = await dialog("Get the Watch App",
       `<p>StormAmp for Wear OS watches (Galaxy Watch 4 and later, Pixel Watch), version ${esc(rel.versionName || "")}, ${mb} MB. ` +
@@ -6257,7 +6257,7 @@ async function watchAppDialog() {
 // code the watch shows, and installs the watch app from the server. The list is drawn again only when it changes (so a
 // code being typed isn't lost); where it's at is asked every half second while the dialog's open.
 async function watchInstallDialog() {
-  const PA = window.PlaylistsApp;
+  const PA = window.StormAmpApp;
   let timer = 0, drawn = "", autoFor = "";
   const st = () => { try { return JSON.parse(PA.watchState()); } catch { return { phase: "error", error: "The app didn't answer", watches: [] }; } };
   const busy = (p) => ["pairing", "downloading", "connecting", "installing"].includes(p);

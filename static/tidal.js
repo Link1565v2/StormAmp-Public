@@ -594,13 +594,13 @@ const tdPcApp = () => { try { return !!window.StormAmpPC?.ytmUploads?.(); } catc
 // A phone or tablet (the Android app, or a phone's browser): no YouTube sign-in can be made on
 // one - Google refuses a sign-in page inside an app, and a phone's browser has no developer tools
 // to copy one out of - so where it's kept, and signing in, are left to a desktop PC (or Mac)
-const tdPhone = () => !!window.PlaylistsApp || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
+const tdPhone = () => !!window.StormAmpApp || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
   || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);     // (an iPad asking for the desktop site)
 const TD_PHONE = "Signing in to YouTube, and changing where your sign-in is kept, need a computer (any browser, even a borrowed one) or an Android phone: Google won't let an iPhone hand over a YouTube sign-in. Syncing, uploads and Renew Now all work from here.";
 // An Android phone can, though: Firefox for Android runs add-ons, and the Cookie-Editor add-on copies the
 // sign-in out as the same cookie line a desktop's developer tools show (2026-11-28, for someone with no
 // computer at all). So on Android, Kept by StormAmp and the paste box are offered, with steps for that.
-const tdAndroid = () => !!window.PlaylistsApp || /Android/i.test(navigator.userAgent);
+const tdAndroid = () => !!window.StormAmpApp || /Android/i.test(navigator.userAgent);
 const tdPcOld = () => { try { return !!window.StormAmpPC && !window.StormAmpPC.ytmUploads; } catch { return false; } };
 
 // The sign-in out of whatever was pasted (2026-12-23): a browser's Copy as cURL (Brave, Chrome and Edge hide
@@ -2677,9 +2677,9 @@ document.addEventListener("visibilitychange", () => {
 // again closes it.
 let tdrEmbedTimer = null;
 function tdrEmbed(kind, id, title) {
-  // (not in the Android app: Android gives its bridge, window.PlaylistsApp, to every frame in the page, whatever
+  // (not in the Android app: Android gives its bridge, window.StormAmpApp, to every frame in the page, whatever
   // site it's from, so no other site's frame is ever put in it there - Tidal opens instead, audit 2026-11-17)
-  if (window.PlaylistsApp) return void window.open(`https://listen.tidal.com/${kind}/${encodeURIComponent(id)}`, "_blank", "noopener");
+  if (window.StormAmpApp) return void window.open(`https://listen.tidal.com/${kind}/${encodeURIComponent(id)}`, "_blank", "noopener");
   let el = $("#tdrEmbed");
   if (!el) { el = document.createElement("div"); el.id = "tdrEmbed"; document.body.appendChild(el); }
   if (curTrack() && !audio.paused) togglePlay();

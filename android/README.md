@@ -358,7 +358,7 @@ another library.
 
 ## How it fits together
 
-- `MainActivity.kt`: the WebView, the bridge the web player talks to (`window.PlaylistsApp`),
+- `MainActivity.kt`: the WebView, the bridge the web player talks to (`window.StormAmpApp`),
   Plex sign-in through the browser, and the server address.
   Its `bars()` gives the page the status and navigation bars' heights, so the loading
   screen's logo (`static/boot.js`) sits in the middle of the whole screen, where Android's own

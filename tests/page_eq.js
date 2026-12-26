@@ -34,7 +34,7 @@ function fakeAudio(env) {
 function load({ eq, app, touch = false, audioSession = false, web = true } = {}) {
   const env = { contexts: [], filters: [], gainNodes: [], sent: [], toasts: [], saved: 0, timers: [], PS: { eq } };
   env.window = {};
-  if (app) env.window.PlaylistsApp = { equaliser: app === "eq", settings: (j) => env.sent.push(JSON.parse(j)) };
+  if (app) env.window.StormAmpApp = { equaliser: app === "eq", settings: (j) => env.sent.push(JSON.parse(j)) };
   if (web) env.window.AudioContext = fakeAudio(env);
   env.navigator = audioSession ? { audioSession: { type: "auto" } } : {};
   env.isTouch = () => touch;

@@ -267,7 +267,7 @@ downloaded songs.
   read from your music folders), pc-playlists.json (PC Playlists), downloads.json (the songs it downloaded, and where), notify.json (notification switches, what's been told), crash.log (anything that went wrong the app didn't expect: it says so when it happens. A fault about a file names it, so the path of a download or of a song on this PC can be in there; it stays on this PC, nothing sends it), update (a downloaded update), art (covers), WebView2 (sign-in,
   the page's own storage).
 - The page asks the app through `window.StormAmpPC` (Bridge.cs): the same calls as the Android app's
-  `window.PlaylistsApp` where they do the same thing. Downloaded files and songs on this PC are served
+  `window.StormAmpApp` where they do the same thing. Downloaded files and songs on this PC are served
   to the page at `/__pc/dl/<ratingKey>` and `/__pc/l/<id>`, answered by the app from the files
   (MainForm.OnResource): those requests never reach the server.
 

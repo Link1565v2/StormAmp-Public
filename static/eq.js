@@ -40,7 +40,7 @@ function eqSession() {
 // where it can work: the app (if this version has it), a computer's browser, or a phone whose
 // browser can hold a playback audio session (Safari 16.4 and up)
 const eqPhoneOk = () => !!navigator.audioSession;
-const eqHere = () => (window.PlaylistsApp ? !!window.PlaylistsApp.equaliser
+const eqHere = () => (window.StormAmpApp ? !!window.StormAmpApp.equaliser
   : !!window.AudioContext && (!isTouch() || eqPhoneOk()));
 
 // A computer's browser: the songs through Web Audio, made the first time it's needed (the
@@ -48,7 +48,7 @@ const eqHere = () => (window.PlaylistsApp ? !!window.PlaylistsApp.equaliser
 // the speakers (and the visualiser's analyser).
 const AudioGraph = (() => {
   let ctx = null, pre = null, out = null, filters = [];
-  const web = !window.PlaylistsApp && !!window.AudioContext && (!isTouch() || eqPhoneOk());
+  const web = !window.StormAmpApp && !!window.AudioContext && (!isTouch() || eqPhoneOk());
   // (each deck has its own gain first: the volume on an iPhone, which ignores an element's (player.js applyVol))
   function get() {
     if (!ctx) {
@@ -89,7 +89,7 @@ const AudioGraph = (() => {
 // (the app: just what it needs; the rest of its settings go with Settings' Save)
 function eqApply() {
   AudioGraph.set();
-  if (window.PlaylistsApp?.equaliser) window.PlaylistsApp.settings(JSON.stringify({ eq: { on: eqActive(), gains: eqGains() } }));
+  if (window.StormAmpApp?.equaliser) window.StormAmpApp.settings(JSON.stringify({ eq: { on: eqActive(), gains: eqGains() } }));
 }
 setTimeout(() => { if (eqActive()) eqApply(); }, 0);   // (the page opening with it on)
 
@@ -99,14 +99,14 @@ async function eqDialog() {
   PS.eq = { on: !!was?.on, preset: was?.preset || "flat", gains: eqGains() };
   const presetOf = (g) => EQ_PRESETS.find(([, , p]) => p.every((x, i) => x === g[i]))?.[0] || "custom";
   const body = await dialog("Equaliser", `<div class="eq">
-    <label class="set-row"><span class="set-text"><b id="eqState">${PS.eq.on ? "On" : "Off"}</b><small>Shapes the sound of everything this ${window.PlaylistsApp ? "app" : "browser"} plays.</small></span>
+    <label class="set-row"><span class="set-text"><b id="eqState">${PS.eq.on ? "On" : "Off"}</b><small>Shapes the sound of everything this ${window.StormAmpApp ? "app" : "browser"} plays.</small></span>
       <input type="checkbox" class="switch" id="eqOn" ${PS.eq.on ? "checked" : ""}></label>
     <div class="eq-pre"><select id="eqPreset">${EQ_PRESETS.map(([id, name]) => `<option value="${id}">${name}</option>`).join("")}<option value="custom">Your Own</option></select>
       <button type="button" class="ghost" id="eqFlat">Reset</button></div>
     <div class="eq-bands">${EQ_BANDS.map(([, label], i) => `<div class="eq-band"><span class="eq-db" id="eqDb${i}"></span>` +
       `<input type="range" class="eq-sl" min="-12" max="12" step="1" data-i="${i}" aria-label="${label}"><span class="eq-f">${label}</span></div>`).join("")}</div>
-    <p class="muted small">Drag the bars, or pick a preset. You hear it as you go; Cancel puts it back.${window.PlaylistsApp ? "" : isTouch() ? " Only on this device: each one has its own." : " Only on this computer: each device has its own."}</p>
-    ${!window.PlaylistsApp && isTouch() ? `<p class="muted small">On a phone the sound goes through the browser's own mixer to do this: the silent switch stops muting it, and other apps' music gives way to it. If anything ever goes quiet after you've been in another app, turn this off.</p>` : ""}
+    <p class="muted small">Drag the bars, or pick a preset. You hear it as you go; Cancel puts it back.${window.StormAmpApp ? "" : isTouch() ? " Only on this device: each one has its own." : " Only on this computer: each device has its own."}</p>
+    ${!window.StormAmpApp && isTouch() ? `<p class="muted small">On a phone the sound goes through the browser's own mixer to do this: the silent switch stops muting it, and other apps' music gives way to it. If anything ever goes quiet after you've been in another app, turn this off.</p>` : ""}
   </div>`, {
     ok: "Done",
     onOpen: (b) => {

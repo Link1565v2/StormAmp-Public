@@ -11,7 +11,7 @@
 //
 // Only the person's own players: the server keeps them per signed-in person.
 const Remote = (() => {
-  const A = window.PlaylistsApp;
+  const A = window.StormAmpApp;
   const isPlayer = !A;                               // this page plays (in the app, the app does)
   // each tab its own player (kept through a reload: sessionStorage is the tab's)
   const tab = (() => {

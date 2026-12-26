@@ -142,8 +142,10 @@ function back() {
 }
 // Back from Home: leave the app (the TV app's own page asks the TV to close it)
 // In StormAmp's Android app on an Android TV (MainActivity opens this page there), the app is
-// window.PlaylistsApp: its Back comes here (ppeBack), and leaving puts the app away.
-var APP = window.PlaylistsApp && window.PlaylistsApp.tvLeave ? window.PlaylistsApp : null;
+// window.StormAmpApp: its Back comes here (ppeBack), and leaving puts the app away.
+// (an app from before 26 Dec 2026 calls itself PlaylistsApp)
+if (!window.StormAmpApp && window.PlaylistsApp) window.StormAmpApp = window.PlaylistsApp;
+var APP = window.StormAmpApp && window.StormAmpApp.tvLeave ? window.StormAmpApp : null;
 window.ppeBack = function () { back(); return true; };
 // The Android app's updater (Updater.kt, on a TV): an update is about to install, which closes the app
 window.ppeUpdate = function (u) {
@@ -319,7 +321,7 @@ function keepQueue(why) {
 var isLent = function (t) { return !!(t && t.lent && typeof t.lent.id === "string" && t.lent.id); };
 // (review 5 Dec 2026: an http page no longer counts - its own security rules refuse a sound from another address)
 var lentDirectOk = function () {
-  try { return !!(window.PlaylistsApp && window.PlaylistsApp.lentDirect && window.PlaylistsApp.lentDirect()); } catch (e) { return false; }
+  try { return !!(window.StormAmpApp && window.StormAmpApp.lentDirect && window.StormAmpApp.lentDirect()); } catch (e) { return false; }
 };
 function lentSrcs(t) {
   var a = [], l = t.lent;

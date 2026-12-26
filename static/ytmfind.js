@@ -448,7 +448,7 @@
   const ytmUrl = (id) => `https://music.youtube.com/watch?v=${encodeURIComponent(id)}`;
   function preview(t) {
     if (!t) return;
-    if (window.PlaylistsApp) return void window.open(ytmUrl(t.id), "_blank", "noopener");
+    if (window.StormAmpApp) return void window.open(ytmUrl(t.id), "_blank", "noopener");
     if (curTrack() && !audio.paused) togglePlay();
     $("#tdrEmbed")?.remove();
     let el = $("#ytmScreen");

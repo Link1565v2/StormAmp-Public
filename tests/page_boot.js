@@ -19,7 +19,8 @@ let fails = 0;
 const ok = (cond, what) => { if (!cond) { fails++; console.log("  FAIL " + what); } else console.log("  ok   " + what); };
 const run = (code, glob) => { const names = Object.keys(glob); new Function(...names, '"use strict";\n' + code)(...names.map((n) => glob[n])); };
 
-const BARS = "(function () {\n  var app = window.PlaylistsApp;\n  if (!app || !app.bars)";
+const BARS = "(function () {\n  var app = window.StormAmpApp;\n  if (!app || !app.bars)";
+const nameSrc = src.slice(0, src.indexOf("// Before anything shows"));
 const iosSrc = cut(src, "(function () {\n  if (navigator.standalone", BARS, "boot.js's iPhone part");
 const barsSrc = cut(src, BARS, "// Search boxes:", "boot.js's loading-logo part");
 const clearSrc = cut(src, "// Search boxes:", "// The Android app sends", "boot.js's search-box part");
@@ -50,9 +51,23 @@ function doc({ viewport = "width=device-width", boot = true } = {}) {
     ok(n.documentElement.classList.contains("ios-app"), "no viewport line on the page: still fine");
   }
 
+  console.log("The Android app's name on the page");
+  {
+    const was = { bars() {} }, now = { bars() {} };
+    let w = { PlaylistsApp: was };
+    run(nameSrc, { window: w });
+    ok(w.StormAmpApp === was, "an app from before 26 Dec 2026 (PlaylistsApp): used as StormAmpApp");
+    w = { PlaylistsApp: was, StormAmpApp: now };
+    run(nameSrc, { window: w });
+    ok(w.StormAmpApp === now, "an app that has the new name: that one's used");
+    w = {};
+    run(nameSrc, { window: w });
+    ok(!("StormAmpApp" in w), "a browser: no app");
+  }
+
   console.log("The Android loading logo");
   {
-    const win = (bars) => { const w = { PlaylistsApp: bars === undefined ? undefined : { bars }, ls: {}, addEventListener(n, f) { this.ls[n] = f; }, removeEventListener(n, f) { if (this.ls[n] === f) delete this.ls[n]; } }; return w; };
+    const win = (bars) => { const w = { StormAmpApp: bars === undefined ? undefined : { bars }, ls: {}, addEventListener(n, f) { this.ls[n] = f; }, removeEventListener(n, f) { if (this.ls[n] === f) delete this.ls[n]; } }; return w; };
     let d = doc(), w = win(() => JSON.stringify({ top: 24, bottom: 48 }));
     run(barsSrc, { window: w, document: d });
     ok(d.props["--boot-shift"] === "12px", "status bar 24, navigation bar 48: the logo moves down 12 (half the difference)");
@@ -103,7 +118,7 @@ function doc({ viewport = "width=device-width", boot = true } = {}) {
     const env = { sent: [], stashed: [], beacons: [], route };
     const fetch0 = async (input, init) => { env.sent.push({ input, init }); return { ok: true }; };
     const w = { fetch: fetch0 };
-    if (app) w.PlaylistsApp = { homeRoute: () => env.route, stashBody: stash ? (b) => { env.stashed.push(b); return "id" + env.stashed.length; } : undefined };
+    if (app) w.StormAmpApp = { homeRoute: () => env.route, stashBody: stash ? (b) => { env.stashed.push(b); return "id" + env.stashed.length; } : undefined };
     const nav = beacon ? { sendBeacon: (u, d) => { env.beacons.push(u); return "real"; } } : {};
     class Req extends Request { constructor(input, init) { super(typeof input === "string" ? new URL(input, ORIGIN + "/") : input, init); } }
     run(homeSrc, { window: w, navigator: nav, location: { origin: ORIGIN, href: ORIGIN + "/" }, Request: Req, Headers, URL, btoa });

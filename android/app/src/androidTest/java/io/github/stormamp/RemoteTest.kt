@@ -40,7 +40,7 @@ class RemoteTest {
 
     @After fun disconnect() {
         runCatching { command("stop") }
-        ctx.getSharedPreferences("playlists", android.content.Context.MODE_PRIVATE).edit().remove("remoteName").apply()
+        ctx.getSharedPreferences(Server.PREFS, android.content.Context.MODE_PRIVATE).edit().remove("remoteName").apply()
         main.post { browser.release() }
     }
 

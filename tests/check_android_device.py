@@ -2,8 +2,8 @@ r"""The Android app's tests that need a phone but no real server, run on this PC
 13 device test classes, none of them run by anything). Only with `python tests\run_all.py --android` (or named:
 `run_all.py android_device`): it starts an emulator, which takes a few minutes and a lot of the PC.
 
-Runs the six classes that need only stand-ins:
-    ArtTest, CarLinkTest, PlayLogTest, ShuffleRuleTest   (no server, or one each makes itself)
+Runs the seven classes that need only stand-ins:
+    ArtTest, CarLinkTest, PlayLogTest, ShuffleRuleTest, SettingsMoveTest   (no server, or one each makes itself)
     DownloadQueueTest                                    (tests\dropper.py on 8770)
     WatchPlayIdleTest                                    (tests\watchsrv.py on 8772)
 The other seven (AutoBrowse, Controlling, Download, Remote, Retry, Stream, Tidal) need a real StormAmp with a real
@@ -25,7 +25,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 ANDROID = os.path.join(ROOT, "android")
-CLASSES = ["ArtTest", "CarLinkTest", "PlayLogTest", "ShuffleRuleTest", "DownloadQueueTest", "WatchPlayIdleTest"]
+CLASSES = ["ArtTest", "CarLinkTest", "PlayLogTest", "ShuffleRuleTest", "SettingsMoveTest", "DownloadQueueTest", "WatchPlayIdleTest"]
 STANDINS = [("dropper.py", 8770), ("watchsrv.py", 8772)]
 PKG = "io.github.stormamp"
 

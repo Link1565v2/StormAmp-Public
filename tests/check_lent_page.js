@@ -74,7 +74,7 @@ function page(o) {
     if (url.indexOf("/api/remote/queue") === 0 && o.queue) return Promise.resolve({ ok: true, json: async () => ({ now: Date.now() / 1000, at: Date.now() / 1000, ...o.queue() }) });
     return new Promise(() => {});
   };
-  const window = { PlaylistsApp: o.app || undefined, Cast: o.cast || undefined };
+  const window = { StormAmpApp: o.app || undefined, Cast: o.cast || undefined };
   const doc = thing(); doc.hidden = false;      // (on screen: the app's page only asks for the players while it is)
   const env = {
     window, document: doc, sessionStorage: storage(o.target ? { "ppe.remote": o.target } : {}), localStorage: storage(), navigator: { onLine: true },
@@ -373,10 +373,10 @@ const SECRETS = /content:\/\/|lcl_|"uri"|"lart"|"lalbum"|"lartist"|"secret"|"was
   {
     // (review 5 Dec: `http` here is a page whose app says it may fetch from the phone. A page that's merely http may
     // not: the page's own security rules, media-src 'self', refuse it)
-    const http = helpers("https:", { PlaylistsApp: { lentDirect: () => true } }), https = helpers("https:");
+    const http = helpers("https:", { StormAmpApp: { lentDirect: () => true } }), https = helpers("https:");
     ok(helpers("http:").lentDirectOk() === false && https.lentDirectOk() === false, "a page by itself may not fetch from the phone, http or https");
     ok(/media-src 'self' blob:/.test(fs.readFileSync(path.join(ROOT, "app.py"), "utf8")), "(the page's security rules still allow sound only from the server itself: if that changes, look at this again)");
-    ok(helpers("https:", { PlaylistsApp: { lentDirect: () => true } }).lentDirectOk() === true && helpers("https:", { PlaylistsApp: { lentDirect: () => false } }).lentDirectOk() === false
+    ok(helpers("https:", { StormAmpApp: { lentDirect: () => true } }).lentDirectOk() === true && helpers("https:", { StormAmpApp: { lentDirect: () => false } }).lentDirectOk() === false
       && helpers("https:", { StormAmpPC: {} }).lentDirectOk() === false, "...unless its app says it may (lentDirect)");
     ok(same(http.lentSrcs(L("both")), [D1, V1]) && same(http.lentSrcs(L("direct")), [D1]) && same(http.lentSrcs(L("via")), [V1]), "http: the phone first, then the server's copy if allowed");
     ok(same(https.lentSrcs(L("both")), [V1]) && same(https.lentSrcs(L("via")), [V1]) && same(https.lentSrcs(L("direct")), []), "https: the server's copy only; a direct-only song has no way to it");
@@ -398,7 +398,7 @@ const SECRETS = /content:\/\/|lcl_|"uri"|"lart"|"lalbum"|"lartist"|"secret"|"was
       return dk;
     };
     const d1 = mk(), d2 = mk();
-    const env = { location: { protocol }, window: protocol === "http:" ? { PlaylistsApp: { lentDirect: () => true } } : {}, isLocal: (t) => !!(t && t.local), APPLE: false, document: { hidden: false }, D0: d1,
+    const env = { location: { protocol }, window: protocol === "http:" ? { StormAmpApp: { lentDirect: () => true } } : {}, isLocal: (t) => !!(t && t.local), APPLE: false, document: { hidden: false }, D0: d1,
       infoFor: async () => null, Offline: { url: async () => { log.offline++; return null; } }, URL: { revokeObjectURL() {} }, levelFor: () => 1, applyVol: () => {},
       streamSrc: (rk) => { log.stream++; return "/api/stream/" + rk; }, dlog: () => {}, diagDeck: () => "", clockPos: (dk) => dk.el.currentTime,
       seekWhenReady: (dk, at) => log.seeks.push(at), startDeck: (dk) => log.started.push(dk.el.getAttribute("src")), curTrack: () => env.cur, songFailed: (t) => log.failed.push(t),
@@ -471,9 +471,9 @@ const SECRETS = /content:\/\/|lcl_|"uri"|"lart"|"lalbum"|"lartist"|"secret"|"was
     const code = cut(PLAYER, "const LEND_MODES = [", "window.ppeCarHelp", "the setting's code");
     const mkS = (win) => new Function("window", code + "\nreturn { LEND_MODES, lendModeNow, lendSettings };")(win);
     const row = (title, desc, control, tag, keys) => `<${tag} data-k="${keys}"><b>${title}</b><small>${desc}</small>${control}</${tag}>`;
-    ok(mkS({}).lendSettings(row) === "" && mkS({ PlaylistsApp: {} }).lendSettings(row) === "" && mkS({ StormAmpPC: { lendMode: () => "both" } }).lendSettings(row) === "",
+    ok(mkS({}).lendSettings(row) === "" && mkS({ StormAmpApp: {} }).lendSettings(row) === "" && mkS({ StormAmpPC: { lendMode: () => "both" } }).lendSettings(row) === "",
       "not shown without the app's lendMode (browsers, an older app, the Windows app)");
-    const s = mkS({ PlaylistsApp: { lendMode: () => "direct" } }), html = s.lendSettings(row);
+    const s = mkS({ StormAmpApp: { lendMode: () => "direct" } }), html = s.lendSettings(row);
     ok(html.includes("<b>Play Phone Songs On Other Devices</b>"), "the row: Play Phone Songs On Other Devices");
     ok(same(s.LEND_MODES.map((m) => m[0]), ["off", "direct", "both"]) && same(s.LEND_MODES.map((m) => m[1]), ["Off", "Only Directly", "Directly When Possible, Otherwise Through The Server"]), "three choices, labelled as agreed");
     ok((html.match(/type="radio" name="dLend"/g) || []).length === 3 && /value="direct" checked/.test(html) && (html.match(/ checked/g) || []).length === 1, "three radio buttons, the app's own choice ticked");
@@ -482,8 +482,8 @@ const SECRETS = /content:\/\/|lcl_|"uri"|"lart"|"lalbum"|"lartist"|"secret"|"was
       && html.includes("For: works on every device, anywhere. Against: when it can't go directly, the song is uploaded to the StormAmp server (a short wait before it starts, and mobile data when you're out); the server deletes its copy afterwards, within 6 hours at most. Title, artist and album pass through the server."),
       "each with its for and against, in the agreed words");
     ok(/title, artist, album and length pass through the StormAmp server/.test(html), "the row says plainly what passes through the server");
-    ok(mkS({ PlaylistsApp: { lendMode: () => "nonsense" } }).lendModeNow() === "off" && mkS({ PlaylistsApp: { lendMode: () => { throw new Error("x"); } } }).lendModeNow() === "off", "an answer that isn't a choice counts as Off");
-    ok(/\$\{lendSettings\(row\)\}/.test(PLAYER) && /window\.PlaylistsApp\.setLendMode\(lend\.value\);/.test(PLAYER), "it's in Settings, and saving a change calls setLendMode");
+    ok(mkS({ StormAmpApp: { lendMode: () => "nonsense" } }).lendModeNow() === "off" && mkS({ StormAmpApp: { lendMode: () => { throw new Error("x"); } } }).lendModeNow() === "off", "an answer that isn't a choice counts as Off");
+    ok(/\$\{lendSettings\(row\)\}/.test(PLAYER) && /window\.StormAmpApp\.setLendMode\(lend\.value\);/.test(PLAYER), "it's in Settings, and saving a change calls setLendMode");
   }
 
   // ---------------------------------------------------------------- 6. tv.js
@@ -506,7 +506,7 @@ const SECRETS = /content:\/\/|lcl_|"uri"|"lart"|"lalbum"|"lartist"|"secret"|"was
       getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }, removeAttribute(k) { delete this.attrs[k]; }, set src(v) { this.attrs.src = v; }, get src() { return this.attrs.src; } };
     const P = { queue: [], i: -1, from: "", shuffle: false, repeat: "off", fails: 0, triedMp3: false, next: () => { log.nexts++; } };
     if (protocol === "http:" && !app) app = { tvLeave() {}, lentDirect: () => true };   // ("http:" here: an app that says it may, review 5 Dec)
-    const env = { P, audio, S: { me: "u1" }, SK: { key: key || "" }, W: { auth: true }, location: { protocol }, window: { PlaylistsApp: app }, APP: app || null,
+    const env = { P, audio, S: { me: "u1" }, SK: { key: key || "" }, W: { auth: true }, location: { protocol }, window: { StormAmpApp: app }, APP: app || null,
       cur: () => P.queue[P.i], tvFill: () => false, renderNext: () => {}, renderTrack: () => {}, saveQueue: () => {}, reportStopped: () => {},
       toast: (m) => log.toasts.push(m), lsGet: () => null, deviceId: "tv-1", tvName: () => "Lounge TV", RC: { sentQ: null },
       api: (p, b) => { log.posts.push({ p, b: JSON.parse(JSON.stringify(b)) }); return Promise.resolve({}); },
