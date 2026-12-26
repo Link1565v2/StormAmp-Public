@@ -2206,7 +2206,7 @@ Details: [windows/README.md](windows/README.md).
   *Compact Disc* (white-on-clear pictures, `static/bounce-dvd.png`, `bounce-dvdaudio.png`, `bounce-bluray.png`, `bounce-cd.png`, tinted as it goes),
   *Windows 95 With Name* (`bounce-windows95.png`), *Windows 98* (`bounce-windows.png`: the flag, its panes blank),
   *Windows 98 With Name* (`bounce-windows98.png`), *Windows XP* and *Windows XP With Name* (`bounce-windowsxp-flag.png`,
-  `bounce-windowsxp.png`), *Enron* (`bounce-enron.png`; those logos are all their owners' trademarks), *StormAmp* (drawn from `tools/logo-mark.svg`, the bolt a lighter shade) or *Take Turns*
+  `bounce-windowsxp.png`), *Enron* (`bounce-enron.png`), *Apple* (`bounce-apple.png`; those logos are all their owners' trademarks), *StormAmp* (drawn from `tools/logo-mark.svg`, the bolt a lighter shade) or *Take Turns*
   (the next one at the first wall after a minute); the next-shape button goes on to the next logo. Into a corner exactly:
   its colour glides round the colours for a few seconds while soft rings and sparks spread from the corner
   (*Corner Celebration*; never a flash). The music only quickens it a little, at most 30%, eased over a couple of seconds;

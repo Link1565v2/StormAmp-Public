@@ -135,6 +135,7 @@ function run(w, frames, o) {
   w.VizBounce.next(); s = run(w, 5, {}); bad(s[4].logo === "xp", "...then Windows XP");
   w.VizBounce.next(); s = run(w, 5, {}); bad(s[4].logo === "xpname", "...then Windows XP With Name");
   w.VizBounce.next(); s = run(w, 5, {}); bad(s[4].logo === "enron", "...then Enron's");
+  w.VizBounce.next(); s = run(w, 5, {}); bad(s[4].logo === "apple", "...then Apple's");
   w.VizBounce.next(); s = run(w, 5, {}); bad(s[4].logo === "storm", "...then StormAmp's");
   w.VizBounce.next(); s = run(w, 5, {}); bad(s[4].logo === "dvd", "...and round to the DVD logo");
   w.VizBounce.next(); s = run(w, 5, {});
@@ -146,7 +147,7 @@ function run(w, frames, o) {
   s = run(t, 60 * 150, {});
   const swaps = s.slice(1).filter((x, i) => x.logo !== s[i].logo);
   bad(s[0].logo === "dvd" && swaps.length >= 2 && swaps.every((x) => x.hits > 0) && swaps[0].logo === "dvdaudio" && swaps[1].logo === "bluray", "Take Turns: the next one after a minute, at a wall (" + swaps.map((x) => x.logo).join() + " in 2.5 minutes)");
-  for (const lg of ["dvdaudio", "bluray", "cd", "win95name", "win98", "win98name", "xp", "xpname", "enron"]) { const o = world({ seed: 9 }); o.VizCfg.c.bounce.logo = lg; o.VizBounce._seed(9); const r = run(o, 300, {});
+  for (const lg of ["dvdaudio", "bluray", "cd", "win95name", "win98", "win98name", "xp", "xpname", "enron", "apple"]) { const o = world({ seed: 9 }); o.VizCfg.c.bounce.logo = lg; o.VizBounce._seed(9); const r = run(o, 300, {});
     bad(r.every((x) => x.drawn && x.logo === lg && x.x + x.w <= 1280.01 && x.y + x.h <= 720.01), lg + ": shown, on the screen");
     const k = o.VIZ_BOUNCE_PICS[lg].k || 1; bad(Math.abs(r[5].w * r[5].h / (s[0].w * s[0].h) / (k * k) - 1) < 0.02, lg + ": the DVD logo's area, times its k squared"); }
   const m = world({ seed: 7 }); m.VizBounce._seed(7); run(m, 10, {});
@@ -172,7 +173,7 @@ function run(w, frames, o) {
   bad(/bounce: \["vizbounce\.js"\]/.test(viz) && /"vizbounce\.js"/.test(viz.slice(viz.indexOf("VIZ_LATER"), viz.indexOf("VIZ_LATER") + 400)), "viz.js reads the file when it's wanted");
   bad(/style === "bounce" && typeof VizBounce !== "undefined" \? VizBounce/.test(viz) && /style === "bounce" && typeof VizBounce !== "undefined"\) return VizBounce/.test(tvv), "the next-shape buttons and the TV remote swap the logo");
   bad(tv.indexOf('<script src="vizbounce.js"></script>') >= 0 && tv.indexOf("vizbounce.js") < tv.indexOf("vizscene.js") && vh.indexOf("/vizbounce.js") >= 0, "tv.html and viz.html load it before vizscene.js");
-  for (const f of ["bounce-dvd.png", "bounce-dvdaudio.png", "bounce-bluray.png", "bounce-cd.png", "bounce-windows.png", "bounce-windows98.png", "bounce-windows95.png", "bounce-windowsxp.png", "bounce-windowsxp-flag.png", "bounce-enron.png"]) bad(sw.indexOf('"/' + f + '"') >= 0 && fs.existsSync(path.join(STATIC, f)), "sw.js keeps " + f + ", and it's there");
+  for (const f of ["bounce-dvd.png", "bounce-dvdaudio.png", "bounce-bluray.png", "bounce-cd.png", "bounce-windows.png", "bounce-windows98.png", "bounce-windows95.png", "bounce-windowsxp.png", "bounce-windowsxp-flag.png", "bounce-enron.png", "bounce-apple.png"]) bad(sw.indexOf('"/' + f + '"') >= 0 && fs.existsSync(path.join(STATIC, f)), "sw.js keeps " + f + ", and it's there");
   bad(sw.indexOf('"/vizbounce.js"') >= 0, "sw.js keeps vizbounce.js");
   bad(!/\?\.|\?\?/.test(read("vizbounce.js").replace(/\/\/.*$/gm, "").replace(/"[^"\n]*"/g, '""')), "no ?. or ?? (the TVs' Chrome 63)");
 }
