@@ -3763,7 +3763,8 @@ compilation that only has a song of theirs isn't.
   (2026-12-26, the owner's: "add the download button"; `⬇ Single`/`EP`/`Album`, for anyone allowed YouTube Music
   downloads), the same as Download Album on its page (`ytmfind.js`, `YtmSel.dlAlbum`). They're drawn by `ytmfind.js`'s own
   album row (`YtmSel.folRow`; 2026-12-26, the owner's: "the tidal ones and yt releases should be the exact same
-  features"), so a tap shows the songs under it and its ⋮ is the search's, as Tidal's rows. Each row has a **✕**
+  features"), so a tap shows the songs under it and its ⋮ is the search's, as Tidal's rows, with Go to (the artist's Tidal page,
+  or for one followed by name their YouTube Music channel). Each row has a **✕**
   (Dismiss; 2026-12-26, the owner's: "need a way to dismiss new releases") that takes it off New Releases for good:
   `POST /api/follow/forget {"id"}`, and the release is kept in that person's `"gone"` (artist id and release key), so
   the same release from the other service, found later, isn't told as new either.

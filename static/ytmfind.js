@@ -394,6 +394,8 @@
       !S.pickFor && !S.offline && ["Add to Playlist…", async () => { const d = await albumData(a.id); if (d) addAlbumPl(d); }],
       dlOn() && !a.inLibrary && ["Download Album", () => dlAlbum(a)],
       a.inLibrary && ["Open In Library", () => brGo({ view: "album", key: a.inLibrary, label: a.title })],
+      // (Following's rows: the artist followed, as Tidal's rows have - 26 Dec 2026, the user: "add Go to artist")
+      folRows[a.id]?.f?.artist && [folRows[a.id].f.artist.label, folRows[a.id].f.artist.go],
       window.folItem?.({ name: String(a.artist || "").split(",")[0].trim() }),     // (by name on YouTube Music: tidal.js)
       ["Open in YouTube Music ↗", () => window.open(ytmAlbumUrl(a.id), "_blank", "noopener")],
     ]);

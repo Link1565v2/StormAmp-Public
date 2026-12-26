@@ -2316,7 +2316,14 @@ function folPage(d) {
   // row - its songs under it on a tap, its ⋮, its download - with Following's line and Dismiss; the plain row below
   // only if ytmfind.js isn't there)
   const ytmRow = (a) => window.YtmSel?.folRow ? window.YtmSel.folRow({ ...a, type: tdrType(a.type) || "Album", new: !a.seen },
-    { sub: subAlso(a), extra: dismiss(a) }) : ytmPlain(a);
+    { sub: subAlso(a), extra: dismiss(a), artist: ytmGo(a) }) : ytmPlain(a);
+  // (its ⋮'s Go to: the artist's Tidal page, as Tidal's rows; one followed by name only has none - their YouTube Music
+  // channel, in a tab of its own)
+  const ytmGo = (a) => {
+    const who = a.artistName || String(a.artist || "").split(",")[0].trim(), ch = (a.ych || [])[0];
+    return /^\d+$/.test(a.artistId || "") ? { label: `Go to ${who}`, go: () => brGo({ view: "tdrArtist", key: a.artistId, label: who }) }
+      : ch ? { label: `Go to ${who} ↗`, go: () => window.open(`https://music.youtube.com/channel/${encodeURIComponent(ch)}`, "_blank", "noopener") } : null;
+  };
   const ytmPlain = (a) => `<div class="br-row" data-fol-ytm="${esc(a.id)}" data-label="${esc(a.title)}" title="Open it (from YouTube Music)">` +
     `${a.image ? `<img class="art" loading="lazy" decoding="async" alt="" src="${extImg("ytm", a.image)}">` : `<span class="art"></span>`}` +
     `<div class="meta"><div><span class="src-tag ytm in-row" title="${a.inLibrary ? "On YouTube Music. You have this in your library too" : "On YouTube Music, not in your library"}">YT Music</span>` +
@@ -2333,8 +2340,10 @@ function folPage(d) {
     : `<a href="#" class="fol-also" data-fol-tdr="${esc(o.id)}" data-label="${esc(a.title)}">Also on Tidal</a>`).join(" · ");
   // ("Now on Tidal" first, where a narrow row still shows it: told before from a service they put lower)
   const subAlso = (a) => [a.nowOn && `<b class="fol-now" title="You were told of it from another service first">Now on ${folSvc(a)}</b>`, sub(a), also(a)].filter(Boolean).join(" · ");
+  // (each in a box of its own, as YouTube Music's are: so on the PC's two-column page both are full width, and Tidal's
+  // songs open under it inside its box - 26 Dec 2026, the user: "the tidal lines are glitching")
   const [news, newsAtmos] = tdrSplitAtmos(d.news), newRow = (a) => a.src === "ytm" ? ytmRow(a)
-    : tdrAlbumRow({ ...a, new: !a.seen }, subAlso(a), true, dismiss(a));
+    : `<div class="fol-tdr">${tdrAlbumRow({ ...a, new: !a.seen }, subAlso(a), true, dismiss(a))}</div>`;
   h += `<h4 class="br-sec">New Releases <span class="muted small">${news.length}</span></h4>`;
   h += news.length ? news.map(newRow).join("")
     : `<p class="muted small">None yet: they show here when an artist you follow puts out something new that isn't in Plex yet.</p>`;
