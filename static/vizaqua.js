@@ -6,7 +6,7 @@
 // on, facing right). Both pictures are StormAmp's own, made for it with an image generator (2026-12-26; the first
 // pictures are kept in C:\StormAmp Media\Aquarium): nobody's screenshots, models or textures.
 // The fish: each swims with its whole body, its picture drawn in thin strips along a spine that a swimming wave runs
-// down from the head to the tail (see drawFish); they come in from either side, cross at their own depth (the far ones smaller and hazier), now and then turn round (the
+// down from the head to the tail, side to side as a real one's does (see drawFish); they come in from either side, cross at their own depth (the far ones smaller and hazier), now and then turn round (the
 // picture narrowing through the turn, as a 3D fish seen side on does), drift up and down, and leave; a clownfish pair
 // stays at the anemone. A stream of bubbles rises from the rock. The next-shape buttons: a new set of fish.
 // The music, gently (as the other scenes): the fish swim a little quicker when it's louder (the loudness smoothed over a
@@ -163,8 +163,8 @@ const VizAqua = (() => {
       F.push(f);
     }
     for (let i = 0; i < 2; i++) {
-      const f = { sp: kindOf("clown"), ph: rnd() * TAU, home: true, hp: rnd() * TAU, hr: 0.035 + i * 0.02 };
-      spawn(f, rnd, 0); f.layer = 2; f.dir = i ? -1 : 1; f.x = V.anem[0]; f.y = f.ty = V.anem[1] - 0.06;
+      const f = { sp: kindOf("clown"), ph: rnd() * TAU, home: true, hp: (i ? PI : 0) + rnd() * 0.5, hr: 0.05 + i * 0.015, hy: i ? -0.035 : -0.085 };
+      spawn(f, rnd, 0); f.layer = 2; f.dir = i ? -1 : 1; f.x = V.anem[0] + Math.sin(f.hp) * f.hr; f.y = f.ty = V.anem[1] + f.hy;
       F.push(f);
     }
   }
@@ -172,10 +172,10 @@ const VizAqua = (() => {
     const L = lenOf(f), A = S.A;
     if (f.wait > 0) { f.wait -= dt; if (f.wait <= 0) spawn(f, rnd, rnd() < 0.5 ? 1 : -1); return; }
     f.dart = Math.max(0, f.dart - dt * 0.9);
-    if (f.turn >= 0) { f.turn += dt / 1.1; if (f.turn >= 1) { f.turn = -1; f.dir = -f.dir; } }
+    if (f.turn >= 0) { f.turn += dt / 0.8; if (f.turn >= 1) { f.turn = -1; f.dir = -f.dir; } }
     const sp = f.v * pace * (1 + (calm ? 0 : 0.9 * f.dart * f.dart)) * (f.turn >= 0 ? 0.25 + 0.75 * Math.abs(Math.cos(f.turn * PI)) : 1);
     f.x += f.dir * sp * dt * (f.turn > 0.5 ? -1 : 1);
-    f.ph += dt * (5 + 8 * sp / Math.max(0.01, f.v));
+    f.ph += dt * (4.5 + 3.5 * sp / Math.max(0.01, f.v));
     f.yAt -= dt; if (f.yAt <= 0) { f.yAt = 3 + rnd() * 6; f.ty = clamp(f.ty + (rnd() - 0.5) * 0.22, yFor(f, 0), yFor(f, 1)); }
     const dy = (f.ty - f.y) * Math.min(1, dt * 0.5);
     f.vy = dy / Math.max(dt, 0.001); f.y += dy;
@@ -186,38 +186,35 @@ const VizAqua = (() => {
   function home(f, dt, pace, t) {
     // (to and fro over the anemone, turning at each end)
     const goal = V.anem[0] + Math.sin(t * 0.3 * pace + f.hp) * f.hr;
-    if (f.turn >= 0) { f.turn += dt / 0.9; if (f.turn >= 1) { f.turn = -1; f.dir = -f.dir; } }
+    if (f.turn >= 0) { f.turn += dt / 0.7; if (f.turn >= 1) { f.turn = -1; f.dir = -f.dir; } }
     else if ((goal - f.x) * f.dir < -0.004) f.turn = 0;
     f.x += (goal - f.x) * Math.min(1, dt * 1.5);
-    f.y = V.anem[1] - 0.05 + Math.sin(t * 0.55 + f.hp) * 0.012; f.vy = 0; f.wait = 0;
-    f.ph += dt * 6;
+    f.y = V.anem[1] + f.hy + Math.sin(t * 0.55 + f.hp) * 0.01; f.vy = 0; f.wait = 0;
+    f.ph += dt * 5;
   }
   // a fish at (x, y) screen pixels, m times the size its pictures were made at: dir 1 right, -1 left; turn 0..1 through a
   // turn (the picture narrowing to its edge and out again the other way), ph the tail's sweep, a slight tilt with its climb
   function drawFish(g, p, x, y, dir, turn, ph, vy, kick, m) {
-    const sx = turn >= 0 ? Math.cos(turn * PI) : 1, flip = dir * (Math.abs(sx) < 0.06 ? (sx < 0 ? -0.06 : 0.06) : sx);
+    const sx = turn >= 0 ? Math.cos(turn * PI) : 1, flip = dir * (sx < 0 ? -1 : 1) * Math.max(0.32, Math.abs(sx));   // (never thinner than a third: no flat card on its edge)
     const tilt = clamp(-vy * 2.5, -0.18, 0.18) * dir, c = Math.cos(tilt), s = Math.sin(tilt);
     g.setTransform(c * flip * m, s * flip * m, -s * m, c * m, x, y);
-    // the whole fish swims: its picture in thin strips, head to tail, laid along a spine that a wave runs down (the
-    // head barely moving, the bend growing towards the tail, as a real fish's does); each strip turned to follow the
-    // curve and narrowed as that part of the body swings towards or away from us; the tail fin, past its base, swung
-    // furthest of all. Strips overlap a little so no seam shows.
+    // the whole fish swims as a real one does, seen side on: its body bends side to side, towards and away from us
+    // (never up and down), a wave running from the head to the tail, the head nearly still, the bend growing towards
+    // the tail fin, which swings furthest. From the side that shows as each part of the body growing narrower as it
+    // turns across our view, and a touch bigger as it swings our way, smaller going away. So: the picture in thin
+    // strips side by side, each as wide as that part's angle lets it look (the cosine of it) and a little taller or
+    // shorter about the middle line. Nothing turned or moved up and down, so the outline stays smooth.
     const cv = p.whole, sc = p.sc, bw = cv.width, bh = cv.height;
-    const N = S.lite ? 9 : 16, sw = bw / N, amp = 1 + 0.6 * kick, K = 3.1, uT = p.uT;
-    const left = -(p.cx - p.b[0]) * sc - 1, top = -(p.cy - p.b[1]) * sc - 1;
-    const bend = (u) => (0.01 + 0.085 * u * u) * amp * bh * Math.sin(ph - u * K);
-    let ex = left + bw, dyR = bend(0);
+    const N = S.lite ? 9 : 16, sw = bw / N, amp = Math.min(1.5, 1 + 0.5 * kick), K = 2.2, uT = p.uT;
+    const left = -(p.cx - p.b[0]) * sc - 1, top = -(p.cy - p.b[1]) * sc - 1, mid = top + bh / 2;
+    let ex = left + bw;
     for (let i = N - 1; i >= 0; i--) {
-      const uL = (N - i) / N, u = uL - 0.5 / N, dyL = bend(uL), th = ph - u * K;
-      const sx = Math.max(0.35, 1 - (u > uT ? 0.55 : 0.22) * u * u * Math.abs(Math.cos(th)) * amp);
-      const dw = sw * sx;
+      const u = (N - i - 0.5) / N, th = ph - u * K;
+      // (how far this part is turned: the body a little, more towards the tail; the tail fin up to about 50 degrees)
+      const ang = (u > uT ? 0.85 : 0.08 + 0.45 * u * u) * amp * Math.sin(th);
+      const dw = sw * Math.cos(ang), sy = 1 + (u > uT ? 0.07 : 0.03 * u) * Math.sin(th + 0.6) * amp, h = bh * sy;
       ex -= dw;
-      g.save();
-      g.translate(ex + dw / 2, top + bh / 2 + (dyL + dyR) / 2);
-      g.rotate(Math.atan2(dyR - dyL, dw));
-      g.drawImage(cv, i * sw, 0, sw + 1.5, bh, -dw / 2, -bh / 2, dw + 1.5 * sx, bh);
-      g.restore();
-      dyR = dyL;
+      g.drawImage(cv, i * sw, 0, sw + 0.6, bh, ex, mid - h / 2, dw + 0.6, h);
     }
   }
 
@@ -241,7 +238,7 @@ const VizAqua = (() => {
     if (!FX) effects();
     const want = (C.fish || "some") + ":" + S.seed;
     if (S.fishSet !== want) { S.fishSet = want; stock(Math.round((COUNT[C.fish] || 7) * (lite ? 0.7 : 1))); BUB = []; }
-    else if (reshape) for (let i = 0; i < F.length; i++) { const fi = F[i]; if (fi.home) fi.x = V.anem[0]; else if (fi.x > S.A + 0.3 && fi.wait <= 0) fi.x = S.A * 0.5; fi.y = Math.min(fi.y, V.gravel - 0.08); fi.ty = Math.min(fi.ty, V.gravel - 0.08); }
+    else if (reshape) for (let i = 0; i < F.length; i++) { const fi = F[i]; if (fi.home) fi.x = V.anem[0] + Math.sin(fi.hp) * fi.hr; else if (fi.x > S.A + 0.3 && fi.wait <= 0) fi.x = S.A * 0.5; fi.y = Math.min(fi.y, V.gravel - 0.08); fi.ty = Math.min(fi.ty, V.gravel - 0.08); }
     const k = H, m = H / Math.max(1, S.sprH);   // (k: screen pixels in a tank height; m: the fish's pictures to this size)
     S.t += dt;
     // the music: loudness smoothed (the pace, the bubbles), the levels smoothed (the light), a beat's swell and darts
