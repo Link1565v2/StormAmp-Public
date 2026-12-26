@@ -479,25 +479,71 @@ def is_root():
     return os.geteuid() == 0
 
 
+# what pkexec says when there's nothing to show its password box (or no polkit at all): never "wrong password"
+NO_AGENT = ("No authentication agent found", "Error getting authority")
+
+
+def _sudo_check(args, given=None):
+    env = dict(os.environ, LC_ALL="C")
+    return run(["sudo"] + args, input=given, env=env, start_new_session=True,
+               **({} if given is not None else {"stdin": subprocess.DEVNULL}))
+
+
+def sudo_needs_password():
+    return _sudo_check(["-n", "-k", "-v"]).returncode != 0
+
+
+def check_password(password):
+    """What's wrong with this account's password for sudo, or None. One try each time it's called."""
+    if not password:
+        return "Type your password."
+    if "\n" in password or "\0" in password:
+        return "That can't be a password: it has a line break in it."
+    r = _sudo_check(["-S", "-k", "-v", "-p", ""], password + "\n")
+    if not r.returncode:
+        return None
+    if "may not run sudo" in r.stdout or "not in the sudoers" in r.stdout or "not allowed" in r.stdout:
+        return "This account isn't allowed to use sudo. Use Setup from an account that is."
+    if "incorrect password" in r.stdout or "try again" in r.stdout or "no password was provided" in r.stdout:
+        return "That password isn't right."
+    return "sudo didn't accept that: %s" % (r.stdout.strip().split("\n")[-1] or "it didn't say why.")
+
+
 class Runner:
     """Runs commands for the steps, sending each line of what they say to `say`, and things that need root
     through the helper: pkexec from the window, sudo from the command line (or directly when already root).
-    `docker_direct`: whether this account can use Docker without root."""
+    `docker_direct`: whether this account can use Docker without root.
+    `ask_password(check)`: how the window asks for the password itself, on a desktop with nothing running that can
+    show pkexec's password box (many remote and virtual ones). check(password) says what's wrong with one, or None;
+    it returns the password, or None if they'd rather not. It's kept only as long as this Runner: one job."""
 
-    def __init__(self, say, elevate="pkexec"):
+    def __init__(self, say, elevate="pkexec", ask_password=None):
         self.say = say
         self.elevate = elevate
+        self.ask_password = ask_password
         self.docker_direct = None
+        self._own_sudo = False          # (pkexec had no way to ask: sudo, with the password asked for here)
+        self._password = None
 
-    def _stream(self, cmd, stdin_text=None, cwd=None):
+    def _stream(self, cmd, stdin_text=None, cwd=None, own_session=False):
+        """Runs it, saying each line. pkexec having no way to ask isn't said: self.no_agent is set instead."""
+        self.no_agent = False
         p = subprocess.Popen(cmd, cwd=cwd, text=True, bufsize=1, stdout=subprocess.PIPE,
-                             stderr=subprocess.STDOUT,
+                             stderr=subprocess.STDOUT, start_new_session=own_session,
                              stdin=subprocess.PIPE if stdin_text is not None else subprocess.DEVNULL)
         if stdin_text is not None:
-            p.stdin.write(stdin_text)
-            p.stdin.close()
-        for line in p.stdout:
-            self.say(line.rstrip("\n"))
+            try:
+                p.stdin.write(stdin_text)
+                p.stdin.close()
+            except BrokenPipeError:     # (it stopped before reading it: its exit code says so)
+                pass
+        with p.stdout:
+            for line in p.stdout:
+                line = line.rstrip("\n")
+                if cmd[0] == "pkexec" and any(m in line for m in NO_AGENT):
+                    self.no_agent = True
+                    continue
+                self.say(line)
         return p.wait()
 
     def cmd(self, cmd, cwd=None):
@@ -512,13 +558,37 @@ class Runner:
         elif self.elevate == "sudo":
             cmd = ["sudo", HELPER]
         else:
-            cmd = ["pkexec", HELPER]
+            # (its own text prompt would come up in a terminal nobody's looking at)
+            cmd = ["pkexec", "--disable-internal-agent", HELPER]
         self.say("(asking for permission: %s)" % request["verb"])
-        code = self._stream(cmd, stdin_text=json.dumps(request))
-        if code in (126, 127) and cmd[0] == "pkexec":
-            raise SetupError("Permission wasn't given, so that wasn't done.")
+        if cmd[0] == "pkexec" and self._own_sudo:
+            code = self._sudo_helper(request)
+        else:
+            code = self._stream(cmd, stdin_text=json.dumps(request))
+            if self.no_agent and code == 127:
+                if not self.ask_password:
+                    raise SetupError("This desktop has nothing running that can ask for your password. Run "
+                                     "stormamp-server-setup setup in a terminal instead.")
+                self._own_sudo = True
+                code = self._sudo_helper(request)
+            elif code in (126, 127) and cmd[0] == "pkexec":
+                raise SetupError("Permission wasn't given, so that wasn't done.")
         if code:
             raise SetupError("That didn't work (the helper stopped with %d): the lines above say why." % code)
+
+    def _sudo_helper(self, request):
+        """The helper through sudo. The password is sudo's first line of input and the request is the next: neither
+        is ever on a command line or said. It's checked by itself first, so sudo never takes a request for a
+        second try at the password."""
+        if sudo_needs_password():
+            if self._password is None:
+                self._password = self.ask_password(check_password)
+                if self._password is None:
+                    raise SetupError("Permission wasn't given, so that wasn't done.")
+            # (-k: always asked for, whatever sudo remembers, so what's on its input is always what it expects)
+            return self._stream(["sudo", "-S", "-k", "-p", "", HELPER],
+                                stdin_text=self._password + "\n" + json.dumps(request), own_session=True)
+        return self._stream(["sudo", "-n", HELPER], stdin_text=json.dumps(request), own_session=True)
 
     def docker(self, s, args):
         """docker compose in the install folder: as this account if it can use Docker, otherwise through the helper."""

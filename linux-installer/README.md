@@ -81,7 +81,9 @@ network shares you no longer want and save, which unmounts them.
 
 What needs root is done by a small helper, `stormamp-setup-helper`, after you give your password (pkexec in the
 window, sudo on the command line). In the window your password is remembered for a few minutes, as that
-helper is used several times in one save. **Let Me Use Docker Without A Password** adds you to the `docker`
+helper is used several times in one save. Many remote and virtual desktops have nothing running that can show the
+system's password box: there, Setup's window asks for the password itself, hands it to sudo, and forgets it when
+that job is done. It's never saved, shown in the log or put on a command line. **Let Me Use Docker Without A Password** adds you to the `docker`
 group, which is as powerful as root: untick it if you'd rather be asked.
 
 ## Checks

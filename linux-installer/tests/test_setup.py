@@ -153,6 +153,91 @@ class SettingsFile(unittest.TestCase):
         self.assertEqual(core.distro_family({"ID": "fedora"}), None)
 
 
+class Permission(unittest.TestCase):
+    """Asking for the password in the window, with stand-ins for pkexec, sudo and the helper."""
+    PW = " not a real one "
+
+    def setUp(self):
+        self.d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.d)
+        self.said = []
+        self.script("helper", 'cat > "$D/got"; echo helped')
+        self.script("pkexec", 'echo "Error executing command as another user: No authentication agent found." >&2; exit 127')
+        # (as sudo does: -v only checks, and a wrong line is a failed try)
+        self.script("sudo", r"""
+echo "$*" >> "$D/args"
+case "$*" in
+  "-n -k -v") exit 1;;
+  "-S -k -v -p ") IFS= read -r p; [ "$p" = "$PW" ] && exit 0; echo x >> "$D/wrong"; echo "sudo: 1 incorrect password attempt"; exit 1;;
+  "-S -k -p  "*) IFS= read -r p; [ "$p" = "$PW" ] || { echo x >> "$D/wrong"; exit 1; }; shift 4; exec "$@";;
+esac
+exit 9""")
+        for p in (mock.patch.dict(os.environ, PATH=self.d + ":" + os.environ["PATH"], D=self.d, PW=self.PW),
+                  mock.patch.object(core, "HELPER", os.path.join(self.d, "helper")),
+                  mock.patch.object(core, "is_root", lambda: False)):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def script(self, name, body):
+        with open(os.path.join(self.d, name), "w") as f:
+            f.write("#!/bin/sh\n" + body + "\n")
+        os.chmod(f.name, 0o755)
+
+    def read(self, name):
+        try:
+            with open(os.path.join(self.d, name)) as f:
+                return f.read()
+        except FileNotFoundError:
+            return ""
+
+    def runner(self, answers):
+        self.wrongs, self.asked = [], 0
+
+        def ask(check):
+            self.asked += 1
+            for a in answers:
+                if a is None:
+                    return None
+                w = check(a)
+                if not w:
+                    return a
+                self.wrongs.append(w)
+        return core.Runner(self.said.append, ask_password=ask)
+
+    def test_asks_once_a_job_and_never_shows_it(self):
+        r = self.runner(["", "wrong", self.PW])
+        req = {"verb": "enable-docker", "password": "share secret"}
+        r.helper(req)
+        self.assertEqual(json.loads(self.read("got")), req)
+        r.helper(req)
+        self.assertEqual(self.asked, 1)
+        self.assertEqual(self.wrongs, ["Type your password.", "That password isn't right."])
+        self.assertEqual(self.read("wrong"), "x\n")     # only the one typed wrong
+        everything = "\n".join(self.said) + self.read("args")
+        for secret in (self.PW.strip(), "share secret"):
+            self.assertNotIn(secret, everything)
+        self.assertIn("helped", self.said)
+        self.assertNotIn("No authentication agent", everything)
+
+    def test_cancelled(self):
+        with self.assertRaisesRegex(core.SetupError, "Permission wasn't given"):
+            self.runner([None]).helper({"verb": "enable-docker"})
+        self.assertEqual(self.read("got"), "")
+
+    def test_not_asked_when_the_system_can(self):
+        self.script("pkexec", '[ "$1" = --disable-internal-agent ] && shift; exec "$@"')
+        self.runner([]).helper({"verb": "enable-docker"})
+        self.assertEqual((self.asked, self.read("args")), (0, ""))
+        self.script("pkexec", "exit 126")             # the system's own box, cancelled: not asked again here
+        with self.assertRaisesRegex(core.SetupError, "Permission wasn't given"):
+            self.runner([]).helper({"verb": "enable-docker"})
+        self.assertEqual(self.asked, 0)
+
+    def test_account_without_sudo(self):
+        self.script("sudo", 'echo "Sorry, user me may not run sudo on here."; exit 1')
+        self.assertIn("isn't allowed to use sudo", core.check_password("x"))
+
+
 class Helper(unittest.TestCase):
     """The root helper's mount units, written into a scratch folder instead of /etc."""
 

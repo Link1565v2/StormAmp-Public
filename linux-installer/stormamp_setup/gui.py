@@ -99,6 +99,75 @@ def browse_button(window, field):
     return b
 
 
+class PasswordWindow(Gtk.Window):
+    """Asks for this account's password, on a desktop with nothing running that can show the system's own box.
+    done(password), or done(None) if they'd rather not. A wrong one stays in the box, with what's wrong under it."""
+
+    def __init__(self, parent, check, done):
+        super().__init__(transient_for=parent, modal=True, title="Password Needed", default_width=420,
+                         resizable=False)
+        self.check, self.done, self.checking = check, done, False
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        self.pw = Field("Your Password", "The one you use for sudo. Setup asks because this desktop has nothing running "
+                        "that can. It's used until this finishes, and never saved.",
+                        widget=Gtk.PasswordEntry(show_peek_icon=True))
+        self.pw.entry.connect("activate", self._go)
+        box.append(self.pw)
+        row = Gtk.Box(spacing=6, halign=Gtk.Align.END, margin_end=12, margin_bottom=12)
+        self.no = Gtk.Button(label="Cancel")
+        self.no.connect("clicked", lambda _b: self.close())
+        self.yes = Gtk.Button(label="Continue")
+        self.yes.add_css_class("suggested-action")
+        self.yes.connect("clicked", self._go)
+        row.append(self.no)
+        row.append(self.yes)
+        box.append(row)
+        self.set_child(box)
+        self.connect("close-request", self._closing)
+        self.pw.entry.grab_focus()
+
+    def _busy(self, on):
+        self.checking = on
+        self.pw.entry.set_editable(not on)      # (not greyed out: it would lose its place)
+        for w in (self.no, self.yes):
+            w.set_sensitive(not on)
+
+    def _go(self, *_a):
+        if self.checking:
+            return
+        given = self.pw.entry.get_text()        # (not .text(): a password may start or end with a space)
+        self._busy(True)
+
+        def work():
+            try:
+                wrong = self.check(given)
+            except Exception as e:
+                wrong = "It couldn't be checked: %s" % e
+            GLib.idle_add(self._checked, given, wrong)
+        threading.Thread(target=work, daemon=True).start()
+
+    def _checked(self, given, wrong):
+        self._busy(False)
+        self.pw.error(wrong)
+        if wrong:
+            self.pw.entry.grab_focus()
+        else:
+            self._finish(given)
+            self.close()
+        return False
+
+    def _finish(self, answer):
+        done, self.done = self.done, None
+        if done:
+            done(answer)
+
+    def _closing(self, _w):
+        if self.checking:                       # (a second or two: sudo waits after a wrong one)
+            return True
+        self._finish(None)
+        return False
+
+
 class FolderEditor(Gtk.Box):
     """One folder StormAmp can use: a folder on this machine or a network share mounted here, where it goes
     inside StormAmp, and whether StormAmp may change it."""
@@ -591,6 +660,21 @@ class Window(Adw.ApplicationWindow):
     def toast(self, msg):
         self.toasts.add_toast(Adw.Toast(title=GLib.markup_escape_text(msg), timeout=6))
 
+    def ask_password(self, check):
+        """core.Runner's ask_password, called from a job's own thread: waits there for PasswordWindow's answer."""
+        answer, ready = [], threading.Event()
+
+        def done(pw):
+            answer.append(pw)
+            ready.set()
+
+        def show():
+            PasswordWindow(self, check, done).present()
+            return False
+        GLib.idle_add(show)
+        ready.wait()
+        return answer[0]
+
     def job(self, title, fn, switch_to_log=True):
         if self.busy:
             self.toast("Wait for the last thing to finish first.")
@@ -602,7 +686,7 @@ class Window(Adw.ApplicationWindow):
         self.say("— %s —" % title)
 
         def work():
-            r = core.Runner(self.say, elevate="pkexec")
+            r = core.Runner(self.say, elevate="pkexec", ask_password=self.ask_password)
             err = None
             try:
                 fn(r)

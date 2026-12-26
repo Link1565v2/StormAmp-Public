@@ -425,7 +425,8 @@ def main():
         say("This needs root: StormAmp Server Setup runs it through pkexec or sudo.")
         return 2
     try:
-        req = json.loads(sys.stdin.read(1 << 20))
+        # (the request is the last line: a password sudo turned out not to want would be a line before it)
+        req = json.loads(sys.stdin.read(1 << 20).rstrip("\n").split("\n")[-1])
         verb = VERBS.get(req.get("verb"))
         if not verb:
             raise Refused("Unknown request.")

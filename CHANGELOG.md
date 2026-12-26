@@ -7,6 +7,7 @@ page is reloaded. StormAmp's history before 13 November 2026 isn't recorded here
 
 ## 26 December 2026
 
+- **StormAmp Server Setup (Linux) asks for your password itself when the desktop can't:** many remote and virtual Linux desktops have nothing running that can show the system's password box, so Setup's window stopped with "Permission wasn't given" without ever asking. Now its own box asks. The password goes to sudo, is forgotten when that job is done, and is never saved or logged. In Setup 1.0.1.
 - **YouTube Music releases in New Releases have a Download button,** as Tidal's do (⬇ Single, ⬇ EP or ⬇ Album). It downloads the whole release with yt-dlp, as Download Album on its page does. Shows once the app or page is reloaded.
 
 ## 24 December 2026
