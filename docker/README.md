@@ -123,6 +123,23 @@ Either way:
 
 Add the share in Setup, not with **Find My Music Folder**: on a Linux server that only covers making Atmos songs stereo.
 
+## Making Dolby Atmos songs stereo
+
+Chrome, Brave and most phones can't play Dolby Atmos songs, so StormAmp makes a stereo FLAC of each new one in your music
+folder (**Services > Tidarr > Dolby Atmos**, on unless you turn it off). It has to be able to write to that folder. How it gets
+the folder, and where the Atmos originals go, depends on where StormAmp and Plex run:
+
+| Setup | How StormAmp gets the folder | Where originals go |
+|---|---|---|
+| StormAmp on Windows, music on that PC | It already has it | Recycle Bin |
+| StormAmp on Windows, Plex on Linux | **Find My Music Folder**, with **Let StormAmp Change Files** on | `.atmos-originals` in the music folder, for 30 days |
+| StormAmp and Plex on Linux | The music folder added in Setup | `.atmos-originals`, for 30 days |
+| StormAmp on Linux, Plex on Windows | A network share added in Setup | `.atmos-originals`, for 30 days |
+
+On Windows, a drive with its Recycle Bin off or too small for the song uses `.atmos-originals` too. Originals kept there are
+listed on the Dolby Atmos page, with **Put Back**. More is in the main guide, under
+[Dolby Atmos from Tidal, made stereo](../README.md#dolby-atmos-from-tidal-made-stereo).
+
 ## YouTube Music
 
 There's no browser in the container, so the sign-in is copied from yours: the YouTube Music page says
@@ -170,5 +187,5 @@ What's listed below is missing there too.
 - **Pay Back on Tidal** needs a Windows server: its Tidal player is a Windows program.
 - **Duplicate Songs** has Copy Path in place of showing the file in File Explorer.
 - **Atmos originals** are kept in `.atmos-originals` in the music folder for 30 days, not a Recycle Bin.
-  **Settings > Tidarr > Dolby Atmos** lists them, with Put Back.
+  **Services > Tidarr > Dolby Atmos** lists them, with Put Back.
 - There's no tray icon: `docker compose logs -f stormamp` shows the log, or Setup's **Log** page if you used it.

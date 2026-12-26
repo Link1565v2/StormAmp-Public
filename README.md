@@ -4038,6 +4038,8 @@ comes down as Dolby Digital Plus (E-AC-3, about 768 kbps, a 5.1 bed with the obj
   so there the original is moved instead into `.atmos-originals` in the music folder, in its own
   artist and album folders (a rename, never a copy; the dot keeps Plex and the Atmos look out of it),
   and deleted from there 30 days later (`atmosconv.KEEP_DAYS`; the log says which).
+  Which happens where, with StormAmp and Plex on Windows or Linux:
+  [Making Dolby Atmos songs stereo](docker/README.md#making-dolby-atmos-songs-stereo).
 - **Dolby Atmos editions on their own:** wherever Tidal's results are listed (search, a Tidal artist's page, a library
   artist's *On Tidal*, Following's new releases), Tidal's Dolby Atmos editions (`atmos`: separate albums, and their songs,
   with no stereo under them) are in a **Dolby Atmos** section of their own after the rest (tidal.js `tdrAtmosSec`). A release
