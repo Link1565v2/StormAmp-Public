@@ -8,8 +8,9 @@
 // The logos (Settings: Logo, the user's: the DVD logo to start with, "also add the stormamp logo", "include the bluray logo
 // and compact disk", "include the dvd audio one as well"): the DVD Video logo (static/bounce-dvd.png: cut from the user's
 // reference video), the DVD Audio, Blu-ray Disc and Compact Disc Digital Audio logos (bounce-dvdaudio.png, bounce-bluray.png,
-// bounce-cd.png: from the user's pictures in the media folder), the Windows 98 flag (bounce-windows.png, from the user's picture:
-// its frame and squares, tinted as the others, the four panes left blank, the user's pick), all
+// bounce-cd.png: from the user's pictures in the media folder), the Windows 98 flag (bounce-windows.png, its panes blank) and the
+// same with "Microsoft Windows 98" under it (bounce-windows98.png), both from the user's picture, Windows 95 With Name (bounce-windows95.png) and Windows XP with and without its name
+// (bounce-windowsxp.png, bounce-windowsxp-flag.png), the Enron logo (bounce-enron.png), all
 // white on clear and tinted here, and StormAmp's own mark (drawn from tools/logo-mark.svg's paths, so it's sharp at any
 // size; its bolt a lighter shade of the same colour, the user's pick). Take Turns: the next one at the first wall hit
 // after a minute. The next-shape button goes on to the next one now.
@@ -33,9 +34,16 @@ const VIZ_BOUNCE_MARK = {
 };
 // the logos from pictures (white on clear, 1024 wide), and the order Take Turns and the next-shape button go in
 const VIZ_BOUNCE_PICS = { dvd: { src: "bounce-dvd.png", w: 1024, h: 455 }, dvdaudio: { src: "bounce-dvdaudio.png", w: 1024, h: 606 }, bluray: { src: "bounce-bluray.png", w: 1024, h: 540, k: 1.2 }, cd: { src: "bounce-cd.png", w: 1024, h: 619, k: 1.15 },
-  // (the Windows 98 flag: its frame and squares only, the four panes left blank, the user's pick)
-  win98: { src: "bounce-windows.png", w: 860, h: 745, k: 1.35 } };   // (k: a little bigger, their strokes being finer)
-const VIZ_BOUNCE_ORDER = ["dvd", "dvdaudio", "bluray", "cd", "win98", "storm"];
+  // (the Windows 98 flag, its panes blank, from the user's picture; and the same with "Microsoft Windows 98" under it)
+  win98: { src: "bounce-windows.png", w: 1024, h: 890, k: 1.3 },
+  win98name: { src: "bounce-windows98.png", w: 1024, h: 683, k: 1.15 },
+  // (Windows 95: the same flag over the user's "Microsoft Windows 95" words; Windows XP: from the user's picture, with and without its name)
+  win95name: { src: "bounce-windows95.png", w: 1024, h: 683, k: 1.15 },
+  xp: { src: "bounce-windowsxp-flag.png", w: 1024, h: 911, k: 0.95 },
+  xpname: { src: "bounce-windowsxp.png", w: 1024, h: 607, k: 1.1 },
+  // (the Enron "crooked E", from the user's picture)
+  enron: { src: "bounce-enron.png", w: 1024, h: 1024, k: 1.35 } };   // (k: a little bigger, their strokes being finer)
+const VIZ_BOUNCE_ORDER = ["dvd", "dvdaudio", "bluray", "cd", "win95name", "win98", "win98name", "xp", "xpname", "enron", "storm"];
 
 // A soft, fairly light colour for a wall hit (as the video's: pale cyan, lilac, butter, pink, tan, sage, sky, coral...),
 // its hue at least 60 degrees from the last one's. rnd: 0..1 numbers. Returns [hue, sat, light].
