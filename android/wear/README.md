@@ -70,3 +70,10 @@ same daily download count as the phone app). The server installer (`installer/bu
        adb -s <that address> install -r wear/build/outputs/apk/release/wear-release.apk
 
 StormAmp is then in the watch's app list.
+
+## No warranty
+
+The watch app is provided **as is, with no warranty of any kind**, and you use it **at your own
+risk**, as with all of StormAmp (see [No warranty](../../README.md#no-warranty) in the main README). The StormAmp
+authors aren't liable for any loss or damage from using it. The full terms are sections 15 and 16 of the
+[AGPL-3.0](../../LICENSE).

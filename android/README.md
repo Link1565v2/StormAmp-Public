@@ -498,3 +498,10 @@ the two files there instead of copying them, check Google accepts the key, or tu
 The key file is taken in the first time it's used: kept in `settings.json`, protected like
 the other keys, and the plain file removed. `google-services.json` stays (it isn't secret).
 Until this is done the app's Settings › Notifications says the jobs' notifications won't arrive.
+
+## No warranty
+
+The Android app is provided **as is, with no warranty of any kind**, and you use it **at your own
+risk**, as with all of StormAmp (see [No warranty](../README.md#no-warranty) in the main README). The StormAmp
+authors aren't liable for any loss or damage from using it. The full terms are sections 15 and 16 of the
+[AGPL-3.0](../LICENSE).

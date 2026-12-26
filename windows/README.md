@@ -297,3 +297,10 @@ then start the app with `STORMAMP_DISCORD_PIPE=stormamp-e2e-ipc-` (that variable
 where Discord's would be, and is the only reason it exists), and use `drive.mjs <debug port> '<JSON
 list of expressions>'` to call `window.StormAmpPC.discordNowPlaying(...)` in the page. Each activity
 the fake is sent is appended to the log file. Needs Node 22 or newer (it uses the built-in WebSocket).
+
+## No warranty
+
+StormAmp Player for Windows is provided **as is, with no warranty of any kind**, and you use it **at your own
+risk**, as with all of StormAmp (see [No warranty](../README.md#no-warranty) in the main README). The StormAmp
+authors aren't liable for any loss or damage from using it. The full terms are sections 15 and 16 of the
+[AGPL-3.0](../LICENSE).
