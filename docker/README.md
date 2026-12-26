@@ -115,6 +115,26 @@ A server built from the source doesn't have the phone, watch and Windows apps to
 [StormAmp's releases](https://github.com/Link1565v2/StormAmp-Public/releases/latest) instead, and get newer ones there
 too. They connect to a Linux server the same way.
 
+## Docker on Windows
+
+On Windows, use [the Windows installer](../README.md#installing-on-windows) instead: it has every feature, updates itself, and
+can run as a Windows service before anyone signs in. Docker is only worth it if you already run everything in Docker Desktop,
+and StormAmp **hasn't been tested there**. StormAmp Server Setup is for Linux only, so set it up by hand as above, with these
+differences:
+
+- **Linux containers:** Docker Desktop has to be using them (it does unless you changed it).
+- **Folders:** Windows paths go on the left, with quotes: `- "M:/Music:/music"`. Skip `chown` in step 3.
+- **Where Plex's files are:** Plex on Windows says `M:\Music` and StormAmp sees `/music`, so add that pair in
+  **Settings > Folders > Where Plex's Files Are**.
+- **Plex on the same PC:** leave out `STORMAMP_PLEX_DATA` and `STORMAMP_PLEX_URL`, and choose your Plex server in StormAmp.
+  Repeats that Plex hides in a playlist aren't listed.
+- **Starting:** Docker Desktop normally starts when you sign in to Windows, so StormAmp isn't there until then.
+- **Speed:** work that goes through a lot of files, like looking for Atmos songs in a big library, is likely to be slower.
+- **Moving from the Windows server:** everyone has to sign in to their services again, as those sign-ins are locked to the
+  Windows account. Don't run both on port 8765.
+
+What's listed below is missing there too.
+
 ## What's different from Windows
 
 - **Pay Back on Tidal** needs a Windows server: its Tidal player is a Windows program.
