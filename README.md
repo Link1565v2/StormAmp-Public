@@ -1144,6 +1144,12 @@ a player made for the TV remote (favourite, pinned and all playlists, the librar
 signed in with a code at plex.tv/link. Several people can be signed in on one TV ("Who's listening?",
 with a default per TV), as in the web and Android apps. Installing it and what it does: [tizen/README.md](tizen/README.md).
 
+**Which TVs:** the TV apps were designed and tested on two Samsung TVs, a **Q60B** (2022, Tizen 6.5) and an
+**RU7100** (2019, Tizen 5.0), and on one Android TV box. Other TVs may work as they are, or may need changes.
+The TV apps are offered as they are, **with no warranty, and you use them at your own risk**. If yours needs
+changes, an AI coding tool can help you adapt the TV app to suit your own TV: point it at `tizen/` and
+`static/tv.html` / `static/tv.js`.
+
 The remote's arrows move between the things on screen. The player bar at the bottom is part of a ring with the tabs
 along the top: **up** from the tabs goes round to the player bar, and **down** from the player bar goes round to the
 tabs (the one that's on), so it's never more than a press or two from the top of a page. Up from the player bar goes

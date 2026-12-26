@@ -54,11 +54,18 @@ You don't need to fetch the apps from anywhere. The server carries them and give
 - **Android TV** boxes use that same Android app, which opens a screen made for the remote.
 - **Wear OS watches** get the watch app from the phone (**Settings › Account › Watch App › Install on Watch**).
 - **Windows PCs** are offered the Windows app in the browser, or from **Settings › Account › Windows App**.
-- **Samsung TVs** run a small launcher that you build and sideload once in the TV's developer mode (Samsung
-  needs each one signed with your own certificate, so it can't be handed out). The player it opens comes from
-  the server, so it stays up to date too.
+- **Samsung TVs** need the TV app installed by hand (see [TV apps](#tv-apps), below).
 
 Once installed, **each app updates itself from your server**. When the server updates, the apps follow.
+
+### TV apps
+
+The TV apps were designed and tested on two Samsung TVs, a **Q60B** (2022, Tizen 6.5) and an **RU7100**
+(2019, Tizen 5.0), and on one Android TV box. Other TVs may work as they are, or may need changes.
+
+The TV apps are offered as they are, **with no warranty, and you use them at your own risk**. If yours needs
+changes, an AI coding tool can help you adapt the TV app to suit your own TV: point it at `tizen/` and
+`static/tv.html` / `static/tv.js`.
 
 ### Why the apps are on GitHub Releases too
 
