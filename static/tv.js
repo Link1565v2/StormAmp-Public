@@ -157,6 +157,19 @@ function leave() {
   try { if (window.tizen) return tizen.application.getCurrentApplication().exit(); } catch (e) { /* (not on a TV) */ }
   if (history.length > 1) history.back();
 }
+// Another StormAmp server (23 Dec 2026): the TV app's own page lists the ones used before (../tizen/launcher.js, which
+// the Android TV app has too). Only there: a Samsung TV app from before 1.0.6 has no such list, nor has a browser. The
+// newer one says so as it opens this page (#tvapp=2), which is two steps on from its list.
+if (/[#&]tvapp=2\b/.test(location.hash || "")) try { sessionStorage.setItem("tv.app", "2"); } catch (e) { /* */ }
+var canChange = !!(APP && APP.tvChangeServer);
+if (!APP) try { canChange = sessionStorage.getItem("tv.app") === "2" && history.length > 2; } catch (e) { /* */ }
+function changeServer() {
+  try { audio.pause(); } catch (e) { /* */ }
+  if (APP) return APP.tvChangeServer();
+  history.go(-2);
+}
+$("#whoServer").hidden = $("#signinServer").hidden = !canChange;
+$("#whoServer").onclick = $("#signinServer").onclick = changeServer;
 
 // ---------------------------------------------------------------- moving with the arrows
 function visible(el) {
@@ -1215,7 +1228,8 @@ function renderWho() {
     W.profiles.map(function (u) {
       return '<button class="f btn' + (def === u.slot ? " on" : "") + '" data-def="' + esc(u.slot) + '">Open as ' + esc(u.name) + "</button>";
     })).join("");
-  $("#whoManage").textContent = W.manage ? "Done" : "Remove someone…";
+  $("#whoManage").textContent = W.manage ? "Done" : "Remove Someone…";
+  $("#whoServer").hidden = W.manage || !canChange;
 }
 $("#people").addEventListener("click", function (ev) {
   var b = ev.target.closest(".person"); if (!b) return;

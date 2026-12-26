@@ -1,9 +1,8 @@
 // StormAmp's TV app (index.html): connect to the StormAmp server and open its TV page.
 "use strict";
 // (no server built in: the first time, it looks for StormAmp on the home network (find) and is set
-// up from a phone (setUp, 27 Nov 2026), and only if that finds nothing is its address typed. At Home
-// and Away are the last http and https addresses it connected to, or was set up with, e.g.
-// http://192.168.1.10:8765 and https://music.example.com)
+// up from a phone (setUp, 27 Nov 2026), and only if that finds nothing is its address typed. The
+// addresses it has connected to, or was set up with, are kept to choose from: Saved Servers, 23 Dec 2026)
 function get(k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } }
 var msg = document.getElementById("msg"), form = document.getElementById("form"), addr = document.getElementById("addr"),
   splash = document.getElementById("splash");
@@ -14,10 +13,40 @@ try {
     "MediaRewind", "MediaTrackNext", "MediaTrackPrevious"]);
 } catch (e) { /* (not on a TV) */ }
 
-// Back from StormAmp's Home comes back here: then it's time to close
+// ---- the servers used before, the last used first (Saved Servers, 23 Dec 2026: At Home and Away were the last http
+// and https ones, which is no help with two servers). Only addresses: each server's page keeps its own sign-ins.
+var MAX_SAVED = 6, forgetting = false;
+function isAddress(u) { return typeof u === "string" && /^https?:\/\/[^\s\/]+$/.test(u); }
+function saved() {
+  var l = null;
+  try { l = JSON.parse(get("servers") || "null"); } catch (e) { /* */ }
+  if (!l || !l.filter) l = [get("server"), get("home"), get("away")];      // (from before there was a list)
+  return l.filter(function (u, i) { return isAddress(u) && l.indexOf(u) === i; }).slice(0, MAX_SAVED);
+}
+function keep(l) { try { localStorage.setItem("servers", JSON.stringify(l.slice(0, MAX_SAVED))); } catch (e) { /* */ } }
+function remember(url) { keep([url].concat(saved().filter(function (u) { return u !== url; }))); }
+
+// ---- Change Server, on StormAmp's own page (static/tv.js): it can't hand this page anything (another site's), so
+// what it comes back to says which was meant. Two steps are left behind: this page as #app, and before it, as #change.
+// Back from StormAmp's Home comes back one, to #app: then it's time to close. Change Server comes back two.
+// (An Android TV opens this page at ?change=<the server in use>#change instead: MainActivity.kt)
+var changing = /^#change/.test(location.hash || "");
 try {
-  if (sessionStorage.getItem("opened")) { sessionStorage.removeItem("opened"); exitApp(); }
+  if (sessionStorage.getItem("opened")) { sessionStorage.removeItem("opened"); if (!changing) exitApp(); }
 } catch (e) { /* */ }
+try {
+  var inUse = /[?&]change=([^&]+)/.exec(location.search || "");
+  if (changing && inUse && isAddress(decodeURIComponent(inUse[1]))) { remember(decodeURIComponent(inUse[1])); localStorage.setItem("server", decodeURIComponent(inUse[1])); }
+} catch (e) { /* */ }
+// StormAmp's page at `url`, told that this app can change server (once the two steps are there to come back to)
+function openTv(url, hash) {
+  try {
+    sessionStorage.setItem("opened", "1");
+    history.replaceState(null, "", "#change"); history.pushState(null, "", "#app");
+    hash = (hash ? hash + "&" : "#") + "tvapp=2";
+  } catch (e) { /* (then its page has no Change Server) */ }
+  location.href = url + "/tv.html" + (hash || "");
+}
 
 // Which look (or connect, or Type the Address Instead) is the latest: a look's answers that come after
 // something newer has started are left alone (they showed its message, emptied the address being typed
@@ -37,8 +66,9 @@ function connect(url) {
   fetch(url + "/api/session", { mode: "no-cors", cache: "no-store" }).then(function () {
     if (done) return;
     done = true; clearTimeout(timer); clearTimeout(say);
-    try { localStorage.setItem("server", url); localStorage.setItem(/^https:/.test(url) ? "away" : "home", url); sessionStorage.setItem("opened", "1"); } catch (e) { /* */ }
-    location.href = url + "/tv.html";
+    remember(url);
+    try { localStorage.setItem("server", url); } catch (e) { /* */ }
+    openTv(url);
   }, function () {
     if (done) return;
     done = true; clearTimeout(timer); clearTimeout(say);
@@ -282,12 +312,10 @@ function pollSetUp() {
         stopSetUp();
         splash.className = "splash";
         msg.textContent = "Set up. Opening StormAmp…";
-        try {
-          localStorage.setItem("server", s.home); localStorage.setItem("home", s.home);
-          if (s.web) localStorage.setItem("away", s.web);
-          sessionStorage.setItem("opened", "1");
-        } catch (e) { /* */ }
-        location.href = s.home + "/tv.html#tvsetup=" + ticket;
+        if (s.web) remember(s.web);
+        remember(s.home);
+        try { localStorage.setItem("server", s.home); } catch (e) { /* */ }
+        openTv(s.home, "#tvsetup=" + ticket);
       });
     });
   });
@@ -316,27 +344,52 @@ addr.oninput = function () {
   var m = SCH.exec(addr.value);
   if (m) { sch.textContent = m[1].toLowerCase() + "://"; addr.value = addr.value.replace(SCH, ""); }
 };
-// (the box: as it was typed, if something typed didn't work; never the saved address over it)
-function ask(why) {
-  var any = false;
-  [].forEach.call(document.querySelectorAll(".pick"), function (b) {
-    var u = get(b.getAttribute("data-kind"));
-    b.setAttribute("data-url", u); b.hidden = !u; if (u) any = true;
-  });
-  msg.className = "msg err"; msg.textContent = why + (any ? " Check the address, or choose At Home or Away." : "");
+// (`calm`: nothing's wrong, it's Change Server. The box: as it was typed, if something typed didn't work; never the
+// saved address over it)
+function ask(why, calm) {
+  forgetting = false;
+  showSaved();
+  msg.className = calm ? "msg" : "msg err";
+  msg.textContent = why + (!calm && saved().length ? " Check the address, or choose a saved server." : "");
   splash.className = "splash asking";
   setAddr(typedLast != null ? typedLast : stored());
   form.hidden = false;
   document.getElementById("go").focus();
 }
+// The saved servers as buttons: OK opens one; after Forget One…, OK takes it off the list
+var savedBox = document.getElementById("saved");
+function showSaved() {
+  var l = saved(), now = stored();
+  function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;"); }
+  if (!l.length) forgetting = false;
+  savedBox.hidden = !l.length;
+  savedBox.innerHTML = l.map(function (u) {
+    return '<button class="pick' + (forgetting ? " forget" : "") + '" data-url="' + esc(u) + '">' + (forgetting ? "\u2715 " : changing && u === now ? "\u2713 " : "") + esc(u.replace(/^https?:\/\//, "")) + "</button>";
+  }).join("") + '<button class="quiet" id="forget">' + (forgetting ? "Done" : "Forget One\u2026") + "</button>";
+}
+function picks() { return [].slice.call(document.querySelectorAll("#saved button")); }
+savedBox.onclick = function (ev) {
+  var b = ev.target, u = b.getAttribute("data-url"), i = picks().indexOf(b);
+  if (u && !forgetting) { typedLast = u; return connect(u); }
+  if (u) keep(saved().filter(function (x) { return x !== u; })); else if (b.id === "forget") forgetting = !forgetting; else return;
+  showSaved();
+  var p = picks();
+  if (p.length) p[u ? Math.min(i, p.length - 1) : forgetting ? 0 : p.length - 1].focus(); else addr.focus();
+};
 document.getElementById("go").onclick = function () { typedLast = typedAddr(); connect(typedLast); };
 document.getElementById("find").onclick = function () { typedLast = typedAddr(); look(); };
 document.getElementById("typeAddr").onclick = function () { turn++; stopSetUp(); ask("Type StormAmp's address."); };
 document.getElementById("lookAgain").onclick = look;
-[].forEach.call(document.querySelectorAll(".pick"), function (b) { b.onclick = function () { typedLast = b.getAttribute("data-url"); connect(typedLast); }; });
+// Back while changing server: to the one in use, as it was
+function backToServer() {
+  if (!changing || !stored()) return false;
+  connect(stored());
+  return true;
+}
+window.ppeBack = backToServer;                  // (the Android TV app's Back asks this)
 // the remote's arrows move between the address and the buttons
 document.addEventListener("keydown", function (ev) {
-  if (ev.keyCode === 10009) { ev.preventDefault(); return exitApp(); }
+  if (ev.keyCode === 10009) { ev.preventDefault(); if (!form.hidden && backToServer()) return; return exitApp(); }
   if (form.hidden) {
     // (setting up from a phone: the arrows between its two buttons)
     if (setup && (ev.keyCode === 37 || ev.keyCode === 39)) {
@@ -345,21 +398,22 @@ document.addEventListener("keydown", function (ev) {
     }
     return;
   }
-  // (the address row: http/https, the address, its port. In a box the arrows move through the text: left at its
-  // start or right at its end goes to the one beside it)
-  var row = [sch, addr, portBox], on = document.activeElement, x = row.indexOf(on), k = ev.keyCode;
-  if (x >= 0) {
-    var to = null;
-    if (k === 40) to = document.getElementById("go");
-    else if ((k === 37 || k === 39) && (on === sch || (k === 37 ? !on.selectionEnd : on.selectionStart === on.value.length))) to = row[k === 37 ? x - 1 : x + 1];
-    if (to) { ev.preventDefault(); to.focus(); }
-    return;
+  // (three rows: the saved servers, the address, its buttons)
+  var rows = [picks(), [sch, addr, portBox], [document.getElementById("go"), document.getElementById("find")]].filter(function (r) { return r.length; });
+  var y = -1, x = -1;
+  rows.forEach(function (r, n) { var at = r.indexOf(document.activeElement); if (at >= 0) { y = n; x = at; } });
+  var to = null, k = ev.keyCode;
+  if (y < 0) { if (k >= 37 && k <= 40) to = rows[0][0]; }
+  else if (k === 38 || k === 40) to = (rows[k === 38 ? y - 1 : y + 1] || [])[0];
+  else if (k === 37 || k === 39) {
+    // (in a box the arrows move through the text: left at its start or right at its end goes to the one beside it)
+    var box = document.activeElement === addr || document.activeElement === portBox ? document.activeElement : null;
+    if (!box || (k === 37 ? !box.selectionEnd : box.selectionStart === box.value.length)) to = rows[y][k === 37 ? x - 1 : x + 1];
   }
-  var order = [addr, document.getElementById("go"), document.getElementById("find")].concat([].slice.call(document.querySelectorAll(".pick")).filter(function (b) { return !b.hidden; }));
-  var i = order.indexOf(document.activeElement);
-  if (ev.keyCode === 40 && i === 0) { ev.preventDefault(); order[1].focus(); }
-  else if (ev.keyCode === 38 && i > 0) { ev.preventDefault(); addr.focus(); }
-  else if (ev.keyCode === 39 && i > 0 && i < order.length - 1) { ev.preventDefault(); order[i + 1].focus(); }
-  else if (ev.keyCode === 37 && i > 1) { ev.preventDefault(); order[i - 1].focus(); }
+  if (to) { ev.preventDefault(); to.focus(); }
 });
-if (stored()) connect(stored()); else look();
+if (changing) {
+  ask("Choose a StormAmp server, or type its address. Back returns to the one in use.", true);
+  var others = picks().filter(function (b) { return b.getAttribute("data-url") && b.getAttribute("data-url") !== stored(); });
+  if (others.length) others[0].focus();
+} else if (stored()) connect(stored()); else look();

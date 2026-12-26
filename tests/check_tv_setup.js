@@ -120,7 +120,8 @@ if (job === "units") {
   sandbox.window = sandbox;
   sandbox.location = {
     search: "",
-    set href(u) { if (!finished) { finished = true; say({ href: u, server: kept.server || "", home: kept.home || "" }); setTimeout(() => process.exit(0), 50); } },
+    set href(u) { if (!finished) { finished = true; say({ href: u, server: kept.server || "", home: JSON.parse(kept.servers || "[]")[0] || "" }); setTimeout   // (the first of its Saved Servers)
+     (() => process.exit(0), 50); } },
     get href() { return "file:///index.html"; },
   };
   vm.createContext(sandbox);

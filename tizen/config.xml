@@ -2,7 +2,7 @@
 <!-- StormAmp for Samsung TVs (Tizen). The app is index.html, which opens the StormAmp
      server's TV page (static/tv.html), so the player itself updates with the server. -->
 <widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets"
-        id="http://stormamp.local/tv" version="1.0.5" viewmodes="maximized">
+        id="http://stormamp.local/tv" version="1.0.6" viewmodes="maximized">
     <tizen:application id="StrmAmpTV1.StormAmp" package="StrmAmpTV1" required_version="3.0"/>
     <content src="index.html"/>
     <feature name="http://tizen.org/feature/screen.size.all"/>

@@ -88,9 +88,16 @@ waiting places, when the TV falls back to typing the address.
 
 **Type the Address Instead** on that screen, or nothing found on the network (another port, another
 network), or the server can't be reached later, asks for the address, as before; **Find on
-Network** there looks again. A typed address is trusted as typed. Once it's
-connected with each, **At Home** (the last http address, e.g. http://192.168.1.10:8765) and
-**Away** (the last https one, e.g. https://music.example.com) are there to choose from.
+Network** there looks again. A typed address is trusted as typed. The
+servers it has used are there to choose from (the last 6, the last used first); **Forget One…** takes
+one off the list.
+
+**Changing server** (TV app 1.0.6, 23 Dec 2026): choose your name at the top right, then **Change Server…**
+under Who's Listening. The sign-in screen has it too. It opens that same list, with the server in use ticked; Back
+returns to it. Only addresses are kept, so each server has its own sign-ins. On an Android TV it needs the
+app version that came with this. (The server's page can't pass anything to the app's own page, so
+`launcher.js` leaves two steps behind it, `#change` and `#app`: Back from Home lands on `#app`, which closes the app,
+and Change Server on `#change`. The page shows the button only when the app says it can, `#tvapp=2`.)
 
 ## Installing (from a machine with Tizen Studio)
 
