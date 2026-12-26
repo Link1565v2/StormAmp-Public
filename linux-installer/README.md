@@ -76,7 +76,8 @@ inside StormAmp is best the same as the path Plex uses. Otherwise add the pair i
 Folders**.
 
 **Plex's Data Folder** is only for when Plex runs on this machine; leave it off if Plex is on another computer. Setup
-looks for it when you turn it on, or when you choose **Find It For Me**. It's the folder that holds "Plex Media Server":
+looks for it when you turn it on, or when you choose **Find It For Me**. See
+[Plex on the same machine](../docker/README.md#plex-on-the-same-machine) for the rest. Plex's data folder is the one that holds "Plex Media Server":
 
 | Plex from | Its data folder |
 |---|---|

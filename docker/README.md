@@ -62,11 +62,36 @@ deleting songs. Mounting it at the same path Plex uses is simplest; otherwise ad
 
 ## Plex on the same machine
 
-Mount Plex's data folder read-only and set `STORMAMP_PLEX_DATA`, as `compose.yaml` shows, for what's
-read from Plex's own database (playlist entries Plex hides). It's used once you've chosen that Plex in StormAmp;
-a folder from a different Plex is ignored. With `STORMAMP_PLEX_URL` set as well
-(this machine's address, not `127.0.0.1`, which inside Docker is the container itself), StormAmp uses
-that Plex without being set up. The account in `user:` has to be able to read the folder.
+A Plex installed the normal way (its `.deb`, the AUR, a snap) stays as it is. StormAmp runs in Docker beside it and talks
+to it over the network, so nothing in Plex has to move into Docker. Updating or restarting one leaves the other alone, and
+if Plex stops, StormAmp stays up and carries on when it's back. This hasn't been tried with a real Plex on Linux yet.
+
+With StormAmp Server Setup:
+
+1. **Folders > Music** and **Music Videos:** choose the folders Plex uses, and make the path inside StormAmp the same. If Plex
+   uses `/srv/music`, use `/srv/music`, not the `/music` it starts with. If they differ, add the pair in StormAmp's
+   **Settings > Folders > Where Plex's Files Are**.
+2. **Folders > Plex's Data Folder** (optional): choose **Find It For Me**. It's mounted read-only, and lets StormAmp find
+   repeats of a song that Plex hides in a playlist.
+3. **Settings > Plex's Address:** leave it empty.
+4. Choose **Save And Start**, open StormAmp, choose **Set up: choose your Plex server** and sign in with the Plex account
+   that owns the server.
+
+By hand, it's the same in `compose.yaml`: mount the music folders at the paths Plex uses, and for step 2 mount Plex's data
+folder read-only and set `STORMAMP_PLEX_DATA`. That folder is used once you've chosen that Plex in StormAmp; a folder from a
+different Plex is ignored.
+
+If something doesn't work:
+
+- **StormAmp can't reach Plex:** `127.0.0.1` inside Docker is the container itself, so StormAmp needs this machine's network
+  address, like `192.168.1.10`. A firewall on this machine can also stop Docker reaching Plex: allow port 32400 from Docker's
+  network.
+- **Downloads, Atmos or deleting songs fail:** Plex runs as its own account (usually `plex`) and StormAmp as yours (`user:` in
+  the compose file). Yours needs to be able to write to the music folders, and Plex's to read what StormAmp adds. A group
+  that both are in, with access to those folders, does it.
+- **Plex's Address doesn't skip choosing a server:** giving the address (`STORMAMP_PLEX_URL`) and Plex's data folder is meant
+  to use that Plex without being set up. But it reads Plex's settings file, `Preferences.xml`, which often only Plex's own
+  account can read. Leave the address empty and choose Plex in StormAmp instead.
 
 ## YouTube Music
 
