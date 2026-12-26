@@ -10,9 +10,9 @@
 # packaging/make-packages.sh fills in the version and the two SHA-256s.
 set -eu
 
-VERSION=1.0.4
-DEB_SHA=6d4b200f4b84c5f3d5316cf9588968b9e5280cace6639638d24329743a21d398
-ARCH_SHA=378e4e0bd9c25a658da95be27b9419fc9ca4f3a98b39f002c5d43fb6a477f976
+VERSION=1.0.5
+DEB_SHA=98c569815cb79aa23e6294c9d848a71250417db45e38c27945f4577c21991084
+ARCH_SHA=28144c62eed4c26b5bcb32236be6d53ef0e34b0893f729319538450f581e17ef
 TAG=v1.0.2                      # the release the packages are on
 BASE=${STORMAMP_SETUP_BASE:-https://github.com/Link1565v2/StormAmp-Public/releases/download/$TAG}     # (set for testing)
 GUIDE=https://github.com/Link1565v2/StormAmp-Public/blob/main

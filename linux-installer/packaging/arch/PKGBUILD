@@ -1,7 +1,7 @@
 # StormAmp Server Setup for Arch Linux (and Manjaro, EndeavourOS...).
 # Built from this checkout: in linux-installer/packaging/arch, run  makepkg -si
 pkgname=stormamp-server-setup
-pkgver=1.0.4
+pkgver=1.0.5
 pkgrel=1
 pkgdesc="Install StormAmp's music server in Docker and look after it"
 arch=('any')

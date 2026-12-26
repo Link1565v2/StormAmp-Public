@@ -16,6 +16,8 @@ import urllib.request
 from . import VERSION, core
 
 FEED = os.environ.get("STORMAMP_SETUP_FEED") or "https://api.github.com/repos/Link1565v2/StormAmp-Public"
+GET = os.environ.get("STORMAMP_SETUP_GET") or \
+    "https://raw.githubusercontent.com/Link1565v2/StormAmp-Public/main/linux-installer/get.sh"
 STATE_NAME = "updates.json"
 PREVIOUS = "stormamp-previous"          # the image that was running before the last update
 START_WAIT = 300                        # s for a new version to answer (its first health check can be a minute in)
@@ -98,15 +100,15 @@ def check(s):
     st = load_state(s)
     st["error"] = ""
     try:
+        st["setup"] = newer_setup()
+    except core.SetupError:
+        st["setup"] = ""                     # (what's wrong is said for StormAmp, below, or by Setup's own button)
+    try:
         rel = _get("/releases/latest")
         tag = rel["tag_name"]
         if not re.fullmatch(r"[A-Za-z0-9._-]+", tag):
             raise ValueError("a release with an odd name")
         st["latest"], st["url"] = tag.lstrip("v"), "https://github.com/Link1565v2/StormAmp-Public/releases/tag/" + tag
-        found = [m.group(1) for a in rel.get("assets") or []
-                 for m in [re.fullmatch(r"stormamp-server-setup_([\d.]+)_all\.deb", a.get("name") or "")] if m]
-        best = max(found, key=numbers) if found else ""
-        st["setup"] = best if numbers(best) > numbers(VERSION) else ""
         if s["source"] == "github":
             st["newer"] = _source_older(s, tag)
         elif s["source"] == "image":
@@ -138,7 +140,7 @@ def describe(s, st, mode="off"):
             if st["failed"].get("back") else "The last update didn't finish: %s" % st["failed"]["why"])
         lines.append("Update StormAmp tries again.")
     elif st.get("newer"):
-        lines.append("A newer StormAmp is out: %s. Choose Update StormAmp to get it." % st["latest"]
+        lines.append("A newer StormAmp is available: %s. Choose Update StormAmp to get it." % st["latest"]
                      if s["source"] == "github" else "A newer StormAmp image is ready. Choose Update StormAmp to use it.")
     elif st.get("checked"):
         lines.append("StormAmp is up to date.")
@@ -148,9 +150,63 @@ def describe(s, st, mode="off"):
         lines.append(st["error"])
     if st.get("checked"):
         lines.append("Last checked %s." % time.strftime("%d %b %Y, %H:%M", time.localtime(st["checked"])))
-    if st.get("setup"):
-        lines.append("StormAmp Server Setup %s is out too (this is %s)." % (st["setup"], VERSION))
     return "\n".join(lines)
+
+
+# ---------------------------------------------------------------- Setup itself
+
+SETUP_MODES = ("off", "tell", "auto")
+SETUP_CHOICE = os.path.join(os.path.dirname(core.POINTER), "setup-updates")
+SETUP_TIMER = "stormamp-setup-update.timer"
+
+
+def newer_setup():
+    """The newest Setup's version if it's newer than this one, else "". It's the one the install command installs."""
+    req = urllib.request.Request(GET, headers={"User-Agent": "stormamp-server-setup/" + VERSION})
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r:
+            m = re.search(rb"^VERSION=([\d.]+)\s*$", r.read(1 << 20), re.M)
+    except (OSError, ValueError) as e:
+        raise core.SetupError("Couldn't look for a newer Setup: %s" % (getattr(e, "reason", None) or e))
+    if not m:
+        raise core.SetupError("Couldn't look for a newer Setup: StormAmp's GitHub didn't say what's newest.")
+    v = m.group(1).decode()
+    return v if numbers(v) > numbers(VERSION) else ""
+
+
+def setup_on_disk():
+    """The version that's installed now, which isn't this one once Setup has been updated while it's open."""
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "__init__.py")) as f:
+            m = re.search(r'^VERSION = "([\d.]+)"', f.read(), re.M)
+            return m.group(1) if m else VERSION
+    except OSError:                          # (in the middle of being replaced)
+        return VERSION
+
+
+def setup_mode():
+    """off, tell or auto. Automatic is the root helper's timer being there; the rest is this account's choice."""
+    if os.path.exists(os.path.join(core.UNIT_DIR, SETUP_TIMER)):
+        return "auto"
+    try:
+        with open(SETUP_CHOICE) as f:
+            return "off" if f.read().strip() == "off" else "tell"
+    except OSError:
+        return "tell"
+
+
+def set_setup_mode(r, mode):
+    if (mode == "auto") != (setup_mode() == "auto"):
+        if mode == "auto" and not core.has_systemd():
+            raise core.SetupError("This machine doesn't use systemd, so Setup can't update itself here.")
+        r.helper({"verb": "setup-updates", "auto": mode == "auto"})
+    os.makedirs(os.path.dirname(SETUP_CHOICE), exist_ok=True)
+    with open(SETUP_CHOICE, "w") as f:
+        f.write(("off" if mode == "off" else "tell") + "\n")
+
+
+def update_setup(r):
+    r.helper({"verb": "update-setup"})
 
 
 # ---------------------------------------------------------------- updating
@@ -243,6 +299,11 @@ def scheduled(r, s):
         return
     st = check(s)
     r.say(describe(s, st))
+    new = st.get("setup")
+    if new and setup_mode() == "tell" and st.get("toldSetup") != new and tell(
+            "StormAmp Server Setup Update", "A newer Setup is available: %s. Open Setup and choose Update Setup." % new):
+        st["toldSetup"] = new
+        save_state(s, st)
     if st.get("error") or not st.get("newer"):
         return
     ver = "StormAmp %s" % st["latest"] if s["source"] == "github" else "A newer StormAmp"
@@ -259,6 +320,6 @@ def scheduled(r, s):
             raise
         return
     if not failed and st.get("told") != st["latest"] and tell(
-            "StormAmp Update", "%s is out. Open StormAmp Server Setup to install it." % ver):
+            "StormAmp Update", "%s is available. Open StormAmp Server Setup to install it." % ver):
         st["told"] = st["latest"]
         save_state(s, st)

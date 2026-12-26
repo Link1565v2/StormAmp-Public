@@ -23,7 +23,8 @@ It:
     curl -fsSL https://raw.githubusercontent.com/Link1565v2/StormAmp-Public/main/linux-installer/get.sh | sh
 
 (No curl? `wget -qO-` in place of `curl -fsSL`.) It downloads the package, checks it, asks for your password to
-install it and what it needs, then opens Setup. Run it again later to update Setup.
+install it and what it needs, then opens Setup. You only need it once: after that Setup
+[updates itself](#updating-setup-itself).
 
 **By downloading the package:** get the newest `stormamp-server-setup` file from
 [StormAmp's releases](https://github.com/Link1565v2/StormAmp-Public/releases): the `.deb` for Debian and Ubuntu, the
@@ -109,14 +110,31 @@ install StormAmp as a service.
   **Update StormAmp**. A StormAmp you've stopped is left alone.
 
 New means a release, not every change to the source. **Update StormAmp** gets the newest source, which can be a little
-later than the release. Setup says when there's a newer Setup too, but doesn't install that itself. With your own source
-folder, updating is up to you.
+later than the release. With your own source folder, updating is up to you.
 
 **Run StormAmp As A System Service:** StormAmp starts with this machine either way, because Docker starts it. As a service
 (`stormamp-server.service`) it's also stopped cleanly at shutdown, shows in `systemctl`, and starts again after a restart
 even if you'd stopped it. Turning it off leaves StormAmp running.
 
 Both run as you, with the use of Docker (the `docker` group), not as root, and need systemd.
+
+## Updating Setup itself
+
+From Setup 1.0.5, no terminal is needed. When there's a newer Setup, a message with an **Update Setup** button appears. The same
+button is at the bottom of the Server page, under **This Setup App**. It downloads it, checks it, asks for your password, installs it, then offers to restart Setup. StormAmp
+keeps running. Choose what happens under **When There's A Newer Setup**, then **Save This Choice**:
+
+- **Don't Look:** Setup only looks when you choose **Check For A Newer Setup**.
+- **Tell Me:** Setup looks each time you open it, and says so. If it also looks for StormAmp updates once a day, you get a
+  notification too. This is how it starts.
+- **Install It For Me:** Setup looks once a day, even when it's closed, and installs it by itself. You're asked for your
+  password once, when you choose this. If Setup is open at the time, it says so and offers **Restart Setup**.
+
+After the first **Save And Start**, saying yes to the service turns this on as well; the question says so.
+
+It installs the same package the command above would, from StormAmp's GitHub and nowhere else, and only if it's newer and
+its SHA-256 matches. Automatic updates run as root (`stormamp-setup-update.timer`), as installing any package does. If
+one fails, Setup stays as it was and tries again the next day. From 1.0.4 or before, run the command above once more to get this.
 
 ## The command line
 
@@ -126,6 +144,8 @@ Both run as you, with the use of Docker (the `docker` group), not as root, and n
     stormamp-server-setup check-updates    look for a newer StormAmp now
     stormamp-server-setup updates off | tell | auto   (--at 4 for the hour to look)
     stormamp-server-setup service on | off
+    stormamp-server-setup update-setup     update Setup itself
+    stormamp-server-setup setup-updates off | tell | auto
     stormamp-server-setup logs -f          the server's log
     stormamp-server-setup compose          print the compose file
     stormamp-server-setup install-docker   (--docker-repo for Docker's own packages)
@@ -142,12 +162,14 @@ Both run as you, with the use of Docker (the `docker` group), not as root, and n
 - **Service and updates:** `stormamp-server.service`, `stormamp-server-updates.service` and
   `stormamp-server-updates.timer` in `/etc/systemd/system`. What the last look found is in `updates.json` in the install
   folder; `journalctl -u stormamp-server-updates` has the rest.
+- **Setup's own updates:** `stormamp-setup-update.service` and `stormamp-setup-update.timer` in `/etc/systemd/system`, when
+  they're automatic; `journalctl -u stormamp-setup-update` says what happened.
 - **Share passwords:** in `/etc/stormamp/credentials`, readable by root only. Never in the compose file, the
   settings or a log.
 
 Removing the package leaves StormAmp, its data, its service and the mounts as they are, and updates aren't looked for
-any more. Before removing it, turn off the service and the network shares you no longer want and save, which removes
-them.
+any more. Before removing it, turn off the service, Setup's automatic updates and the network shares you no longer want and
+save, which removes them.
 
 ## Permission
 

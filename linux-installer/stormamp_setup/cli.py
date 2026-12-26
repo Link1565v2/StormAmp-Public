@@ -186,6 +186,10 @@ def main(argv=None):
     p = sub.add_parser("updates", help="choose what happens each day: off, tell (look and say) or auto (install it)")
     p.add_argument("mode", choices=["off", "tell", "auto"])
     p.add_argument("--at", type=int, metavar="HOUR", help="the hour to look, 0 to 23 (default: 4)")
+    sub.add_parser("update-setup", help="update StormAmp Server Setup itself")
+    p = sub.add_parser("setup-updates", help="Setup's own updates: off, tell (say so when it's opened) or auto (install "
+                                             "them by itself)")
+    p.add_argument("mode", choices=updates.SETUP_MODES)
     p = sub.add_parser("service", help="run StormAmp as a system service, or not")
     p.add_argument("mode", choices=["on", "off"])
     sub.add_parser("apply", help="save again from the saved settings (after changing them in the window)")
@@ -222,7 +226,12 @@ def main(argv=None):
             core.apply(r, s, before=before, passwords=pws)
         elif a.cmd == "install-docker":
             core.install_docker(r, "docker-repo" if a.docker_repo else "distro", not a.no_group)
+        elif a.cmd == "update-setup":
+            updates.update_setup(r)
+        elif a.cmd == "setup-updates":
+            updates.set_setup_mode(r, a.mode)
         elif a.cmd == "status":
+            print("Setup: %s, its own updates: %s" % (VERSION, updates.setup_mode()))
             st = core.docker_state()
             print("Docker: %s, compose plugin: %s, service: %s, usable without a password: %s"
                   % ("yes" if st["docker"] else "no", "yes" if st["compose"] else "no", st["service"] or "?",
@@ -256,6 +265,9 @@ def main(argv=None):
                 else:
                     st = updates.check(s)
                     print(updates.describe(s, st))
+                    if st.get("setup"):
+                        print("A newer StormAmp Server Setup is available: %s (you have %s). To get it: stormamp-server-setup update-setup"
+                              % (st["setup"], VERSION))
                     return 1 if st.get("error") else 0
             elif a.cmd in ("updates", "service"):
                 if a.cmd == "service":

@@ -455,13 +455,13 @@ class Updates(unittest.TestCase):
         self.head = subprocess.run(git + ["rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
         self.feed("v1.0.9", "f" * 40, "2026-12-24T00:00:00Z")
 
-    def feed(self, tag, sha, date, setup="1.0.0"):
-        answers = {"/releases/latest": {"tag_name": tag, "assets": [
-            {"name": "stormamp-server-setup_%s_all.deb" % setup}, {"name": "other.exe"}]},
+    def feed(self, tag, sha, date, setup=""):
+        answers = {"/releases/latest": {"tag_name": tag},
             "/commits/" + tag: {"sha": sha, "commit": {"committer": {"date": date}}}}
-        p = mock.patch.object(self.u, "_get", side_effect=lambda path: answers[path])
-        p.start()
-        self.addCleanup(p.stop)
+        for p in (mock.patch.object(self.u, "_get", side_effect=lambda path: answers[path]),
+                  mock.patch.object(self.u, "newer_setup", return_value=setup)):
+            p.start()
+            self.addCleanup(p.stop)
 
     def test_newer_or_not(self):
         st = self.u.check(self.s)
@@ -607,6 +607,124 @@ class Background(unittest.TestCase):
             f.write("[Service]\nExecStart=/mine\n")
         with self.assertRaises(self.h.Refused):
             self.ask()
+
+
+GET_SH = """#!/bin/sh
+VERSION=%s
+DEB_SHA=%s
+ARCH_SHA=%s
+TAG=v1.0.2                      # the release the packages are on
+BASE=${X:-https://example.com/$TAG}
+"""
+
+
+class SetupItself(unittest.TestCase):
+    """The helper updating Setup, with a stand-in for GitHub and for the package managers."""
+
+    def setUp(self):
+        self.h, self.d = load_helper(), tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.d)
+        self.h.OWN = os.path.join(self.d, "__init__.py")
+        self.own("1.0.5")
+        self.pkg, self.ran, self.works = b"a package", [], True
+        self.web = {self.h.NEWEST: self.sh("1.0.10")}
+        self.put("stormamp-server-setup_1.0.10_all.deb")
+        self.put("stormamp-server-setup-1.0.10-1-any.pkg.tar.zst")
+
+        def run(cmd, **kw):
+            path = cmd[-1]
+            with open(path, "rb") as f:
+                self.assertEqual(f.read(), self.pkg)
+            self.ran.append(cmd)
+            if self.works:
+                self.own("1.0.10")
+        for p in (mock.patch.object(self.h, "run", run), mock.patch.object(self.h, "say"),
+                  mock.patch.object(self.h, "download", lambda url: self.web[url]),
+                  mock.patch.object(self.h, "apt", lambda *a: None if a[0] == "update" else run(["apt"] + list(a)))):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def own(self, v):
+        with open(self.h.OWN, "w") as f:
+            f.write('APP_ID = "x"\nVERSION = "%s"\n' % v)
+
+    def put(self, name):
+        self.web[self.h.PACKAGES % ("v1.0.2", name)] = self.pkg
+
+    def sh(self, version, sha=None):
+        sha = sha or self.h.hashlib.sha256(self.pkg).hexdigest()
+        return (GET_SH % (version, sha, sha)).encode()
+
+    def go(self, family="debian"):
+        with mock.patch.object(self.h.shutil, "which", lambda n: n == ("dpkg" if family == "debian" else "pacman")), \
+                mock.patch.object(self.h, "installed", return_value=True), \
+                mock.patch.object(self.h.subprocess, "run", return_value=mock.Mock(returncode=0)):
+            self.h.update_setup({"verb": "update-setup", "url": "https://example.com/evil", "path": "/tmp/evil.deb"})
+
+    def test_installs_a_newer_one(self):
+        self.go()
+        self.assertEqual(self.ran[0][:4], ["apt", "install", "-y", "--no-remove"])
+        self.assertFalse(os.path.exists(self.ran[0][-1]))               # nothing left behind
+        self.own("1.0.5")
+        self.go("arch")
+        self.assertEqual(self.ran[1][:2], ["pacman", "-U"])
+
+    def test_never_the_same_or_older(self):
+        for v in ("1.0.5", "1.0.4", "0.9"):
+            self.web[self.h.NEWEST] = self.sh(v)
+            self.go()
+        self.assertEqual(self.ran, [])
+
+    def test_refuses_what_it_cannot_trust(self):
+        good = self.sh("1.0.10")
+        for bad in (self.sh("1.0.10", "0" * 64), good.replace(b"1.0.10", b"1.0.10;reboot"), b"<html>Not found</html>",
+                    good.replace(b"TAG=v1.0.2", b"TAG=../../evil")):
+            self.web[self.h.NEWEST] = bad
+            with self.assertRaises(self.h.Refused, msg=bad):
+                self.go()
+        self.assertEqual(self.ran, [])
+        self.web[self.h.NEWEST], self.works = good, False               # "installed", but nothing changed
+        with self.assertRaises(self.h.Refused):
+            self.go()
+
+    def test_this_get_sh_is_understood(self):
+        from stormamp_setup import updates
+        with open(os.path.join(os.path.dirname(HERE), "get.sh"), "rb") as f:
+            text = f.read()
+        self.web[self.h.NEWEST] = text
+        self.assertRegex(self.h.newest()["TAG"], r"^v\d")
+        for mine, want in (("0.1", self.h.newest()["VERSION"]), ("99.0", "")):
+            with mock.patch.object(updates, "VERSION", mine), \
+                    mock.patch.object(updates.urllib.request, "urlopen", return_value=io.BytesIO(text)):
+                self.assertEqual(updates.newer_setup(), want)
+
+    def test_automatic_or_not(self):
+        from stormamp_setup import updates
+        self.h.UNIT_DIR = os.path.join(self.d, "units")
+        os.makedirs(self.h.UNIT_DIR)
+        real = os.path.isdir
+        asked = []
+        for p in (mock.patch.object(self.h, "systemctl", lambda *a: asked.append(a[0])),
+                  mock.patch.object(core, "UNIT_DIR", self.h.UNIT_DIR), mock.patch.object(core, "has_systemd", lambda: True),
+                  mock.patch.object(updates, "SETUP_CHOICE", os.path.join(self.d, "c", "choice")),
+                  mock.patch.object(os.path, "isdir", lambda d: d == "/run/systemd/system" or real(d))):
+            p.start()
+            self.addCleanup(p.stop)
+        r = mock.Mock()
+        r.helper.side_effect = lambda req: self.h.VERBS[req["verb"]](req)
+        self.assertEqual(updates.setup_mode(), "tell")
+        updates.set_setup_mode(r, "off")
+        self.assertEqual((updates.setup_mode(), r.helper.call_count), ("off", 0))       # no password for that
+        updates.set_setup_mode(r, "auto")
+        self.assertEqual(updates.setup_mode(), "auto")
+        with open(os.path.join(self.h.UNIT_DIR, self.h.SELF)) as f:
+            self.assertIn("setup-helper --self-update\n", f.read())
+        updates.set_setup_mode(r, "tell")
+        self.assertEqual((updates.setup_mode(), os.listdir(self.h.UNIT_DIR)), ("tell", []))
+        with open(os.path.join(self.h.UNIT_DIR, self.h.SELF), "w") as f:
+            f.write("[Service]\nExecStart=/mine\n")
+        with self.assertRaises(self.h.Refused):
+            updates.set_setup_mode(r, "auto")
 
 
 if __name__ == "__main__":

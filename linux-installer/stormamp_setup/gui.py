@@ -8,6 +8,7 @@ import copy
 import os
 import signal
 import subprocess
+import sys
 import threading
 
 import gi
@@ -416,7 +417,10 @@ class Window(Adw.ApplicationWindow):
         self._build_folders()
         self._build_settings()
         self._build_log()
+        self.opened = self.gather()
         self.refresh()
+        if updates.setup_mode() != "off":
+            self.look_for_setup()
         GLib.timeout_add_seconds(6, self._tick)
         if not self.found:
             self.stack.set_visible_child_name("folders")
@@ -523,7 +527,151 @@ class Window(Adw.ApplicationWindow):
             self.no_systemd = True
         self._mode_shown()
         p.add(g)
+
+        g = group("This Setup App")
+        self.setup_label = Gtk.Label(xalign=0, wrap=True)
+        self.setup_label.add_css_class("field")
+        g.add(self.setup_label)
+        self.b_setup_check = Gtk.Button(label="Check For A Newer Setup")
+        self.b_setup_check.connect("clicked", lambda _b: self.look_for_setup(asked=True))
+        self.b_setup = Gtk.Button(label="Update Setup")
+        self.b_setup.add_css_class("suggested-action")
+        self.b_setup.connect("clicked", self.on_update_setup)
+        g.add(button_row(self.b_setup, self.b_setup_check))
+        self.f_setup = dropdown(["Don't Look", "Tell Me", "Install It For Me"],
+                                updates.SETUP_MODES.index(updates.setup_mode()))
+        self.setup_field = Field("When There's A Newer Setup", "", widget=self.f_setup)
+        self.setup_hint = Gtk.Label(xalign=0, wrap=True)
+        self.setup_hint.add_css_class("field-hint")
+        self.setup_field.append(self.setup_hint)
+        self.f_setup.connect("notify::selected", lambda *_: self._setup_mode_shown())
+        g.add(self.setup_field)
+        self.b_setup_save = Gtk.Button(label="Save This Choice")
+        self.b_setup_save.connect("clicked", self.on_setup_mode)
+        g.add(button_row(self.b_setup_save))
+        self.setup_new, self.setup_error, self.setup_looking, self.setup_looked = "", "", False, False
+        self._setup_mode_shown()
+        p.add(g)
         self.stack.add_titled(p, "server", "Server").set_icon_name("network-server-symbolic")
+
+    # ------------------------------------------------------------ Setup itself
+
+    def _setup_mode_shown(self):
+        i = self.f_setup.get_selected()
+        self.setup_hint.set_text([
+            "Setup only looks when you choose Check For A Newer Setup.",
+            "Setup looks each time you open it, and says so here.",
+            "Setup looks once a day, even when it's closed, and installs it by itself. StormAmp and Docker aren't "
+            "touched. You're asked for your password once, when you save this." if core.has_systemd() else
+            "This machine doesn't use systemd, so Setup can't update itself here."][i])
+        self._show_setup()
+
+    def _show_setup(self):
+        """What's known about Setup's own version, and which of its buttons can be used."""
+        disk = updates.setup_on_disk()
+        waiting = disk != VERSION
+        if waiting:
+            t = "Setup %s is installed. This window is still %s: restart Setup to use the new one." % (disk, VERSION)
+        elif self.setup_looking:
+            t = "This is Setup %s. Looking for a newer one…" % VERSION
+        elif self.setup_new:
+            t = "A newer Setup is available: %s. You have %s. Choose Update Setup to get it." % (self.setup_new, VERSION)
+        elif self.setup_error:
+            t = "This is Setup %s. %s" % (VERSION, self.setup_error)
+        else:
+            t = "This is Setup %s%s" % (VERSION, ", the newest." if self.setup_looked else ".")
+        self.setup_label.set_text(t)
+        free = not self.busy
+        self.b_setup.set_label("Restart Setup" if waiting else "Update Setup")
+        self.b_setup.get_parent().set_visible(waiting or bool(self.setup_new))     # (its place in the row too)
+        self.b_setup.set_sensitive(free)
+        self.b_setup_check.get_parent().set_visible(not waiting)
+        self.b_setup_check.set_sensitive(free and not self.setup_looking)
+        mode = updates.SETUP_MODES[self.f_setup.get_selected()]
+        self.b_setup_save.set_sensitive(free and mode != updates.setup_mode() and (mode != "auto" or core.has_systemd()))
+
+    def look_for_setup(self, asked=False):
+        if self.setup_looking:
+            return
+        self.setup_looking, self.setup_error = True, ""
+        self._show_setup()
+
+        def look():
+            new, err = "", ""
+            try:
+                new = updates.newer_setup()
+            except core.SetupError as e:
+                err = str(e)
+            GLib.idle_add(found, new, err)
+
+        def found(new, err):
+            self.setup_looking = False
+            if not err:
+                self.setup_new, self.setup_looked = new, True
+                if new and not asked:
+                    t = Adw.Toast(title="A newer Setup is available: %s" % new, button_label="Update Setup", timeout=20)
+                    t.connect("button-clicked", self.on_update_setup)
+                    self.toasts.add_toast(t)
+            elif asked:                      # (just opened with no internet: nothing to say about it)
+                self.setup_error = err
+            self._show_setup()
+            return False
+        threading.Thread(target=look, daemon=True).start()
+
+    def on_update_setup(self, _b):
+        if updates.setup_on_disk() != VERSION:
+            self.restart_setup()
+            return
+
+        def go(r):
+            updates.update_setup(r)
+            GLib.idle_add(self._setup_updated)
+        self.job("Updating Setup", go)
+
+    def _setup_updated(self):
+        if self.busy:                        # (the job is just finishing)
+            GLib.timeout_add(200, self._setup_updated)
+            return False
+        if updates.setup_on_disk() == VERSION:
+            self.setup_new, self.setup_looked = "", True         # (there was nothing newer after all)
+            self._show_setup()
+        else:
+            self.restart_setup()
+        return False
+
+    def restart_setup(self):
+        """Offers to close this window and open the version that's installed now."""
+        if self.busy:
+            self.toast("Wait for the last thing to finish first.")
+            return
+        d = Gtk.MessageDialog(transient_for=self, modal=True, text="Restart Setup?", secondary_text=(
+            "Setup %s is installed. Restarting closes this window and opens the new one. StormAmp keeps running.%s"
+            % (updates.setup_on_disk(), "\n\nYou've changed something here and not saved it: restarting loses that."
+               if self.unsaved() else "")))
+        d.add_button("Later", Gtk.ResponseType.CANCEL)
+        d.add_button("Restart Setup", Gtk.ResponseType.ACCEPT).add_css_class("suggested-action")
+
+        def answered(_d, what):
+            d.destroy()
+            if what != Gtk.ResponseType.ACCEPT:
+                return
+            # Once this one has gone: while it's here, opening Setup only brings this window forward.
+            # (exe, not kill -0: a program that's ended but not been cleared away yet still answers that)
+            subprocess.Popen(["sh", "-c", 'while [ -e "/proc/$1/exe" ]; do sleep 0.2; done; exec "$2"', "sh",
+                              str(os.getpid()), os.path.realpath(sys.argv[0])],
+                             start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL)
+            self.stop_follow()
+            self.get_application().quit()
+        d.connect("response", answered)
+        d.present()
+
+    def unsaved(self):
+        return self.gather() != self.opened or bool(self.passwords())
+
+    def on_setup_mode(self, _b):
+        mode = updates.SETUP_MODES[self.f_setup.get_selected()]
+        self.job("Saving how Setup is updated", lambda r: updates.set_setup_mode(r, mode), switch_to_log=False)
 
     def _mode_shown(self):
         i = self.f_updates.get_selected()
@@ -821,7 +969,7 @@ class Window(Adw.ApplicationWindow):
 
         def go(r):
             core.apply(r, s, before=before, passwords=pws)
-            self.settings, self.saved = s, copy.deepcopy(s)
+            self.settings, self.saved, self.opened = s, copy.deepcopy(s), copy.deepcopy(s)
             GLib.idle_add(self._forget_passwords)
             if core.has_systemd() and not s["offered"]:
                 GLib.idle_add(self._offer_service)
@@ -846,10 +994,12 @@ class Window(Adw.ApplicationWindow):
         if s["service"] and (s["updates"] != "off" or s["source"] == "folder"):
             return False                     # chosen already
         looks = s["updates"] == "off" and s["source"] != "folder"
+        keep = updates.setup_mode() == "tell"
         d = Gtk.MessageDialog(transient_for=self, modal=True, text="Install StormAmp As A Service?", secondary_text=(
             "StormAmp is running, and starts with this machine. As a system service it's also stopped cleanly at "
-            "shutdown and shows in systemctl.%s\n\nYou can change this later under Updates And Service on the Server page."
-            % (" Setup will also look for updates once a day and tell you." if looks else "")))
+            "shutdown and shows in systemctl.%s%s\n\nYou can change this later on the Server page."
+            % (" Setup will also look for StormAmp updates once a day and tell you." if looks else "",
+               " It'll keep itself, the Setup app, up to date too." if keep else "")))
         d.add_button("Not Now", Gtk.ResponseType.CANCEL)
         d.add_button("Install As A Service", Gtk.ResponseType.ACCEPT).add_css_class("suggested-action")
 
@@ -859,12 +1009,12 @@ class Window(Adw.ApplicationWindow):
                 self.f_service.set_active(True)
                 if looks:
                     self.f_updates.set_selected(1)
-                self.on_background(None)
+                self.on_background(None, keep=keep)
         d.connect("response", answered)
         d.present()
         return False
 
-    def on_background(self, _b):
+    def on_background(self, _b, keep=False):
         s = copy.deepcopy(self.settings)
         self._gather_background(s)
         s["offered"] = True
@@ -873,6 +1023,11 @@ class Window(Adw.ApplicationWindow):
             core.set_background(r, s)
             core.save_settings(s)
             self.settings, self.saved = s, copy.deepcopy(s)
+            for k in ("service", "updates", "updateHour", "offered"):
+                self.opened[k] = s[k]
+            if keep:
+                updates.set_setup_mode(r, "auto")
+                GLib.idle_add(self.f_setup.set_selected, 2)
         self.job("Saving updates and service", go)
 
     def on_check(self, _b):
@@ -1011,8 +1166,9 @@ class Window(Adw.ApplicationWindow):
             self.updates_label.set_text(updates.describe(self.settings, ust) if made else
                                         "Setup can look for updates once StormAmp is set up.")
         self.b_check.set_sensitive(free and made and not checking and self.settings["source"] != "folder")
-        self.b_notes.set_visible(bool(ust.get("url")) and bool(ust.get("newer") or ust.get("setup") or ust.get("failed")))
+        self.b_notes.set_visible(bool(ust.get("url")) and bool(ust.get("newer") or ust.get("failed")))
         self.b_background.set_sensitive(free and made and core.has_systemd())
+        self._show_setup()
 
 
 class App(Adw.Application):
