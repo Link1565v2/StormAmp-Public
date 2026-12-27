@@ -65,7 +65,9 @@ You don't need to fetch the apps from anywhere. The server carries them and give
 (a Linux server built from the source doesn't have them: see [Linux and Docker](../docker/README.md#the-apps)):
 
 - **Android phones** are offered the app when they open StormAmp in the browser.
-- **Android TV** boxes use that same Android app, which opens a screen made for the remote.
+- **Android TV** boxes use that same Android app, which opens a screen made for the remote. The server's owner
+  puts it on the box from **Settings › Account › Android TV App** (over the box's Network debugging; the server
+  fetches Google's adb for it when asked), and after that it updates itself.
 - **Wear OS watches** get the watch app from the phone (**Settings › Account › Watch App › Install on Watch**).
 - **Windows PCs** are offered the Windows app in the browser, or from **Settings › Account › Windows App**.
 - **Samsung TVs** need the TV app installed by hand (see [TV apps](#tv-apps), below).

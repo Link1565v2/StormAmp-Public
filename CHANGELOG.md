@@ -7,6 +7,7 @@ page is reloaded. StormAmp's history before 13 November 2026 isn't recorded here
 
 ## 27 December 2026
 
+- **Install on Android TV from StormAmp:** the server's owner can put the Android app on an Android TV box from any StormAmp page, with no computer or typing commands: **Settings › Account › Android TV App › Install…**. Turn on Network debugging on the box, pick it (or type its address), choose **Install**, and allow it on the TV. If the server hasn't got Google's adb, **Get ADB** fetches it. Needs a server restart.
 - **AI Helper keeps an eye on its model:** **Model** is now a list of what the service offers, and StormAmp checks once a day that yours is still there. When it's being retired, StormAmp tells you, or changes it for you if you pick **Switch For Me**. **Test Connection** now checks that the model can really see a picture. Needs a server restart.
 - **AI Helper uses current models:** OpenAI and Google retired the ones it used, so ChatGPT is now asked with **gpt-6-luna** and Gemini with **gemini-3.5-flash-lite**. If you keep the usual model, a StormAmp update moves you on when a service retires it. Needs a server restart.
 - **Windows app 1.0.32:** links a folder of your pictures for Thunderstorm (**Your Pictures › From My PC**) and shares them with your other devices straight over your home network. The app offers the update itself, or press **Check Now** in its Settings.

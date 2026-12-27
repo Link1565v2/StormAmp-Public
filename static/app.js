@@ -6484,6 +6484,106 @@ async function watchInstallDialog() {
   clearInterval(timer);
   try { PA.watchStop(); } catch {}
 }
+// Install on Android TV (27 Dec 2026, the server's tvinstall.py; owner only): the server puts the Android app on an Android
+// TV box with Google's adb, fetched from Google when the owner asks (Get ADB) or one already on the server. Works from
+// any page (a browser, the Windows or Linux app, the phone app). Where it's at is asked every second while it's open.
+async function tvInstallDialog() {
+  let s;
+  try { s = await api("/api/tvinstall"); } catch (e) { return toast(e.message, 8000); }
+  let timer = 0, drawn = "";
+  const FROM = { chosen: "the one you chose", fetched: "fetched from Google", path: "on the server's PATH", sdk: "Android Studio's" };
+  const busyNow = () => s.busy;
+  const adbPart = () => s.adb
+    ? `<p class="small muted">Using adb ${esc(s.version || "")} (${esc(FROM[s.adbFrom] || s.adbFrom)}). <a href="#" id="tiAdbMore">Change…</a></p>`
+    : `<p>To do this the server needs <b>adb</b>, Android's own tool for installing apps (part of Google's platform tools). StormAmp can't come with it: Google's licence doesn't allow that.</p>` +
+      (s.canFetch ? `<p><button type="button" class="primary" id="tiGet">Get ADB</button> <span class="small muted">fetches it from Google (about 7 MB) into StormAmp's data folder. By getting it you accept <a href="${esc(s.licence)}" target="_blank" rel="noopener">Google's terms for the platform tools</a>.</span></p>`
+       : s.canApt ? `<p><button type="button" class="primary" id="tiGet">Get ADB</button> <span class="small muted">installs it on the server with apt-get (Google has no copy for this kind of computer).${s.docker ? " In Docker it lasts until the container is made again." : ""}</span></p>`
+       : `<p>Install it on the server${s.command ? ` with <code>${esc(s.command)}</code>` : ""}, then choose <b>Check Again</b>.</p><p><button type="button" id="tiRecheck">Check Again</button></p>`);
+  const pathPart = () => `<p class="wi-pair small" id="tiPathRow" ${s.adb && !s.chosen ? "hidden" : ""}><input type="text" id="tiPath" placeholder="Or the full path to an adb already on the server" value="${esc(s.chosen || "")}" style="width:auto;flex:1">` +
+    `<button type="button" id="tiPathGo">Use This</button>${s.chosen ? `<button type="button" id="tiPathClear">Look for One</button>` : ""}${s.adbFrom === "fetched" ? `<button type="button" id="tiRemove">Remove Google's Copy</button>` : ""}</p>`;
+  const row = (f) => {
+    const name = `${esc(f.name.replace(/^adb-/, ""))} <span class="muted small">${esc(f.host)}:${f.port}</span>`;
+    const act = f.kind === "pair"
+      ? `<span class="wi-pair"><input type="text" inputmode="numeric" maxlength="6" placeholder="Code" data-code="${esc(f.host)}:${f.port}" aria-label="Pairing code"><button type="button" data-pair="${esc(f.host)}:${f.port}" ${busyNow() ? "disabled" : ""}>Pair</button></span>`
+      : `<button type="button" class="primary" data-install="${esc(f.host)}:${f.port}" ${busyNow() || !s.apk ? "disabled" : ""}>Install</button>`;
+    return `<div class="sd-row"><div class="sd-what"><b>📺 ${name}</b>${f.kind === "pair" ? ' <span class="sd-here">Pairing</span>' : ""}</div>${act}</div>`;
+  };
+  const draw = (b) => {
+    const key = JSON.stringify([s.adb, s.adbFrom, s.chosen, s.version, s.busy, s.apk, s.found]);
+    if (key !== drawn) {
+      drawn = key;
+      const typed = {};
+      for (const i of b.querySelectorAll("input[data-code]")) typed[i.dataset.code] = i.value;
+      b.querySelector("#tiAdb").innerHTML = adbPart() + pathPart();
+      b.querySelector("#tiFind").hidden = !s.adb;
+      b.querySelector("#tiList").innerHTML = s.found?.length ? s.found.map(row).join("") : "";
+      for (const i of b.querySelectorAll("input[data-code]")) if (typed[i.dataset.code]) i.value = typed[i.dataset.code];
+      for (const x of b.querySelectorAll("#tiInstGo, #tiPairGo, #tiLook")) x.disabled = s.busy || !s.adb || (x.id === "tiInstGo" && !s.apk);
+    }
+    const pct = s.progress && s.phase === "fetching" ? ` ${s.progress}%` : "";
+    b.querySelector("#tiStatus").innerHTML = s.phase === "error" ? `<span class="bad">${esc(s.error)}</span>`
+      : s.phase === "done" ? `${esc(s.detail)} ✓<br>Turn its debugging off again now if you like (Settings › Device Preferences › Developer options). StormAmp updates itself from here on.`
+      : s.phase === "allow" ? `<b>${esc(s.detail)}</b>`
+      : s.phase === "idle" ? (s.apk ? "" : `<span class="bad">There's no Android app published on this StormAmp yet.</span>`)
+      : esc(s.detail || "") + pct;
+  };
+  const go = async (b, what, body) => {
+    try { s = await api(`/api/tvinstall/${what}`, body || {}); } catch (e) { toast(e.message, 8000); }
+    draw(b);
+  };
+  const hp = (v, dflt) => { const m = /^\s*([A-Za-z0-9.\-]+|\[[0-9a-f:]+\])(?::(\d{1,5}))?\s*$/i.exec(v || ""); return m && (m[2] || dflt) ? [m[1].replace(/[[\]]/g, ""), Number(m[2] || dflt)] : null; };
+  await dialog("Install on Android TV", `<div class="td-page sd-page">
+    <div id="tiAdb"></div>
+    <ol class="small">
+      <li>On the TV, the first time: Settings › Device Preferences › About (or System › About). Select <b>Build</b> seven times, until it says you're a developer.</li>
+      <li>Settings › Device Preferences › Developer options: turn on <b>Network debugging</b> (Chromecast with Google TV and some others: <b>USB debugging</b>; Android 11 and later can use <b>Wireless debugging</b> instead). The TV and this server must be on the same network.</li>
+      <li>Choose Install below. The TV asks <i>Allow USB debugging?</i>: tick Always allow, then OK.</li>
+    </ol>
+    <div id="tiFind">
+      <div id="tiList"></div>
+      <p class="small">${s.docker ? `<span class="muted">StormAmp in Docker can't look on the network for TVs: type the TV's address.</span>` : `<button type="button" id="tiLook">Look on the Network</button>`}</p>
+      <p class="wi-pair"><input type="text" id="tiInstAt" placeholder="The TV's address, like 192.168.1.50 (port 5555 unless you add one)" style="width:auto;flex:1">
+        <button type="button" class="primary" id="tiInstGo">Install</button></p>
+      <details class="small"><summary>Wireless debugging with a pairing code</summary>
+        <p class="muted">On the TV: Wireless debugging › Pair device with pairing code shows an address and a code. Pair once, then Install with the IP address and port the Wireless debugging screen itself shows.</p>
+        <p class="wi-pair"><input type="text" id="tiPairAt" placeholder="Pairing address, like 192.168.1.50:41235" style="width:auto;flex:1">
+          <input type="text" inputmode="numeric" maxlength="6" placeholder="Code" id="tiPairCode"><button type="button" id="tiPairGo">Pair</button></p>
+      </details>
+    </div>
+    <p id="tiStatus" class="small" aria-live="polite"></p></div>`, { ok: "", cancel: "Close", onOpen: (b) => {
+    draw(b);
+    timer = setInterval(async () => { try { s = await api("/api/tvinstall"); draw(b); } catch {} }, 1000);
+    b.onclick = (ev) => {
+      const t = ev.target, inst = t.closest("[data-install]"), pr = t.closest("[data-pair]");
+      if (t.id === "tiGet") return go(b, "adb");
+      if (t.id === "tiRecheck") return go(b, "adbpath", { path: s.chosen || "" });
+      if (t.id === "tiAdbMore") { ev.preventDefault(); b.querySelector("#tiPathRow").hidden = false; return; }
+      if (t.id === "tiPathGo") return go(b, "adbpath", { path: b.querySelector("#tiPath").value });
+      if (t.id === "tiPathClear") return go(b, "adbpath", { path: "" });
+      if (t.id === "tiRemove") return go(b, "adbremove");
+      if (t.id === "tiLook") return go(b, "find");
+      if (t.id === "tiInstGo") {
+        const at = hp(b.querySelector("#tiInstAt").value, 5555);
+        if (!at) return toast("Type the TV's address, like 192.168.1.50 or 192.168.1.50:5555");
+        return go(b, "install", { host: at[0], port: at[1] });
+      }
+      if (t.id === "tiPairGo") {
+        const at = hp(b.querySelector("#tiPairAt").value), code = b.querySelector("#tiPairCode").value.trim();
+        if (!at) return toast("Type the pairing address as the TV shows it, like 192.168.1.50:41235");
+        if (!/^\d{6}$/.test(code)) return toast("Type the 6-digit code the TV shows");
+        return go(b, "pair", { host: at[0], port: at[1], code });
+      }
+      if (inst) { const [h, p] = inst.dataset.install.split(/:(?=\d+$)/); return go(b, "install", { host: h, port: Number(p) }); }
+      if (pr) {
+        const code = (b.querySelector(`[data-code="${CSS.escape(pr.dataset.pair)}"]`)?.value || "").trim();
+        if (!/^\d{6}$/.test(code)) return toast("Type the 6-digit code the TV shows");
+        const [h, p] = pr.dataset.pair.split(/:(?=\d+$)/);
+        return go(b, "pair", { host: h, port: Number(p), code });
+      }
+    };
+  } });
+  clearInterval(timer);
+}
 // The bar under the header while there's no server: what can still be done here, and the ways out - Try Again,
 // and, in the Windows app, the server's address (it may be the address that's wrong, not the server that's off).
 function offBar(on) {

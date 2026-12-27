@@ -3786,6 +3786,8 @@ async function playerSettings() {
         `<button type="button" id="dGetPc">Get…</button>`, "div", "install download desktop program appimage deb arch") : ""}
       ${net("Watch App", "StormAmp on a Wear OS watch (Galaxy Watch 4 and later, Pixel Watch): controls the phone's StormAmp, and plays songs it keeps on the watch.",
         `<button type="button" id="dGetWatch">Get…</button>`, "div", "wear os galaxy pixel watch smartwatch install download")}
+      ${S.user?.owner ? net("Android TV App", "Put StormAmp on an Android TV box from here, over the box's debugging: no computer or adb needed.",
+        `<button type="button" id="dTvApp">Install…</button>`, "div", "android tv box google tv shield chromecast install adb sideload") : ""}
       ${net("Switch Person", "Someone else using this device: they sign in as themselves.",
         `<button type="button" id="dWho">Switch…</button>`, "div", "user account change profile")}
       ${net("Log Out", `Signed in as ${esc(S.user?.name || "you")}. Log out on this device.`,
@@ -4006,6 +4008,8 @@ async function playerSettings() {
       if (gpc) gpc.onclick = () => { $("#dlg").close(); offerWindowsApp(true); };
       const gw = b.querySelector("#dGetWatch");
       if (gw) gw.onclick = () => { $("#dlg").close(); setTimeout(watchAppDialog); };
+      const gtv = b.querySelector("#dTvApp");
+      if (gtv) gtv.onclick = () => { $("#dlg").close(); setTimeout(tvInstallDialog); };
       const ntf = b.querySelector("#dNotify");
       if (ntf) ntf.onclick = sub(notifyDialog);
       const car = b.querySelector("#dCar");

@@ -95,6 +95,7 @@ import ytmfind
 import ytdl
 import ytvideo
 import ripcd
+import tvinstall
 import mvalign
 import atmosconv
 import netfs
@@ -319,6 +320,10 @@ LOG = os.path.join(DATA, "logs", "server.log")
 
 LAN = False  # set by main()
 auth = Auth(SETTINGS)
+# Install on Android TV (27 Dec 2026, tvinstall.py): the owner's, through Google's adb; the adb path the owner chose
+# is settings.json "adbPath"
+tvi = tvinstall.TvInstall(DATA, os.path.join(APK_DIR, "StormAmp.apk"), lambda: auth.settings.get("adbPath") or "",
+                          lambda v: auth.save_setting("adbPath", v or None))
 remote = remote_mod.Remote()   # "Play on…": each person's players (remote.py)
 parties = party_mod.Parties()  # parties: friends adding to what one player is playing (party.py)
 queues = queues_mod.Queues(os.path.join(DATA, "queues.json"))   # recent queues, to get one back (queues.py)
@@ -11057,6 +11062,33 @@ class Handler(BaseHTTPRequestHandler):
         return self._send_file(os.path.join(APK_DIR, "StormAmpWatch.apk"), "application/vnd.android.package-archive",
                                {"Cache-Control": "private, no-store", "Content-Disposition": 'attachment; filename="StormAmpWatch.apk"'})
 
+    def _api_tvinstall(self, p, q, m):
+        # Install on Android TV (owner only, as the route says): where it's at, and the adb it uses
+        return self._send(200, tvi.info())
+
+    def _api_tvinstall_do(self, p, q, m):
+        what, b = m.group(1), self._body()
+        try:
+            if what == "find":
+                tvi.find()
+            elif what == "pair":
+                tvi.pair(b.get("host"), b.get("port"), b.get("code"))
+            elif what == "install":
+                tvi.install(b.get("host"), b.get("port"))
+            elif what == "adb":
+                tvi.fetch()
+            elif what == "adbremove":
+                tvi.remove_fetched()
+            else:                                   # (adbpath: the owner's own adb, or "" to look for one again)
+                path = str(b.get("path") or "").strip().strip('"')
+                if path and (len(path) > 400 or not os.path.isfile(path)
+                             or os.path.basename(path).lower() not in ("adb", "adb.exe")):
+                    raise ApiError(400, "That isn't an adb on the server: give the full path to adb" + (".exe" if os.name == "nt" else ""))
+                auth.save_setting("adbPath", path or None)
+        except tvinstall.TvInstallError as e:
+            raise ApiError(e.status, str(e))
+        return self._send(200, tvi.info())
+
     def _api_app_windows(self, p, q, m):
         # the Windows app's newest version (its updater): as the Android app's
         if not windows_release():
@@ -13257,6 +13289,8 @@ API_ROUTES = [
     (None, "/api/app/android.apk", "_api_app_android_apk"),
     (None, "/api/app/watch", "_api_app_watch"),
     (None, "/api/app/watch.apk", "_api_app_watch_apk"),
+    ("GET", "/api/tvinstall", "_api_tvinstall", True),
+    ("POST", re.compile(r"/api/tvinstall/(find|pair|install|adb|adbpath|adbremove)"), "_api_tvinstall_do", True),
     (None, "/api/app/windows", "_api_app_windows"),
     (None, "/api/app/windows.exe", "_api_app_windows_exe"),
     (None, "/api/app/windows-setup.exe", "_api_app_windows_setup"),

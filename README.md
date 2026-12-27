@@ -1207,7 +1207,9 @@ the server's log (`mv-convert`, `mv-playing`, `mv-failed`).
 
 **Android TV** boxes use the Android app itself: on a TV it opens the same `static/tv.html`
 (and plays with that page's `<audio>`, as the Samsungs do), so leaving StormAmp with Home pauses
-it. See [android/README.md](android/README.md#android-tv).
+it. The server's owner puts the app on a box from any StormAmp page, **Settings › Account › Android TV App**
+(`tvinstall.py`, with Google's adb, which the server fetches from Google when asked: **Get ADB**), and after that it
+updates itself. See [android/README.md](android/README.md#android-tv).
 
 In Flow, the Linkin Park theme includes a traced Reanimation mech and Hybrid Theory Winged Soldier.
 Waves gives the mech plated limbs, blade wings and a diagonal flag in 3D.

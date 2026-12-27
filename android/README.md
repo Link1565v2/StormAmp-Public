@@ -255,9 +255,21 @@ bridge calls: `tvLeave` (Back on the top screen sends StormAmp to the background
 (keeps the screen on while playing, so the screensaver doesn't pause it) and `tvModel` (the
 name in "Play on…"). Leaving with Home pauses the music.
 
-To install: turn on Developer options and Network debugging (or USB debugging) on the box, then
-`adb connect <box>:5555` and `adb install -r app-release.apk`; allow this PC on the box the first
-time. It updates itself like a phone, without asking first (the TV page has no "Download now?"):
+To install, from the server (27 Dec 2026, `tvinstall.py`, owner only): turn on Developer options and
+Network debugging (or USB debugging; Android 11 and later can use Wireless debugging) on the box, then on any
+StormAmp page **Settings › Account › Android TV App › Install…**: the box found on the network (`adb mdns
+services`), or its address typed, **Install**, and **Allow** on the box the first time. Wireless debugging with a
+code pairs first. The server uses Google's adb: one already there (a path chosen in that dialog, PATH, an Android
+Studio SDK), or **Get ADB** fetches `platform-tools-latest-<os>.zip` from Google into the data folder
+(`platform-tools\`; StormAmp can't carry it, Google's licence doesn't allow that). 64-bit ARM Linux has no Google
+build: with root and apt the server runs `apt-get install -y adb`, otherwise the dialog shows the command. adb runs
+on its own server port, 5038, so a developer's adb on 5037 is left alone, and is stopped after each job. Before
+installing it checks the device is a TV (leanback, or `tv` in `ro.build.characteristics`), and afterwards it lets
+StormAmp install its own updates (`appops set ... REQUEST_INSTALL_PACKAGES allow`, for user 0 too) and opens it.
+StormAmp in Docker can't see the network's mDNS: type the address there. Tested on the BPTV20 box, 27 Dec 2026.
+
+By hand from a computer: `adb connect <box>:5555` and `adb install -r app-release.apk`; allow this PC on
+the box the first time. It updates itself like a phone, without asking first (the TV page has no "Download now?"):
 a newer version is downloaded when StormAmp opens and installed then, with Android's own
 question (`Updater.auto`). The first time, Android also asks to let StormAmp install apps: allow it.
 To test that, build an older one with `-PppeCode=<lower versionCode>` and `adb install -r -d` it.
