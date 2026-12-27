@@ -1407,8 +1407,9 @@ helper (`linux/helper`, .NET, self-contained, so nobody needs .NET), YouTube Mus
 Windows. It comes as an AppImage, a .deb and an Arch package, each for x64 and arm64, and updates itself from the
 server only with a package signed with the Linux app's own key (`linux/publish.py`, which puts them in `linuxapp/`;
 `GET /api/app/linux`, `GET /api/app/linux/<kind>-<arch>`, for the same people as the Android and Windows apps). A
-Linux computer's browser signed in to StormAmp offers it once a month once there's one published; **Settings ›
-Account › Linux App** any time. Not published yet, and not yet run on GNOME or KDE or with a real CD.
+Linux computer's browser signed in to StormAmp offers it once a month; **Settings › Devices › Linux App** any time.
+Both show all three packages for x64 or arm64, with the distro's own one ticked where the browser names the distro
+(else the AppImage), and how to install each. Published since 1.0.1; not yet run on GNOME or KDE or with a real CD.
 Details: [linux/README.md](linux/README.md).
 
 ## Player

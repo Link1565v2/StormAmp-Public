@@ -44,6 +44,25 @@ The helper, `stormamp-helper` (`linux/helper`), is the app's .NET half: code the
 unchanged, one process for YouTube Music and one for Rip CD (started the first time Rip CD is opened), talked to over
 stdin/stdout.
 
+## Installing it
+
+Open StormAmp in a browser on the Linux computer, signed in: it offers **Get the Linux App** once a month, and
+**Settings › Devices › Linux App** has it any time (not on phones, TVs or Chromebooks, and not inside the apps). It shows
+the AppImage, the .deb and the Arch package, for x64 or arm64 (the browser's guess ticked). The kind ticked first is the
+one picked last time in that browser, or the one that suits the distro when the browser names it (some Firefox builds
+say Ubuntu, Mint, Debian, Arch or Manjaro), or else the AppImage. How to install the one ticked shows under it, and again
+once the download starts:
+
+- **AppImage** (any Linux): `chmod +x ~/Downloads/StormAmpPlayer-<version>-x64.AppImage` (or Properties ›
+  Permissions › Allow executing file as program), then open it. Move it somewhere of your own first, like
+  `~/Applications`, if you like: it updates itself where it is. Ubuntu and Mint may need FUSE 2 once:
+  `sudo apt install libfuse2t64` (older ones: `libfuse2`).
+- **.deb** (Debian, Ubuntu, Mint, Pop!_OS): open it from Downloads in the software installer, or
+  `sudo apt install ~/Downloads/StormAmpPlayer-<version>-x64.deb`.
+- **Arch package** (Arch, Manjaro, EndeavourOS): `sudo pacman -U ~/Downloads/StormAmpPlayer-<version>-x64.pkg.tar.xz`.
+
+The .deb and Arch package put **StormAmp Player** in the apps menu.
+
 ## Building it
 
 Needs Node 20 or newer. In `linux/StormAmpPlayer`:
@@ -73,7 +92,8 @@ AppImage it runs from, or from dpkg's or pacman's own list of the package's file
 The server offers what's in `linuxapp/` (app.py `linux_release`): `/api/app/linux` says the version and each package's
 size, SHA-256 and signature, and `/api/app/linux/<kind>-<arch>` (`appimage-x64`, `deb-arm64`, `pacman-x64`...) is the
 package, for the same people the Android and Windows apps are for. A Linux computer's browser is offered the app once a
-month (Get the Linux App, or Settings › Devices › Linux App), the AppImage first and the others to choose. The app
+month (Get the Linux App, or Settings › Devices › Linux App), with all three kinds for x64 or arm64 to choose (see
+Installing it). The app
 updates from its own kind and processor's package, and only takes one signed with the key whose public half is in
 `src/updater.js`; the signed line names the package (`StormAmpPlayerLinux|deb-x64|<version>|<size>|<sha256>`), so a
 package can't stand in for another. The AppImage swaps itself; a .deb or Arch package is installed with pkexec, which

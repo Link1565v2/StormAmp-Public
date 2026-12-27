@@ -6332,7 +6332,7 @@ function pcOS() {
   try { return P.platform && P.platform() === "linux" ? "linux" : "windows"; } catch { return "windows"; }
 }
 // A Linux computer's browser (not a phone's, not a Chromebook's, not a TV's)
-const linuxDesktop = () => /\bLinux\b|X11/.test(navigator.userAgent) && !/Android|CrOS|\b(TV|SMART-TV|Tizen|webOS)\b/i.test(navigator.userAgent);
+const linuxDesktop = () => /\bLinux\b|X11/.test(navigator.userAgent) && !/Android|CrOS|\b(TV|SMART-TV|Tizen|webOS|Web0S|NetCast|HbbTV|BRAVIA|Roku)\b|SmartTV|GoogleTV|AFT[A-Z]|CrKey|Mobile/i.test(navigator.userAgent);
 // On a Windows PC in its browser (not in the app), signed in: the Windows app offered (2026-11-13), as the Android
 // one is: once a month, if one's published here and the server lets this person have it (apk_allowed). From
 // Settings (asked: true): any time, saying so if there isn't one. On a Linux computer's browser: the Linux app.
@@ -6352,29 +6352,82 @@ async function offerWindowsApp(asked) {
   try { localStorage.setItem(KEY, String(Date.now())); } catch {}
   if (ok) location.href = "/api/app/windows-setup.exe";
 }
-// The same for a Linux computer (27 Dec 2026: linux/StormAmpPlayer): its packages for this computer's kind of
-// processor, the AppImage first (it runs on any Linux and updates itself), a .deb or an Arch package to choose instead.
+// The same for a Linux computer (27 Dec 2026: linux/StormAmpPlayer). All three kinds of package, for x64 or arm64,
+// to choose from; the one ticked first is the one picked last time on this browser, or else the one that suits the
+// distro where the browser says which (few do: some Firefox builds say Ubuntu, Debian or Fedora), or else the
+// AppImage, which runs on any of them. Each kind shows how to install it, and again once the download's started.
+const LINUX_PKGS = {
+  appimage: { name: "AppImage", ext: "AppImage", what: "Runs on any Linux, no installing. It updates itself, without a password." },
+  deb: { name: "Debian / Ubuntu / Mint package (.deb)", ext: "deb", what: "Installs like any other app on Debian, Ubuntu, Linux Mint, Pop!_OS and the like. Updates ask for your password." },
+  pacman: { name: "Arch / Manjaro package (.pkg.tar.xz)", ext: "pkg.tar.xz", what: "Installs like any other app on Arch, Manjaro, EndeavourOS and the like. Updates ask for your password." },
+};
+function linuxPkgFor(ua) {
+  if (/Ubuntu|Debian|Mint|Pop!?_?OS|elementary|Raspbian|Zorin|Kali/i.test(ua)) return "deb";
+  if (/\bArch\b|Manjaro|EndeavourOS|Garuda|CachyOS/i.test(ua)) return "pacman";
+  return "appimage";
+}
+// (what to do with the file once it's downloaded; `file` is its name as the server sends it)
+function linuxInstallSteps(kind, file) {
+  const f = `~/Downloads/${file}`;
+  if (kind === "deb") return `<ol class="small"><li>Open <b>${esc(file)}</b> from your Downloads: your software installer opens it, and <b>Install</b> asks for your password.</li>
+    <li>Or in a terminal: <code>sudo apt install ${esc(f)}</code></li>
+    <li>StormAmp is then in your apps menu.</li></ol>`;
+  if (kind === "pacman") return `<ol class="small"><li>In a terminal: <code>sudo pacman -U ${esc(f)}</code></li>
+    <li>StormAmp is then in your apps menu.</li></ol>`;
+  return `<ol class="small"><li>Make it able to run: in your file manager, its Properties › Permissions › <b>Allow executing file as program</b>; or in a terminal: <code>chmod +x ${esc(f)}</code></li>
+    <li>Open it (double-click, or <code>${esc(f)}</code> in the terminal). Keep it where it is, or move it somewhere of your own first, like <code>~/Applications</code>: it updates itself there.</li>
+    <li>If it won't start on Ubuntu or Mint, install FUSE 2 once: <code>sudo apt install libfuse2t64</code> (on older ones <code>libfuse2</code>).</li></ol>`;
+}
 async function offerLinuxApp(asked) {
-  const ua = navigator.userAgent, KEY = "ppe.linuxAppOffer";
+  const ua = navigator.userAgent, KEY = "ppe.linuxAppOffer", PICK = "ppe.linuxPkg";
   if (!asked && (S.offline || !S.user || window.StormAmpPC || /StormAmpPC\//.test(ua))) return;
   if (!asked) try { if (Date.now() - Number(localStorage.getItem(KEY) || 0) < 30 * 864e5) return; } catch { return; }
   let rel;
   try { rel = await api("/api/app/linux"); } catch (e) { if (asked) toast(e.message, 6000); return; }
-  const arch = /aarch64|arm64/i.test(ua) ? "arm64" : "x64";
-  const KINDS = [["appimage", "AppImage", "runs on any Linux: make it executable and open it. It updates itself."],
-                 ["deb", "Debian / Ubuntu package (.deb)", "installs with your software installer or apt; updates ask for your password."],
-                 ["pacman", "Arch package (.pkg.tar.xz)", "installs with pacman -U; updates ask for your password."]];
-  const have = KINDS.filter(([k]) => rel?.packages?.[`${k}-${arch}`]);
-  if (!have.length) { if (asked) toast(`There's no Linux app published on this StormAmp yet${rel?.version && rel.version !== "0" ? " for this kind of computer" : ""}`, 6000); return; }
+  const P = rel?.packages || {};
+  if (!Object.keys(P).length) { if (asked) toast("There's no Linux app published on this StormAmp yet", 6000); return; }
+  let arch = /aarch64|arm64|armv8/i.test(ua) ? "arm64" : "x64";
+  try { const h = await navigator.userAgentData?.getHighEntropyValues?.(["architecture"]); if (h?.architecture === "arm") arch = "arm64"; } catch {}
+  const has = (k, a) => !!P[`${k}-${a}`];
+  if (!Object.keys(LINUX_PKGS).some((k) => has(k, arch))) arch = arch === "x64" ? "arm64" : "x64";
+  let kind = "";
+  try { kind = localStorage.getItem(PICK) || ""; } catch {}
+  if (!LINUX_PKGS[kind]) kind = linuxPkgFor(ua);
+  if (!has(kind, arch)) kind = Object.keys(LINUX_PKGS).find((k) => has(k, arch));
   if (!asked && $("#dlg").open) return;
-  let pick = have[0][0];
-  const mb = (k) => Math.max(1, Math.round(rel.packages[`${k}-${arch}`].size / 1048576));
+  const ver = rel.version || "";
+  const file = () => `StormAmpPlayer-${ver}-${arch}.${LINUX_PKGS[kind].ext}`;
+  const mb = (k, a) => has(k, a) ? `${Math.max(1, Math.round(P[`${k}-${a}`].size / 1048576))} MB` : "not published";
+  const draw = (b) => {
+    for (const r of b.querySelectorAll("input[name=linuxPkg]")) {
+      r.disabled = !has(r.value, arch);
+      r.checked = r.value === kind;
+      r.closest("label").querySelector(".lp-mb").textContent = mb(r.value, arch);
+    }
+    b.querySelector(".lp-steps").innerHTML = `<p class="small" style="margin-bottom:2px"><b>Installing it:</b></p>` + linuxInstallSteps(kind, file());
+  };
   const ok = await dialog("Get the Linux App",
-    `<p>StormAmp has an app for Linux: it plays from the tray with the window closed, works with your keyboard's media keys and your desktop's media controls, keeps downloads in a folder you choose, and plays music from your own folders.</p>` +
-    have.map(([k, name, how], i) => `<label class="rradio" style="display:block;margin:6px 0"><input type="radio" name="linuxPkg" value="${k}"${i ? "" : " checked"}> <b>${esc(name)}</b> (${mb(k)} MB): ${esc(how)}</label>`).join(""),
-    { ok: "Download", cancel: "Not Now", onOpen: (b) => { b.onchange = (ev) => { if (ev.target.name === "linuxPkg") pick = ev.target.value; }; } });
+    `<p>StormAmp has an app for Linux${ver ? ` (version ${esc(ver)})` : ""}: it plays from the tray with the window closed, works with your keyboard's media keys and your desktop's media controls, keeps downloads in a folder you choose, and plays music from your own folders.</p>` +
+    Object.entries(LINUX_PKGS).map(([k, x]) => `<label class="rradio" style="display:block;margin:6px 0"><input type="radio" name="linuxPkg" value="${k}"> <b>${esc(x.name)}</b> (<span class="lp-mb"></span>): ${esc(x.what)}</label>`).join("") +
+    `<p class="small">Its kind of processor: <label class="rradio"><input type="radio" name="linuxArch" value="x64"${arch === "x64" ? " checked" : ""}> x64 (Intel / AMD)</label>
+      <label class="rradio"><input type="radio" name="linuxArch" value="arm64"${arch === "arm64" ? " checked" : ""}> arm64 (ARM, like a Raspberry Pi 4 or 5)</label></p>` +
+    `<div class="lp-steps"></div>`,
+    { ok: "Download", cancel: "Not Now", onOpen: (b) => {
+      draw(b);
+      b.onchange = (ev) => {
+        if (ev.target.name === "linuxPkg") kind = ev.target.value;
+        else if (ev.target.name === "linuxArch") { arch = ev.target.value; if (!has(kind, arch)) kind = Object.keys(LINUX_PKGS).find((k) => has(k, arch)) || kind; }
+        else return;
+        draw(b);
+      };
+    } });
   try { localStorage.setItem(KEY, String(Date.now())); } catch {}
-  if (ok) location.href = `/api/app/linux/${pick}-${arch}`;
+  if (!ok || !has(kind, arch)) return;
+  try { localStorage.setItem(PICK, kind); } catch {}
+  location.href = `/api/app/linux/${kind}-${arch}`;
+  // (the steps again, as the box went with the click: the download goes on behind this)
+  setTimeout(() => dialog("Installing the Linux App",
+    `<p>${esc(file())} is downloading (${mb(kind, arch)}). Once it's done:</p>` + linuxInstallSteps(kind, file()), { ok: "", cancel: "Close" }), 400);
 }
 // The watch app (2026-11-13: Settings › Devices › Watch App): its download, and how to put it on a watch. Wear OS
 // only installs apps from its Play Store or over adb (wireless debugging), so the first install is from the phone (Install on Watch) or by hand; after that it updates itself.
