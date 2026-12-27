@@ -1973,6 +1973,11 @@ a.tdr-btn { display: inline-block; background: var(--accent); color: var(--accen
 .mq-page h3 { margin: 22px 0 10px; font-size: 16px; }
 .wi-pair { display: flex; gap: 6px; flex: none; }
 .wi-pair input { width: 6.5em; letter-spacing: 2px; text-align: center; }
+/* the Samsung TV App page (samsungTvDialog): folders, names and passwords typed as text, not codes */
+.st-page .wi-pair input { letter-spacing: normal; text-align: left; }
+.st-page .st-cert { display: block; margin: 4px 0; }
+.st-page .st-auto { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0; }
+.st-page .sd-row select { flex: none; max-width: 10em; }
 .ak-new { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .ak-new input { flex: 1 1 180px; min-width: 0; }
 .ak-new select { flex: 1 1 200px; min-width: 0; }

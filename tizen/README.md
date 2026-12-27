@@ -105,7 +105,35 @@ app version that came with this. (The server's page can't pass anything to the a
 `launcher.js` leaves two steps behind it, `#change` and `#app`: Back from Home lands on `#app`, which closes the app,
 and Change Server on `#change`. The page shows the button only when the app says it can, `#tvapp=2`.)
 
-## Installing (from a Windows PC with Tizen Studio)
+## Installing from StormAmp (Settings › Devices › Samsung TV App)
+
+The server signs and installs the app for you, from any StormAmp page (the owner's; 27 December 2026,
+`samsungtv.py`, `app.js` `samsungTvDialog`, `tests/check_samsungtv.py`):
+
+1. **Samsung's tools:** it uses Tizen Studio's command line tools where it finds them (a folder you give, its own
+   copy, or a `tizen-studio` folder in a home folder or at the top of a drive). **Get Tizen CLI** fetches Samsung's
+   installer (Windows, or 64-bit Intel/AMD Linux; about 280 MB), checks it against the size and SHA-256 StormAmp
+   expects, and installs it into StormAmp's data folder (`tizen-studio`), with no administrator needed.
+2. **Signing:** choose the folder with your `author.p12` and `distributor.p12` (found for you when they're in a
+   `SamsungCertificate` folder, where Samsung's Certificate Manager puts them, in a folder a Tizen Studio profile
+   names, or under a `Signing Keys` folder at the top of a drive), and type their two passwords once. The
+   certificates stay where they are. StormAmp keeps only the passwords, encrypted for this server (Windows: DPAPI;
+   Linux: its own key file), and checks them as you save. When it signs, Samsung's packager gets them as Tizen's own
+   encrypted password files in a temporary folder (Windows) or typed into its password prompt through a
+   pseudo-terminal (Linux), never on a command line. Tizen's `default.profiles.path` is pointed at a temporary profile
+   meanwhile and put back exactly as it was.
+3. **TVs:** set each TV's Developer Mode Host PC IP to the server's address (step 4 below), add it by its address or
+   **Look on the Network** (Samsung TVs answer on port 8001), and **Check** it. **Update** (one) or **Update All TVs**
+   signs the right build for each (Tizen 6 and later: the square icon; Tizen 5.x: the wide one, by what
+   `sdb capability` says), each kind once, and installs it.
+4. **Update the TVs by Themselves:** when a server update brings a newer TV app, it's installed on the TVs that answer,
+   looked at every half hour, but never while a TV player is playing (that would close StormAmp on that TV).
+
+An API key made by the owner with **Updates the Samsung TV App Only** reaches just this page's state, Check and Update
+(`GET /api/samsungtv`, `POST /api/samsungtv/check`, `POST /api/samsungtv/update` with `{"tvs": [ids]}` or `{}` for all),
+so Home Assistant or a script can start an update. Nothing else: not the certificates, passwords or TV list.
+
+## Installing by hand (from a Windows PC with Tizen Studio)
 
 The TVs' Developer Mode trusts one PC on the network (e.g. 192.168.1.10), which needs Samsung's
 Tizen Studio command line tools and a Samsung signing profile (its distributor certificate must

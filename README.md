@@ -1195,10 +1195,12 @@ along the top: **up** from the tabs goes round to the player bar, and **down** f
 tabs (the one that's on), so it's never more than a press or two from the top of a page. Up from the player bar goes
 back into the page, and down from a page's last row still reaches it too (`move` in `tv.js`).
 
-It isn't part of a StormAmp release: a Samsung TV app has to be signed with its own Samsung
-certificate and sideloaded through each TV's developer mode, so there's nothing a server could
-hand out. It's here to build your own from, for your own TVs. The player it opens
-(`static/tv.html`) comes from the server, so it keeps up with StormAmp either way.
+A Samsung TV app has to be signed with your own Samsung certificate and installed through each TV's
+developer mode, so StormAmp can't hand out a ready-made one. The server does it for you instead
+(27 December 2026): **Settings › Devices › Samsung TV App** (the owner's) signs the launcher with your
+certificates and installs it on your TVs, in the background, and can keep them up to date by itself
+(`samsungtv.py`; how, in [tizen/README.md](tizen/README.md)). The player it opens (`static/tv.html`) comes
+from the server, so it keeps up with StormAmp either way.
 
 A song plays on to the next when the TV's player says it has ended. Some TVs' players don't always say so (a
 Tizen 5.0 Samsung, at the end of a FLAC in MP4 from Tidal, 25 November 2026), so the page also goes on by itself when a
@@ -4960,6 +4962,9 @@ Added since the list below was written (all offline, stand-ins only):
   not open to guests looking like none, and `"/"` as a folder.
 - `check_tv_setup`: setting a Samsung TV up from a phone (tizen/setup.js's SHA-256, HMAC and QR codes, the
   `/api/tvsetup/` routes, and the launcher itself against a stand-in for something else answering as StormAmp).
+- `check_samsungtv`: the Samsung TV App page (samsungtv.py) with stand-in Tizen tools: certificates found, wrong
+  passwords refused, passwords kept only encrypted and given to the packager without a command line, Tizen's setting
+  put back, a build per Tizen version signed once, automatic updates held while a TV plays, the "tvapps" API key.
 - `check_settings_tabs`: Settings' tabs (Title Case headings), that the windows its search looks inside build
   their page with nothing awaited first, and Check For Updates in the pinned foot.
 - `check_refresh_page`: a refresh coming back to the page that was open (`app.js` navRestore): the page is taken

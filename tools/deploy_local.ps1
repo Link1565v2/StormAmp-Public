@@ -130,12 +130,14 @@ try {
     # (the READMEs the guide page shows, app.py GUIDE_DOCS: as installer\build.ps1 keeps them. libation-helper and
     # transcriber were missing here, so an edit of either never reached this server: audit 2026-12-11)
     $guideDocs = '^(android|android/wear|windows|tizen|ytmclient|libation-helper|transcriber|linux-installer)/README\.md$'
+    # (the Samsung TV app's own files: the server signs and installs them, Settings › Devices › Samsung TV App, samsungtv.py)
+    $tvApp = '^tizen/(config\.xml|index\.html|launcher\.(js|css)|setup\.js|logo(-ink|-accent)?\.png|icon(-ru7100)?\.png)$'
     # (listed from the very commit that is archived, never git's staging area: several sessions share this checkout,
     # and another's staged new file failed "git archive", while its staged deletion of a .py pruned it from the
     # live folder and restarted the server without it: audit 2026-12-11)
     $listed = git -C $root ls-tree -r --name-only $at
     if ($LASTEXITCODE) { throw "git couldn't list the files of $at" }
-    $files = @($listed | Where-Object { $_ -notmatch $skip -or $_ -match $guideDocs })
+    $files = @($listed | Where-Object { $_ -notmatch $skip -or $_ -match $guideDocs -or $_ -match $tvApp })
     if (-not $files) { throw "git gave no files: is $root a checkout?" }
 
     # the committed bytes, unpacked to a staging folder (git archive, as build.ps1 does: PowerShell

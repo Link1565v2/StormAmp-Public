@@ -591,7 +591,7 @@ async function apiKeysDialog() {
   let d;
   try { d = await api("/api/apikeys"); } catch (e) { return toast(e.message, 8000); }
   const day = (s) => s ? new Date(s * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "";
-  const what = { play: "Controls and Chooses Music", control: "Sees and Controls Playback", read: "Sees What's Playing" };
+  const what = { play: "Controls and Chooses Music", control: "Sees and Controls Playback", read: "Sees What's Playing", tvapps: "Updates the Samsung TV App" };
   const row = (x) => `<div class="sd-row"><div class="sd-what"><b>${esc(x.name)}</b> <span class="sd-here">${esc(what[x.scope] || x.scope)}</span>` +
     `<div class="muted small">Made ${day(x.since)} · ${x.seen ? `Last used ${day(x.seen)}` : "Not used yet"}</div></div>` +
     `<button type="button" class="danger-ghost" data-revoke="${esc(x.id)}">Revoke</button></div>`;
@@ -601,7 +601,7 @@ async function apiKeysDialog() {
     <div id="akBody">${list(d.keys)}</div>
     <div class="ak-new">
       <input id="akName" maxlength="60" placeholder="Name, e.g. Home Assistant" aria-label="Key name">
-      <select id="akScope" aria-label="What the key can do"><option value="control">Sees and Controls Playback</option><option value="play">Controls and Chooses Music</option><option value="read">Sees What's Playing Only</option></select>
+      <select id="akScope" aria-label="What the key can do"><option value="control">Sees and Controls Playback</option><option value="play">Controls and Chooses Music</option><option value="read">Sees What's Playing Only</option>${S.user?.owner ? `<option value="tvapps">Updates the Samsung TV App Only</option>` : ""}</select>
       <button type="button" id="akMake">Create Key</button>
     </div>
     <div id="akShow" hidden>
@@ -6594,6 +6594,163 @@ async function tvInstallDialog() {
         const [h, p] = pr.dataset.pair.split(/:(?=\d+$)/);
         return go(b, "pair", { host: h, port: Number(p), code });
       }
+    };
+  } });
+  clearInterval(timer);
+}
+// The Samsung TV app from the server (27 Dec 2026, samsungtv.py; owner only): Samsung's Tizen tools (found, or fetched
+// when the owner asks), the owner's signing certificates (pointed at where they are; only their passwords are kept,
+// encrypted), the TVs, and Update: signed and installed in the background. Asked every second while it's open.
+async function samsungTvDialog() {
+  let s, certs = null, adding = false, drawn = "";
+  try { s = await api("/api/samsungtv"); } catch (e) { return toast(e.message, 8000); }
+  let timer = 0;
+  const FROM = { chosen: "the folder you chose", fetched: "fetched from Samsung", found: "found on the server" };
+  const when = (t) => t ? new Date(t * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "";
+  const addrs = () => (s.addresses || []).map((a) => `<b>${esc(a)}</b>`).join(" or ") || "this server's address";
+  const tizenPart = () => s.tizen
+    ? `<p class="small muted">Using Samsung's Tizen tools in ${esc(s.tizen)} (${esc(FROM[s.tizenFrom] || s.tizenFrom)}). <a href="#" id="stTizMore">Change…</a></p>`
+    : `<p>To sign and install the TV app the server needs Samsung's <b>Tizen command line tools</b> (Tizen Studio's). StormAmp can't come with them.</p>` +
+      (s.canFetch ? `<p><button type="button" class="primary" id="stGet">Get Tizen CLI</button> <span class="small muted">fetches Samsung's installer (about ${s.fetchMB} MB) and installs it into StormAmp's data folder. By getting it you accept <a href="${esc(s.licence)}" target="_blank" rel="noopener">Samsung's Tizen Studio licence</a>.</span></p>`
+        : `<p class="small">Samsung has no Tizen tools for this kind of computer. Install Tizen Studio on one it supports (Windows, or 64-bit Intel/AMD Linux) and run StormAmp there.</p>`);
+  const pathPart = () => `<p class="wi-pair small" id="stPathRow" ${s.tizen && !s.chosen ? "hidden" : ""}><input type="text" id="stPath" placeholder="Or the tizen-studio folder already on the server" value="${esc(s.chosen || "")}" style="width:auto;flex:1">` +
+    `<button type="button" id="stPathGo">Use This</button>${s.chosen ? `<button type="button" id="stPathClear">Look for One</button>` : ""}${s.tizenFrom === "fetched" ? `<button type="button" id="stRemove">Remove Samsung's Copy</button>` : ""}</p>`;
+  const profPart = () => (s.profiles.length ? `<div class="sd-list">${s.profiles.map((p) => `<div class="sd-row"><div class="sd-what"><b>🔏 ${esc(p.name)}</b>` +
+      `<div class="muted small">${esc(p.folder)} · ${p.duids ? `${p.duids} TV${p.duids === 1 ? "" : "s"} listed` : "TVs listed unknown"} · passwords saved ${when(p.since)}</div></div>` +
+      `<button type="button" data-reprof="${esc(p.name)}">Change…</button><button type="button" class="danger-ghost" data-forget="${esc(p.name)}">Forget</button></div>`).join("")}</div>`
+      : `<p class="small">Choose the folder with your Samsung certificates (<code>author.p12</code> and <code>distributor.p12</code>, made with Tizen Studio's Certificate Manager), and type their two passwords once. The certificates stay where they are; StormAmp keeps only the passwords, encrypted, and uses them only to sign the TV app.</p>`) +
+    (adding || !s.profiles.length ? `<div class="st-add">${certs === null ? `<p class="small muted">Looking for certificates…</p>` :
+      (certs.length ? `<p class="small">Found on the server:</p>${certs.map((c, i) => `<label class="small st-cert"><input type="radio" name="stCert" value="${i}" ${i === 0 ? "checked" : ""}> <b>${esc(c.name)}</b> <span class="muted">${esc(c.folder)}${c.duids.length ? ` · ${c.duids.length} TV${c.duids.length === 1 ? "" : "s"}` : ""}</span></label>`).join("")}` +
+        `<label class="small st-cert"><input type="radio" name="stCert" value="typed" ${certs.length ? "" : "checked"}> Another folder:</label>` : `<p class="small muted">None found on the server: type the folder they're in.</p>`) +
+      `<p class="wi-pair"><input type="text" id="stFolder" placeholder="The folder with author.p12 and distributor.p12" style="width:auto;flex:1"></p>` +
+      `<p class="wi-pair"><input type="text" id="stName" maxlength="40" placeholder="Name, e.g. My TVs" style="width:auto;flex:1"></p>` +
+      `<p class="wi-pair"><input type="password" id="stAuthPw" autocomplete="off" placeholder="Author certificate password" style="width:auto;flex:1"></p>` +
+      `<p class="wi-pair"><input type="password" id="stDistPw" autocomplete="off" placeholder="Distributor certificate password" style="width:auto;flex:1"></p>` +
+      `<p><button type="button" class="primary" id="stSaveProf">Save</button>${s.profiles.length ? ` <button type="button" id="stCancelProf">Cancel</button>` : ""}</p>`}</div>`
+      : `<p><button type="button" id="stAddProf">Add Certificates…</button></p>`);
+  const tvRow = (t) => {
+    const profs = s.profiles.length > 1 ? `<select data-tvprof="${esc(t.id)}" aria-label="Certificates for ${esc(t.name)}">${s.profiles.map((p) => `<option ${p.name === t.profile ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select>` : "";
+    const got = t.installed ? `StormAmp ${esc(t.installed)} from here ${when(t.at)}` : "Not installed from here yet";
+    return `<div class="sd-row"><div class="sd-what"><b>📺 ${esc(t.name)}</b>${t.behind && t.installed ? ' <span class="sd-here">Update Available</span>' : ""}` +
+      `<div class="muted small">${esc(t.host)}${t.model ? ` · ${esc(t.model)}` : ""}${t.tizen ? ` · Tizen ${esc(t.tizen)}` : ""} · ${got}</div></div>${profs}` +
+      `<button type="button" data-check="${esc(t.id)}" ${s.busy ? "disabled" : ""}>Check</button>` +
+      `<button type="button" class="primary" data-update="${esc(t.id)}" ${s.busy || !s.tizen || !s.profiles.length ? "disabled" : ""}>${t.installed ? "Update" : "Install"}</button>` +
+      `<button type="button" class="danger-ghost" data-rmtv="${esc(t.id)}" aria-label="Remove ${esc(t.name)}">Remove</button></div>`;
+  };
+  const foundRow = (f) => `<div class="sd-row"><div class="sd-what"><b>📺 ${esc(f.name || f.model || f.host)}</b>` +
+    `<div class="muted small">${esc(f.host)}${f.model ? ` · ${esc(f.model)}` : ""}${f.devMode ? (s.addresses.includes(f.devIp) ? " · Developer Mode: this server" : ` · Developer Mode: ${esc(f.devIp || "on")}`) : " · Developer Mode off"}</div></div>` +
+    `<button type="button" data-addfound="${esc(f.host)}" data-name="${esc(f.name || "")}">Add</button></div>`;
+  const draw = (b) => {
+    const key = JSON.stringify([s.tizen, s.tizenFrom, s.chosen, s.profiles, s.tvs, s.found, s.busy, s.auto, certs, adding, s.appOk]);
+    if (key !== drawn) {
+      drawn = key;
+      const keep = {};
+      for (const i of b.querySelectorAll(".st-add input[type=text], .st-add input[type=password], #stAddAt")) keep[i.id] = i.value;
+      const radio = b.querySelector("input[name=stCert]:checked")?.value;
+      b.querySelector("#stTizen").innerHTML = tizenPart() + pathPart();
+      b.querySelector("#stProfs").innerHTML = profPart();
+      b.querySelector("#stTvs").innerHTML = s.tvs.length ? `<div class="sd-list">${s.tvs.map(tvRow).join("")}</div>` : `<p class="small muted">No TVs yet: add one below.</p>`;
+      b.querySelector("#stFound").innerHTML = s.found?.length ? `<div class="sd-list">${s.found.map(foundRow).join("")}</div>` : "";
+      for (const [id, v] of Object.entries(keep)) { const i = b.querySelector("#" + id); if (i) i.value = v; }
+      if (radio) { const r = b.querySelector(`input[name=stCert][value="${radio}"]`); if (r) r.checked = true; }
+      b.querySelector("#stAll").disabled = s.busy || !s.tizen || !s.profiles.length || !s.tvs.length;
+      const look = b.querySelector("#stLook");
+      if (look) look.disabled = s.busy;
+      b.querySelector("#stAuto").checked = !!s.auto;
+    }
+    const pct = s.progress && s.phase === "fetching" ? ` ${s.progress}%` : "";
+    const res = (s.results || []).map((r) => `<li class="${r.ok ? "" : "bad"}"><b>${esc(r.name)}</b>: ${esc(r.msg)}</li>`).join("");
+    b.querySelector("#stStatus").innerHTML = (s.phase === "error" ? `<span class="bad">${esc(s.error)}</span>`
+      : !s.appOk ? `<span class="bad">This server hasn't got the TV app's files (its tizen folder).</span>`
+      : esc(s.detail || "") + pct + (s.busy ? " …" : "")) + (res ? `<ul class="small">${res}</ul>` : "");
+  };
+  const go = async (b, what, body) => {
+    try { s = await api(`/api/samsungtv/${what}`, body || {}); } catch (e) { toast(e.message, 8000); return false; }
+    draw(b);
+    return true;
+  };
+  const findCerts = async (b) => {
+    try { certs = (await api("/api/samsungtv/certs", {})).found || []; } catch (e) { certs = []; toast(e.message, 8000); }
+    draw(b);
+    const f = b.querySelector("#stFolder"), n = b.querySelector("#stName");
+    if (certs.length && f && !f.value) { f.value = certs[0].folder; if (n && !n.value) n.value = certs[0].name; }
+  };
+  await dialog("Samsung TV App", `<div class="td-page sd-page st-page">
+    <p class="small">Puts StormAmp on your Samsung TVs from here, and keeps it up to date: signed with your own Samsung certificates and installed over each TV's Developer Mode, in the background. StormAmp's TV app is ${esc(s.app || "?")} on this server.</p>
+    <h4 class="set-h">Samsung's Tools</h4><div id="stTizen"></div>
+    <h4 class="set-h">Signing</h4><div id="stProfs"></div>
+    <h4 class="set-h">TVs</h4>
+    <details class="small"><summary>Setting up a TV (once)</summary><ol>
+      <li>On the TV, open <b>Apps</b>. Newer TVs (2021 and later): go to <b>App Settings</b> at the bottom of Apps.</li>
+      <li>Type <b>1 2 3 4 5</b>: with the remote's number keys, or its <b>123</b> button's on-screen keypad (or the SmartThings app's remote).</li>
+      <li>Turn <b>Developer mode</b> On, set <b>Host PC IP</b> to ${addrs()}, then OK.</li>
+      <li>Restart the TV (hold the power button until it turns off and on again).</li>
+      <li>Add it below, then Check. Your certificates must list the TV: make them in Certificate Manager with it connected.</li></ol></details>
+    <div id="stTvs"></div>
+    <p class="wi-pair"><input type="text" id="stAddAt" placeholder="A TV's address, like 192.168.1.40" style="width:auto;flex:1"><button type="button" id="stAddGo">Add</button>
+      ${s.docker ? "" : `<button type="button" id="stLook">Look on the Network</button>`}</p>
+    <div id="stFound"></div>
+    <p><button type="button" class="primary" id="stAll">Update All TVs</button></p>
+    <label class="small st-auto"><input type="checkbox" class="switch" id="stAuto"> <span><b>Update the TVs by Themselves</b><br><span class="muted">When this server brings a newer TV app, it's put on each TV that's on, checked every half hour. Never while a TV is playing.</span></span></label>
+    <div id="stStatus" class="small" aria-live="polite"></div></div>`, { ok: "", cancel: "Close", onOpen: (b) => {
+    draw(b);
+    if (!s.profiles.length) findCerts(b);
+    timer = setInterval(async () => { try { s = await api("/api/samsungtv"); draw(b); } catch {} }, 1000);
+    b.onchange = (ev) => {
+      const t = ev.target;
+      if (t.id === "stAuto") return go(b, "auto", { on: t.checked });
+      if (t.name === "stCert") {
+        const c = certs?.[Number(t.value)];
+        b.querySelector("#stFolder").value = c ? c.folder : "";
+        if (c) b.querySelector("#stName").value = c.name;
+      }
+      if (t.dataset.tvprof) return go(b, "edittv", { tv: t.dataset.tvprof, profile: t.value });
+    };
+    b.onclick = async (ev) => {
+      const t = ev.target;
+      if (t.id === "stGet") return go(b, "tizen");
+      if (t.id === "stTizMore") { ev.preventDefault(); b.querySelector("#stPathRow").hidden = false; return; }
+      if (t.id === "stPathGo") return go(b, "tizenpath", { path: b.querySelector("#stPath").value });
+      if (t.id === "stPathClear") return go(b, "tizenpath", { path: "" });
+      if (t.id === "stRemove") return go(b, "tizenremove");
+      if (t.id === "stAddProf") { adding = true; drawn = ""; draw(b); return findCerts(b); }
+      if (t.id === "stCancelProf") { adding = false; drawn = ""; return draw(b); }
+      if (t.dataset.reprof) {
+        const p = s.profiles.find((x) => x.name === t.dataset.reprof);
+        adding = true; drawn = ""; certs = certs || []; draw(b);
+        b.querySelector("#stFolder").value = p.folder; b.querySelector("#stName").value = p.name;
+        const typed = b.querySelector('input[name=stCert][value="typed"]'); if (typed) typed.checked = true;
+        b.querySelector("#stAuthPw").placeholder = "Author password (empty: keep the saved one)";
+        b.querySelector("#stDistPw").placeholder = "Distributor password (empty: keep the saved one)";
+        return;
+      }
+      if (t.id === "stSaveProf") {
+        const v = (id) => b.querySelector(id).value;
+        t.disabled = true;
+        const ok = await go(b, "profile", { name: v("#stName").trim(), folder: v("#stFolder").trim(), author: v("#stAuthPw"), distributor: v("#stDistPw") });
+        t.disabled = false;
+        if (ok) { adding = false; drawn = ""; draw(b); toast("Saved: the passwords are kept encrypted on the server"); }
+        return;
+      }
+      if (t.dataset.forget) {           // (asked twice: the passwords go; the certificate files aren't touched)
+        if (!t.dataset.sure) { t.dataset.sure = "1"; t.textContent = "Forget Passwords?"; return; }
+        return go(b, "forgetprofile", { name: t.dataset.forget });
+      }
+      if (t.id === "stAddGo") {
+        const at = b.querySelector("#stAddAt").value.trim();
+        if (!at) return toast("Type the TV's address, like 192.168.1.40");
+        if (await go(b, "addtv", { host: at })) b.querySelector("#stAddAt").value = "";
+        return;
+      }
+      if (t.id === "stLook") return go(b, "find");
+      if (t.dataset.addfound) return go(b, "addtv", { host: t.dataset.addfound, name: t.dataset.name });
+      if (t.dataset.check) return go(b, "check", { tv: t.dataset.check });
+      if (t.dataset.update) return go(b, "update", { tvs: [t.dataset.update] });
+      if (t.dataset.rmtv) {             // (asked twice: off the list only; StormAmp stays on the TV)
+        if (!t.dataset.sure) { t.dataset.sure = "1"; t.textContent = "Remove From List?"; return; }
+        return go(b, "removetv", { tv: t.dataset.rmtv });
+      }
+      if (t.id === "stAll") return go(b, "update", {});
     };
   } });
   clearInterval(timer);

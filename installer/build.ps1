@@ -56,7 +56,9 @@ $dirty = git -C $root status --porcelain
 if ($dirty) { Write-Warning "Uncommitted changes in $root are not in the installer (it takes what's committed):`n$($dirty -join "`n")" }
 $skip = '^(android|windows|tizen|tests|tools|transcriber|libation-helper|branding|installer|linux-installer|ytmclient|homeassistant/tests)/|^homeassistant/pytest\.ini$|^\.git|^run\.bat$|^CLAUDE\.md$'
 $guideDocs = '^(android|android/wear|windows|linux|tizen|ytmclient|libation-helper|transcriber|linux-installer)/README\.md$'      # (kept: the guide page shows them, app.py GUIDE_DOCS)
-$files = @(git -C $root ls-tree -r --name-only HEAD | Where-Object { $_ -notmatch $skip -or $_ -match $guideDocs })
+# (the Samsung TV app's own files: the server signs and installs them, Settings › Devices › Samsung TV App, samsungtv.py)
+$tvApp = '^tizen/(config\.xml|index\.html|launcher\.(js|css)|setup\.js|logo(-ink|-accent)?\.png|icon(-ru7100)?\.png)$'
+$files = @(git -C $root ls-tree -r --name-only HEAD | Where-Object { $_ -notmatch $skip -or $_ -match $guideDocs -or $_ -match $tvApp })
 $arch = Join-Path $cache "server-files.zip"
 git -C $root archive --format=zip -o $arch HEAD -- @files     # (the committed bytes, not the working copies; listed from HEAD too, so a
                                                                # staged file of another session can't fail the build, 2026-12-11)

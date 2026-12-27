@@ -96,6 +96,7 @@ import ytdl
 import ytvideo
 import ripcd
 import tvinstall
+import samsungtv
 import mvalign
 import atmosconv
 import netfs
@@ -324,6 +325,12 @@ auth = Auth(SETTINGS)
 # is settings.json "adbPath"
 tvi = tvinstall.TvInstall(DATA, os.path.join(APK_DIR, "StormAmp.apk"), lambda: auth.settings.get("adbPath") or "",
                           lambda v: auth.save_setting("adbPath", v or None))
+# The Samsung TV app from the server (27 Dec 2026, samsungtv.py): the owner's certificates (only their passwords kept,
+# encrypted) and TVs, in settings.json "samsungTv"; signed and installed with Samsung's Tizen tools in the background
+stv = samsungtv.SamsungTv(DATA, os.path.join(HERE, "tizen"), lambda: auth.settings.get("samsungTv") or {},
+                          lambda v: auth.save_setting("samsungTv", v), dpapi.protect, dpapi.unprotect,
+                          lambda: any(d.get("kind") == "tv" and (d.get("state") or {}).get("playing")
+                                      for d in remote.playing()))
 remote = remote_mod.Remote()   # "Play on…": each person's players (remote.py)
 parties = party_mod.Parties()  # parties: friends adding to what one player is playing (party.py)
 queues = queues_mod.Queues(os.path.join(DATA, "queues.json"))   # recent queues, to get one back (queues.py)
@@ -8195,6 +8202,9 @@ API_KEY_PATHS = {"read": {("GET", "/api/remote/devices"), ("GET", "/api/remote/q
 API_KEY_PATHS["control"] = API_KEY_PATHS["read"] | {("POST", "/api/remote/command")}
 API_KEY_PATHS["play"] = API_KEY_PATHS["control"] | {("GET", "/api/remote/playlists"), ("GET", "/api/remote/playlist"),
                                                     ("GET", "/api/remote/find"), ("POST", "/api/remote/play")}
+# "tvapps" (27 Dec 2026, the owner's own keys only): the Samsung TV app page's state, checking the TVs and updating
+# them (samsungtv.py), so Home Assistant or a script can start an update. Nothing else: not the certificates or TVs.
+API_KEY_PATHS["tvapps"] = {("GET", "/api/samsungtv"), ("POST", "/api/samsungtv/update"), ("POST", "/api/samsungtv/check")}
 API_KEY_COMMANDS = {"play", "pause", "toggle", "next", "prev", "seek", "jump", "shuffle", "repeat", "volume", "stop"}
 def ha_integration_zip():
     """The Home Assistant integration (homeassistant/custom_components/stormamp and the README) as a zip: made
@@ -9103,6 +9113,8 @@ class Handler(BaseHTTPRequestHandler):
             if not got or not (got[0] == OWNER or users.name(got[0])):
                 raise ApiError(401, "That API key isn't valid (revoked, or mistyped)")
             if (self.command, path) not in API_KEY_PATHS[got[1]]:
+                if got[1] == "tvapps":
+                    raise ApiError(403, "This key can only update the Samsung TV app")
                 raise ApiError(403, "This key can only see what's playing, not control it" if (self.command, path) in
                                API_KEY_PATHS["control"] else "This key can't choose what plays (make a Control and "
                                "Choose Music key for that)" if (self.command, path) in API_KEY_PATHS["play"]
@@ -10537,6 +10549,8 @@ class Handler(BaseHTTPRequestHandler):
         if not may(self.uid, "apikeys"):
             raise ApiError(403, "The owner hasn't let you make API keys")
         b = self._body()
+        if b.get("scope") == "tvapps" and not self.owner:
+            raise ApiError(403, "Only the owner can make a key that updates the TV apps")
         try:
             key = auth.new_api_key(self.uid, b.get("name"), b.get("scope"))
         except ValueError as e:
@@ -11121,6 +11135,48 @@ class Handler(BaseHTTPRequestHandler):
         except tvinstall.TvInstallError as e:
             raise ApiError(e.status, str(e))
         return self._send(200, tvi.info())
+
+    def _api_samsungtv(self, p, q, m):
+        # The Samsung TV app (owner only, as the route says; an owner's "tvapps" key too): Tizen's tools, the saved
+        # certificates (never their passwords), the TVs, and the job going on
+        return self._send(200, stv.info())
+
+    def _api_samsungtv_do(self, p, q, m):
+        what, b = m.group(1), self._body()
+        if self.api_scope and what not in ("update", "check"):
+            raise ApiError(403, "An API key can't reach that")
+        try:
+            if what == "update":
+                ids = b.get("tvs")
+                stv.update([str(i) for i in ids] if isinstance(ids, list) else None,
+                           by="key" if self.api_scope else "owner")
+            elif what == "check":
+                stv.check(str(b["tv"]) if b.get("tv") else None)
+            elif what == "find":
+                stv.find()
+            elif what == "tizen":
+                stv.fetch()
+            elif what == "tizenremove":
+                stv.remove_fetched()
+            elif what == "tizenpath":
+                stv.set_path(b.get("path"))
+            elif what == "certs":
+                return self._send(200, {"found": stv.detect_certs()})
+            elif what == "profile":
+                stv.save_profile(b.get("name"), b.get("folder"), b.get("author"), b.get("distributor"))
+            elif what == "forgetprofile":
+                stv.forget_profile(b.get("name"))
+            elif what == "addtv":
+                stv.add_tv(b.get("host"), b.get("name"))
+            elif what == "edittv":
+                stv.edit_tv(str(b.get("tv") or ""), b.get("name"), b.get("host"), b.get("profile"))
+            elif what == "removetv":
+                stv.remove_tv(str(b.get("tv") or ""))
+            elif what == "auto":
+                stv.set_auto(bool(b.get("on")))
+        except samsungtv.SamsungTvError as e:
+            raise ApiError(e.status, str(e))
+        return self._send(200, stv.info())
 
     def _api_app_windows(self, p, q, m):
         # the Windows app's newest version (its updater): as the Android app's
@@ -13324,6 +13380,9 @@ API_ROUTES = [
     (None, "/api/app/watch.apk", "_api_app_watch_apk"),
     ("GET", "/api/tvinstall", "_api_tvinstall", True),
     ("POST", re.compile(r"/api/tvinstall/(find|pair|install|adb|adbpath|adbremove)"), "_api_tvinstall_do", True),
+    ("GET", "/api/samsungtv", "_api_samsungtv", True),
+    ("POST", re.compile(r"/api/samsungtv/(update|check|find|tizen|tizenremove|tizenpath|certs|profile|forgetprofile|addtv|edittv|removetv|auto)"),
+     "_api_samsungtv_do", True),
     (None, "/api/app/windows", "_api_app_windows"),
     (None, "/api/app/windows.exe", "_api_app_windows_exe"),
     (None, "/api/app/windows-setup.exe", "_api_app_windows_setup"),
@@ -13618,6 +13677,7 @@ def main():
                                  atmos_locate, lambda k, f: owner_plex().scan_folder(k, plex_path(f)),
                                  lambda: plex is not None and atmos_on(), log=lambda m: print(m, flush=True), loud=atmos_loud)
     threading.Thread(target=_atmos.watch, daemon=True).start()
+    stv.start_auto()            # (the Samsung TV app's automatic updates, when the owner has them on: samsungtv.py)
     print(f"StormAmp{'' if a.log else ' (Ctrl+C to stop)'}\n  this PC:  http://127.0.0.1:{PORT}")
     if LAN:
         for ip in lan_addresses():

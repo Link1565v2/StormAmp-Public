@@ -3716,6 +3716,8 @@ async function playerSettings() {
         `<button type="button" id="dGetWatch">Get…</button>`, "div", "wear os galaxy pixel watch smartwatch install download")}
       ${S.user?.owner ? net("Android TV App", "Put StormAmp on an Android TV box from here, over the box's debugging: no computer or adb needed.",
         `<button type="button" id="dTvApp">Install…</button>`, "div", "android tv box google tv shield chromecast install adb sideload") : ""}
+      ${S.user?.owner ? net("Samsung TV App", "Put StormAmp on your Samsung TVs and keep it up to date, signed with your own Samsung certificates: in the background, with no passwords to type each time.",
+        `<button type="button" id="dSamsungTv">Manage…</button>`, "div", "samsung tv tizen install update sign certificate developer mode") : ""}
     </div>` : ""}
     ${app ? `<h4 class="set-h">This App</h4>
     <div class="set-card">${row("StormAmp Server", srvInfo(), `<button type="button" id="dApp">Change…</button>`, "div", "server address home web url change")}
@@ -4024,6 +4026,8 @@ async function playerSettings() {
       if (gw) gw.onclick = () => { $("#dlg").close(); setTimeout(watchAppDialog); };
       const gtv = b.querySelector("#dTvApp");
       if (gtv) gtv.onclick = () => { $("#dlg").close(); setTimeout(tvInstallDialog); };
+      const gstv = b.querySelector("#dSamsungTv");
+      if (gstv) gstv.onclick = () => { $("#dlg").close(); setTimeout(samsungTvDialog); };
       const ntf = b.querySelector("#dNotify");
       if (ntf) ntf.onclick = sub(notifyDialog);
       const car = b.querySelector("#dCar");

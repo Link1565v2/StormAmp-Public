@@ -24,7 +24,8 @@ COOKIE = "ppe_session"
 OWNER = "owner"
 STREAM_KEY_HOURS = 12
 COVER_DAYS = 30            # how long a now-playing cover's public address lasts (Show On Discord)
-API_SCOPES = ("read", "control", "play")   # (play, 2026-11-13: control, and choosing what plays: keyplay.py)
+API_SCOPES = ("read", "control", "play", "tvapps")   # (play, 2026-11-13: control, and choosing what plays: keyplay.py;
+# tvapps, 27 Dec 2026: the owner's only, updating the Samsung TV app: samsungtv.py)
 MAX_API_KEYS = 10
 KEY_LOCK_DAYS = 30   # (a person no longer allowed API keys: theirs are locked this long, then deleted)
 

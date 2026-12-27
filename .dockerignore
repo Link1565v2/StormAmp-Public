@@ -16,6 +16,17 @@
 !windows/README.md
 !linux/README.md
 !tizen/README.md
+# (the Samsung TV app's own files: the server signs and installs them, samsungtv.py)
+!tizen/config.xml
+!tizen/index.html
+!tizen/launcher.js
+!tizen/launcher.css
+!tizen/setup.js
+!tizen/logo.png
+!tizen/logo-ink.png
+!tizen/logo-accent.png
+!tizen/icon.png
+!tizen/icon-ru7100.png
 !ytmclient/README.md
 !libation-helper/README.md
 !transcriber/README.md
