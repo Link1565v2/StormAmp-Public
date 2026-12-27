@@ -41,6 +41,8 @@ function actCount(d) {
 // the same song again, or to clear; the new ones count on the button until the panel's opened
 const actDrops = () => Act.data?.drops || [];
 const actDropsNew = () => actDrops().filter((x) => x.new).length;
+// the owner's AI helper: its model retired, about to be, or switched (aihelp.py, 27 Dec 2026), until cleared or put right
+const actAi = () => Act.data?.aiNote || null;
 // new releases from artists they follow, not seen yet (tidal.js Fol: Library › Following)
 const actReleases = () => (typeof Fol !== "undefined" && Fol.d ? Fol.d.news.filter((x) => !x.seen) : []);
 
@@ -68,13 +70,13 @@ function actView(d) {
 }
 
 function actRender() {
-  const d = actView(Act.data), n = actCount(d), rel = actReleases().length + actDropsNew(), btn = $("#btnActivity");
+  const d = actView(Act.data), n = actCount(d), rel = actReleases().length + actDropsNew() + (actAi() ? 1 : 0), btn = $("#btnActivity");
   btn.classList.toggle("busy", n > 0);
   const badge = btn.querySelector(".act-n");
   badge.textContent = n + rel > 99 ? "99+" : n + rel;      // (the releases count too, till cleared)
   badge.hidden = !(n + rel);
   btn.title = [n ? `Activity: ${plural(n, "thing")} going on` : "Activity: nothing going on", actReleases().length && plural(actReleases().length, "new release"),
-    actDropsNew() && `${plural(actDropsNew(), "song")} Plex dropped from your playlists`].filter(Boolean).join(", ");
+    actDropsNew() && `${plural(actDropsNew(), "song")} Plex dropped from your playlists`, actAi() && "a message about AI Helper"].filter(Boolean).join(", ");
   if (Act.open) { $("#actPanel").innerHTML = actPanel(d); actQuickFit(); }
 }
 
@@ -236,7 +238,11 @@ function actPanel(d) {
       <button class="link-btn act-x" data-dropclear="${esc(x.id)}" title="Clear it from here" aria-label="Clear">✕</button></div>`).join("");
   const dropSec = drops.length ? `<section><h4 class="act-h">Dropped by Plex <span class="muted small">gone from your library</span>` +
     `<button class="link-btn" data-dropclear="" title="Clear them all from here">Clear</button></h4>${dropRows}</section>` : "";
-  const body = dropSec + relSec + sec("Playing now", playing) + sec("Syncs", syncs) + sec("Uploads", uploads) + sec("Tidarr downloads", dls) + sec("YouTube Music downloads", ytRows) + sec("Audible downloads", auRows) + sec("Read-along text", reading)
+  const ai = owner && actAi();
+  const aiSec = ai ? `<section><h4 class="act-h">AI Helper</h4><div class="act-row"><div class="act-main"><div>${esc(ai.text)}.</div></div>
+      <button class="ghost small" data-aiopen="1">Open AI Helper</button>
+      <button class="link-btn act-x" data-aiclear="1" title="Clear it from here" aria-label="Clear">✕</button></div></section>` : "";
+  const body = aiSec + dropSec + relSec + sec("Playing now", playing) + sec("Syncs", syncs) + sec("Uploads", uploads) + sec("Tidarr downloads", dls) + sec("YouTube Music downloads", ytRows) + sec("Audible downloads", auRows) + sec("Read-along text", reading)
     + sec("Downloads to this device", local) + sec("Library", lib);
   const whose = !d ? `<span class="muted small">Asking…</span>`
     : owner ? `<span class="seg act-seg" role="group" aria-label="Whose to show"><button type="button" data-actmine="1" class="${d.mineOnly ? "on" : ""}" aria-pressed="${!!d.mineOnly}">Mine</button>`
@@ -254,6 +260,7 @@ async function actPoll() {
       Act.data = actFix(await api("/api/activity"));
       Act.at = Date.now() / 1000;
       actDropsTell();
+      actAiTell();
       if (typeof MV !== "undefined") MV.changed(Act.data?.videosChanged);   // (sooner than /api/status says it)
     } catch { /* (shown as it was; tried again shortly) */ }
     try { actRender(); } catch (e) { console.warn("Activity couldn't draw", e); }   // (never so that it stops asking)
@@ -268,6 +275,13 @@ function actDropsTell() {
     toast(n === 1 ? `Plex dropped “${actDrops().find((x) => x.new).song.title}” from a playlist` : `Plex dropped ${n} songs from your playlists`,
       12000, ["Show", () => actToggle(true)]);
   Act.dropsTold = n;
+}
+// AI Helper's model retired or going: said once on this device, with a button that opens the setting
+function actAiTell() {
+  const x = actAi();
+  if (!x || Act.open) return;
+  try { if (localStorage.getItem("ppe.aiTold") === x.id) return; localStorage.setItem("ppe.aiTold", x.id); } catch { return; }
+  toast(`${x.text}.`, 15000, ["Open AI Helper", () => window.StormPicsUI?.aiDialog()]);
 }
 function actDropsSeen() {
   if (!actDropsNew()) return;
@@ -454,6 +468,12 @@ $("#actPanel").onclick = async (ev) => {
     actToggle(false);
     $("#" + quick.dataset.actq)?.click();
     return;
+  }
+  if (ev.target.closest("[data-aiopen]")) { ev.stopPropagation(); actToggle(false); return window.StormPicsUI?.aiDialog(); }
+  if (ev.target.closest("[data-aiclear]")) {
+    ev.stopPropagation();
+    try { await api("/api/aihelper/seen", {}); if (Act.data) Act.data.aiNote = null; } catch (e) { toast(e.message, 7000); }
+    return actRender();
   }
   // a song Plex dropped: put back where it was (the library's copy of it), or cleared from here
   const back = ev.target.closest("[data-dropback]"), dclr = ev.target.closest("[data-dropclear]");

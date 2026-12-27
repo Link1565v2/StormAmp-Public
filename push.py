@@ -26,7 +26,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-KINDS = ("tidarr", "upload", "sync", "backup", "audible", "readalong", "tidalpay", "yearvideo")
+KINDS = ("tidarr", "upload", "sync", "backup", "audible", "readalong", "tidalpay", "yearvideo", "aihelper")
 SCOPE = "https://www.googleapis.com/auth/firebase.messaging"
 SEND_URL = "https://fcm.googleapis.com/v1/projects/{}/messages:send"
 DEVICE = re.compile(r"[A-Za-z0-9_.-]{1,80}")

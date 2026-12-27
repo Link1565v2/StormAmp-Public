@@ -181,11 +181,23 @@ class FakeAI(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
+    def do_GET(self):                       # (the services' lists of models)
+        SEEN.append((self.path, dict(self.headers), None))
+        out = LISTED.get(self.path.strip("/").split("/")[0].split("?")[0])
+        b = json.dumps(out or {"error": {"message": "List is down"}}).encode()
+        self.send_response(200 if out else 503)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(b)))
+        self.end_headers()
+        self.wfile.write(b)
+
     def do_POST(self):
         n = int(self.headers.get("Content-Length") or 0)
         body = json.loads(self.rfile.read(n) or b"{}")
         SEEN.append((self.path, dict(self.headers), body))
         said = json.dumps({"strikes": [{"cloud": [40, 5], "ground": [41, 30]}]})
+        if "What colour" in json.dumps(body):
+            said = '{"colour": "%s"}' % ("blue" if "blind" in json.dumps(body) + self.path else "red")
         if self.headers.get("Authorization") == "Bearer bad-key":
             out, code = {"error": {"message": "Incorrect API key"}}, 401
         elif "/openai" in self.path:
@@ -204,11 +216,13 @@ class FakeAI(BaseHTTPRequestHandler):
         self.wfile.write(b)
 
 
+LISTED = {}
 fake = ThreadingHTTPServer(("127.0.0.1", 0), FakeAI)
 threading.Thread(target=fake.serve_forever, daemon=True).start()
 FB = f"http://127.0.0.1:{fake.server_address[1]}"
 was_urls = dict(aihelp.URLS)
 aihelp.URLS.update({"openai": FB + "/openai", "anthropic": FB + "/anthropic", "gemini": FB + "/gemini/{model}"})
+aihelp.LISTS.update({"openai": FB + "/lopenai", "anthropic": FB + "/lanthropic", "gemini": FB + "/lgemini"})
 
 with tempfile.TemporaryDirectory() as d:
     A = aihelp.AiHelper(d)
@@ -218,6 +232,14 @@ with tempfile.TemporaryDirectory() as d:
     raw = open(os.path.join(d, "aihelper.json"), encoding="utf-8").read()
     check("set up: ready, and the key never in what's sent back", st["ready"] and "sk-test-not-real-123" not in json.dumps(st), st)
     check("...nor kept as plain text", "sk-test-not-real-123" not in raw)
+    A.save({"provider": "openai", "key": "", "strikes": True})
+    A.save({"provider": "gemini", "key": "", "model": ""})
+    check("another service picked with no key: the first one's key is dropped, never sent to it", not A.status()["hasKey"] and not A.ready())
+    A.save({"provider": "gemini", "key": "test-key-gemini", "model": aihelp.PROVIDERS["gemini"]["model"], "strikes": True})
+    was = A.cfg["model"]
+    A.save({"provider": "gemini", "key": "", "model": "gemini-3.8-flash", "strikes": True})
+    check("the usual model isn't kept by name (an update can move it on); another one is", was == "" and A.cfg["model"] == "gemini-3.8-flash", (was, A.cfg["model"]))
+    A.save({"provider": "openai", "key": "test-key-openai", "strikes": True})
     A.save({"provider": "openai", "key": "", "strikes": True})
     check("saving with an empty key keeps the one saved", aihelp.AiHelper(d).status()["ready"])
     for prov in ("openai", "anthropic", "gemini"):
@@ -247,6 +269,101 @@ with tempfile.TemporaryDirectory() as d:
     check("a refused key: the service's own words passed on", "Incorrect API key" in said, said)
     A.forget()
     check("forget: the key is gone", not A.status()["ready"] and "bad-key" not in open(os.path.join(d, "aihelper.json"), encoding="utf-8").read() if os.path.exists(os.path.join(d, "aihelper.json")) else True)
+
+# ---- the services' models, and the daily look for the one in use (27 Dec 2026)
+def day(n):
+    return time.strftime("%Y-%m-%d", time.localtime(time.time() + n * 86400))
+
+
+def oai(*ids):
+    return {"object": "list", "data": [{"id": i, "object": "model", "created": 1, "owned_by": "openai", "shutdown_date": d} for i, d in ids]}
+
+
+def gem(*ids):
+    return {"models": [{"name": "models/" + i, "displayName": i.title(), "supportedGenerationMethods": [m]} for i, m in ids]}
+
+
+GC = "generateContent"
+with tempfile.TemporaryDirectory() as d:
+    A = aihelp.AiHelper(d)
+    LISTED["lopenai"] = oai(("gpt-6-luna", None), ("gpt-6-luna-2026-08-01", None), ("gpt-5-mini", day(-3)), ("gpt-6.1-terra", None), ("gpt-image-2", None),
+                            ("text-embedding-3", None), ("gpt-6-realtime", None), ("whisper-1", None))
+    check("no key: the list says to enter one", raises(lambda: A.models({"provider": "openai"}), 400))
+    SEEN.clear()
+    got = [m["id"] for m in A.models({"provider": "openai", "key": "typed-not-saved"})]
+    check("OpenAI's list: newest first, only what may read a picture, dated copies left out", got == ["gpt-6.1-terra", "gpt-6-luna", "gpt-5-mini"], got)
+    check("...asked with the typed key in a header, and nothing saved", SEEN[-1][1].get("Authorization") == "Bearer typed-not-saved" and "typed" not in SEEN[-1][0] and not A.status()["hasKey"])
+    A.save({"provider": "openai", "key": "test-key-openai", "model": ""})
+    SEEN.clear()
+    check("the saved key isn't sent to another service", raises(lambda: A.models({"provider": "gemini"}), 400) and not SEEN)
+    LISTED["lgemini"] = gem(("gemini-3.5-flash-lite", GC), ("gemini-3.8-flash", GC), ("gemini-embedding-2", "embedContent"), ("gemini-3.8-flash-tts", GC), ("gemini-flash-latest", GC))
+    got = [m["id"] for m in A.models({"provider": "gemini", "key": "k"})]
+    check("Google's list", got == ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-flash-latest"], got)
+    LISTED["lanthropic"] = {"data": [
+        {"id": "claude-sonnet-5-6", "display_name": "Claude Sonnet 5.6", "lifecycle": "active", "retires_at": "2027-12-21T00:00:00Z", "capabilities": {"image_input": {"supported": True}}},
+        {"id": "claude-sonnet-5", "display_name": "Claude Sonnet 5", "lifecycle": "deprecated", "retires_at": day(30) + "T00:00:00Z", "capabilities": {"image_input": {"supported": True}}},
+        {"id": "claude-blind-1", "display_name": "No Eyes", "lifecycle": "active", "capabilities": {"image_input": {"supported": False}}}]}
+    got = [(m["id"], m["retires"]) for m in A.models({"provider": "anthropic", "key": "k"})]
+    check("Anthropic's list: no eyes left out, a date only for one being retired", got == [("claude-sonnet-5-6", ""), ("claude-sonnet-5", day(30))], got)
+
+    check("a look is due once it's set up", A.due())
+    w = A.check()["watch"]
+    check("still offered: nothing to tell", w["state"] == "ok" and not w["to"] and A.note() is None and not A.due(), w)
+    A.save({"provider": "anthropic", "key": "k", "model": "claude-sonnet-5"})
+    w = A.check()["watch"]
+    n = A.note()
+    check("retiring: told ahead, with the newest of its kind", w["state"] == "soon" and w["to"] == "claude-sonnet-5-6" and "retires claude-sonnet-5 on" in n["text"], (w, n))
+    at = n["at"]
+    A.cfg["watch"]["since"] = at - 5000
+    A.check()
+    check("...once: the next day's look isn't a new message", A.note()["id"] == n["id"] and A.note()["at"] == at - 5000)
+    A.seen()
+    A.check()
+    check("...and cleared stays cleared", A.note() is None and A.status()["watch"]["state"] == "soon")
+    LISTED["lanthropic"]["data"] = LISTED["lanthropic"]["data"][:1]
+    A.check()
+    check("gone after all: told again", "claude-sonnet-5 isn't on the list" in (A.note() or {}).get("text", ""), A.note())
+
+    keep = LISTED.pop("lanthropic")
+    was = A.cfg["watch"]["state"]
+    w = A.check()["watch"]
+    check("the list not answering: never taken as gone, tried again sooner", w["error"] and w["state"] == was and aihelp.RETRY < aihelp.CHECK_EVERY, w)
+    LISTED["lanthropic"] = {"data": []}
+    A.save({"provider": "anthropic", "key": "", "model": "claude-sonnet-5-6"})
+    check("...nor an empty list", A.check()["watch"]["state"] == "" and A.note() is None, A.status()["watch"])
+
+    LISTED["lgemini"] = gem(("gemini-4-flash-lite", GC), ("gemini-3.8-flash", GC))
+    A.save({"provider": "gemini", "key": "k", "model": "gemini-3.5-flash-lite", "auto": False})
+    w = A.check()["watch"]
+    check("Tell Me: said, not switched", w["state"] == "gone" and w["to"] == "gemini-4-flash-lite" and A.cfg["model"] == "", w)
+    A.save({"provider": "gemini", "key": "", "model": "", "auto": True})
+    SEEN.clear()
+    w = A.check()["watch"]
+    check("Switch For Me: to the newest of the same kind, after a test picture", A.cfg["model"] == "gemini-4-flash-lite" and w["moved"]
+          and any(x[2] and "inline_data" in json.dumps(x[2]) and "gemini-4-flash-lite" in x[0] for x in SEEN), (A.cfg["model"], w))
+    n = A.note()
+    check("...and told", n and n["moved"] and "switched from gemini-3.5-flash-lite to gemini-4-flash-lite" in n["text"], n)
+    A.seen()
+    A.check()
+    check("...once", A.note() is None and A.status()["watch"]["state"] == "ok", A.note())
+    LISTED["lgemini"] = gem(("gemini-blind-2", GC),)
+    A.save({"provider": "gemini", "key": "", "model": "gemini-blind-1", "auto": True})
+    w = A.check()["watch"]
+    check("one that doesn't see the test picture isn't switched to", A.cfg["model"] == "gemini-blind-1" and "didn't see the test picture" in w["error"], w)
+
+    LISTED["lopenai"] = oai(("gpt-5-luna", day(20)), ("gpt-6-luna", None))
+    A.save({"provider": "openai", "key": "k", "model": "gpt-5-luna", "auto": True})
+    A.check()
+    early = A.cfg["model"]
+    LISTED["lopenai"]["data"][0]["shutdown_date"] = day(4)
+    A.check()
+    check("Switch For Me waits until a week before the date", early == "gpt-5-luna" and A.cfg["model"] == "" and A.note()["moved"], (early, A.cfg["model"]))
+    LISTED["api"] = {"models": [{"name": "qwen2.5vl:latest"}, {"name": "nomic-embed-text"}]}
+    A.save({"provider": "ollama", "host": "127.0.0.1", "port": str(fake.server_address[1]), "model": "qwen2.5vl"})
+    w = A.check()["watch"]
+    check("Ollama: the name without :latest is the same one; embedders left out", w["state"] == "ok" and [m["id"] for m in A.models()] == ["qwen2.5vl:latest"], w)
+    check("kept after a restart", aihelp.AiHelper(d).status()["watch"]["state"] == "ok")
+check("newest: a version above a date in a name", aihelp.version("gpt-6.1-x") > aihelp.version("gpt-6-x-2026-08-01") and aihelp.family("claude-sonnet-5-6") == ("claude", "sonnet"))
 
 # ---------------------------------------------------------------- the routes (app.py)
 BASE = ""
@@ -313,6 +430,19 @@ with tempfile.TemporaryDirectory() as d:
     check("owner saves it; the key isn't sent back", st == 200 and "sk-route-test-key" not in json.dumps(r), (st, r))
     st, r = call("/api/stormpics/ai", {"id": pid}, cookie=me)
     check("Ask AI while its switch is off: refused, saying where to switch it on", st == 400 and "AI Helper" in r.get("error", ""), (st, r))
+    app.activity_for = lambda uid: {}          # (what's playing asks Plex: not here)
+    app.reading = None
+    LISTED["lopenai"] = oai(("gpt-6-luna", day(20)),)
+    check("AI models: owner only", all(call("/api/aihelper/" + x, {}, cookie=fr)[0] == 403 for x in ("models", "check", "switch", "seen")))
+    st, r = call("/api/aihelper/models", {"provider": "openai"}, cookie=me)
+    check("owner gets the list", st == 200 and [m["id"] for m in r["models"]] == ["gpt-6-luna"], (st, r))
+    st, r = call("/api/aihelper/check", {}, cookie=me)
+    check("owner's Activity has the message, a friend's doesn't", r["watch"]["state"] == "soon" and call("/api/activity", cookie=me)[1].get("aiNote")
+          and "aiNote" not in call("/api/activity", cookie=fr)[1], r)
+    mineN = [j for j in app.notify_jobs(app.OWNER, app.jobs_snapshot()) if j["kind"] == "aihelper"]
+    check("...and the owner's phone's list", len(mineN) == 1 and "aihelper" not in app.notify_kinds("plex:9"), mineN)
+    st, r = call("/api/aihelper/seen", {}, cookie=me)
+    check("cleared", st == 200 and "aiNote" in call("/api/activity", cookie=me)[1] and not call("/api/activity", cookie=me)[1]["aiNote"])
     call("/api/aihelper", {"provider": "openai", "key": "", "strikes": True}, cookie=me)
     SEEN.clear()
     st, r = call("/api/stormpics/ai", {"id": pid}, cookie=me)

@@ -6835,6 +6835,11 @@ def notify_jobs(uid, s):
         # (Pay Back on Tidal's Live Check: Tidal not playing along with the owner, even after trying again)
         J(id=tp["id"], kind="tidalpay", state="failed", at=int(tp["at"]), title="Not playing on Tidal",
           text=f"{tp['why']}: {tp['song']}")
+    an = ai_helper.note() if own else None
+    if an and now - an["at"] < RECENT:
+        # (the AI helper's model retired, about to be, or switched: aihelp.py check, once a day)
+        J(id=f"aihelper:{int(an['at'])}", kind="aihelper", state="done" if an["moved"] else "failed", at=int(an["at"]),
+          title="AI Helper switched models" if an["moved"] else "AI Helper needs another model", text=an["text"])
     allowed = notify_kinds(uid)
     return [j for j in jobs if j["kind"] in allowed]
 
@@ -11318,6 +11323,14 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, ai_helper.test())
         if p.endswith("/forget"):
             return self._send(200, ai_helper.forget())
+        if p.endswith("/models"):                    # (POST: a key typed but not saved yet goes in the body, never the address)
+            return self._send(200, {"models": ai_helper.models(self._body())})
+        if p.endswith("/check"):
+            return self._send(200, ai_helper.check())
+        if p.endswith("/switch"):
+            return self._send(200, ai_helper.switch(self._body().get("model")))
+        if p.endswith("/seen"):
+            return self._send(200, ai_helper.seen())
         if self.command == "POST":
             return self._send(200, ai_helper.save(self._body()))
         return self._send(200, ai_helper.status())
@@ -11837,7 +11850,8 @@ class Handler(BaseHTTPRequestHandler):
         return self._send(200, play_track(self._ip(), self._body().get("ratingKey")))
 
     def _api_activity(self, p, q, m):
-        return self._send(200, {**activity_for(self.uid), "videosChanged": mv_changed()})
+        return self._send(200, {**activity_for(self.uid), "videosChanged": mv_changed(),
+                                **({"aiNote": ai_helper.note()} if self.uid == OWNER else {})})
 
     def _api_guide(self, p, q, m):
         # (guide.html, the README as a searchable page: whoever's signed in, 2026-11-13)
@@ -13169,6 +13183,10 @@ API_ROUTES = [
     (None, "/api/aihelper", "_api_aihelper", True),
     ("POST", "/api/aihelper/test", "_api_aihelper", True),
     ("POST", "/api/aihelper/forget", "_api_aihelper", True),
+    ("POST", "/api/aihelper/models", "_api_aihelper", True),
+    ("POST", "/api/aihelper/check", "_api_aihelper", True),
+    ("POST", "/api/aihelper/switch", "_api_aihelper", True),
+    ("POST", "/api/aihelper/seen", "_api_aihelper", True),
     (None, "/api/prefs", "_api_prefs"),
     ("GET", "/api/push/config", "_api_push_config"),
     ("POST", "/api/push/register", "_api_push_register"),
@@ -13499,6 +13517,7 @@ def main():
     threading.Thread(target=dsongs.watch, daemon=True).start()
     threading.Thread(target=notify_watch, daemon=True).start()
     threading.Thread(target=yv_auto_watch, daemon=True).start()
+    threading.Thread(target=ai_helper.watch, daemon=True, name="aihelper-models").start()
     threading.Thread(target=fol.watch, args=(lambda: SERVICES["tidal"].signed_in(),), daemon=True).start()
     global top_kept
     top_kept = topcache.TopCache(os.path.join(os.path.dirname(os.path.abspath(a.settings)), "top-tidal.json"),

@@ -10,7 +10,7 @@ const { dataDir } = require("./settings");
 const KINDS = [
   ["tidarr", "Tidal downloads"], ["upload", "YouTube Music uploads"], ["sync", "Playlist syncs"],
   ["backup", "Playlist backups"], ["audible", "Audible downloads"], ["readalong", "Read-along text"],
-  ["tidalpay", "Pay Back on Tidal"], ["yearvideo", "Year videos"],
+  ["tidalpay", "Pay Back on Tidal"], ["yearvideo", "Year videos"], ["aihelper", "AI Helper"],
 ];
 const OWN = [["releases", "New releases"], ["update", "App updates"]];
 

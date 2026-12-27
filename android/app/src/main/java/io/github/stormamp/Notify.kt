@@ -38,7 +38,8 @@ object Notify {
     val KINDS = linkedMapOf(
         "tidarr" to "Tidal downloads", "upload" to "YouTube Music uploads", "sync" to "Playlist syncs",
         "backup" to "Playlist backups", "audible" to "Audible downloads", "readalong" to "Read-along text",
-        "tidalpay" to "Pay Back on Tidal", "yearvideo" to "Year videos")
+        "tidalpay" to "Pay Back on Tidal", "yearvideo" to "Year videos",
+        "aihelper" to "AI Helper")
     /** The app's own, asked for in the background (not pushed). */
     val OWN = linkedMapOf("releases" to "New releases", "update" to "App updates")
 

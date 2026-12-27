@@ -2923,4 +2923,8 @@ body[data-vm-lib="list"] .home-browse .ar-found:not(:empty) { display: block; }
 .sp-cvbox canvas { touch-action: none; border-radius: 8px; cursor: crosshair; max-width: 100%; }
 .sp-ai .set-lbl { display: flex; flex-direction: column; gap: 4px; margin: 10px 0 2px; font-weight: 600; }
 .sp-ai .set-lbl input, .sp-ai .set-lbl select { font-weight: normal; max-width: 420px; }
+.sp-ai .ai-typed { display: block; width: 100%; max-width: 420px; margin-top: 6px; }
+.sp-ai .ai-typed[hidden], .sp-ai .ai-watch[hidden] { display: none; }
+.sp-ai .ai-watch { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; max-width: 640px; margin: 10px 0; }
+.sp-ai .ai-btns { display: flex; flex-wrap: wrap; gap: 8px; }
 @media (max-width: 520px) { .sp-thumb { width: 72px; height: 48px; } .sp-btns { width: 100%; } }

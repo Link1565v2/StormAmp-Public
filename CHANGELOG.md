@@ -7,6 +7,8 @@ page is reloaded. StormAmp's history before 13 November 2026 isn't recorded here
 
 ## 27 December 2026
 
+- **AI Helper keeps an eye on its model:** **Model** is now a list of what the service offers, and StormAmp checks once a day that yours is still there. When it's being retired, StormAmp tells you, or changes it for you if you pick **Switch For Me**. **Test Connection** now checks that the model can really see a picture. Needs a server restart.
+- **AI Helper uses current models:** OpenAI and Google retired the ones it used, so ChatGPT is now asked with **gpt-6-luna** and Gemini with **gemini-3.5-flash-lite**. If you keep the usual model, a StormAmp update moves you on when a service retires it. Needs a server restart.
 - **Windows app 1.0.32:** links a folder of your pictures for Thunderstorm (**Your Pictures › From My PC**) and shares them with your other devices straight over your home network. The app offers the update itself, or press **Check Now** in its Settings.
 - **AI Helper in Services too:** the server's owner has an **AI Helper** tab in Services, after StormLight, with the same settings as Settings › Server › AI Helper. Shows once the app or page is reloaded.
 - **The Samsung TV app's first screen takes your accent colour too:** the TV app's own launch screen, shown for a second or so before StormAmp's, now uses the colour of whoever listened last on that TV, as the rest of the TV does. Needs a server restart and the new TV app (1.0.7) on the TV.

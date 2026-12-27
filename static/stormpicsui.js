@@ -343,20 +343,28 @@ const StormPicsUI = (() => {
     const prov = (id) => s.providers.find((x) => x.id === id);
     const html = (save = "") => `<div class="sp-ai">
       <p class="muted small">An AI the server can ask for help with jobs that need a look at a picture. For now: suggesting where lightning strikes in Thunderstorm's Custom pictures (Ask AI in Edit Strike Points). Only you, the server's owner, can use it.</p>
-      <p class="muted small">With OpenAI, Anthropic or Google, the picture is sent to that company and the cost (well under a cent a picture) goes on your account with them. Ollama runs on a PC of your own, so pictures stay on your network.</p>
+      <p class="muted small">With OpenAI, Anthropic or Google, the picture is sent to that company and the cost (usually from under a cent to a few cents a picture) goes on your account with them. Ollama runs on a PC of your own, so pictures stay on your network.</p>
       <label class="set-lbl">Provider <select id="aiProv"><option value="">Not Set Up</option>${s.providers.map((x) => `<option value="${esc(x.id)}"${x.id === s.provider ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label>
       <div id="aiKeyRow"><label class="set-lbl">API Key <input id="aiKey" type="password" autocomplete="off" spellcheck="false"></label>
         <p class="muted small" id="aiKeySays"></p></div>
       <div id="aiOllRow"><label class="set-lbl">Ollama's Address ${urlBox("aiHost", s.host ? `${s.scheme}://${s.host}${s.port ? `:${s.port}` : ""}` : "", { label: "Ollama's address", port: String(s.ollamaPort) })}</label>
         <p class="muted small">The PC running Ollama, as the server reaches it (its name or address). Ollama's usual port is ${s.ollamaPort}; leave the port empty for that.</p></div>
-      <label class="set-lbl">Model <input id="aiModel" autocomplete="off" spellcheck="false" maxlength="100"></label>
+      <div id="aiModelRow">
+      <label class="set-lbl">Model <select id="aiPick"></select></label>
+      <input id="aiModel" class="ai-typed" aria-label="Model's name" placeholder="The model's name" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="100" hidden>
       <p class="muted small" id="aiModelSays"></p>
+      <div id="aiWatch" class="ai-watch" hidden></div>
+      <label class="set-lbl">When the Model Is Retired <select id="aiAuto"><option value="">Tell Me</option><option value="1"${s.auto ? " selected" : ""}>Switch For Me</option></select></label>
+      <p class="muted small">StormAmp asks the service once a day whether your model is still there. Switch For Me moves to the newest of the same kind, once it has read a test picture. Its price can differ.</p>
+      </div>
       <label class="sp-sw"><input type="checkbox" id="aiStrikes"${s.strikes ? " checked" : ""}> Suggest Thunderstorm Strike Points</label>
       <p class="sp-acts">${save}<button type="button" id="aiTest">Test Connection</button> <button type="button" id="aiForget" class="danger-ghost">Forget</button></p>
       <p id="aiSays" class="small" role="status"></p>
     </div>`;
+    const TYPED = "*";                              // (Type a Name…)
+    const modelOf = (b) => { const v = b.querySelector("#aiPick").value; return v === TYPED ? b.querySelector("#aiModel").value.trim() : v; };
     const read = (b) => {
-      const pv = b.querySelector("#aiProv").value, out = { provider: pv, model: b.querySelector("#aiModel").value.trim(), key: b.querySelector("#aiKey").value.trim(), strikes: b.querySelector("#aiStrikes").checked };
+      const pv = b.querySelector("#aiProv").value, out = { provider: pv, model: modelOf(b), auto: b.querySelector("#aiAuto").value === "1", key: b.querySelector("#aiKey").value.trim(), strikes: b.querySelector("#aiStrikes").checked };
       if (pv === "ollama") {
         const v = urlBoxValue(b.querySelector("#aiHost"));
         if (v) { try { const u = new URL(v); Object.assign(out, { scheme: u.protocol.replace(":", ""), host: u.hostname.replace(/^\[|\]$/g, ""), port: u.port }); } catch (e) { out.host = "?"; } }
@@ -370,22 +378,67 @@ const StormPicsUI = (() => {
     return {
       html, save,
       wire: (b) => {
-        const pv = b.querySelector("#aiProv"), model = b.querySelector("#aiModel");
-        model.value = s.model || prov(s.provider)?.model || "";
-        let last = s.provider;
+        const pv = b.querySelector("#aiProv"), model = b.querySelector("#aiModel"), sel = b.querySelector("#aiPick"), watch = b.querySelector("#aiWatch"), says = b.querySelector("#aiSays");
+        let last = s.provider, list = null, asked = 0;      // (list: the service's models, once it has answered)
+        const day = (d) => new Date(d + "T12:00").toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+        // the drop-down: the usual one, what the service has, the one picked (even if it isn't there), or a name typed
+        const picks = (want) => {
+          const p = prov(pv.value), usual = p?.model || "", has = list || [], name = (m) => `${m.name}${m.name !== m.id ? ` (${m.id})` : ""}${m.retires ? `, retires ${day(m.retires)}` : ""}`;
+          if (want === usual) want = "";
+          const opt = (v, t) => `<option value="${esc(v)}">${esc(t)}</option>`;
+          sel.innerHTML = opt("", `${usual} (the usual)`) + (want && want !== TYPED && !has.some((m) => m.id === want) ? opt(want, list ? `${want} (not on the list)` : want) : "")
+            + has.filter((m) => m.id !== usual).map((m) => opt(m.id, name(m))).join("") + opt(TYPED, "Type a Name…");
+          sel.value = want || ""; model.hidden = sel.value !== TYPED;
+        };
+        const listed = async () => {
+          const n = ++asked, p = prov(pv.value), key = b.querySelector("#aiKey").value.trim(), note = b.querySelector("#aiModelSays"), f = read(b);
+          if (!p || (p.key ? !key && !(s.hasKey && pv.value === s.provider) : !f.host || f.host === "?")) return;
+          note.textContent = `Asking ${p.name} for its models…`;
+          let got = null, bad = "";
+          try { got = (await api("/api/aihelper/models", f)).models; } catch (e) { bad = e.message; }
+          if (n !== asked || !b.isConnected) return;        // (another service picked meanwhile)
+          list = got; picks(sel.value);
+          note.textContent = bad ? `Couldn't list the models: ${bad}` : `${plural(got.length, "model")}, the newest first.${pv.value === "openai" ? " OpenAI doesn't say which can look at pictures: Test Connection finds out." : ""}`;
+        };
+        const watched = () => {
+          const w = pv.value === s.provider ? s.watch : null;
+          watch.hidden = !s.ready || pv.value !== s.provider;
+          if (watch.hidden) return;
+          watch.className = `ai-watch small notice ${w?.state === "gone" || w?.state === "soon" ? "bad" : "good"}`;
+          const line = !w ? "Not checked yet." : (w.text ? `${w.text}. ` : w.state === "ok" ? "Your model is still offered. " : "") + (w.state === "ok" && w.to ? `A newer one of the same kind is out: ${w.to}. ` : "")
+            + (w.error ? `The last check didn't work: ${w.error}. ` : "") + (w.at ? `Checked ${new Date(w.at * 1000).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}.` : "");
+          watch.innerHTML = `<span>${esc(line)}</span><span class="ai-btns">${w?.to ? `<button type="button" data-aito="${esc(w.to)}">Switch To ${esc(w.to)}</button>` : ""}<button type="button" class="ghost" data-aicheck="1">Check Now</button></span>`;
+        };
+        const said = (bad, t) => { says.className = `small notice ${bad ? "bad" : "good"}`; says.textContent = t; };
+        watch.onclick = async (ev) => {
+          const to = ev.target.closest("[data-aito]")?.dataset.aito, x = ev.target.closest("button");
+          if (!x) return;
+          x.disabled = true; says.className = "small"; says.textContent = to ? `Trying ${to}…` : "Checking…";
+          try {
+            s = to ? await api("/api/aihelper/switch", { model: to }) : await api("/api/aihelper/check", {});
+            if (to) { picks(s.model); said(false, `Switched to ${to}. It read the test picture.`); } else says.textContent = "";
+          } catch (e) { said(true, e.message); }
+          watched();
+          if (typeof actPoll === "function") actPoll();
+        };
+        sel.onchange = () => { model.hidden = sel.value !== TYPED; if (!model.hidden) model.focus(); };
+        b.querySelector("#aiKey").onchange = listed;
+        b.querySelector("#aiOllRow").addEventListener("change", listed);
+        // the first look for a model just saved: in the background, so saving never waits for it
+        const look = () => { if (s.ready && !s.watch) api("/api/aihelper/check", {}).then((r) => { if (b.isConnected && r.provider === s.provider && r.model === s.model) { s = r; watched(); } }).catch(() => {}); };
         const show = () => {
           const p = prov(pv.value);
           b.querySelector("#aiKeyRow").hidden = !p || !p.key;
           b.querySelector("#aiOllRow").hidden = pv.value !== "ollama";
           b.querySelector("#aiKeySays").textContent = s.hasKey && pv.value === s.provider ? "A key is saved. Leave this empty to keep it." : "";
-          if (pv.value !== last) { const was = prov(last); if (!model.value || (was && model.value === was.model)) model.value = p?.model || ""; last = pv.value; }
-          b.querySelector("#aiModelSays").textContent = p ? `Its usual: ${p.model}. Any model of theirs that can look at pictures works.` : "";
+          b.querySelector("#aiModelRow").hidden = !p;
+          if (pv.value !== last) { last = pv.value; list = null; asked++; b.querySelector("#aiKey").value = ""; picks(pv.value === s.provider ? s.model : ""); b.querySelector("#aiModelSays").textContent = ""; listed(); }
+          watched();
         };
-        pv.onchange = show; show();
-        const says = b.querySelector("#aiSays");
+        pv.onchange = show; picks(s.model); show(); listed(); look();
         b.querySelector("#aiTest").onclick = async () => {
           says.className = "small"; says.textContent = "Saving and asking…";
-          try { s = await api("/api/aihelper", read(b)); b.querySelector("#aiKey").value = ""; show(); await api("/api/aihelper/test", {}); says.className = "small notice good"; says.textContent = "It answered: the AI helper is ready."; }
+          try { s = await api("/api/aihelper", read(b)); b.querySelector("#aiKey").value = ""; show(); await api("/api/aihelper/test", {}); look(); says.className = "small notice good"; says.textContent = "It answered and read the test picture: the AI helper is ready."; }
           catch (e) { says.className = "small notice bad"; says.textContent = e.message; }
         };
         b.querySelector("#aiForget").onclick = async () => {
@@ -397,7 +450,7 @@ const StormPicsUI = (() => {
           sv.disabled = true;
           const bad = await save(b);
           sv.disabled = false;
-          if (!bad) { b.querySelector("#aiKey").value = ""; show(); }
+          if (!bad) { b.querySelector("#aiKey").value = ""; show(); look(); }
           says.className = `small notice ${bad ? "bad" : "good"}`; says.textContent = bad || "Saved.";
         };
       },

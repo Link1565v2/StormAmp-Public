@@ -372,7 +372,7 @@ async function notifyDialog() {
   let d;
   const NA = window.StormAmpApp?.notifyPrefs ? window.StormAmpApp : window.StormAmpPC;   // (the Windows app's too, 2026-11-13)
   try { d = JSON.parse(NA.notifyPrefs()); } catch { return toast("Couldn't read the notification settings"); }
-  const pushed = ["tidarr", "upload", "sync", "backup", "audible", "readalong"];
+  const pushed = ["tidarr", "upload", "sync", "backup", "audible", "readalong", "aihelper"];
   const row = (k) => `<label class="sd-row"><span class="sd-what"><b>${esc(k.name)}</b></span><input type="checkbox" data-kind="${esc(k.id)}"${k.on ? " checked" : ""}></label>`;
   const jobs = d.kinds.filter((k) => pushed.includes(k.id)), own = d.kinds.filter((k) => !pushed.includes(k.id));
   await dialog("Notifications", `<div class="td-page sd-page">

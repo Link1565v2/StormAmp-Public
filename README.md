@@ -2584,6 +2584,15 @@ the server and never sent back to a browser. **Test Connection** checks it, **Fo
 picture and puts the strike points it gives on the skyline for you to check. Only Custom pictures are ever sent
 (`aihelp.py`).
 
+**Model** lists what the service offers your key, the newest first (or what's installed on your Ollama); **Type a
+Name…** takes any other. OpenAI and Google don't say which of theirs can look at pictures, so **Test Connection** sends
+a small red square and checks the answer. Once a day StormAmp looks for your model on that list. If it has gone, or
+OpenAI or Claude give a date it will be retired (Google and Ollama don't give one), **When the Model Is Retired** decides:
+**Tell Me** (a message, and a line in Activity until you clear it or change the model) or **Switch For Me** (it moves to
+the newest of the same kind, a week before the date or once it has gone, if that one can read the test picture, and tells
+you). A service that quietly sends an old name to a newer model can't be noticed. The phone, Windows and Linux apps'
+notifications of it come with their next versions.
+
 ### Tracks kept ahead
 
 Like Plexamp, the player keeps the next tracks of the play queue on the device (5 on phones

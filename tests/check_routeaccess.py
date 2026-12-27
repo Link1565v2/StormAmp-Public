@@ -118,6 +118,7 @@ SAMPLES = [  # (method, path with its query, owner only?): one or more for every
     ("POST", "/api/stormpics/ai", O), ("GET", "/api/stormpics/rtc/hosts", False), ("GET", "/api/stormpics/rtc/inbox?wait=0", False),
     ("POST", "/api/stormpics/rtc/host", False), ("POST", "/api/stormpics/rtc/bye", False), ("POST", "/api/stormpics/rtc/send", False),
     ("GET", "/api/aihelper", O), ("POST", "/api/aihelper", O), ("POST", "/api/aihelper/test", O), ("POST", "/api/aihelper/forget", O),
+    ("POST", "/api/aihelper/models", O), ("POST", "/api/aihelper/check", O), ("POST", "/api/aihelper/switch", O), ("POST", "/api/aihelper/seen", O),
 ]
 REMOTE = [("POST", "/api/remote/state"), ("GET", "/api/remote/continue"), ("POST", "/api/remote/continue"),
           ("POST", "/api/remote/continue/forget"), ("POST", "/api/remote/bye"), ("GET", "/api/remote/wait"),
