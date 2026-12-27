@@ -61,7 +61,9 @@ say Ubuntu, Mint, Debian, Arch or Manjaro), or else the AppImage. How to install
   `sudo apt install ~/Downloads/StormAmpPlayer-<version>-x64.deb`.
 - **Arch package** (Arch, Manjaro, EndeavourOS): `sudo pacman -U ~/Downloads/StormAmpPlayer-<version>-x64.pkg.tar.xz`.
 
-The .deb and Arch package put **StormAmp Player** in the apps menu.
+The .deb and Arch package install to `/opt/StormAmp Player` and put **StormAmp** in the apps menu. (1.0.1's
+packages made that folder readable by root only, so it won't start for anyone else until a fixed package is out:
+`sudo chmod 755 "/opt/StormAmp Player"` gets round it.)
 
 ## Building it
 
