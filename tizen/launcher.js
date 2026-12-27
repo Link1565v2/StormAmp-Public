@@ -192,7 +192,7 @@ function look() {
 
 // ---- set up from a phone (audit 2026-11-27, M15: app.py TV_CODE_CHARS says how). The TV shows a
 // code (ABC-DEF-GHJ) and a QR code; it tells each StormAmp it found that a TV's waiting; a phone
-// signed in to StormAmp has a box pop up for the code, or it's typed in at Settings › Account ›
+// signed in to StormAmp has a box pop up for the code, or it's typed in at Settings › Devices ›
 // Set Up a TV, or the QR code opens the Android app at it. The server that was given it proves it
 // (done), the TV shows it has it too and gets a one-time ticket (ticket), and its page there signs
 // in with that (tv.js).

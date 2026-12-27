@@ -853,7 +853,7 @@ namespace StormAmpTidal
             state = "signinwait";
             bool shown = Location.X > -30000;
             await Say("signin", shown ? "Finish signing in to Tidal in its window: songs play along once you're signed in"
-                                      : "Sign in to Tidal: Settings › Music Services › Pay Back on Tidal › Show Tidal Window");
+                                      : "Sign in to Tidal: Settings › Services › Pay Back on Tidal › Show Tidal Window");
         }
 
         async Task StartSong()
@@ -910,7 +910,7 @@ namespace StormAmpTidal
                     break;
                 case "signin":
                     state = "stopped";
-                    await Say("signin", "Sign in to Tidal: Settings › Music Services › Pay Back on Tidal › Show Tidal Window");
+                    await Say("signin", "Sign in to Tidal: Settings › Services › Pay Back on Tidal › Show Tidal Window");
                     break;
                 case "replaced":
                 case "gone":
@@ -1061,7 +1061,7 @@ namespace StormAmpTidal
                     stillFor = 0;
                     state = "interrupted";
                     if (v.GetProperty("out").GetBoolean())
-                        await Say("error", "Signed out of Tidal: Settings › Music Services › Pay Back on Tidal › Show Tidal Window");
+                        await Say("error", "Signed out of Tidal: Settings › Services › Pay Back on Tidal › Show Tidal Window");
                     else
                         await Say("taken", "Tidal is playing on another device (it plays in one place at a time)");
                 }
