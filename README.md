@@ -1130,7 +1130,9 @@ the SB mark of `tools\logo-mark.svg` (bolt in Plex orange, traced from `tools\so
 speakers. It draws the web app's icons, the header logo, the logos in `branding` (their STORMAMP lettering is kept in
 `tools\lettering-logo.png` and `tools\lettering-wordmark.png`), the Android and watch launcher icons, the Samsung TV icon, and the Windows app's and tray's icons. After running it, run
 `tools\tray\make_server_icon.ps1` (the server's icon), then rebuild StormAmp.exe (`tools\build_tray.bat`, with
-StormAmp quit) and the apps. The Android TV banner and the Tizen 5.0 TV's icon aren't drawn by it.
+StormAmp quit) and the apps. The Android TV banner and the Tizen 5.0 TV's icon aren't drawn by it (their painted
+backgrounds were kept when the logo changed). The pictures of the plain S logo used before 27 December 2026 are kept in
+`branding\plain-s`.
 
 ## Away from home
 

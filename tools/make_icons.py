@@ -11,7 +11,7 @@ is drawn at that size from its lines.
 Writes static/icons/ (with the header's logo as two stencils, brand-mark.png the speakers and letters and
 brand-bolt.png the bolt, which the page colours itself so the ink follows the light or dark theme and the bolt
 the person's accent colour, and the TV's word split the same way: word_stencils), branding/, the
-Android and watch launcher icons, the Samsung TV icon and logo, CleanFrame's stormamp.svg (still the plain S,
+Android and watch launcher icons, the Linux app's icons, the Samsung TV icon and logo, CleanFrame's stormamp.svg (still the plain S,
 from logo-mark.svg), and tools/tray/stormamp.ico (StormAmp.exe's tray icon) with the Windows app's app.ico.
 The logo and wordmark are put together from the logo and their STORMAMP lettering, kept as it was drawn in
 tools/lettering-logo.png and tools/lettering-wordmark.png.
@@ -268,9 +268,10 @@ if __name__ == "__main__":
         lockup(f"branding/stormamp-wordmark{end}.png", 60 + ww + 60 + 1626 + 61, 577, (60, 60, ww, 457),
                "lettering-wordmark.png", (60 + ww + 60, 147), ink)
     res = "/src/main/res/mipmap-xxxhdpi/ic_launcher.png"
-    save("static/icons/icon-32.png", 32, 32, icon(32))
+    save("static/icons/icon-32.png", 32, 32, icon(32), "linux/StormAmpPlayer/src/tray.png")
     save("static/icons/icon-192.png", 192, 192, icon(192), "android/app" + res, "android/wear" + res)
-    save("static/icons/icon-512.png", 512, 512, icon(512), "tizen/icon.png")
+    save("static/icons/icon-512.png", 512, 512, icon(512), "tizen/icon.png", "linux/StormAmpPlayer/build/icon.png",
+         "linux/StormAmpPlayer/src/icon.png")
     save("static/icons/maskable-512.png", 512, 512, icon(512, True))
     bw, bh = 160, round(160 * VH / VW)                                             # (160 x 135)
     for part, rel in ((INK, "brand-mark"), (S["bolt"], "brand-bolt")):             # white shapes: the page colours them
