@@ -7,6 +7,7 @@ page is reloaded. StormAmp's history before 13 November 2026 isn't recorded here
 
 ## 27 December 2026
 
+- **Android TV App page:** its button now says **Manage…** (like the Samsung TV App's), and the page has a step-by-step guide to turning on developer mode and debugging on Google TV, Android TV (NVIDIA Shield, Mi Box and other boxes) and Fire TV, and finding the TV's address. Shows once the app or page is reloaded.
 - **TV home screen shows your playlists again:** since 26 December the TV app's home screen came up with no playlists (the new Select User screen's code took the home screen's place). Fixed; the TV picks it up the next time StormAmp opens on it.
 - **Back to Settings:** **Samsung TV App**, **Android TV App**, **Get the Watch App** and **Get the Windows App** now have **‹ Settings** at the top, like the other pages opened from Settings, and pages that open again (People after Check Again, Information Providers after Forget, Set Up a TV after a wrong code, Install on Watch) keep it. Shows once the app or page is reloaded.
 - **New apps with the new logo:** the Android app and watch app (1.261227.2355), the Windows app 1.0.34, the Linux app 1.0.1 and the tray icon on the server's computer have the radio logo (the server's on amber), and so does the Android TV banner. The Windows app 1.0.33 can also put StormAmp on your own Samsung TVs (Settings › Devices › Samsung TV App). The apps offer the update themselves. The Samsung TV app 1.0.8 has the new icon once it's installed on the TV.

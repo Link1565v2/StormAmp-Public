@@ -6558,11 +6558,23 @@ async function tvInstallDialog() {
   const hp = (v, dflt) => { const m = /^\s*([A-Za-z0-9.\-]+|\[[0-9a-f:]+\])(?::(\d{1,5}))?\s*$/i.exec(v || ""); return m && (m[2] || dflt) ? [m[1].replace(/[[\]]/g, ""), Number(m[2] || dflt)] : null; };
   await dialog("Install on Android TV", `<div class="td-page sd-page">
     <div id="tiAdb"></div>
-    <ol class="small">
-      <li>On the TV, the first time: Settings › Device Preferences › About (or System › About). Select <b>Build</b> seven times, until it says you're a developer.</li>
-      <li>Settings › Device Preferences › Developer options: turn on <b>Network debugging</b> (Chromecast with Google TV and some others: <b>USB debugging</b>; Android 11 and later can use <b>Wireless debugging</b> instead). The TV and this server must be on the same network.</li>
-      <li>Choose Install below. The TV asks <i>Allow USB debugging?</i>: tick Always allow, then OK.</li>
-    </ol>
+    <p class="small">Puts StormAmp on an Android TV, Google TV, box or stick over its developer mode, from the server: no Play Store, no USB stick. Once it's on, StormAmp updates itself.</p>
+    <details class="small td-fold" ${s.found?.length ? "" : "open"}><summary>Turning on developer mode (once)</summary>
+      <p><b>1. Become a developer.</b> Find the build number and select it seven times, until it says <i>You are now a developer</i>:</p>
+      <ul>
+        <li><b>Google TV</b> (Chromecast with Google TV, newer Sony, TCL, Hisense): Settings › System › About › <b>Android TV OS build</b>.</li>
+        <li><b>Android TV</b> (older TVs, NVIDIA Shield, Mi Box and most boxes): Settings › Device Preferences › About › <b>Build</b>.</li>
+        <li><b>Fire TV</b>: Settings › My Fire TV › About › select the <b>device's name</b> (Fire TV Stick, say).</li>
+      </ul>
+      <p><b>2. Turn on debugging.</b> In <b>Developer options</b> (Google TV: Settings › System; Android TV: Settings › Device Preferences; Fire TV: Settings › My Fire TV):</p>
+      <ul>
+        <li><b>Network debugging</b> if it has it (NVIDIA Shield, many boxes), otherwise <b>USB debugging</b> (Google TV and most others; it works over the network too). Fire TV: <b>ADB debugging</b>.</li>
+        <li>Android 11 and later can use <b>Wireless debugging</b> instead, with a pairing code: see below.</li>
+      </ul>
+      <p><b>3. Find its address</b> if Look on the Network doesn't find it: Settings › Network &amp; Internet › your Wi-Fi or Ethernet shows its <b>IP address</b> (Fire TV: My Fire TV › About › Network). The TV and this server must be on the same network.</p>
+      <p><b>4. Install.</b> Choose Install below. The TV asks <i>Allow USB debugging?</i> (or <i>Allow network debugging?</i>): tick <b>Always allow from this computer</b>, then OK, and choose Install again if it gave up waiting.</p>
+      <p class="muted">You can turn debugging off again afterwards: StormAmp updates itself from then on.</p>
+    </details>
     <div id="tiFind">
       <div id="tiList"></div>
       <p class="small">${s.docker ? `<span class="muted">StormAmp in Docker can't look on the network for TVs: type the TV's address.</span>` : `<button type="button" id="tiLook">Look on the Network</button>`}</p>

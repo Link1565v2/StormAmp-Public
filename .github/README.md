@@ -113,7 +113,7 @@ stays up to date by itself. More detail: [tizen/README.md](../tizen/README.md).
 
 Your server can put the app on the box for you. On the box, turn on Developer options and **Network debugging**
 (some boxes call it USB debugging; Android 11 and later can use Wireless debugging instead). Then, signed in to
-StormAmp as the server's owner, open **Settings › Devices › Android TV App › Install…**, pick the box (or type its
+StormAmp as the server's owner, open **Settings › Devices › Android TV App › Manage…**, pick the box (or type its
 address) and choose **Install**. The box asks to allow it once. The server does this with Google's `adb`: if it hasn't
 got it, **Get ADB** fetches it from Google for you. StormAmp in Docker can't look for the box on the network, so type
 its address there.

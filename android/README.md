@@ -257,7 +257,7 @@ name in "Play on…"). Leaving with Home pauses the music.
 
 To install, from the server (27 Dec 2026, `tvinstall.py`, owner only): turn on Developer options and
 Network debugging (or USB debugging; Android 11 and later can use Wireless debugging) on the box, then on any
-StormAmp page **Settings › Devices › Android TV App › Install…**: the box found on the network (`adb mdns
+StormAmp page **Settings › Devices › Android TV App › Manage…**: the box found on the network (`adb mdns
 services`), or its address typed, **Install**, and **Allow** on the box the first time. Wireless debugging with a
 code pairs first. The server uses Google's adb: one already there (a path chosen in that dialog, PATH, an Android
 Studio SDK), or **Get ADB** fetches `platform-tools-latest-<os>.zip` from Google into the data folder

@@ -3715,7 +3715,7 @@ async function playerSettings() {
       ${net("Watch App", "StormAmp on a Wear OS watch (Galaxy Watch 4 and later, Pixel Watch): controls the phone's StormAmp, and plays songs it keeps on the watch.",
         `<button type="button" id="dGetWatch">Get…</button>`, "div", "wear os galaxy pixel watch smartwatch install download")}
       ${S.user?.owner ? net("Android TV App", "Put StormAmp on an Android TV box from here, over the box's debugging: no computer or adb needed.",
-        `<button type="button" id="dTvApp">Install…</button>`, "div", "android tv box google tv shield chromecast install adb sideload") : ""}
+        `<button type="button" id="dTvApp">Manage…</button>`, "div", "android tv box google tv shield chromecast fire tv install adb sideload developer mode debugging manage") : ""}
       ${S.user?.owner || S.can?.tvApp ? net("Samsung TV App", "Put StormAmp on your Samsung TVs and keep it up to date, signed with your own Samsung certificates: in the background, with no passwords to type each time. In the StormAmp app for Windows or Linux the certificates stay on that computer.",
         `<button type="button" id="dSamsungTv">Manage…</button>`, "div", "samsung tv tizen install update sign certificate developer mode") : ""}
     </div>` : ""}
