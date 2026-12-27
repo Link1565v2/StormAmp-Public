@@ -217,7 +217,7 @@ try {
     # One that can't be replaced just now (a phone fetching it) is said, and goes next time.
     if (-not $Repair) {
         $apps = @()
-        foreach ($appDir in "apk", "pcapp") {
+        foreach ($appDir in "apk", "pcapp", "linuxapp") {   # (linuxapp: linux/publish.py, 27 Dec)
             $from = Join-Path $root $appDir
             if (-not (Test-Path $from)) { continue }
             $these = @(Get-ChildItem $from -File | Where-Object { $_.Name -notmatch '\.tmp$' } |
