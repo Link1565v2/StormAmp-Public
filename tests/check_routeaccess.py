@@ -107,6 +107,9 @@ SAMPLES = [  # (method, path with its query, owner only?): one or more for every
     ("GET", "/api/rip", False), ("POST", "/api/rip/owned", False), ("GET", "/api/rip/accuraterip?tracks=x", False), ("GET", "/api/rip/offset", False),
     # (added 12-18 Dec without samples; audit 2026-12-18: Top Tracks, and the delete-on-both-sides job the page follows)
     ("GET", "/api/browse/artist/123/top", False), ("GET", "/api/playlists/delete/0123456789ab", False),
+    # (an artist's page: only their music searched, and YouTube Music's own artist pages, 27 Dec 2026)
+    ("GET", "/api/browse/artist/123/find?q=ab", False), ("GET", "/api/tidarr/artistfind?id=1&q=ab", False),
+    ("GET", "/api/ytmfind/channel/UC0123456789012345678901", False), ("GET", "/api/ytmfind/channel/UC0123456789012345678901/find?q=ab", False),
     # (Thunderstorm's own pictures, 26 Dec 2026: stormpics.py. The Custom ones are the owner's to change and anyone's to
     # see; rtc is each person's own devices finding their linked folder. And the AI helper, the owner's: aihelp.py)
     ("GET", "/api/stormpics", False), ("POST", "/api/stormpics/upload", O), ("POST", "/api/stormpics/replace", O),

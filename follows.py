@@ -224,6 +224,10 @@ class Follows:
         with self._lock:
             me = self._d["people"].get(uid) or {}
             arts = [{"id": k, **v} for k, v in (me.get("artists") or {}).items()]
+            for a in arts:                      # (one followed by name: their YouTube Music page, when it's known)
+                home = (self._d["known"].get("ytm|" + a["id"]) or {}).get("home") if a["id"].startswith("y:") else None
+                if home:
+                    a["ytm"] = home
             sv = services_of(me)
             news = [dict(x) for x in me.get("news") or [] if sv["on"].get(_src(x), True)]   # (a service switched off: hidden)
         # (audit 18 Dec: one release, one row. Tidal told of it, Tidal was switched off, YouTube Music then told of it
@@ -331,9 +335,10 @@ class Follows:
         with self._lock:
             return aid in ((self._d["people"].get(uid) or {}).get("artists") or {})
 
-    def follow(self, uid, aid, name, on):
+    def follow(self, uid, aid, name, on, home=None):
         """Follow an artist (Tidal's id, or "y:..." for one by name on YouTube Music: ytm_id) and
-        their name, or stop; ValueError if it can't be. What it returns has "id": the one followed."""
+        their name, or stop; ValueError if it can't be. What it returns has "id": the one followed. home: followed by
+        name from their YouTube Music page, that page's id: which of that name they are, when it isn't known yet."""
         if not (isinstance(aid, str) and (AID.fullmatch(aid) or YID.fullmatch(aid))) or not isinstance(on, bool) or \
                 (on and not (isinstance(name, str) and name.strip() and len(name) <= 200)):
             raise ValueError("Expected an artist's id and name, and on: true or false")
@@ -343,6 +348,12 @@ class Follows:
                 if aid not in me["artists"] and len(me["artists"]) >= MAX_FOLLOWS:
                     raise ValueError(f"You follow {MAX_FOLLOWS} artists already: unfollow some first")
                 me["artists"].setdefault(aid, {"name": name.strip(), "since": time.time()})
+                if aid.startswith("y:") and isinstance(home, str) and ytmfind.CHANNEL_ID.fullmatch(home):
+                    k = self._d["known"].setdefault("ytm|" + aid, {"keys": None})
+                    others = any(aid in (p.get("artists") or {}) for u, p in self._d["people"].items() if u != uid)
+                    if k.get("home") != home and not (k.get("home") and others):
+                        k.clear()                       # (what was known was another's of the name: learnt again)
+                        k.update({"keys": None, "home": home})
             else:
                 me["artists"].pop(aid, None)
                 me["news"] = [x for x in me["news"] if x.get("artistId") != aid]

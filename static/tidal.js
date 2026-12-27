@@ -2164,9 +2164,10 @@ function tdrLibArtist(key, into) {
   const ask = async () => {
     if (d || asking) return;
     asking = true; paint();
-    let r = null;
-    try { r = await api(`/api/tidarr/libartist/${encodeURIComponent(key)}`); } catch { /* (said as nothing to show) */ }
+    let r = null, err = null;
+    try { r = await api(`/api/tidarr/libartist/${encodeURIComponent(key)}`); } catch (e) { err = e.message; /* (said as nothing to show) */ }
     asking = false;
+    window.ArtistFind?.known("tdr", key, r?.artist?.id, err);      // (for the page's search box)
     if (!here()) return;
     if (r?.artist) d = r;
     paint();
@@ -2210,11 +2211,12 @@ const folFind = (name) => {
   return (n && Fol.d?.artists?.find((a) => String(a.name || "").trim().toLowerCase() === n)) || null;
 };
 // Follow by name (YouTube Music's section on a library artist's page, for someone who may not browse Tidal)
-const folNameBtn = (name) => { const f = folFind(name);
-  return f ? folBtn(f.id, f.name, true) : `<button type="button" class="ghost small fol-btn" data-fol-name="${esc(name)}" title="Hear about their new releases">☆ Follow</button>`; };
-async function folByName(name) {
+// (home: from their own YouTube Music page, its id, so it's them who's followed and not another of the name)
+const folNameBtn = (name, home = "") => { const f = folFind(name);
+  return f ? folBtn(f.id, f.name, true) : `<button type="button" class="ghost small fol-btn" data-fol-name="${esc(name)}"${home ? ` data-fol-home="${esc(home)}"` : ""} title="Hear about their new releases">☆ Follow</button>`; };
+async function folByName(name, home) {
   let d;
-  try { d = await api("/api/follow", { id: "ytm", name, on: true }); }
+  try { d = await api("/api/follow", { id: "ytm", name, on: true, ...(home ? { home } : {}) }); }
   catch (e) { return toast(e.message, 7000); }
   Fol.d = d;
   actRender();
@@ -2222,7 +2224,7 @@ async function folByName(name) {
   toast(`Following ${name}: you'll hear about their new releases on YouTube Music`);
 }
 // ⋮ Follow Artist / Unfollow Artist (2026-12-16, the user's ask: songs', albums' and artists' ⋮, wherever they are).
-// who: { name, tidal: a Tidal artist id, lib: a library artist key }, the main artist only (a song's album artist,
+// who: { name, tidal: a Tidal artist id, lib: a library artist key, ytm: their YouTube Music page's id }, the main artist only (a song's album artist,
 // Tidal's first named). Followed or not as Fol.d has it as the menu opens; the same follow as the page's button.
 const folCan = () => !!(S.can?.tidal || S.can?.ytmSearch) && !S.offline && !noServer();
 function folWho(who) {
@@ -2248,7 +2250,7 @@ async function folMenuGo(who) {
     if (!id && !S.can?.ytmSearch) return toast("Tidal hasn't got them, so there's no one to follow", 7000);
   }
   let d;
-  try { d = await api("/api/follow", { id: id || "ytm", name, on }); }
+  try { d = await api("/api/follow", { id: id || "ytm", name, on, ...(on && !id && who.ytm ? { home: who.ytm } : {}) }); }
   catch (e) { return toast(e.message, 7000); }
   Fol.d = d; id = d.id || id;
   if (typeof actRender !== "undefined") actRender();
@@ -2317,12 +2319,12 @@ function folPage(d) {
   // only if ytmfind.js isn't there)
   const ytmRow = (a) => window.YtmSel?.folRow ? window.YtmSel.folRow({ ...a, type: tdrType(a.type) || "Album", new: !a.seen },
     { sub: subAlso(a), extra: dismiss(a), artist: ytmGo(a) }) : ytmPlain(a);
-  // (its ⋮'s Go to: the artist's Tidal page, as Tidal's rows; one followed by name only has none - their YouTube Music
-  // channel, in a tab of its own)
+  // (its ⋮'s Go to: the artist's YouTube Music page where it's known, else their Tidal page)
   const ytmGo = (a) => {
     const who = a.artistName || String(a.artist || "").split(",")[0].trim(), ch = (a.ych || [])[0];
-    return /^\d+$/.test(a.artistId || "") ? { label: `Go to ${who}`, go: () => brGo({ view: "tdrArtist", key: a.artistId, label: who }) }
-      : ch ? { label: `Go to ${who} ↗`, go: () => window.open(`https://music.youtube.com/channel/${encodeURIComponent(ch)}`, "_blank", "noopener") } : null;
+    // (27 Dec 2026: StormAmp's own page for them, first: the row is YouTube Music's)
+    return ch && S.can?.ytmSearch ? { label: `Go to ${who}`, go: () => brGo({ view: "ytmArtist", key: ch, label: who }) }
+      : /^\d+$/.test(a.artistId || "") ? { label: `Go to ${who}`, go: () => brGo({ view: "tdrArtist", key: a.artistId, label: who }) } : null;
   };
   const ytmPlain = (a) => `<div class="br-row" data-fol-ytm="${esc(a.id)}" data-label="${esc(a.title)}" title="Open it (from YouTube Music)">` +
     `${a.image ? `<img class="art" loading="lazy" decoding="async" alt="" src="${extImg("ytm", a.image)}">` : `<span class="art"></span>`}` +
@@ -2350,9 +2352,10 @@ function folPage(d) {
     : `<p class="muted small">None yet: they show here when an artist you follow puts out something new that isn't in Plex yet.</p>`;
   h += tdrAtmosSec(newsAtmos.map(newRow));
   h += `<h4 class="br-sec">Artists <span class="muted small">${d.artists.length}</span></h4>`;
-  // (one followed by name, on YouTube Music: no Tidal page to open)
+  // (one followed by name, on YouTube Music: their page there, once it's known which of the name they are)
   h += d.artists.length ? d.artists.map((a) => a.id.startsWith("y:")
-    ? `<div class="br-row"><div class="meta"><div>${esc(a.name)}</div><div class="muted small">YouTube Music</div></div>${folBtn(a.id, a.name, true)}</div>`
+    ? `<div class="br-row"${a.ytm && S.can?.ytmSearch ? ` data-fol-ytmart="${esc(a.ytm)}" data-label="${esc(a.name)}"` : ""}><div class="meta"><div>${esc(a.name)}</div><div class="muted small">YouTube Music</div></div>${folBtn(a.id, a.name, true)}` +
+      `${a.ytm && S.can?.ytmSearch ? `<span class="chev">›</span>` : ""}</div>`
     : `<div class="br-row" data-tdr-goartist="${esc(a.id)}" data-label="${esc(a.name)}">` +
     `<div class="meta"><div>${esc(a.name)}</div></div>${folBtn(a.id, a.name, true)}<span class="chev">›</span></div>`).join("")
     : `<p class="muted small">You don't follow anyone yet.</p>`;
@@ -2386,8 +2389,10 @@ document.addEventListener("click", async (ev) => {
   const tr = !b && ev.target.closest("[data-fol-tdr]");
   const nb = !b && !tr && ev.target.closest("[data-fol-name]"), yr = !b && !nb && !tr && ev.target.closest("[data-fol-ytm]");
   if (tr) { ev.preventDefault(); ev.stopPropagation(); return brGo({ view: "tdrAlbum", key: tr.dataset.folTdr, label: tr.dataset.label }); }
-  if (nb) { ev.preventDefault(); ev.stopPropagation(); if (!nb.disabled) { nb.disabled = true; folByName(nb.dataset.folName).finally(() => { nb.disabled = false; }); } return; }
+  if (nb) { ev.preventDefault(); ev.stopPropagation(); if (!nb.disabled) { nb.disabled = true; folByName(nb.dataset.folName, nb.dataset.folHome).finally(() => { nb.disabled = false; }); } return; }
   if (yr) { ev.preventDefault(); ev.stopPropagation(); return brGo({ view: "ytmAlbum", key: yr.dataset.folYtm, label: yr.dataset.label }); }
+  const ya = !b && ev.target.closest("[data-fol-ytmart]");
+  if (ya) { ev.preventDefault(); ev.stopPropagation(); return brGo({ view: "ytmArtist", key: ya.dataset.folYtmart, label: ya.dataset.label }); }
   if (!b) return;
   ev.preventDefault(); ev.stopPropagation();
   const id = b.dataset.follow, name = b.dataset.name, on = !b.classList.contains("on");
@@ -2581,7 +2586,8 @@ function tdrClick(ev) {
   // the library's copies where it has them, Tidal's (through Tidarr) where not; `tidal`:
   // Tidal's version of song t, even though the library has it (its ⋮)
   const playFrom = (t, tidal, sh) => {
-    const artist = cur.view === "tdrArtist" ? S.br.cache.get(`/api/tidarr/artist?id=${cur.key}`) : null;
+    // (found by the page's own search box, artistfind.js: alone, as from any search)
+    const artist = cur.view === "tdrArtist" && !window.ArtistFind?.on(b) ? S.br.cache.get(`/api/tidarr/artist?id=${cur.key}`) : null;
     // (a Tidal song in a library artist's Top Tracks: on through that list, toptracks.js)
     const top = !page && window.TopTracks?.inList(b) ? TopTracks.items() : null;
     const list = page ? page.items : top || (artist ? artist.top : [t]);

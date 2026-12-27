@@ -226,11 +226,19 @@
 
   async function artistPage(cur) {
     const d = await cached("artist", { key: cur.key });
-    L.list = d.tracks; L.from = d.name;
+    L.list = d.tracks; L.from = d.name; L.artist = d;
     return `<div class="lm-page">` + head(img(d.tracks[0]?.lart, "round big"), d.name, [`${tag} ${plural(d.albums.length, "album")} · ${plural(d.tracks.length, "song")}`], d.tracks.length) +
       (d.albums.length ? `<h4 class="br-sec">Albums <span class="muted small">${d.albums.length}</span></h4>` + d.albums.map(albumRow).join("") : "") +
       `<h4 class="br-sec">Songs <span class="muted small">${d.tracks.length}</span></h4><ul class="results">${d.tracks.map((t, i) => trackRow(t, i)).join("")}</ul></div>`;
   }
+  // the page's search box (artistfind.js): this artist's own, from what the page has. Nothing leaves the phone
+  window.lmArtistFind = (q) => {
+    const m = TF.matcher(q), d = L.artist; if (!m || !d) return "";
+    const al = d.albums.filter((a) => m(a.title)), tr = d.tracks.map((t, i) => [t, i]).filter(([t]) => m([t.title, t.album, (t.artist || "").replace(d.name, "")].filter(Boolean).join(" ")));   // (a guest's name, not their own)
+    return W((al.length ? `<h4 class="br-sec">Albums <span class="muted small">${al.length}</span></h4>` + al.map(albumRow).join("") : "") +
+      (tr.length ? `<h4 class="br-sec">Songs <span class="muted small">${tr.length}</span></h4><ul class="results">${tr.map(([t, i]) => trackRow(t, i)).join("")}</ul>` : ""));
+  };
+  window.lmArtFill = (el) => artFill(el);
   async function albumPage(cur) {
     const d = await cached("album", { key: cur.key });
     const a = d.album;

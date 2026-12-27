@@ -47,13 +47,22 @@
   const badge = (have) => `<span class="src-tag ytm in-row" title="${have ? "On YouTube Music. You have this in your library too" : "On YouTube Music, not in your library"}">YT Music</span>`;
   const art = (u) => (u ? `<img class="l-art" loading="lazy" decoding="async" alt="" src="${YTM_IMG(u)}">` : `<span class="l-art"></span>`);
 
+  // An artist here, by their page's id (2026-12-27, the user: "youtube music results need an artist page like tidal"):
+  // the first one credited with a page, for "Go to ..." in a ⋮; and a row's artists, each with a page a link to it
+  const mainOf = (x) => (x?.credits || []).find((c) => c.id) || null;
+  const goArtist = (id, name) => brGo({ view: "ytmArtist", key: id, label: name });
+  const onTheirs = (id) => { const c = S.br.stack[S.br.stack.length - 1]; return c?.view === "ytmArtist" && c.key === id; };
+  const goItem = (x) => { const c = mainOf(x); return c && !onTheirs(c.id) && [`Go to ${c.name}`, () => goArtist(c.id, c.name)]; };
+  const artistsHtml = (x) => (x.credits || []).length ? x.credits.map((c) => c.id && !onTheirs(c.id)
+    ? `<a href="#" data-ytm-goartist="${esc(c.id)}" data-label="${esc(c.name)}">${esc(c.name)}</a>` : esc(c.name)).join(", ") : esc(x.artist || "");
+
   function songRow(t, num) {
     seen[t.id] = t;
     const busy = ["queued", "downloading", "tagging"].includes(st[t.id]?.state);
     const done = st[t.id]?.state === "finished";
     return `<li class="ytm-song" data-ytm-id="${esc(t.id)}">${num != null ? `<span class="br-n">${num || ""}</span>` : art(t.image)}` +
       `<div class="meta"><div>${t.lib && typeof mvTag === "function" ? mvTag(t.lib) : ""}${badge(!!t.lib)}${esc(t.title)}${stTag(t.id, !!t.lib)}</div>` +
-      `<div class="muted small">${[t.artist, num == null && t.album, t.explicit && "Explicit"].filter(Boolean).map(esc).join(" · ")}</div></div>` +
+      `<div class="muted small">${[artistsHtml(t), num == null && esc(t.album || ""), t.explicit && "Explicit"].filter(Boolean).join(" · ")}</div></div>` +
       `<span class="muted small hide-m">${fmtDur(t.duration)}</span>` +
       // (at phone width the buttons are just their signs, so the song's name has room)
       (t.lib ? `<button class="ghost small" data-ytm-mine="${esc(t.id)}" title="You have it: play your library's copy" aria-label="Play Yours">✓<span class="hide-m"> Play Yours</span></button>` : "") +
@@ -74,7 +83,7 @@
     const o = albums[a.id];
     return `<div class="ytm-album${f ? " ytm-fol" : ""}"${f ? ` data-ytm-fol="${esc(a.id)}"` : ""}><div class="br-row" data-ytm-album="${esc(a.id)}" aria-expanded="${!!o?.open}" title="${o?.open ? "Hide its songs" : "Show its songs"}">${a.image ? `<img class="art" loading="lazy" decoding="async" alt="" src="${YTM_IMG(a.image)}">` : `<span class="art"></span>`}` +
       `<div class="meta"><div>${badge(!!a.inLibrary)}${a.new ? `<span class="tdr-new">New</span>` : ""}${esc(a.title)}</div><div class="muted small">` +
-      (f ? f.sub || "" : `${[a.artist, a.year, a.type !== "Album" && a.type, a.explicit && "Explicit"].filter(Boolean).map(esc).join(" · ")}` +
+      (f ? f.sub || "" : `${[onTheirs(mainOf(a)?.id) && a.credits.length < 2 ? "" : artistsHtml(a), a.year && esc(a.year), a.type !== "Album" && esc(a.type || ""), a.explicit && "Explicit"].filter(Boolean).join(" · ")}` +
       `${a.incomplete ? ` · <b>you have ${a.libTracks} of ${a.of}</b>` : a.inLibrary ? " · you have it" : ""}`) + `</div></div>` +
       // (the download as Tidal's: "⬇ Album", 2026-12-08)
       (dlOn() && !a.inLibrary ? `<button class="ghost" data-ytm-dlalbum="${esc(a.id)}" title="Download every song on it, with yt-dlp">⬇ ${esc(a.type || "Album")}</button>` : "") +
@@ -96,8 +105,8 @@
     return `<li class="ytm-song ytm-video" data-ytm-id="${esc(v.id)}">` +
       (v.image ? `<img class="l-art ytm-vthumb" loading="lazy" decoding="async" alt="" src="${YTM_IMG(v.image)}">` : `<span class="l-art"></span>`) +
       `<div class="meta"><div>${badge(false)}${esc(v.clean || v.title)}${tag}</div>` +
-      `<div class="muted small">${[v.artist, v.official && "Official video", v.clean && v.clean !== v.title && v.title].filter(Boolean).map(esc).join(" · ")}</div></div>` +
-      `<span class="muted small hide-m">${fmtDur(v.duration)}</span>` +
+      `<div class="muted small">${[artistsHtml(v), v.official && "Official video", v.clean && v.clean !== v.title && esc(v.title)].filter(Boolean).join(" · ")}</div></div>` +
+      `<span class="muted small hide-m">${v.duration ? fmtDur(v.duration) : ""}</span>` +
       `<button class="link-btn" data-ytm-preview="${esc(v.id)}" title="Watch it in YouTube's own player, on a screen of its own" aria-label="Preview">▶<span class="hide-m"> Preview</span></button>` +
       (vOn() ? `<button class="ghost small" data-ytm-vdl="${esc(v.id)}" ${busy || done ? "disabled" : ""} aria-label="${word}" title="Download the video with yt-dlp into Plex's music videos folder">` +
         `<span class="hide-m">${word}</span><span class="show-m">${done ? "✓" : busy ? "…" : s === "failed" ? "↻" : "⬇"}</span></button>` : "") +
@@ -114,7 +123,8 @@
       ["Preview", () => preview(seen[v.id])],
       vOn() && !v.have && !vBusy(v.id) && vst[v.id]?.state !== "finished" && [vst[v.id]?.state === "failed" ? "Try Again" : "Download Video", () => dlVideo(v)],
       vOn() && who && [`All Videos of ${who}…`, () => YTV.forName(who)],
-      window.folItem?.({ name: who }),
+      goItem(v),
+      window.folItem?.({ name: who, ytm: (v.credits || [])[0]?.id }),
       ["Open in YouTube Music ↗", () => window.open(ytmUrl(v.id), "_blank", "noopener")],
     ]);
   }
@@ -160,8 +170,10 @@
         : miss ? `${miss} not in Plex${have ? ` · you have ${have}` : ""}` : "you have them all"}` +
         `${d.albums.some((a) => a.incomplete) ? ` · ${d.albums.filter((a) => a.incomplete).length} incomplete` : ""}</span>` +
         // (2026-12-08: what's shown here, all of it, into a playlist: addArtistPl)
-        (miss && !S.offline && dlOn() || fol() || allv ? `<span class="tdr-lib-page">${fol()}` + (miss && !S.offline && dlOn() ? `<button type="button" class="ghost small" data-ytm-artpl ` +
-          `title="The albums and songs shown here, into a playlist: downloaded with yt-dlp first">${ICON.plAdd}<span class="hide-m">Add to </span>Playlist…</button>` : "") + allv + `</span>` : ""));
+        (miss && !S.offline && dlOn() || fol() || allv || d.id ? `<span class="tdr-lib-page">${fol()}` + (miss && !S.offline && dlOn() ? `<button type="button" class="ghost small" data-ytm-artpl ` +
+          `title="The albums and songs shown here, into a playlist: downloaded with yt-dlp first">${ICON.plAdd}<span class="hide-m">Add to </span>Playlist…</button>` : "") + allv +
+          // (their whole page, as On Tidal's Tidal Page: when it's known which of the name is theirs)
+          (d.id ? `<a href="#" class="small" data-ytm-goartist="${esc(d.id)}" data-label="${esc(name || label)}">YouTube Music Page ›</a>` : "") + `</span>` : ""));
       if (d.note && miss) h += `<p class="muted small">${esc(d.note)}</p>`;
       // (their own page has every album, single and EP: hundreds for some, 2026-12-24)
       shownAls = allAls ? als : als.slice(0, YTM_LIB_ALBUMS);
@@ -178,9 +190,10 @@
     const ask = async () => {
       if (d || asking) return;
       asking = true; err = null; paint();
-      try { const r = await api(`/api/ytmfind/artist/${encodeURIComponent(key)}`); d = { songs: r.songs || [], albums: r.albums || [], note: r.note || "" }; name = r.name || name; }
+      try { const r = await api(`/api/ytmfind/artist/${encodeURIComponent(key)}`); d = { songs: r.songs || [], albums: r.albums || [], note: r.note || "", id: r.id || null }; name = r.name || name; }
       catch (e) { err = e.message; }
       asking = false;
+      window.ArtistFind?.known("ytm", key, d?.id, err);          // (for the page's search box)
       paint();
     };
     const toggle = () => { svcSetFold(YTM_LIB_FOLD, !folded()); paint(); if (!folded()) ask(); };
@@ -208,16 +221,85 @@
     if (!el || !f) return;
     if (svcFolded("ytm")) { el.innerHTML = head(); return; }
     if (f.error) { el.innerHTML = head() + `<p class="muted small">${esc(f.error)}</p>`; return; }
-    const { songs = [], albums: als = [], videos: vids = [] } = f.d;
+    const { songs = [], albums: als = [], videos: vids = [], artists: arts = [] } = f.d;
     let h = head(dlOn() ? ` <span class="muted small">preview, or download with yt-dlp</span>` : ` <span class="muted small">preview in YouTube's player</span>`);
+    if (arts.length) h += `<h4 class="br-sec br-sub">Artists</h4>` + arts.map(artistRow).join("");
     if (songs.length) h += `<h4 class="br-sec br-sub">Songs</h4><ul class="results">${songs.map((t) => songRow(t)).join("")}</ul>`;
     if (als.length) h += `<h4 class="br-sec br-sub">Albums</h4>` + als.map(albumRow).join("");
     if (vids.length) h += `<h4 class="br-sec br-sub">Videos</h4><ul class="results">${vids.map(videoRow).join("")}</ul>`;
-    if (!songs.length && !als.length && !vids.length) h += `<p class="muted small">YouTube Music has nothing for “${esc(f.q)}”.</p>`;
+    if (!songs.length && !als.length && !vids.length && !arts.length) h += `<p class="muted small">YouTube Music has nothing for “${esc(f.q)}”.</p>`;
     el.innerHTML = h;
     el.onclick = click;
     if (dlOn()) refreshStates();
   }
+
+  // ---- an artist's own page (27 Dec 2026), as Tidal's (tidal.js tdrArtistPage): app.js renderBrowse "ytmArtist". Known by
+  // their page's id, so it's them and not another of the same name.
+  const AP_SONGS = 10, AP_ALBUMS = 30, apAll = new Set();     // (what's shown in full, this visit: "<id>|<which>")
+  const ytmArtistUrl = (id) => `https://music.youtube.com/channel/${encodeURIComponent(id)}`;
+  const mineBtn = (a, cls, text) => a.inLibrary ? `<button class="${cls}" data-ytm-myartist="${esc(a.inLibrary)}" data-label="${esc(a.libTitle || a.name)}" title="You have them: open their page in your library">${text}</button>` : "";
+  const artistRow = (a) => `<div class="br-row" data-ytm-goartist="${esc(a.id)}" data-label="${esc(a.name)}">` +
+    (a.image ? `<img class="art round" loading="lazy" decoding="async" alt="" src="${YTM_IMG(a.image)}">` : `<span class="art round"></span>`) +
+    `<div class="meta"><div>${badge(!!a.inLibrary)}${esc(a.name)}</div><div class="muted small">Artist on YouTube Music</div></div>` +
+    mineBtn(a, "ghost small", "✓ Open In Library") +
+    `<button class="ghost more" data-ytm-armore="${esc(a.id)}" data-label="${esc(a.name)}" title="More" aria-label="More options">⋮</button><span class="chev">›</span></div>`;
+  const newestFirst = (xs) => [...xs].sort((a, b) => (parseInt(b.year, 10) || 0) - (parseInt(a.year, 10) || 0));
+  const apGroups = (d) => [["Albums", (a) => a.type !== "Single" && a.type !== "EP"], ["EPs & Singles", (a) => a.type === "Single" || a.type === "EP"]]
+    .map(([n, f]) => [n, newestFirst(d.albums.filter(f))]);
+  window.ytmArtistPage = (d) => {
+    const more = (which, all, most) => {
+      const full = apAll.has(`${d.id}|${which}`) || all.length <= most;
+      return [full ? all : all.slice(0, most), full ? "" : `<div class="br-row bk-more" data-ytm-apmore="${esc(`${d.id}|${which}`)}"><div class="meta"><div>${all.length - most} more</div></div><span class="chev">›</span></div>`];
+    };
+    const addOn = !S.pickFor && !S.offline && (d.songs.some((t) => t.lib || dlOn()) || (dlOn() && d.albums.length));
+    setTimeout(() => refreshStates(), 0);
+    let h = `<div class="ytm-sec ytm-page" data-ytm-artpage="${esc(d.id)}"><div class="br-head">` +
+      (d.image ? `<img class="art round big" alt="" src="${YTM_IMG(d.image)}">` : `<span class="art round big"></span>`) + `<div class="meta">` +
+      `<div class="title-row"><strong>${esc(d.name)}</strong><span class="t-icons">${badge(!!d.inLibrary)}</span></div>` +
+      (d.fans ? `<div class="muted small">${esc(d.fans)}</div>` : "") +
+      `<div class="pv-links small">${addOn ? `<button class="link-btn" data-ytm-artistpl="${esc(d.id)}" title="Their songs, from the releases you choose: the ones you haven't got are downloaded with yt-dlp first">${ICON.plAdd}Add to Playlist…</button>` : ""}` +
+      `<a class="find-link" href="${esc(ytmArtistUrl(d.id))}" target="_blank" rel="noopener">Open in YouTube Music ↗</a>${svcFindBtn("tidal", d.name)}` +
+      mineBtn(d, "link-btn", "✓ Open In Library") + `</div>` +
+      (typeof folNameBtn === "function" && !S.offline ? `<div class="row">${folNameBtn(d.name, d.id)}</div>` : "") + `</div></div>`;
+    const [songs, moreSongs] = more("songs", d.songs, AP_SONGS);
+    if (songs.length) h += `<h4 class="br-sec">Popular on YouTube Music <span class="muted small">${d.songs.length}</span></h4><ul class="results">${songs.map((t) => songRow(t)).join("")}</ul>${moreSongs}`;
+    for (const [n, all] of apGroups(d)) {
+      const [als, rest] = more(n, all, AP_ALBUMS);
+      if (als.length) h += `<h4 class="br-sec">${esc(n)} <span class="muted small">${all.length}</span></h4>` + als.map(albumRow).join("") + rest;
+    }
+    if (d.videos.length) h += `<h4 class="br-sec">Videos <span class="muted small">${d.videos.length}</span></h4><ul class="results">${d.videos.map(videoRow).join("")}</ul>`;
+    if (!d.songs.length && !d.albums.length && !d.videos.length) h += `<p class="muted">YouTube Music has nothing by ${esc(d.name)} to show here.</p>`;
+    return h + `</div>`;
+  };
+  const apData = (id) => S.br.cache.get(`/api/ytmfind/channel/${encodeURIComponent(id)}`);
+  // Add to Playlist… on it: which of theirs (as Tidal's), then as a library artist's On YouTube Music does (addArtistPl)
+  async function artistPl(id) {
+    const d = apData(id); if (!d) return;
+    const kinds = [...apGroups(d).map(([n, l]) => [n, l, []]), ["Popular Songs", [], d.songs]].filter(([, al, tr]) => al.length || tr.length);
+    const body = await dialog("Add to Playlist", `<p>What of ${esc(d.name)}'s to add? Each song goes in once.</p>` +
+      kinds.map(([n, al, tr], i) => `<label class="td-row td-check"><input type="checkbox" value="${i}"${i ? "" : " checked"}> ${esc(n)} (${al.length || tr.length})</label>`).join(""),
+      { ok: "Next", check: (b) => (b.querySelector("input:checked") ? "" : "Tick at least one") });
+    if (!body) return;
+    const on = [...body.querySelectorAll("input:checked")].map((x) => kinds[+x.value]);
+    addArtistPl(d.name, on.flatMap((k) => k[2]), on.flatMap((k) => k[1]));
+  }
+  // what an artist page's search box found of theirs (artistfind.js). own: on a library artist's page, only what the
+  // library hasn't
+  window.ytmFindIn = (d, own) => {
+    const songs = d.songs.filter((t) => !own || !t.lib), als = d.albums.filter((a) => !own || !a.inLibrary), vids = d.videos.filter((v) => !own || !v.have);
+    if (!songs.length && !als.length && !vids.length) return "";
+    const h4 = (n, l) => `<h4 class="br-sec${own ? " br-sub" : ""}">${n} <span class="muted small">${l.length}</span></h4>`;
+    return `<div class="ytm-sec ytm-page">` + (als.length ? h4("Albums", als) + als.map(albumRow).join("") : "") +
+      (songs.length ? h4("Songs", songs) + `<ul class="results">${songs.map((t) => songRow(t)).join("")}</ul>` : "") +
+      (vids.length ? h4("Videos", vids) + `<ul class="results">${vids.map(videoRow).join("")}</ul>` : "") + `</div>`;
+  };
+  // (an album's songs opened or closed on either: its rows there drawn again)
+  const pagePaint = (id) => {
+    for (const el of document.querySelectorAll(".ytm-page .ytm-album")) {
+      const a = el.querySelector("[data-ytm-album]")?.dataset.ytmAlbum;
+      if (a === id && albumById[a]) el.outerHTML = albumRow(albumById[a]);
+    }
+  };
 
   async function refreshStates() {
     clearTimeout(poll);
@@ -319,6 +401,7 @@
     dlAlbum: (a) => dlAlbum(a),
     // (Following's rows: drawn by albumRow, so the same as the search's - its songs under it, its ⋮ - kept to draw
     // again when its songs open or close)
+    shown: () => refreshStates(),                 // (rows just put on the page by artistfind.js)
     folRow: (a, f) => { folRows[a.id] = { a, f }; return albumRow(a, f); },
   };
   const folRows = {};
@@ -361,7 +444,7 @@
     return `<div class="ytm-sec ytm-page" data-ytm-page="${esc(d.id)}"><div class="br-head al-head">` +
       (d.image ? `<img class="art big" alt="" src="${YTM_IMG(d.image)}">` : `<span class="art big"></span>`) + `<div class="meta">` +
       `<div class="title-row"><strong>${esc(d.title)}</strong><span class="t-icons">${badge(!!a.inLibrary || (mine && mine === d.tracks.length))}</span></div>` +
-      `<div>${esc(d.artist || "")}</div>` +
+      `<div>${artistsHtml(d)}</div>` +
       `<div class="muted small">${[d.type || "Album", d.year, plural(d.tracks.length, "track"), d.explicit && "Explicit"].filter(Boolean).map(esc).join(" · ")}</div>` +
       `<div class="pv-links small">${addOn ? `<button class="link-btn" data-ytm-albumpl="${esc(d.id)}" title="${mine === d.tracks.length ? "Add your library's copies to a playlist"
         : "Add its songs to a playlist: the ones you haven't got are downloaded with yt-dlp first"}">${ICON.plAdd}${mine === d.tracks.length ? addPlLabel() : "Add to Playlist…"}</button>` : ""}` +
@@ -379,11 +462,11 @@
   function toggleSongs(id) {
     const o = (albums[id] ||= { d: null, error: null, open: false });
     o.open = !o.open;
-    render(); artistSec?.paint(); folPaint();
+    render(); artistSec?.paint(); folPaint(); pagePaint(id);
     if (o.open && !o.d) {
       (async () => {
         try { o.d = await brGet(`/api/ytmfind/album/${encodeURIComponent(id)}`); } catch (e) { o.error = e.message; }
-        render(); artistSec?.paint(); folPaint();
+        render(); artistSec?.paint(); folPaint(); pagePaint(id);
       })();
     }
   }
@@ -395,8 +478,8 @@
       dlOn() && !a.inLibrary && ["Download Album", () => dlAlbum(a)],
       a.inLibrary && ["Open In Library", () => brGo({ view: "album", key: a.inLibrary, label: a.title })],
       // (Following's rows: the artist followed, as Tidal's rows have - 26 Dec 2026, the user: "add Go to artist")
-      folRows[a.id]?.f?.artist && [folRows[a.id].f.artist.label, folRows[a.id].f.artist.go],
-      window.folItem?.({ name: String(a.artist || "").split(",")[0].trim() }),     // (by name on YouTube Music: tidal.js)
+      btn.closest("[data-ytm-fol]") && folRows[a.id]?.f?.artist ? [folRows[a.id].f.artist.label, folRows[a.id].f.artist.go] : goItem(a),
+      window.folItem?.({ name: (a.credits || [])[0]?.name || String(a.artist || "").split(",")[0].trim(), ytm: (a.credits || [])[0]?.id }),     // (by name on YouTube Music: tidal.js)
       ["Open in YouTube Music ↗", () => window.open(ytmAlbumUrl(a.id), "_blank", "noopener")],
     ]);
   }
@@ -411,8 +494,9 @@
       vOn() && ["Find Music Video…", () => YTV.forSong(t)],
       vOn() && (t.artists || [])[0] && [`All Videos of ${t.artists[0]}…`, () => YTV.forName(t.artists[0])],
       t.albumId && /^MPREb_/.test(t.albumId) && !btn.closest(`[data-ytm-page="${CSS.escape(t.albumId)}"]`) && ["Go to the Album", () => goAlbum(t.albumId)],
+      goItem(t),
       t.lib?.albumKey && ["Open In Your Library", () => brGo({ view: "album", key: t.lib.albumKey, label: t.lib.album, focus: t.lib.ratingKey })],
-      window.folItem?.({ name: (t.artists || [])[0] || String(t.artist || "").split(",")[0].trim() }),
+      window.folItem?.({ name: (t.artists || [])[0] || String(t.artist || "").split(",")[0].trim(), ytm: (t.credits || [])[0]?.id }),
       ["Open in YouTube Music ↗", () => window.open(ytmUrl(t.id), "_blank", "noopener")],
     ]);
   }
@@ -430,8 +514,24 @@
   }
 
   async function click(ev) {
-    const b = ev.target.closest("button, [data-ytm-album]");
+    const b = ev.target.closest("button, [data-ytm-goartist], [data-ytm-apmore], [data-ytm-album]");
     if (!b) return;
+    if (b.dataset.ytmGoartist) {
+      ev.preventDefault(); ev.stopPropagation();
+      // (from their album, back to their page rather than one more on top: as Tidal's)
+      const st = S.br.stack, prev = st[st.length - 2];
+      if (st[st.length - 1].view === "ytmAlbum" && prev?.view === "ytmArtist" && prev.key === b.dataset.ytmGoartist) return void brBack(st.length - 2);
+      return void goArtist(b.dataset.ytmGoartist, b.dataset.label);
+    }
+    if (b.dataset.ytmApmore) { ev.stopPropagation(); apAll.add(b.dataset.ytmApmore); return void renderBrowse($("#brBody").scrollTop); }
+    if (b.dataset.ytmMyartist) { ev.stopPropagation(); return void brGo({ view: "artist", key: b.dataset.ytmMyartist, label: b.dataset.label }); }
+    if (b.dataset.ytmArtistpl) { ev.stopPropagation(); return void artistPl(b.dataset.ytmArtistpl); }
+    if (b.dataset.ytmArmore) {
+      ev.stopPropagation();
+      const id = b.dataset.ytmArmore, who = b.dataset.label;
+      return void popMenu(b, [["Go to Artist Page", () => goArtist(id, who)], window.folItem?.({ name: who, ytm: id }),
+        ["Open in YouTube Music ↗", () => window.open(ytmArtistUrl(id), "_blank", "noopener")]]);
+    }
     if (b.dataset.ytmPreview) return void preview(seen[b.dataset.ytmPreview]);
     if (b.dataset.ytmMine) { const t = seen[b.dataset.ytmMine]; return void (t?.lib && playMine(b, t)); }
     if (b.dataset.ytmMore) { ev.stopPropagation(); const t = seen[b.dataset.ytmMore]; return void (t && songMenu(b, t)); }

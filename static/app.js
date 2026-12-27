@@ -1384,9 +1384,10 @@ function navPlace() {
   if (S.pv?.kind === "ext") return { kind: "ext", svc: S.pv.svc, id: S.pv.extId, scroll: $("#pvWrap").scrollTop, ...fd($("#pvFilter").value) };
   if (S.pv) return { kind: "pl", pid: S.pv.pid, dl: S.pv.dlId, scroll: $("#pvWrap").scrollTop, ...fd($("#pvFilter").value) };
   return { kind: "lib", detail: document.body.classList.contains("m-detail"), q: $("#brFilter").value.trim(),
-    stack: S.br.stack.map(({ view, key, label }) => ({ view, key, label })), scroll: $("#brBody").scrollTop };
+    stack: S.br.stack.map(({ view, key, label, find }) => ({ view, key, label, ...(find ? { find } : {}) })), scroll: $("#brBody").scrollTop };
 }
-const navKey = (p) => p && JSON.stringify({ ...p, scroll: 0, find: undefined });
+// (what's typed in a find box isn't another page: an artist page's, kept with its level, neither)
+const navKey = (p) => p && JSON.stringify({ ...p, scroll: 0, find: undefined, ...(p.stack ? { stack: p.stack.map((l) => ({ ...l, find: undefined })) } : {}) });
 // a playlist's page opened again (another tab and back, back/forward, a refresh): what was typed in its find box, back in it
 function navFindPut(p) {
   if (!p.find) return;
@@ -5249,7 +5250,8 @@ async function renderBrowse1(scroll) {
   const q = $("#brFilter").value.trim();
   const rootLabel = q.length >= 2 ? `Search “${q}”` : "Artists";
   // (a page of Tidal's is marked in the crumbs too, so it's plain where you are: tidal.js tdrBadge)
-  const crumbMark = (l) => (String(l.view || "").startsWith("tdr") && typeof tdrBadge === "function" ? tdrBadge() : "");
+  const crumbMark = (l) => (String(l.view || "").startsWith("tdr") && typeof tdrBadge === "function" ? tdrBadge()
+    : String(l.view || "").startsWith("ytm") ? `<span class="src-tag ytm in-row" title="On YouTube Music">YT Music</span>` : "");
   $("#brCrumbs").innerHTML = S.br.stack.map((l, i) => i === S.br.stack.length - 1
     ? `<span>${esc(l.label || rootLabel)}${crumbMark(l)}</span>` : `<a href="#" data-depth="${i}">${esc(l.label || rootLabel)}</a>${crumbMark(l)}`).join(" › ");
   const body = $("#brBody");
@@ -5257,7 +5259,7 @@ async function renderBrowse1(scroll) {
   S.br.failed = false;
   // a page that's slow to come (Tidal's, mostly): say so, rather than leave the last one up
   const slow = setTimeout(() => {
-    if (seq === S.br.seq) body.innerHTML = `<p class="muted">Loading${cur.view.startsWith("tdr") ? " from Tidal" : ""}…</p>`;
+    if (seq === S.br.seq) body.innerHTML = `<p class="muted">Loading${cur.view.startsWith("tdr") ? " from Tidal" : cur.view.startsWith("ytm") ? " from YouTube Music" : ""}…</p>`;
   }, 150);
   const phone = typeof lmRender === "function" && cur.view.startsWith("lm");   // (On This Phone, local.js: no connection needed)
   if (S.offline && !phone) {
@@ -5281,10 +5283,12 @@ async function renderBrowse1(scroll) {
     else if (cur.view === "tdrArtist") html = tdrArtistPage(await brGet(`/api/tidarr/artist?id=${cur.key}`));   // (Tidal's: tidal.js)
     else if (cur.view === "tdrAlbum") html = tdrAlbumPage(await brGet(`/api/tidarr/album?id=${cur.key}`));
     else if (cur.view === "ytmAlbum") html = ytmAlbumPage(await brGet(`/api/ytmfind/album/${encodeURIComponent(cur.key)}`));   // (YouTube Music's: ytmfind.js)
+    else if (cur.view === "ytmArtist") html = ytmArtistPage(await brGet(`/api/ytmfind/channel/${encodeURIComponent(cur.key)}`));
     else html = brAlbum(await brGet(`/api/browse/album/${cur.key}`));
   } catch (e) { html = `<p class="muted">${esc(e.message)}</p>`; S.br.failed = true; }
   clearTimeout(slow);
   if (seq !== S.br.seq) return;
+  const typing = window.ArtistFind?.hold();
   body.innerHTML = html;
   topSearchShow();
   if (cur.view === "artist" && !S.br.failed && !S.pickFor && playerBrowse()) {
@@ -5295,6 +5299,8 @@ async function renderBrowse1(scroll) {
   }
   if (cur.view === "artists" && q.length >= 2) { bkFind(q); tdrFind(q); if (typeof lmFind === "function") lmFind(q); if (typeof ytmFind === "function") ytmFind(q); }   // (books too: books.js; Tidal's, with Tidarr: tidal.js; the phone's: local.js)
   else if (tdrOnPage()) tdrWatchShown();
+  window.ArtistFind?.show(cur, body);   // (an artist's page: the box that searches only theirs, artistfind.js)
+  typing?.();
   body.scrollTop = scroll ?? cur.scroll ?? 0;
   if ($("#tabBrowse").parentNode === $("#homeBrowse")) navRecord();  // a page of its own (not Add tracks)
   if (cur.focus) {   // came from a track's title: show that track
@@ -5551,6 +5557,12 @@ document.addEventListener("keydown", (ev) => {
   if (h) { ev.preventDefault(); svcFoldToggle(h); }
 });
 
+// a song found in the library, by the search or an artist page's own (artistfind.js): i, where it is in S.br.found.tracks
+const brSongRow = (t, i, have) => `<li${playerBrowse() ? ` class="al-trk" data-play-row="${esc(t.ratingKey)}"` : ""}>${listArt(t)}<div class="meta"><div>${mvTag(t)}${esc(t.title)}</div><div class="muted small">${songLinks(t)}${t.year ? " · " + t.year : ""}</div></div>` +
+  `<span class="muted small">${fmtDur(t.duration)}</span>${playBtn(t.ratingKey)}` +
+  // (+ Playlist on every song result, as Tidal's and YouTube Music's have)
+  (playerBrowse() && !S.offline ? `<button class="ghost small" data-br-addpl="${i}" aria-label="Add to Playlist" title="Add it to a playlist">${ICON.plAdd}<span class="hide-m"> Playlist</span></button>` : "") +
+  `${trackAction(t, i, have.has(t.ratingKey))}</li>`;
 function brSearch(d, q) {
   S.br.found = d;
   const [na, nal, nt] = d.totals;
@@ -5577,11 +5589,7 @@ function brSearch(d, q) {
   if (nal) h += `<h4 class="br-sec">Albums${more(d.albums.length, nal)}</h4>` +
     d.albums.map((a) => albumRow(a, `${esc(a.artist)}${a.year ? " · " + a.year : ""} · ${plural(a.tracks, "track")}`)).join("");
   if (nt) h += `<h4 class="br-sec">Songs${more(d.tracks.length, nt)}</h4><ul class="results">` +
-    d.tracks.map((t, i) => `<li${playerBrowse() ? ` class="al-trk" data-play-row="${esc(t.ratingKey)}"` : ""}>${listArt(t)}<div class="meta"><div>${mvTag(t)}${esc(t.title)}</div><div class="muted small">${songLinks(t)}${t.year ? " · " + t.year : ""}</div></div>` +
-      `<span class="muted small">${fmtDur(t.duration)}</span>${playBtn(t.ratingKey)}` +
-      // (+ Playlist on every song result, as Tidal's and YouTube Music's have)
-      (playerBrowse() && !S.offline ? `<button class="ghost small" data-br-addpl="${i}" aria-label="Add to Playlist" title="Add it to a playlist">${ICON.plAdd}<span class="hide-m"> Playlist</span></button>` : "") +
-      `${trackAction(t, i, have.has(t.ratingKey))}</li>`).join("") + `</ul>`;
+    d.tracks.map((t, i) => brSongRow(t, i, have)).join("") + `</ul>`;
   return (h || `<p class="muted">Nothing in your ${bkFindOn() ? "music " : ""}library matches “${esc(q)}”.</p>`) +
     (typeof lmFindSlot === "function" ? lmFindSlot(q) : "") + bkFindSlot(q) + tdrFindSlot(q) +
     (typeof ytmFindSlot === "function" ? ytmFindSlot(q) : "");   // (YouTube Music's: ytmfind.js)

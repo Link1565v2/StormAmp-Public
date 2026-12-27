@@ -285,3 +285,12 @@ class Index:
             rank = (len(missing), cost, inside, -strong, q not in names, -sec, starts, -own, len(self.own[d]))
             out.append((rank, d, tuple(missing)) if with_missing else (rank, d))
         return out
+
+
+def best(rows, query, names):
+    """The rows with every word of the query in names(row) (the first: its title), best first (Index.find): searching
+    within one artist (2026-12-27). A query with nothing key() keeps (Japanese, say) is looked for as it's written."""
+    if not key(query or ""):
+        q = " ".join(str(query or "").casefold().split())
+        return [r for r in rows if q and any(q in str(n or "").casefold() for n in names(r))]
+    return [rows[h[1]] for h in sorted(Index([names(r) for r in rows]).find(query), key=lambda h: h[0])]

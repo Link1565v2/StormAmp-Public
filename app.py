@@ -79,6 +79,7 @@ import remote as remote_mod
 import party as party_mod
 import queues as queues_mod
 import lastplace
+import textsearch
 import toptracks
 import topcache
 import lent as lent_mod
@@ -3571,6 +3572,23 @@ def tidal_artist(aid):
     return tidal_artist_mark(a)
 
 
+def tidal_find_in(aid, q):
+    """Only one Tidal artist's songs and albums with every word of q (their page's search box, 2026-12-27): all their
+    releases, their popular songs, and what a search for them and q brings that credits them by id."""
+    # (their page: kept as Top Tracks keeps it)
+    a = _td_kept_or(("artist", aid), 6 * 3600, lambda: _tidal_ask("artist", "artist", aid))
+    if not a:
+        _td_kept.pop(("artist", aid), None)
+        raise ApiError(404, "Tidal hasn't got that artist")
+    r = _tidal_ask("search", "search_all", f"{a.get('name') or ''} {q}", 40)
+    by = lambda rows, k: list({x[k]: x for x in rows}.values())
+    songs = by([*a["top"], *(t for t in r["tracks"] if aid in (t.get("artistIds") or [t.get("artistId")]))], "ratingKey")
+    albums = by([*a["albums"], *(x for x in r["albums"] if aid in (x.get("artistIds") or [x.get("artistId")]))], "id")
+    tracks, albums = _tidal_marked(textsearch.best(songs, q, lambda t: [t["title"], t["album"]])[:60],
+                                   textsearch.best(albums, q, lambda x: [x["title"]])[:40])
+    return {"tracks": tracks, "albums": albums}
+
+
 _by_album = {"at": None, "keys": {}}
 
 
@@ -5287,6 +5305,44 @@ def ytdl_install(which):
             _ytdl_tools.busy = None
     _ytdl_tools.busy = todo[0]          # (said at once, before the thread has started)
     threading.Thread(target=go, name="ytdl-install", daemon=True).start()
+
+
+def ytm_artist_mark(a, titles=None, alone=True):
+    """A YouTube Music artist marked with the library's own of that name ("inLibrary" their ratingKey, "libTitle"), as
+    tidal_artist_mark - but several there can share a name, so only the one that's theirs: the page the library's artist
+    was found to have (ytmfind.artist_page), else one with a song or album you have (`titles`: their page's), else, not
+    known yet, the only one of the name listed (`alone`)."""
+    mine = _lib_artist_keys().get(videos.key(a.get("name") or ""))
+    if mine:
+        home = _ytm_find.home_of(mine["title"])
+        if home:
+            ok = home == a["id"]
+        elif titles is None:
+            ok = alone
+        else:
+            ok = bool({ytmfind.song_key(t) for t in sum(_lib_titles(mine["key"], mine["title"]), [])}
+                      & {ytmfind.song_key(t) for t in titles} - {""})
+        mine = mine if ok else None
+    return {**a, "inLibrary": mine["key"] if mine else None, **({"libTitle": mine["title"]} if mine else {})}
+
+
+def ytm_artists_marked(arts):
+    """A search's artists, marked (ytm_artist_mark)."""
+    names = [ytmfind.artist_key(a["name"]) for a in arts]
+    return [ytm_artist_mark(a, alone=names.count(n) == 1) for a, n in zip(arts, names)]
+
+
+def ytm_profile(cid, owner):
+    """A YouTube Music artist's page (ytmfind.profile), its songs, albums and videos marked with what the library has."""
+    d = ytm_find_marked(_ytm_find.profile(cid), owner)
+    v = ytv_marked([dict(x) for x in d["videos"]])
+    return ytm_artist_mark({**d, "videos": v["videos"]}, [x["title"] for x in [*d["songs"], *d["albums"]]])
+
+
+def ytm_within(cid, q, owner):
+    """One YouTube Music artist's own songs, albums and videos for q (ytmfind.within), marked."""
+    d = ytm_find_marked(_ytm_find.within(cid, q), owner)
+    return {**d, "videos": ytv_marked([dict(x) for x in d["videos"]])["videos"]}
 
 
 YTM_INCOMPLETE_LOOK = 12     # (albums you have whose songs are counted on YouTube Music: each one asked, kept after)
@@ -10976,6 +11032,13 @@ class Handler(BaseHTTPRequestHandler):
             res["tracks"] = [public_track(t, self.owner) for t in res["tracks"]]
         return self._send(200, res)
 
+    def _api_browse_within(self, p, q, m):         # (an artist's page: only their music searched, browse.within)
+        res = browser().within(m.group(1), q.get("q", [""])[0][:200])
+        if res is None:
+            raise ApiError(404, "No such artist (try Refresh library)")
+        res["tracks"] = [public_track(t, self.owner) for t in res["tracks"]]
+        return self._send(200, res)
+
     def _api_browse_top(self, p, q, m):            # (Top Tracks on an artist's page: artist_top)
         return self._send(200, artist_top(m.group(1), self.uid, self.owner))
 
@@ -11811,7 +11874,8 @@ class Handler(BaseHTTPRequestHandler):
                         raise ApiError(403, "The owner hasn't let you search YouTube Music")
                 elif on is True and not may(self.uid, "tidal.search"):
                     raise ApiError(403, "The owner hasn't let you search Tidal")
-                aid = fol.follow(self.uid, aid, b.get("name"), on)["id"]
+                # (from their YouTube Music page: "home" says which of the name they are)
+                aid = fol.follow(self.uid, aid, b.get("name"), on, b.get("home"))["id"]
                 return self._send(200, {**follow_info(self.uid), "id": aid})
             if p == "/api/follow/seen" and post:
                 rid = self._body().get("id")
@@ -11843,6 +11907,8 @@ class Handler(BaseHTTPRequestHandler):
                 d = ytm_find_marked(_ytm_find.search(q.get("q", [""])[0]), self.owner)
                 if d.get("videos"):             # (a copy: the search's answer is kept, unmarked)
                     d = {**d, "videos": ytv_marked([dict(v) for v in d["videos"]])["videos"]}
+                if d.get("artists"):
+                    d = {**d, "artists": ytm_artists_marked(d["artists"])}
                 return self._send(200, d)
             # music videos (16 Dec 2026): all of a library artist's, all of an artist's by name, a library song's
             mv = re.fullmatch(r"/api/ytmfind/videos/artist/(\d{1,15})", p)
@@ -11867,6 +11933,11 @@ class Handler(BaseHTTPRequestHandler):
                 if not art:
                     raise ApiError(404, "That artist isn't in the library")
                 return self._send(200, {"name": art["title"], **ytm_incomplete(ytm_find_marked(ytm_lib_artist(ma.group(1), art["title"]), self.owner))})
+            # (an artist's own page there, and only their music searched: 2026-12-27)
+            mc = re.fullmatch(r"/api/ytmfind/channel/(UC[A-Za-z0-9_-]{22})(/find)?", p)
+            if mc and self.command == "GET":
+                return self._send(200, ytm_within(mc.group(1), q.get("q", [""])[0], self.owner) if mc.group(2)
+                                  else ytm_profile(mc.group(1), self.owner))
             mm = re.fullmatch(r"/api/ytmfind/album/(MPREb_[A-Za-z0-9_-]{6,40})", p)
             if mm and self.command == "GET":
                 return self._send(200, ytm_find_marked(_ytm_find.album(mm.group(1)), self.owner))
@@ -12094,7 +12165,7 @@ class Handler(BaseHTTPRequestHandler):
                 or p.startswith("/api/tidarr/videos/track/") or p == "/api/tidarr/states"
                 else "tidal.search" if p == "/api/tidarr/search"
                 else "tidal.play" if p.startswith("/api/tidarr/play/")
-                else "tidal.search" if p in ("/api/tidarr/artist", "/api/tidarr/album") or p.startswith("/api/tidarr/libartist/")
+                else "tidal.search" if p in ("/api/tidarr/artist", "/api/tidarr/album", "/api/tidarr/artistfind") or p.startswith("/api/tidarr/libartist/")
                 else None)
         if need is None:
             self._owner_only()
@@ -12141,6 +12212,14 @@ class Handler(BaseHTTPRequestHandler):
             if p.endswith("artist"):
                 d = {**d, "following": fol.following(self.uid, aid)}
             return self._send(200, d)
+        if p == "/api/tidarr/artistfind" and not post:     # (a Tidal artist's page: only their music searched)
+            q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            aid, words = q.get("id", [""])[0], q.get("q", [""])[0].strip()[:200]
+            if not re.fullmatch(r"[0-9]{1,15}", aid):
+                raise ApiError(400, "Not a Tidal id")
+            if len(words) < 2:
+                raise ApiError(400, "Type at least 2 characters")
+            return self._send(200, tidal_for_person(tidal_find_in(aid, words), self.owner))
         la = re.fullmatch(r"/api/tidarr/libartist/(\d{1,15})", p)
         if la and not post:                 # (a library artist's page: what Tidal has that it hasn't)
             return self._send(200, tidal_lib_artist(la.group(1), self.uid))
@@ -13088,6 +13167,7 @@ API_ROUTES = [
     (None, "/api/browse/search", "_api_browse_search"),
     (None, re.compile(r"/api/browse/(artist|album)/(\d+)"), "_api_browse_one"),
     ("GET", re.compile(r"/api/browse/artist/(\d{1,15})/top"), "_api_browse_top"),
+    ("GET", re.compile(r"/api/browse/artist/(\d{1,15})/find"), "_api_browse_within"),
     ("GET", "/api/edit/image", "_api_edit_image", True),
     (None, "/api/edit/providers", "_api_edit_providers", True),
     ("POST", re.compile(r"/api/edit/lookup/(\d+)"), "_api_edit_lookup", True),

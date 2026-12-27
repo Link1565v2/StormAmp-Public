@@ -1610,6 +1610,14 @@ Details: [windows/README.md](windows/README.md).
   which kinds of release first (Albums, EPs & Singles, Other Releases; Dolby Atmos editions left out), and a library
   artist's **On YouTube Music** one adds what it shows there; the songs you haven't got are downloaded first and go
   in in order, as with an album (Tidal songs in your playlists, below).
+  An artist's page has a search box under its header (2026-12-27, `artistfind.js`): **Search only** that artist. In the
+  library it finds their albums and songs, and songs on others' albums that credit them (`browse.py` `within`,
+  `GET /api/browse/artist/<ratingKey>/find?q=`), then more of theirs from On Tidal and On YouTube Music (one that's folded
+  away isn't asked until it's opened). Tidal's artist page, YouTube Music's and On This Phone's have it too, each searching
+  only that artist there, by their id on that service, so another artist of the same name doesn't come up
+  (`GET /api/tidarr/artistfind`, `GET /api/ytmfind/channel/<id>/find`). While there are words in it the rest of the page is
+  hidden; clear it to have the page back. Back, Forward and a refresh keep the words. The TV app's artist pages don't have it.
+  `python tests\check_artistfind.py` checks it with made-up artists.
   An artist's page starts with **Top Tracks** (2026-12-12, `toptracks.js`, `toptracks.py`): their most popular songs,
   10 at first and **Show More** for up to 25. Tidal's popular list for them comes first (if you may browse Tidal),
   then their other songs by Plex's popularity, then by your own plays; each song once. Tidal's artist must have the
@@ -4626,6 +4634,14 @@ Go to the artist in the ⋮ as well), in the search, on Tidal's pages and in a l
 On YouTube Music. StormAmp searches YouTube Music signed out (`ytmfind.py`, a ytmusicapi with no
 sign-in), so nobody's YouTube sign-in is used for it, and the same search asked again within 10
 minutes is answered from memory.
+
+**An artist's own page there** (2026-12-27): the search lists YouTube Music's **artists** too, and tapping one, an
+artist's name on a song or **Go to** in a ⋮ opens their page, like Tidal's: their popular songs (10, then *more*), albums,
+EPs & singles and videos, with **Add to Playlist…**, **Open in YouTube Music ↗**, **Find On Tidal**, **Follow**, and
+**Open In Library** when they're yours. It's read by the artist's own id (`ytmfind.Finder.profile`,
+`GET /api/ytmfind/channel/<id>`), so two artists of one name each have their own; their monthly listeners help tell which
+is which. Following from it follows that one. A library artist's On YouTube Music has **YouTube Music Page ›** once
+StormAmp knows which one is theirs, and a followed artist only on YouTube Music opens it from Following.
 
 **On an artist's page** (2026-12-04): a library artist's page has **On YouTube Music** under **On Tidal**, folded
 until opened like it (YouTube Music isn't asked till then): YouTube Music searched for the artist's name, keeping only

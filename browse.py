@@ -2,7 +2,7 @@
 import re
 
 from matcher import norm
-from textsearch import Index, allowed, key
+from textsearch import Index, allowed, best, key
 
 # Plex's sections on an artist page, in display order. A release goes in the first
 # section whose subformat it has; otherwise singles/EPs, otherwise Albums.
@@ -152,15 +152,37 @@ class Browser:
         for a in self.albums_by_artist[key]:
             sections.setdefault(section_of(a), []).append(a)
         # Appears On: other artists' albums with a track credited to this artist
-        pat = re.compile(r"(^|\W)" + re.escape(norm(art["title"])) + r"($|\W)")
-        guest = {alb for alb, art, credit in self.credits if art != key and pat.search(credit)}
-        guest = [self.albums[k] for k in guest if k in self.albums]
+        guest = self._guest_albums(art)
         if guest:
             sections["Appears On"] = guest
         newest = lambda a: (a.get("date") or str(a.get("year") or ""), _sort_key(a["title"]))
         return {"artist": {"key": art["key"], "title": art["title"], "thumb": art.get("thumb")},
                 "sections": [{"name": s, "albums": [self._album_card(a) for a in sorted(sections[s], key=newest, reverse=True)]}
                              for s in SECTION_ORDER if s in sections]}
+
+    def _guest_albums(self, art):
+        """Other artists' albums with a track credited to this artist."""
+        pat = re.compile(r"(^|\W)" + re.escape(norm(art["title"])) + r"($|\W)")
+        guest = {alb for alb, by, credit in self.credits if by != art["key"] and pat.search(credit)}
+        return [self.albums[k] for k in guest if k in self.albums]
+
+    def within(self, key, query, limits=(60, 200)):
+        """Only one artist's albums and songs with every word of the query (their page's search box, 2026-12-27): theirs,
+        and the songs on others' albums that credit them. {"albums", "tracks", "totals"}, best first; None: no such artist."""
+        art = self.artist_by_key.get(key)
+        if not art:
+            return None
+        own = self.albums_by_artist[art["key"]]
+        guest = self._guest_albums(art)
+        pat = re.compile(r"(^|\W)" + re.escape(norm(art["title"])) + r"($|\W)")
+        songs = [t for a in own for t in self.tracks_by_album[a["key"]]]
+        songs += [t for a in guest for t in self.tracks_by_album[a["key"]] if pat.search(norm(t.get("artist") or ""))]
+        # (a song's artist only when it says more than the page's own name: a guest's name finds it, theirs doesn't find all)
+        albums = best(own + guest, query, lambda a: [a["title"]])
+        guests = lambda t: (t.get("artist") or "").replace(art["title"], " ").strip()
+        tracks = best(songs, query, lambda t: [t["title"], t.get("album"), *([guests(t)] if guests(t) else [])])
+        return {"albums": [{**self._album_card(a), "artistKey": a["artistKey"]} for a in albums[:limits[0]]],
+                "tracks": tracks[:limits[1]], "totals": [len(albums), len(tracks)]}
 
     def search(self, query, limits=(20, 40, 100)):
         """Artists, albums and songs with every word of the query (textsearch.py): an album's
