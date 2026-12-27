@@ -1977,7 +1977,12 @@ a.tdr-btn { display: inline-block; background: var(--accent); color: var(--accen
 .st-page .wi-pair input { letter-spacing: normal; text-align: left; }
 .st-page .st-cert { display: block; margin: 4px 0; }
 .st-page .st-auto { margin: 10px 0; }
-.td-page input.switch { width: 42px; height: 24px; }   /* (a switch on a .td-page keeps its size: the page's tick boxes are 20px) */
+.td-page input.switch { width: 42px; height: 24px; }
+.st-page .st-looking { display: flex; align-items: center; gap: 8px; }
+.st-page .st-spin { width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%;
+  animation: st-spin .8s linear infinite; flex: none; }
+@keyframes st-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .st-page .st-spin { animation-duration: 2.4s; } }   /* (a switch on a .td-page keeps its size: the page's tick boxes are 20px) */
 .st-page .sd-row select { flex: none; max-width: 10em; }
 .ak-new { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .ak-new input { flex: 1 1 180px; min-width: 0; }

@@ -6665,7 +6665,7 @@ async function samsungTvDialog() {
     `<div class="muted small">${esc(f.host)}${f.model ? ` · ${esc(f.model)}` : ""}${f.devMode ? ((s.addresses || []).includes(f.devIp) ? ` · Developer Mode: ${W.here}` : ` · Developer Mode: ${esc(f.devIp || "on")}`) : " · Developer Mode off"}</div></div>` +
     `<button type="button" data-addfound="${esc(f.host)}" data-name="${esc(f.name || "")}">Add</button></div>`;
   const draw = (b) => {
-    const key = JSON.stringify([s.tizen, s.tizenFrom, s.chosen, s.profiles, s.tvs, s.found, s.busy, s.auto, certs, adding, s.appOk]);
+    const key = JSON.stringify([s.tizen, s.tizenFrom, s.chosen, s.profiles, s.tvs, s.found, s.busy, s.phase === "looking", s.auto, certs, adding, s.appOk]);
     if (key !== drawn) {
       drawn = key;
       const keep = {};
@@ -6674,7 +6674,9 @@ async function samsungTvDialog() {
       b.querySelector("#stTizen").innerHTML = tizenPart() + pathPart();
       b.querySelector("#stProfs").innerHTML = profPart();
       b.querySelector("#stTvs").innerHTML = s.tvs.length ? `<div class="sd-list">${s.tvs.map(tvRow).join("")}</div>` : `<p class="small muted">No TVs yet: add one below.</p>`;
-      b.querySelector("#stFound").innerHTML = s.found?.length ? `<div class="sd-list">${s.found.map(foundRow).join("")}</div>` : "";
+      b.querySelector("#stFound").innerHTML = (s.busy && s.phase === "looking"
+        ? `<p class="small st-looking" aria-live="polite"><span class="st-spin" aria-hidden="true"></span> Looking on the network… <span id="stLookPct"></span> <button type="button" id="stLookStop">Cancel</button></p>` : "") +
+        (s.found?.length ? `<div class="sd-list">${s.found.map(foundRow).join("")}</div>` : "");
       for (const [id, v] of Object.entries(keep)) { const i = b.querySelector("#" + id); if (i) i.value = v; }
       if (radio) { const r = b.querySelector(`input[name=stCert][value="${radio}"]`); if (r) r.checked = true; }
       b.querySelector("#stAll").disabled = s.busy || !s.tizen || !s.profiles.length || !s.tvs.length;
@@ -6683,8 +6685,10 @@ async function samsungTvDialog() {
       b.querySelector("#stAuto").checked = !!s.auto;
     }
     const pct = s.progress && s.phase === "fetching" ? ` ${s.progress}%` : "";
+    const lp = b.querySelector("#stLookPct");
+    if (lp) lp.textContent = s.progress ? `${s.progress}%` : "";
     const res = (s.results || []).map((r) => `<li class="${r.ok ? "" : "bad"}"><b>${esc(r.name)}</b>: ${esc(r.msg)}</li>`).join("");
-    b.querySelector("#stStatus").innerHTML = (s.phase === "error" ? `<span class="bad">${esc(s.error)}</span>`
+    b.querySelector("#stStatus").innerHTML = (s.phase === "looking" ? "" : s.phase === "error" ? `<span class="bad">${esc(s.error)}</span>`
       : !s.appOk ? `<span class="bad">${viaApp ? "The TV app's files haven't come from the server yet." : "This server hasn't got the TV app's files (its tizen folder)."}</span>`
       : esc(s.detail || "") + pct + (s.busy ? " …" : "")) + (res ? `<ul class="small">${res}</ul>` : "");
   };
@@ -6767,6 +6771,7 @@ async function samsungTvDialog() {
         return;
       }
       if (t.id === "stLook") return go(b, "find");
+      if (t.id === "stLookStop") { t.disabled = true; t.textContent = "Stopping…"; return go(b, "findstop"); }
       if (t.dataset.addfound) return go(b, "addtv", { host: t.dataset.addfound, name: t.dataset.name });
       if (t.dataset.check) return go(b, "check", { tv: t.dataset.check });
       if (t.dataset.update) return go(b, "update", { tvs: [t.dataset.update] });

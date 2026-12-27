@@ -324,7 +324,10 @@ public sealed partial class SamsungTv
         return all;
     }
 
-    public Task Find() => Job(FindNow, "find");
+    volatile bool _stopFind;
+    public Task Find() { _stopFind = false; return Job(FindNow, "find"); }
+    /// <summary>Cancel on Look on the Network: what's found so far is kept.</summary>
+    public void StopFind() => _stopFind = true;
 
     void FindNow()
     {
@@ -338,14 +341,22 @@ public sealed partial class SamsungTv
         }
         var hosts = nets.Take(4).SelectMany(n => Enumerable.Range(1, 254).Select(i => n + i)).ToList();
         var found = new System.Collections.Concurrent.ConcurrentBag<Found>();
-        Parallel.ForEach(hosts, new ParallelOptions { MaxDegreeOfParallelism = 48 }, h =>
+        int done = 0;
+        Parallel.ForEach(hosts, new ParallelOptions { MaxDegreeOfParallelism = 48 }, (h, loop) =>
         {
+            if (_stopFind) { loop.Stop(); return; }
             var i = TvInfoFor(h, 1.2);
             if (i is not null && (i.Os.Contains("tizen", StringComparison.OrdinalIgnoreCase) || i.Model.Length > 0))
                 found.Add(new Found(h, i.Name, i.Model));
+            Progress(Interlocked.Increment(ref done) * 100 / Math.Max(1, hosts.Count));
         });
         var list = found.OrderBy(f => IpKey(f.Host)).ToList();
         lock (_lock) _found = list;
+        if (_stopFind)
+        {
+            Say("found", $"Stopped looking: {list.Count} Samsung TV{(list.Count != 1 ? "s" : "")} found so far");
+            return;
+        }
         Say("found", list.Count > 0 ? $"{list.Count} Samsung TV{(list.Count != 1 ? "s" : "")} found"
             : "No Samsung TVs answered. Type a TV's address instead (on the TV: Settings › General › Network › "
               + "Network Status › IP Settings).");
@@ -363,13 +374,30 @@ public sealed partial class SamsungTv
         var target = $"{host}:{SdbPort}";
         var (_, outp) = Sdb(40, "connect", target);
         var low = outp.ToLowerInvariant();
-        if (!low.Contains("connected to") || low.Contains("failed") || low.Contains("unable"))
+        // ("connected to …", or "… is already connected" when sdb already has it: both are connected)
+        if (!(low.Contains("connected to") || low.Contains("already connected")) || low.Contains("failed") || low.Contains("unable"))
         {
+            var via = AddressFor(host);
             var mine = string.Join(", ", OwnAddresses());
             throw new TvSignException("Couldn't reach it. Check it's switched on, and that its Developer Mode Host PC IP is "
-                                      + "this computer's address (" + (mine.Length > 0 ? mine : "this computer") + ")", 502);
+                                      + (via.Length > 0 ? via + ", the address this computer reaches it from"
+                                         : "this computer's address (" + (mine.Length > 0 ? mine : "this computer") + ")"), 502);
         }
         return target;
+    }
+
+    /// <summary>This computer's own address that the TV sees it come from (the one its Developer Mode must trust): the
+    /// one the system routes to it by. A computer with several on one network (a virtual switch, say) has one of them.</summary>
+    public static string AddressFor(string host)
+    {
+        try
+        {
+            using var s = new System.Net.Sockets.Socket(System.Net.Sockets.AddressFamily.InterNetwork,
+                System.Net.Sockets.SocketType.Dgram, System.Net.Sockets.ProtocolType.Udp);
+            s.Connect(host, SdbPort);           // (nothing is sent: this only picks the route)
+            return (s.LocalEndPoint as System.Net.IPEndPoint)?.Address.ToString() ?? "";
+        }
+        catch (Exception) { return ""; }
     }
 
     string Capability(string target)
@@ -684,6 +712,7 @@ public sealed partial class SamsungTv
                     break;
                 case "check": _ = Check(Str("tv") is { Length: > 0 } tv ? tv : null); break;
                 case "find": _ = Find(); break;
+                case "findstop": StopFind(); break;
                 case "tizen": _ = Fetch(); break;
                 case "tizenremove": RemoveFetched(); break;
                 case "tizenpath": SetPath(Str("path")); break;

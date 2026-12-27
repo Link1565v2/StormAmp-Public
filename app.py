@@ -11213,6 +11213,8 @@ class Handler(BaseHTTPRequestHandler):
                 stv.check(str(b["tv"]) if b.get("tv") else None)
             elif what == "find":
                 stv.find()
+            elif what == "findstop":
+                stv.stop_find()
             elif what == "tizen":
                 stv.fetch()
             elif what == "tizenremove":
@@ -13441,7 +13443,7 @@ API_ROUTES = [
     ("POST", re.compile(r"/api/tvinstall/(find|pair|install|adb|adbpath|adbremove)"), "_api_tvinstall_do", True),
     ("GET", "/api/samsungtv", "_api_samsungtv"),
     ("POST", re.compile(r"/api/samsungtv/(update|check)"), "_api_samsungtv_ask"),
-    ("POST", re.compile(r"/api/samsungtv/(find|tizen|tizenremove|tizenpath|certs|profile|forgetprofile|addtv|edittv|removetv|auto)"),
+    ("POST", re.compile(r"/api/samsungtv/(find|findstop|tizen|tizenremove|tizenpath|certs|profile|forgetprofile|addtv|edittv|removetv|auto)"),
      "_api_samsungtv_do", True),
     ("GET", "/api/tvapp/launcher", "_api_tvapp_launcher"),
     ("GET", re.compile(r"/api/tvapp/relay/(next)"), "_api_tvapp_relay"),

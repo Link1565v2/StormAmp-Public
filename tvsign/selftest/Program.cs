@@ -517,7 +517,10 @@ static class Fake
             if (a[0] == "connect")
             {
                 var h = a[1].Split(':')[0];
-                o.WriteLine(hosts.ContainsKey(h) ? "connected to " + a[1] : "failed to connect to " + a[1]);
+                // (as the real sdb: once it has a TV, it says "already connected")
+                var had = Path.Combine(Dir, "had-" + h);
+                o.WriteLine(!hosts.ContainsKey(h) ? "failed to connect to " + a[1] : File.Exists(had) ? a[1] + " is already connected" : "connected to " + a[1]);
+                if (hosts.ContainsKey(h)) File.WriteAllText(had, "");
                 return 0;
             }
             var host = a[0] == "-s" ? a[1].Split(':')[0] : "";

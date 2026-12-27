@@ -36,7 +36,12 @@ if tool == "sdb":
     hosts = json.load(open(os.path.join(d, "tvs.json")))
     if a[:1] == ["connect"]:
         h = a[1].split(":")[0]
-        print(("connected to " + a[1]) if h in hosts else ("failed to connect to " + a[1])); sys.exit(0)
+        # (as the real sdb: once it has a TV, it says "already connected", 27 Dec 2026)
+        had = os.path.join(d, "had-" + h)
+        print(("failed to connect to " + a[1]) if h not in hosts else (a[1] + " is already connected") if os.path.exists(had)
+              else ("connected to " + a[1]))
+        open(had, "w").close() if h in hosts else None
+        sys.exit(0)
     h = a[1].split(":")[0] if a[:1] == ["-s"] else ""
     if "capability" in a:
         print("secure_protocol:enabled\nplatform_version:" + hosts[h]); sys.exit(0)

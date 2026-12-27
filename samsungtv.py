@@ -115,6 +115,7 @@ class SamsungTv:
         self.tv_playing = tv_playing or (lambda: False)
         self.lock = threading.Lock()
         self.sign_lock = threading.Lock()
+        self._stop_find = threading.Event()
         self.busy = False
         self.state = {"phase": "idle", "detail": "", "error": "", "progress": 0, "results": [], "by": "", "at": 0}
         self.found = []                          # TVs seen on the network: [{host, name, model}]
@@ -408,7 +409,12 @@ class SamsungTv:
         return ([first] if first and ok(first) else []) + rest
 
     def find(self):
+        self._stop_find.clear()
         self._job(self._find, "find")
+
+    def stop_find(self):
+        """Cancel on Look on the Network: what's found so far is kept."""
+        self._stop_find.set()
 
     def _find(self):
         self._say("looking", "Looking for Samsung TVs on the network…")
@@ -418,17 +424,24 @@ class SamsungTv:
             if n not in nets:
                 nets.append(n)
         hosts = [str(h) for n in nets[:4] for h in n.hosts()]
-        found = []
+        found, done = [], [0]
 
         def one(h):
+            if self._stop_find.is_set():
+                return
             i = self._tv_info(h, timeout=1.2)
             if i and ("tizen" in i["os"].lower() or i["model"]):
                 found.append({"host": h, **i})
+            with self.lock:
+                done[0] += 1
+                self.state["progress"] = done[0] * 100 // max(1, len(hosts))
         with ThreadPoolExecutor(48) as ex:
             list(ex.map(one, hosts))
         found.sort(key=lambda f: tuple(int(x) for x in f["host"].split(".")))
         with self.lock:
             self.found = found
+        if self._stop_find.is_set():
+            return self._say("found", f"Stopped looking: {len(found)} Samsung TV{'s' if len(found) != 1 else ''} found so far")
         self._say("found", f"{len(found)} Samsung TV{'s' if len(found) != 1 else ''} found" if found else
                   "No Samsung TVs answered. Type a TV's address instead (on the TV: Settings › General › Network › "
                   "Network Status › IP Settings).")
@@ -437,10 +450,24 @@ class SamsungTv:
         target = f"{host}:{SDB_PORT}"
         rc, out = self.sdb("connect", target, timeout=40)
         low = out.lower()
-        if "connected to" not in low or "failed" in low or "unable" in low:
+        # ("connected to …", or "… is already connected" when sdb already has it: both are connected)
+        if not ("connected to" in low or "already connected" in low) or "failed" in low or "unable" in low:
+            via = self.address_for(host)
             raise SamsungTvError("Couldn't reach it. Check it's switched on, and that its Developer Mode Host PC IP is "
-                                 "this server's address (" + (", ".join(self.own_addresses()) or "this server") + ")", 502)
+                                 + (f"{via}, the address this server reaches it from" if via else
+                                    "this server's address (" + (", ".join(self.own_addresses()) or "this server") + ")"), 502)
         return target
+
+    @staticmethod
+    def address_for(host):
+        """This computer's own address that the TV sees it come from (the one its Developer Mode must trust): the one
+        the system routes to it by. A computer with several on one network (a virtual switch, say) has one of them."""
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+                s.connect((host, SDB_PORT))           # (nothing is sent: this only picks the route)
+                return s.getsockname()[0]
+        except OSError:
+            return ""
 
     def _capability(self, target):
         _, out = self.sdb("-s", target, "capability", timeout=30)
