@@ -1,7 +1,7 @@
 @echo off
 rem Builds StormAmp.exe (tray app that runs the server) in the app folder, with the C#
 rem compiler that comes with Windows. Rebuild only after changing tools\tray\StormAmp.cs.
-rem Its icon is server.ico (StormAmp's with a server badge: tools\tray\make_server_icon.ps1), so it isn't
+rem Its icon is server.ico (StormAmp's radio on an amber square: tools\make_icons.py), so it isn't
 rem taken for StormAmp Player, the Windows app (windows\StormAmpPlayer), which has the plain one.
 cd /d "%~dp0.."
 set CSC=%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe

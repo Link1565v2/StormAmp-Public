@@ -16,9 +16,11 @@ from logo-mark.svg), and tools/tray/stormamp.ico (StormAmp.exe's tray icon) with
 The logo and wordmark are put together from the logo and their STORMAMP lettering, kept as it was drawn in
 tools/lettering-logo.png and tools/lettering-wordmark.png.
 
-By hand after it: tools\\tray\\make_server_icon.ps1 (server.ico, from stormamp.ico). Not drawn here: the two
+Also tools/tray/server.ico, the server's tray and installer icon: the same radio on an amber square, its speaker
+filled dark so the bolt still shows (since 2026-12-27, in place of make_server_icon.ps1's badge). Not drawn here: the two
 pictures with a painted background, android's tv_banner.png and tizen/icon-ru7100.png.
 """
+import math
 import os
 import re
 import struct
@@ -149,15 +151,22 @@ def mark(w, h, sx, sy, ox, oy, ink=WHITE, small=False):
     return out
 
 
-def icon(n, maskable=False):
-    """The icon: the logo centred on a dark rounded square (a full square for maskable)."""
+def icon(n, maskable=False, server=False):
+    """The icon: the logo centred on a dark rounded square (a full square for maskable). server: on an amber
+    square instead, with the speaker filled dark (the hole would show the amber, and the bolt with it)."""
     small = n <= 32 and not maskable
     vw = SMALL_W if small else VW
     # whole-pixel margins, the same each side (rounding the width and height apart left the small icons a
     # pixel high or to the left): the width's margin from n, the height from the drawing's own shape
-    mx = round(n * (1 - (0.6 if maskable else 0.9 if small else 0.84)) / 2); tw = n - 2 * mx
+    mx = round(n * (1 - (0.6 if maskable else (0.76 if server else 0.9) if small else 0.84)) / 2); tw = n - 2 * mx
     k = tw / vw; th = VH * k
     m = mark(n, n, k, k, mx, (n - th) / 2, small=small)
+    tile = ORANGE if server else BG
+    if server:   # the dark speaker under the mark: logo-amp.svg's circle, (410, 380) radius 300
+        disc = [(410 + 300 * math.cos(i * math.pi / 64), 380 + 300 * math.sin(i * math.pi / 64)) for i in range(128)]
+        d = cover([disc], n, n, k, k, mx, (n - th) / 2)
+        m = [tuple(round(v * (a / 255) + q * (1 - a / 255)) for v, q in zip(px[:3], BG)) + (max(a, round(255 * dv)),) if (a or dv) else px
+             for px, dv in zip(m, d) for a in (px[3],)]
     r, k = .2 * n, .2 * n * .5522847
     pts = [(r, 0), (n - r, 0), ("c", n - r + k, 0, n, r - k, n, r), (n, n - r), ("c", n, n - r + k, n - r + k, n, n - r, n),
            (r, n), ("c", r - k, n, 0, n - r + k, 0, n - r), (0, r), ("c", 0, r - k, r - k, 0, r, 0)]
@@ -173,7 +182,7 @@ def icon(n, maskable=False):
     out = []
     for (r_, g, b, a), cv in zip(m, c):
         a /= 255
-        out.append(tuple(round(v * a + q * (1 - a)) for v, q in zip((r_, g, b), BG)) + (round(255 * cv),) if cv else (0, 0, 0, 0))
+        out.append(tuple(round(v * a + q * (1 - a)) for v, q in zip((r_, g, b), tile)) + (round(255 * cv),) if cv else (0, 0, 0, 0))
     return out
 
 
@@ -243,12 +252,12 @@ def one_shape():
             f'<title>StormAmp</title><path d="{d}"/></svg>\n').encode()
 
 
-def ico(sizes):
+def ico(sizes, server=False):
     """Windows icon: small sizes as 32-bit bitmaps (what every Windows API reads),
     256 px as PNG (allowed for that size)."""
     images = []
     for n in sizes:
-        px = icon(n)
+        px = icon(n, server=server)
         if n >= 256:
             images.append(png_bytes(n, n, px))
             continue
@@ -287,5 +296,6 @@ if __name__ == "__main__":
         c = [round(255 * v) for v in cover(part, bw, bh, bw / VW, bh / VH)]
         save(f"static/icons/{rel}.png", bw, bh, [WHITE + (a,) if a else (0, 0, 0, 0) for a in c])
     write(ico((16, 20, 24, 32, 48, 256)), "tools/tray/stormamp.ico", "windows/StormAmpPlayer/app.ico")
+    write(ico((16, 20, 24, 32, 48, 256), server=True), "tools/tray/server.ico")
     write(one_shape(), "tizen/cleanframe/stormamp.svg")
     word_stencils()
