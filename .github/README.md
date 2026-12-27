@@ -65,9 +65,8 @@ You don't need to fetch the apps from anywhere. The server carries them and give
 (a Linux server built from the source doesn't have them: see [Linux and Docker](../docker/README.md#the-apps)):
 
 - **Android phones** are offered the app when they open StormAmp in the browser.
-- **Android TV** boxes use that same Android app, which opens a screen made for the remote. The server's owner
-  puts it on the box from **Settings › Account › Android TV App** (over the box's Network debugging; the server
-  fetches Google's adb for it when asked), and after that it updates itself.
+- **Android TV** boxes use that same Android app, which opens a screen made for the remote. Put it on the box
+  once (see [TV apps](#tv-apps)); after that it updates itself from the server like the phone app.
 - **Wear OS watches** get the watch app from the phone (**Settings › Account › Watch App › Install on Watch**).
 - **Windows PCs** are offered the Windows app in the browser, or from **Settings › Account › Windows App**.
 - **Samsung TVs** need the TV app installed by hand (see [TV apps](#tv-apps), below).
@@ -76,12 +75,54 @@ Once installed, **each app updates itself from your server**. When the server up
 
 ### TV apps
 
-The TV apps were designed and tested on two Samsung TVs, a **Q60B** (2022, Tizen 6.5) and an **RU7100**
-(2019, Tizen 5.0), and on one Android TV box. Other TVs may work as they are, or may need changes.
+The TV apps were designed and tested on two Samsung TVs, a **Q60B** (Tizen 6.5) and an **RU7100**
+(Tizen 5.0), and on one Android TV box. Other TVs may work as they are, or may need changes.
 
 The TV apps are offered as they are, **with no warranty, and you use them at your own risk**. If yours needs
 changes, an AI coding tool can help you adapt the TV app to suit your own TV: point it at `tizen/` and
 `static/tv.html` / `static/tv.js`.
+
+#### Installing on a Samsung TV
+
+Samsung only lets you install your own apps through the TV's Developer Mode, signed with your own Samsung
+certificate. You do this once per TV, from a computer on the same network:
+
+1. Install [Tizen Studio](https://developer.samsung.com/smarttv/develop/getting-started/setting-up-sdk/installing-tv-sdk.html)
+   with its TV extensions and Certificate Manager.
+2. On the TV, open **Apps**, press **1 2 3 4 5** on the remote, switch **Developer Mode** on, enter the
+   computer's IP address, and restart the TV.
+3. Connect to the TV: `sdb connect <TV address>`.
+4. In Certificate Manager, make a **Samsung** certificate profile and add the TV to it (its DUID is filled in
+   once the TV is connected).
+5. Copy the `tizen/` folder somewhere, leaving out `README.md` and `cleanframe/`. For a Tizen 5.0 TV, copy
+   `icon-ru7100.png` over `icon.png`.
+6. Sign it and install it:
+
+       tizen package -t wgt -s <your profile> -- <that folder>
+       tizen install -n StormAmp.wgt -s <TV address>:26101 -- <that folder>
+
+7. Open **StormAmp** on the TV. It looks for your server on the network (or type its address), and you sign in
+   with a code at plex.tv/link.
+
+The launcher only needs installing again when it changes. The player it opens comes from your server, so it
+stays up to date by itself. More detail: [tizen/README.md](../tizen/README.md).
+
+#### Installing on an Android TV box
+
+Your server can put the app on the box for you. On the box, turn on Developer options and **Network debugging**
+(some boxes call it USB debugging; Android 11 and later can use Wireless debugging instead). Then, signed in to
+StormAmp as the server's owner, open **Settings › Account › Android TV App › Install…**, pick the box (or type its
+address) and choose **Install**. The box asks to allow it once. The server does this with Google's `adb`: if it hasn't
+got it, **Get ADB** fetches it from Google for you. StormAmp in Docker can't look for the box on the network, so type
+its address there.
+
+Or do it by hand: download the Android app from [the latest release](https://github.com/Link1565v2/StormAmp-Public/releases/latest)
+and install it with `adb` from a computer: turn on Developer options and Network debugging on the box, then
+
+    adb connect <box address>:5555
+    adb install -r StormAmp-Android-<version>.apk
+
+More detail: [Android TV](../android/README.md#android-tv).
 
 ### Why the apps are on GitHub Releases too
 

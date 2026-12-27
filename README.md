@@ -1124,7 +1124,7 @@ Icons are drawn by `python tools\make_icons.py` from `tools\logo-mark.svg` (the
 SB mark, bolt in Plex orange, traced from `tools\source-logo.png`): the web app's icons, the header logo, the logos in
 `branding`, the Android and watch launcher icons, the Samsung TV icon, and the Windows app's and tray's icons. After running it, run
 `tools\tray\make_server_icon.ps1` (the server's icon), then rebuild StormAmp.exe (`tools\build_tray.bat`, with
-StormAmp quit) and the apps. The Android TV banner and the 2019 Samsung TV's icon aren't drawn by it.
+StormAmp quit) and the apps. The Android TV banner and the Tizen 5.0 TV's icon aren't drawn by it.
 
 ## Away from home
 
@@ -1179,8 +1179,8 @@ a player made for the TV remote (favourite, pinned and all playlists, the librar
 signed in with a code at plex.tv/link. Several people can be signed in on one TV ("Who's listening?",
 with a default per TV), as in the web and Android apps. Installing it and what it does: [tizen/README.md](tizen/README.md).
 
-**Which TVs:** the TV apps were designed and tested on two Samsung TVs, a **Q60B** (2022, Tizen 6.5) and an
-**RU7100** (2019, Tizen 5.0), and on one Android TV box. Other TVs may work as they are, or may need changes.
+**Which TVs:** the TV apps were designed and tested on two Samsung TVs, a **Q60B** (Tizen 6.5) and an
+**RU7100** (Tizen 5.0), and on one Android TV box. Other TVs may work as they are, or may need changes.
 The TV apps are offered as they are, **with no warranty, and you use them at your own risk**. If yours needs
 changes, an AI coding tool can help you adapt the TV app to suit your own TV: point it at `tizen/` and
 `static/tv.html` / `static/tv.js`.
@@ -1196,11 +1196,11 @@ hand out. It's here to build your own from, for your own TVs. The player it open
 (`static/tv.html`) comes from the server, so it keeps up with StormAmp either way.
 
 A song plays on to the next when the TV's player says it has ended. Some TVs' players don't always say so (a
-2019 Samsung, at the end of a FLAC in MP4 from Tidal, 25 November 2026), so the page also goes on by itself when a
+Tizen 5.0 Samsung, at the end of a FLAC in MP4 from Tidal, 25 November 2026), so the page also goes on by itself when a
 song has sat at its end for 4 seconds, or run 5 seconds past its length, and leaves an `end-missed` line in the
 server's log (`logs/server.log`) with the song and where the player was.
 
-Music videos play on the TV as they are when it can. A TV that can't play a video's format (the 2019 Samsung
+Music videos play on the TV as they are when it can. A TV that can't play a video's format (the Tizen 5.0 Samsung
 and AV1, which most downloaded videos are) has Plex convert it as it plays (HLS, H.264 and AAC), as the
 iPhone does; the TV's player fetches that with the stream key, as it does the songs. Each way is noted in
 the server's log (`mv-convert`, `mv-playing`, `mv-failed`).
@@ -4801,7 +4801,7 @@ library instead, as Tidal's do (above), and "you have it" looks there.
   the video is taken off ("(Official Video)", "[4K]", "HD", "(Lyric Video)", the artist's name before a dash),
   and the same version: a live video isn't the studio one. Ones already waiting aren't queued twice.
 - **Format** (Settings › YouTube Music Downloads › **Music Videos**, the owner's): **Plays everywhere** (the
-  default: H.264 with AAC up to 1080p in an .mp4, which every TV plays as it is, the 2019 Samsung too; it can't
+  default: H.264 with AAC up to 1080p in an .mp4, which every TV plays as it is, the Tizen 5.0 Samsung too; it can't
   play AV1, which most of the music videos folder is, so Plex converts those for it), **Smaller** (H.264 up to
   720p) or **Best picture** (up to 4K, VP9 before AV1, in an .mkv; older TVs have Plex convert it). YouTube has
   H.264 only up to 1080p. Each is checked with ffprobe before it's filed.

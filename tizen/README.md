@@ -39,11 +39,11 @@ A player made for the TV remote: the arrows move, **OK** chooses, and **Back** g
   renamed (✎ in the phone's **Play on…** list).
 - The queue is remembered when the app closes.
 
-Built for both TVs: a 2022 Samsung (Tizen 6.5) and a 2019 one (Tizen 5.0,
-whose browser is about Chrome 63, so `tv.js` avoids newer JavaScript).
+Built for both TVs: Tizen 6.5 and Tizen 5.0. Tizen 5.0's browser is about Chrome 63, so `tv.js` avoids newer
+JavaScript.
 
-**Which TVs:** the TV apps were designed and tested on two Samsung TVs, a **Q60B** (2022, Tizen 6.5) and an
-**RU7100** (2019, Tizen 5.0), and on one Android TV box. Other TVs may work as they are, or may need changes.
+**Which TVs:** the TV apps were designed and tested on two Samsung TVs, a **Q60B** (Tizen 6.5) and an
+**RU7100** (Tizen 5.0), and on one Android TV box. Other TVs may work as they are, or may need changes.
 The TV apps are offered as they are, **with no warranty, and you use them at your own risk**. If yours needs
 changes, an AI coding tool can help you adapt the TV app to suit your own TV: point it at `tizen/` and
 `static/tv.html` / `static/tv.js`.
@@ -76,7 +76,7 @@ Why a code and not just the first server that answers (it used to be): anything 
 can answer `/api/find` as StormAmp. No part of the code is ever sent (30 November 2026; before,
 its first three characters named the TV, and something on the network that answered first could
 pass messages between the TV and the real server and keep the sign-in). The TV and the server each
-make a key from the whole code (`setup.js` has its own SHA-256, HMAC and PBKDF2, as the 2019 TV's
+make a key from the whole code (`setup.js` has its own SHA-256, HMAC and PBKDF2, as the Tizen 5.0 TV's
 page may not have the browser's). The TV waits at each server it found under a name made from that
 key and that server's own address, so what one server hears is no use at another. The server the
 phone gave the code to proves it has it, tied to its own address and given only to the TV's
@@ -111,19 +111,19 @@ The TVs' Developer mode trusts a machine on the network (e.g. 192.168.1.20) that
 Studio and a Samsung signing profile (its distributor certificate must cover the TVs). The app lives there in `~/Projects/StormAmpTV/` (`app/` is a copy of this folder).
 
 1. Copy this folder's `config.xml`, `index.html`, `launcher.js`, `setup.js`, `launcher.css`, `logo.png` and
-   `icon.png` to `~/Projects/StormAmpTV/app/`. For the **2019 TV**, copy `icon-ru7100.png` over
-   `app/icon.png` (its app bar's tiles are 512 x 423; the 2022 TV's icon is square), sign and
-   install it, then put the square `icon.png` back for the 2022 TV.
+   `icon.png` to `~/Projects/StormAmpTV/app/`. For a **Tizen 5.0 TV**, copy `icon-ru7100.png` over
+   `app/icon.png` (its app bar's tiles are 512 x 423; the Tizen 6.5 TV's icon is square), sign and
+   install it, then put the square `icon.png` back for the Tizen 6.5 TV.
 2. On that machine, as your own user (not sudo): `~/Projects/StormAmpTV/sign.sh`. Samsung's packager
    asks for the certificate passwords (the profile's saved-password files don't exist, so the
    script signs with a temporary copy of the profile that asks for them).
 3. Install, with the TV switched on:
 
-       sdb connect 192.168.1.40:26101      # the TV's address (e.g. the 2022 TV)
+       sdb connect 192.168.1.40:26101      # the TV's address (e.g. the Tizen 6.5 TV)
        cd ~/Projects/StormAmpTV && tizen install -n StormAmp.wgt -s 192.168.1.40:26101 -- "$PWD/signed"
 
    It says "install completed"; `sdb -s 192.168.1.40:26101 shell 0 applist` lists
-   'StormAmp' 'StrmAmpTV1.StormAmp'. On the 2019 TV, "download failed[116]" means its storage
+   'StormAmp' 'StrmAmpTV1.StormAmp'. On the Tizen 5.0 TV, "download failed[116]" means its storage
    is full (as with CleanFrame), not a certificate problem.
 
    A TV's address can change from month to month. To find

@@ -66,3 +66,10 @@ paste the key (`cat /opt/libation/helper-key/key`).
   file as it was is kept as `AccountsSettings.json.before-unlink`. Its books stay downloaded.
 - **Testing without Audible:** `python tests\check_libation.py` runs the helper against a
   stand-in LibationCli (`tests/fake_libationcli.py`).
+
+## No warranty
+
+The Libation helper is provided **as is, with no warranty of any kind**, and you use it **at your own
+risk**, as with all of StormAmp (see [No warranty](../README.md#no-warranty) in the main README). The StormAmp
+authors aren't liable for any loss or damage from using it. The full terms are sections 15 and 16 of the
+[AGPL-3.0](../LICENSE).
