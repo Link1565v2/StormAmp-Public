@@ -153,8 +153,11 @@ def icon(n, maskable=False):
     """The icon: the logo centred on a dark rounded square (a full square for maskable)."""
     small = n <= 32 and not maskable
     vw = SMALL_W if small else VW
-    tw = round(n * (0.6 if maskable else 0.9 if small else 0.84)); th = round(tw * VH / vw)
-    m = mark(n, n, tw / vw, th / VH, (n - tw) // 2, (n - th) // 2, small=small)
+    # whole-pixel margins, the same each side (rounding the width and height apart left the small icons a
+    # pixel high or to the left): the width's margin from n, the height from the drawing's own shape
+    mx = round(n * (1 - (0.6 if maskable else 0.9 if small else 0.84)) / 2); tw = n - 2 * mx
+    k = tw / vw; th = VH * k
+    m = mark(n, n, k, k, mx, (n - th) / 2, small=small)
     r, k = .2 * n, .2 * n * .5522847
     pts = [(r, 0), (n - r, 0), ("c", n - r + k, 0, n, r - k, n, r), (n, n - r), ("c", n, n - r + k, n - r + k, n, n - r, n),
            (r, n), ("c", r - k, n, 0, n - r + k, 0, n - r), (0, r), ("c", 0, r - k, r - k, 0, r, 0)]
