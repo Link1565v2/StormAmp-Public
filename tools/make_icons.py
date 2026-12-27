@@ -150,9 +150,9 @@ def mark(w, h, sx, sy, ox, oy, ink=WHITE):
 def icon(n, maskable=False, server=False):
     """The icon: the logo centred on a dark rounded square (a full square for maskable). server: on an amber
     square instead, with the speaker filled dark (the hole would show the amber, and the bolt with it).
-    32 px and under (the favicon, tray and .ico sizes) it's only the speaker: the dark circle with the S, on a white
+    48 px and under (the favicon, tray, taskbar and title bar sizes) it's only the speaker: the dark circle with the S, on a white
     rounded square (amber for the server), with no outline round it (the user's ask, 28 Dec 2026)."""
-    small = n <= 32 and not maskable
+    small = n <= 48 and not maskable           # (48 too, and 40: the taskbar at 125-200% scaling)
     disc = [(410 + 300 * math.cos(i * math.pi / 64), 380 + 300 * math.sin(i * math.pi / 64)) for i in range(128)]
     if small:
         tile = ORANGE if server else WHITE
@@ -303,7 +303,7 @@ if __name__ == "__main__":
     for part, rel in ((INK, "brand-mark"), (S["bolt"], "brand-bolt")):             # white shapes: the page colours them
         c = [round(255 * v) for v in cover(part, bw, bh, bw / VW, bh / VH)]
         save(f"static/icons/{rel}.png", bw, bh, [WHITE + (a,) if a else (0, 0, 0, 0) for a in c])
-    write(ico((16, 20, 24, 32, 48, 256)), "tools/tray/stormamp.ico", "windows/StormAmpPlayer/app.ico")
-    write(ico((16, 20, 24, 32, 48, 256), server=True), "tools/tray/server.ico")
+    write(ico((16, 20, 24, 32, 40, 48, 256)), "tools/tray/stormamp.ico", "windows/StormAmpPlayer/app.ico")
+    write(ico((16, 20, 24, 32, 40, 48, 256), server=True), "tools/tray/server.ico")
     write(one_shape(), "tizen/cleanframe/stormamp.svg")
     word_stencils()
