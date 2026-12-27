@@ -833,31 +833,7 @@ function markPlaying() {
 }
 
 // ---------------------------------------------------------------- home
-// The TV in this person's accent colour, as on their phone and computer (app.js Accent's dark theme): the
-// colour lightened till it stands out on the TV's dark background (tv.css --accent), white or black on it
-// (--accent-ink), and the logo's bolt and AMP (--logo). StormAmp's own amber, or none: tv.css's as it is. The
-// logo stays Plex orange too for a grey so near the text colour that the bolt would vanish into the S.
-// (The splash while it starts stays orange, as the TV app's own launch screen it carries on from.)
-function tvAccent(hex) {
-  var root = document.documentElement.style, ps = ["--accent", "--accent-ink", "--logo"];
-  if (typeof hex !== "string" || !/^#[0-9a-f]{6}$/i.test(hex) || hex.toLowerCase() === "#e5a00d") {
-    ps.forEach(function (p) { root.removeProperty(p); });
-    return;
-  }
-  var c = [1, 3, 5].map(function (i) { return parseInt(hex.slice(i, i + 2), 16); }), bg = [18, 18, 17];
-  function lum(v) {
-    var l = v.map(function (x) { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); });
-    return 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2];
-  }
-  function contrast(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
-  function hx(v) { return "#" + v.map(function (x) { return ("0" + Math.round(x).toString(16)).slice(-2); }).join(""); }
-  for (var i = 0; i < 25 && contrast(c, bg) < 3; i++) c = c.map(function (x) { return x + (255 - x) * 0.08; });
-  var hi = Math.max.apply(null, c), grey = hi - Math.min.apply(null, c) < 0.25 * Math.max(hi, 1);
-  root.setProperty("--accent", hx(c));
-  root.setProperty("--accent-ink", contrast(c, [255, 255, 255]) >= 3 ? "#ffffff" : "#141414");
-  if (grey && contrast(c, [240, 239, 234]) < 1.6) root.removeProperty("--logo");
-  else root.setProperty("--logo", hx(c));
-}
+// (tvAccent, the TV in this person's accent colour: tvaccent.js, loaded first for the splash)
 function loadHome() {
   return Promise.all([
     api("/api/playlists"),

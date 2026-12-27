@@ -4,6 +4,7 @@
 :root {
   --bg: #121211; --panel: #1d1d1b; --panel2: #2a2a27; --text: #f0efea; --muted: #a3a29b;
   --line: #34342f; --accent: #e5a00d; --accent-ink: #1a1400; --logo: #e5a00d;
+  --glow: rgba(229, 160, 13, .16); --glow0: rgba(229, 160, 13, 0); --splash1: #2b2416; --splash2: #1a1814;
 }
 html { font-size: 1.25vw; }               /* 24px at 1920 wide */
 html, body { margin: 0; height: 100%; overflow: hidden; }
@@ -54,15 +55,22 @@ img { display: block; }
 /* screens */
 #screens { flex: 1; position: relative; min-height: 0; }
 /* the splash while it starts (tv.html #boot): as the TV app's own (tizen/launcher.css), so the
-   one carries on from the other */
+   one carries on from the other, but in the person's accent colour (tvaccent.js: the last person's
+   on this TV) where they have one: the glow and background (--glow, --splash1/2), the bar, and the
+   logo's bolt and AMP (splash-logo.png as two stencils: -ink in white, -accent in --logo) */
 .splash { overflow: hidden; padding: 0;
-  background: radial-gradient(ellipse 60% 55% at 50% 44%, #2b2416 0%, #1a1814 45%, #121211 100%); }
+  background: radial-gradient(ellipse 60% 55% at 50% 44%, var(--splash1) 0%, var(--splash2) 45%, #121211 100%); }
 .splash .glow { position: absolute; left: 50%; top: 42%; width: 34rem; height: 34rem; margin: -17rem 0 0 -17rem;
-  border-radius: 50%; background: radial-gradient(circle, rgba(229, 160, 13, .16) 0%, rgba(229, 160, 13, 0) 70%);
+  border-radius: 50%; background: radial-gradient(circle, var(--glow) 0%, var(--glow0) 70%);
   -webkit-animation: splash-breathe 3.2s ease-in-out infinite; animation: splash-breathe 3.2s ease-in-out infinite; }
 .splash .box { position: absolute; left: 50%; top: 50%; width: 60rem; margin-left: -30rem;
   -webkit-transform: translateY(-50%); transform: translateY(-50%); text-align: center; }
-.splash .logo { display: block; width: 19rem; height: auto; margin: 0 auto; }
+.splash .logo { position: relative; display: block; width: 19rem; height: 14.82rem; margin: 0 auto; }   /* (splash-logo.png's 1018 x 794) */
+.splash .logo::before, .splash .logo::after { content: ""; position: absolute; top: 0; left: 0; right: 0; bottom: 0; }
+.splash .logo::before { background: #ffffff;   /* (white, as the TV app's own splash picture has it) */
+  -webkit-mask: url(icons/splash-logo-ink.png) center / contain no-repeat; mask: url(icons/splash-logo-ink.png) center / contain no-repeat; }
+.splash .logo::after { background: var(--logo);
+  -webkit-mask: url(icons/splash-logo-accent.png) center / contain no-repeat; mask: url(icons/splash-logo-accent.png) center / contain no-repeat; }
 .splash .bar { position: relative; width: 12rem; height: .22rem; margin: 2.6rem auto 0; border-radius: .2rem;
   background: rgba(240, 239, 234, .1); overflow: hidden; }
 .splash .bar::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 35%; border-radius: .2rem;

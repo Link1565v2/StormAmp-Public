@@ -1514,8 +1514,10 @@ Details: [windows/README.md](windows/README.md).
   Windows apps, which show the same page), the S and "Storm" stay in the text colour. Amber, or a
   grey so near the text colour that the bolt would vanish into the S, leaves them Plex orange.
   The TV player takes it too, for whoever's listening (its buttons, focus, progress bars and
-  logo, lightened like the dark theme's); only its splash while it starts stays orange, as the TV
-  app's own launch screen it carries on from. The Android app's own screens (car, notification)
+  logo, lightened like the dark theme's), and so does its splash while it starts (the glow, the
+  bar and the logo, in the last listener's colour kept on that TV: `static/tvaccent.js`, loaded
+  first). The installed TV app's own launch screen before it, a second or so, stays orange: it's
+  part of the app, and doesn't know who's listening yet. The Android app's own screens (car, notification)
   keep amber, and the home-screen and launcher icons can't change, so they stay orange.
 - **Playlists with Edit Mode off** have the basic edits only: **+ Add songs** (beside the Play
   buttons; on a phone, beside Edit playlist) opens the library to add from, with a bar at the

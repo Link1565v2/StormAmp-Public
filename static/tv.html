@@ -6,6 +6,7 @@
 <title>StormAmp</title>
 <link rel="icon" href="icons/icon-32.png">
 <link rel="stylesheet" href="tv.css">
+<script src="tvaccent.js"></script>
 </head>
 <!-- StormAmp on a TV (the Samsung TV app in tizen/ opens this): a player made for a remote.
      Arrows move, OK chooses, Back goes back. See tv.js. -->
@@ -27,7 +28,7 @@
        screen's ready, so opening StormAmp goes straight from one to the other -->
   <section id="boot" class="screen splash">
     <div class="glow"></div>
-    <div class="box"><img class="logo" src="icons/splash-logo.png" alt="StormAmp"><div class="bar"></div></div>
+    <div class="box"><span class="logo" role="img" aria-label="StormAmp"></span><div class="bar"></div></div>
   </section>
   <!-- sign in: a code for plex.tv/link -->
   <section id="signin" class="screen" hidden>

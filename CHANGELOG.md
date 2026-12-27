@@ -7,6 +7,7 @@ page is reloaded. StormAmp's history before 13 November 2026 isn't recorded here
 
 ## 27 December 2026
 
+- **The TV's starting screen takes your accent colour too:** the glow, the bar and the logo on the screen while StormAmp starts on the TV are in the colour of whoever listened last on that TV. The TV app's own screen for the first second or so stays orange. Shows once the TV app is opened again.
 - **The TV takes your accent colour too:** the TV player's buttons, the highlight that moves with the remote, progress bars and logo are now in the accent colour of whoever's listening, as on their phone and computer (the splash while it starts stays orange). Shows once the TV app is opened again.
 - **YouTube Music artists have their own page:** searching the library lists YouTube Music's artists too. Tap one, or an artist's name on a YouTube Music song, for their popular songs, albums, singles and videos, with Preview, Download, Add to Playlist, Follow and Find On Tidal, as Tidal's artist pages have. Two artists with the same name each get their own page. Needs a server restart.
 - **Search one artist:** every artist's page now has a **Search only…** box that looks through just that artist's music: in your library (with more of theirs from Tidal and YouTube Music under it), on Tidal, on YouTube Music and On This Phone. Clear it to have the page back. Not on the TV app's artist pages. Needs a server restart.

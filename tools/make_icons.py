@@ -199,6 +199,12 @@ def word_stencils():
     for rel, keep in (("brand-word-storm", lambda x: x < cut), ("brand-word-amp", lambda x: x >= cut)):
         save(f"static/icons/{rel}.png", w, h, [WHITE + (p[3],) if p[3] and keep(i % w) else (0, 0, 0, 0)
                                                 for i, p in enumerate(px)])
+    # and the TV's splash logo (splash-logo.png: the mark over the name) split by colour, the white parts
+    # (splash-logo-ink.png) from the orange bolt and AMP (splash-logo-accent.png), for tv.css's .splash
+    w, h, px = read_png(os.path.join(HERE, "static", "icons", "splash-logo.png"))
+    orange = lambda p: p[2] < 0.6 * p[0]
+    for rel, want in (("splash-logo-ink", False), ("splash-logo-accent", True)):
+        save(f"static/icons/{rel}.png", w, h, [WHITE + (p[3],) if p[3] and orange(p) == want else (0, 0, 0, 0) for p in px])
 
 
 def one_shape():
