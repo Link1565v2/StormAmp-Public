@@ -1618,7 +1618,9 @@ Details: [windows/README.md](windows/README.md).
   away isn't asked until it's opened). Tidal's artist page, YouTube Music's and On This Phone's have it too, each searching
   only that artist there, by their id on that service, so another artist of the same name doesn't come up
   (`GET /api/tidarr/artistfind`, `GET /api/ytmfind/channel/<id>/find`). While there are words in it the rest of the page is
-  hidden; clear it to have the page back. Back, Forward and a refresh keep the words. The TV app's artist pages don't have it.
+  hidden; clear it to have the page back. Back, Forward and a refresh keep the words. On the TV
+  (`tv.js` `artistSearch`) it searches the library only, as the TV's Search does: ↑ from the first album to reach it, OK
+  to type, ↓ to the results; Back shows all their music again, and Back once more leaves the page.
   `python tests\check_artistfind.py` checks it with made-up artists.
   An artist's page starts with **Top Tracks** (2026-12-12, `toptracks.js`, `toptracks.py`): their most popular songs,
   10 at first and **Show More** for up to 25. Tidal's popular list for them comes first (if you may browse Tidal),

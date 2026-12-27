@@ -120,6 +120,7 @@ function back() {
   if (!$("#toast").hidden) $("#toast").hidden = true;
   if (S.screen === "signin") { clearTimeout(signinTimer); W.adding = false; }
   if (S.screen === "who") { W.manage = false; W.home = false; }
+  if (S.screen === "artist" && artistWords()) return artistAll();   // (their search first: all their music again)
   var prev = S.stack.pop();
   if (!prev && !S.me) return leave();   // (before anyone's chosen: Who's listening, or signing in)
   if (!prev) {
@@ -191,8 +192,9 @@ function focusEl(el) {
 }
 function focusFirst() {
   var sc = document.getElementById(S.screen);
-  var first = sc && [].filter.call(sc.querySelectorAll(".f"), visible)[0];
-  focusEl(first || focusables()[0]);
+  var all = sc ? [].filter.call(sc.querySelectorAll(".f"), visible) : [];
+  // (a search box only when there's nothing else: OK on it opens the TV's keyboard)
+  focusEl(all.filter(function (el) { return el.tagName !== "INPUT"; })[0] || all[0] || focusables()[0]);
 }
 // keep the focused thing on screen (the screens scroll only this way: there are no scrollbars)
 function reveal(el) {
@@ -1040,6 +1042,9 @@ $("#library").addEventListener("click", function (ev) {
 function openArtist(key) {
   api("/api/browse/artist/" + key).then(function (d) {
     $("#artistTitle").textContent = d.artist.title;
+    AF.key = key; AF.name = d.artist.title;
+    $("#artistQ").placeholder = "Search only " + d.artist.title;
+    artistReset();
     $("#artistSections").innerHTML = d.sections.map(function (s) {
       return "<h2>" + esc(s.name) + '</h2><div class="grid">' + s.albums.map(function (a) {
         return '<button class="f tile" data-album="' + esc(a.key) + '">' + tileArt(albumArt(a.key, 240)) + '<div class="t">' + esc(a.title) +
@@ -1052,6 +1057,52 @@ function openArtist(key) {
     focusFirst();
     topTracks(key, d.artist.title);
   }).catch(function (e) { toast("Couldn't open the artist: " + e.message); });
+}
+// The search box on their page (2026-12-27, as the app's artist pages have): only their music, as you type (app.py
+// /api/browse/artist/<key>/find). With words in it, what's found is shown in place of their albums; Back brings those
+// back, and Back again leaves the page. OK on a song plays it, then the rest of the songs found, as Search does.
+var AF = { key: null, name: "", timer: null, seq: 0, found: null, waiting: false, go: false };
+var artistWords = function () { return $("#artistQ").value.trim(); };
+function artistReset() {
+  clearTimeout(AF.timer); AF.seq++; AF.found = null; AF.waiting = AF.go = false;
+  $("#artistQ").value = "";
+  artistDraw();
+}
+function artistAll() { artistReset(); scroller("artist").scrollTop = 0; focusFirst(); }
+$("#artistQ").addEventListener("input", function () {
+  clearTimeout(AF.timer); AF.go = false;
+  AF.waiting = artistWords().length > 1;
+  AF.timer = setTimeout(artistSearch, 450);
+});
+$("#artistQ").addEventListener("blur", function () { $("#artistQ").removeAttribute("data-done"); });
+function artistSearch() {
+  var q = artistWords(), seq = ++AF.seq;
+  clearTimeout(AF.timer);
+  if (q.length < 2) { AF.found = null; AF.waiting = false; return artistDraw(q ? "Type at least two letters." : ""); }
+  AF.waiting = true;
+  $("#artistNote").textContent = "Searching…"; $("#artistNote").hidden = false;
+  api("/api/browse/artist/" + AF.key + "/find?q=" + encodeURIComponent(q)).then(function (d) {
+    if (seq !== AF.seq) return;           // (a newer search, or another artist)
+    AF.found = d; AF.waiting = false;
+    var none = !d.albums.length && !d.tracks.length;
+    artistDraw(none ? "Nothing of theirs in your library matches “" + q + "”." : "Press Back for all their music.");
+    var here = document.activeElement;
+    if (AF.go && S.screen === "artist" && (here === $("#artistQ") || !visible(here))) focusFirstResult();   // (not if they've moved on)
+    AF.go = false;
+  }).catch(function (e) {
+    if (seq !== AF.seq) return;
+    AF.found = null; AF.waiting = AF.go = false;
+    artistDraw("Couldn't search: " + e.message);
+    if (S.screen === "artist" && !visible(document.activeElement)) focusEl($("#artistQ"));
+  });
+}
+function artistDraw(note) {
+  var d = AF.found;
+  $("#artistFound").innerHTML = d ? foundAlbums(d.albums, d.totals[0]) + foundSongs(d.tracks, d.totals[1]) : "";
+  $("#artistFound").hidden = !d; $("#artistSections").hidden = !!d;
+  $("#artistNote").textContent = note || ""; $("#artistNote").hidden = !note;
+  lazy($("#artistFound"));
+  markPlaying();
 }
 // Top Tracks (2026-12-12: app.py artist_top): the library's songs of the artist's list, as a tile above their
 // albums that opens them as a list. Tidal's own aren't here: the TV plays the library only.
@@ -1070,7 +1121,9 @@ function topTracks(key, name) {
 $("#artist").addEventListener("click", function (ev) {
   if (ev.target.closest("[data-top-tracks]") && S.topList) return openList(S.topList);
   var b = ev.target.closest("[data-album]");
-  if (b) openAlbum(b.getAttribute("data-album"));
+  if (b) return openAlbum(b.getAttribute("data-album"));
+  b = ev.target.closest("[data-song]");
+  if (b && AF.found) P.start(AF.found.tracks, +b.getAttribute("data-song"), "Search: " + artistWords(), { shuffle: false });
 });
 function openAlbum(key) {
   api("/api/browse/album/" + key).then(function (d) {
@@ -1102,29 +1155,40 @@ function runSearch() {
     renderSearch(q);
   }).catch(function (e) { if (seq === searchSeq) $("#searchNote").textContent = "Couldn't search: " + e.message; });
 }
-function renderSearch(q) {
-  var d = S.found, tot = d.totals || [0, 0, 0];
-  var count = function (shown, total) { return total > shown ? " (first " + shown + " of " + total.toLocaleString() + ")" : " (" + total + ")"; };
-  var html = "";
-  if (d.artists.length) html += "<h2>Artists" + count(d.artists.length, tot[0]) + '</h2><div class="grid artists">' + d.artists.map(function (x) {
-    return '<button class="f tile" data-artist="' + esc(x.key) + '">' + tileArt(thumbArt(x.thumb, 240), esc((x.title || "?").charAt(0))) +
-      '<div class="t">' + esc(x.title) + '</div><div class="s">' + plural(x.albums, "album") + "</div></button>";
-  }).join("") + "</div>";
-  if (d.albums.length) html += "<h2>Albums" + count(d.albums.length, tot[1]) + '</h2><div class="grid">' + d.albums.map(function (a) {
+// (a search's albums and songs: Search's, and an artist's page's)
+var foundCount = function (shown, total) { return total > shown ? " (first " + shown + " of " + total.toLocaleString() + ")" : " (" + total + ")"; };
+function foundAlbums(albums, total) {
+  return !albums.length ? "" : "<h2>Albums" + foundCount(albums.length, total) + '</h2><div class="grid">' + albums.map(function (a) {
     return '<button class="f tile" data-album="' + esc(a.key) + '">' + tileArt(albumArt(a.key, 240)) + '<div class="t">' + esc(a.title) +
       '</div><div class="s">' + esc(a.artist || "") + (a.year ? " · " + a.year : "") + "</div></button>";
   }).join("") + "</div>";
-  if (d.tracks.length) html += "<h2>Songs" + count(d.tracks.length, tot[2]) + '</h2><div class="tracks">' + d.tracks.map(function (t, i) {
+}
+function foundSongs(tracks, total) {
+  return !tracks.length ? "" : "<h2>Songs" + foundCount(tracks.length, total) + '</h2><div class="tracks">' + tracks.map(function (t, i) {
     return '<button class="f trk" data-song="' + i + '" data-rk="' + esc(t.ratingKey) + '"><span class="n">' + (i + 1) +
       '</span>' + trkArt(t) + '<span class="tt"><div>' + esc(t.title) + '</div><div class="a">' + esc(t.artist) + " · " + esc(t.album) +
       '</div></span><span class="d">' + fmt(t.duration) + "</span></button>";
   }).join("") + "</div>";
+}
+function renderSearch(q) {
+  var d = S.found, tot = d.totals || [0, 0, 0];
+  var html = "";
+  if (d.artists.length) html += "<h2>Artists" + foundCount(d.artists.length, tot[0]) + '</h2><div class="grid artists">' + d.artists.map(function (x) {
+    return '<button class="f tile" data-artist="' + esc(x.key) + '">' + tileArt(thumbArt(x.thumb, 240), esc((x.title || "?").charAt(0))) +
+      '<div class="t">' + esc(x.title) + '</div><div class="s">' + plural(x.albums, "album") + "</div></button>";
+  }).join("") + "</div>";
+  html += foundAlbums(d.albums, tot[1]) + foundSongs(d.tracks, tot[2]);
   $("#searchResults").innerHTML = html;
   $("#searchNote").textContent = html ? "" : "Nothing in your library matches “" + q + "”.";
   lazy($("#search"));
   markPlaying();
 }
 function focusFirstResult() {
+  if (S.screen === "artist") {
+    if (AF.waiting) { AF.go = true; artistSearch(); return focusEl($("#artistQ")); }   // (Done, or ↓, before it's searched: there once it has)
+    var at = [].filter.call(document.querySelectorAll("#artistFound .f, #artistSections .f"), visible)[0];
+    return focusEl(at || $("#artistQ"));
+  }
   var first = [].filter.call(document.querySelectorAll("#searchResults .f"), visible)[0];
   if (first) focusEl(first); else focusEl($("#searchQ"));
 }

@@ -181,7 +181,8 @@ img { display: block; }
   border: .15rem solid var(--line); background: var(--panel); color: var(--text); }
 .search-in:focus { border-color: var(--accent); box-shadow: none; }
 .search-note { margin: .6rem .3rem 0; }
-#searchResults .tracks { padding-top: .2rem; }
+.search-in.small { font-size: 1.2rem; padding: .55rem 1rem; max-width: 34rem; }
+#searchResults .tracks, #artistFound .tracks { padding-top: .2rem; }
 
 /* who's listening */
 .who { text-align: center; padding-top: 1.4rem; }
