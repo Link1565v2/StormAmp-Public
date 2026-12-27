@@ -706,7 +706,7 @@ person signing in again on that headset replaces their last sign-in there; witho
 runs out or is disconnected. StormAmp can't tell StormLight from any other program holding someone's Plex sign-in:
 asking in the headset is StormLight's part, and it lets in no one who couldn't sign in with Plex anyway.
 
-The owner sees them under **Services › StormLight** (a page of its own: the last tab along the top of Services; `GET`/`POST /api/stormlight`):
+The owner sees them under **Services › StormLight** (a page of its own: a tab along the top of Services; `GET`/`POST /api/stormlight`):
 each one signed in, whose it is, when it signed in and was last used, with **Disconnect** (asked twice). StormLight
 keeps the Plex sign-in and the yes, so Disconnect signs out all that person's StormLights and keeps them out until
 **Allow Again** (under **Disconnected**). **Allow Sign-In From StormLight** is off to begin with; turned off, StormLight
@@ -2577,10 +2577,10 @@ strikes anywhere, top to bottom: On This Device and From My PC pictures start wi
 
 ### AI Helper
 
-Settings › Server › **AI Helper** (the owner only) links an AI service to the server: OpenAI (ChatGPT), Claude,
+Settings › Server › **AI Helper**, or **Services › AI Helper** (the same form; the owner only), links an AI service to the server: OpenAI (ChatGPT), Claude,
 Gemini, or Ollama on a PC of your own. Paste its API key (Ollama needs only its address); it's kept encrypted on
 the server and never sent back to a browser. **Test Connection** checks it, **Forget** removes it. With
-**Strike Points From AI** on, **Ask AI** in a Custom picture's strike point editor sends the AI a small copy of the
+**Suggest Thunderstorm Strike Points** ticked, **Ask AI** in a Custom picture's strike point editor sends the AI a small copy of the
 picture and puts the strike points it gives on the skyline for you to check. Only Custom pictures are ever sent
 (`aihelp.py`).
 

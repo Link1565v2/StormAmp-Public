@@ -75,7 +75,9 @@ function tdUploadNote(u) {
 const MQ_PID = "stormlight";
 // (Services › Tidarr's page, the owner's, the same way: 23 Dec 2026, the user's ask. Before, a window from Settings)
 const TDR_PID = "tidarr";
-const OWN_PIDS = [MQ_PID, TDR_PID];
+// (Services › AI Helper, the owner's: 27 Dec 2026, the user's ask. The same form as Settings › Server's: stormpicsui.js)
+const AI_PID = "aihelper";
+const OWN_PIDS = [MQ_PID, TDR_PID, AI_PID];
 
 function tdSvcTabs() {
   const keys = svcKeys(), own = OWN_PIDS.includes(S.tdPid);
@@ -85,7 +87,8 @@ function tdSvcTabs() {
     // (the owner's: Tidarr, the Tidal downloader; StormLight, the VR cinema, signed in with people's own Plex sign-in;
     // each a page of its own. Never anyone else's: the server keeps their set-up to the owner too)
     `${S.server ? `<button type="button" role="tab" data-tidarr-tab="1" aria-selected="${S.tdPid === TDR_PID}">Tidarr</button>` +
-      `<button type="button" role="tab" data-stormlight-tab="1" aria-selected="${S.tdPid === MQ_PID}">StormLight</button>` : ""}</nav>`;
+      `<button type="button" role="tab" data-stormlight-tab="1" aria-selected="${S.tdPid === MQ_PID}">StormLight</button>` +
+      `<button type="button" role="tab" data-ai-tab="1" aria-selected="${S.tdPid === AI_PID}">AI Helper</button>` : ""}</nav>`;
 }
 // (a phone's tab row scrolls sideways: the selected tab scrolled into it)
 function tdTabShown(page) {
@@ -176,6 +179,22 @@ async function stormlightPage() {
   });
 }
 
+// Services › AI Helper (the owner's): the form Settings › Server › AI Helper opens in a window, as a page
+async function aiHelperPage() {
+  const page = $("#tdPage");
+  clearInterval(tdPoll);                           // (no service's sync watched from here)
+  if (!S.server) { S.tdPid = null; return tidalRender(); }
+  let f;
+  try { f = await StormPicsUI.aiForm(); } catch (e) {
+    if (S.tdPid === AI_PID) page.innerHTML = `${tdSvcTabs()}<p class="bad">${esc(e.message)}</p><p><button id="tdRetry">Try Again</button></p>`;
+    return;
+  }
+  if (S.tdPid !== AI_PID || !isSvc(S.app)) return;    // moved on meanwhile
+  page.innerHTML = `${tdSvcTabs()}<div class="mq-page">${f.html(`<button type="button" id="aiSave" class="primary">Save</button>`)}</div>`;
+  tdTabShown(page);
+  f.wire(page.querySelector(".mq-page"));
+}
+
 // Each section of a service's page folds away: open or shut kept on this device, for each service
 // and section ("ppe.tdSecs": {"<service>.<section>": true/false}). Open to begin with.
 const TD_SECS = "ppe.tdSecs";
@@ -220,6 +239,7 @@ async function tidalRender() {
   if (pid || S.tdHold?.svc !== svc) { tdHoldDone(false); page.innerHTML = `<p class="muted">Loading…</p>`; }   // (held: see tdRefresh)
   if (pid === MQ_PID) return stormlightPage();          // (Services › StormLight: its own page, not a service's)
   if (pid === TDR_PID) return tidarrPage();          // (Services › Tidarr: the same)
+  if (pid === AI_PID) return aiHelperPage();         // (Services › AI Helper: the same)
   try {
     const st = await api(tdApi());
     if (!S.playlists.length) S.playlists = await api("/api/playlists");
@@ -290,6 +310,7 @@ async function tdRefresh1(note) {
   // sync going, drew the page again and emptied its boxes: the user's report, 23 Dec 2026. Its own Save and
   // Disconnect draw it again themselves)
   if (S.tdPid === TDR_PID) return;
+  if (S.tdPid === AI_PID) return;                  // (Services › AI Helper: the same, its key box)
   if (!S.tdPid || !S.td?.songs) {
     S.tdScroll = $("#viewTidal").scrollTop;
     // (2026-12-08, the user's ask: a playlist's sync changed on the overview used to jump the page to the top - it was
@@ -1013,6 +1034,7 @@ $("#tdPage").addEventListener("click", async (ev) => {
   }
   if (el?.dataset.stormlightTab) return S.tdPid === MQ_PID ? null : openTidalSongs(MQ_PID);
   if (el?.dataset.tidarrTab) return S.tdPid === TDR_PID ? null : openTidalSongs(TDR_PID);
+  if (el?.dataset.aiTab) return S.tdPid === AI_PID ? null : openTidalSongs(AI_PID);
   if (ev.target.closest(".mq-page, .tdr-own")) return;   // (their own buttons and boxes: stormlightPage, tidarrPage)
   // a click on a song's line, away from its links: as its Change / Find button (not when
   // it ends a text selection)

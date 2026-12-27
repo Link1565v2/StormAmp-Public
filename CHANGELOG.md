@@ -7,6 +7,7 @@ page is reloaded. StormAmp's history before 13 November 2026 isn't recorded here
 
 ## 27 December 2026
 
+- **AI Helper in Services too:** the server's owner has an **AI Helper** tab in Services, after StormLight, with the same settings as Settings › Server › AI Helper. Shows once the app or page is reloaded.
 - **The Samsung TV app's first screen takes your accent colour too:** the TV app's own launch screen, shown for a second or so before StormAmp's, now uses the colour of whoever listened last on that TV, as the rest of the TV does. Needs a server restart and the new TV app (1.0.7) on the TV.
 - **A StormAmp app for Linux (not out yet):** the Windows app's Linux twin is built: tray, media keys, downloads, Music on This Computer, notifications, YouTube Music uploads and Rip CD, as an AppImage, a .deb or an Arch package. Once it's published, a Linux computer's browser offers it, and **Settings › Account › Linux App** gets it. Needs a server restart.
 - **The TV's starting screen takes your accent colour too:** the glow, the bar and the logo on the screen while StormAmp starts on the TV are in the colour of whoever listened last on that TV. Shows once the TV app is opened again.

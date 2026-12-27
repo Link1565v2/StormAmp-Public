@@ -6,7 +6,7 @@
 // - Strike Points: the picture with each bolt drawn, from where it starts in the clouds (blue) to where it lands
 //   (yellow). Drag either end; tap the picture to add one; Guess Again, Ask AI (a Custom one, with the AI helper set
 //   up), Delete Point, Clear All; or Plain Bolts (none: bolts anywhere, top to bottom).
-// - AI Helper (Settings › Server, the owner's): the AI that can suggest strike points (aihelp.py).
+// - AI Helper (Settings › Server and Services › AI Helper, the owner's): the AI that can suggest strike points (aihelp.py).
 const StormPicsUI = (() => {
   const SP = window.StormPics;
   const owner = () => document.body.classList.contains("is-owner");
@@ -336,12 +336,12 @@ const StormPicsUI = (() => {
     setTimeout(open);
   }
 
-  // ---- Settings › Server › AI Helper (the owner's)
-  async function aiDialog() {
-    let s;
-    try { s = await api("/api/aihelper"); } catch (e) { return toast(e.message, 8000); }
+  // ---- AI Helper (the owner's): one form, in a window (Settings › Server) and as a page (Services › AI Helper, tidal.js)
+  // html(save): the form, with the page's own Save button beside the others; wire(b): its buttons; save(b): "" or what's wrong
+  async function aiForm() {
+    let s = await api("/api/aihelper");
     const prov = (id) => s.providers.find((x) => x.id === id);
-    const html = `<div class="sp-ai">
+    const html = (save = "") => `<div class="sp-ai">
       <p class="muted small">An AI the server can ask for help with jobs that need a look at a picture. For now: suggesting where lightning strikes in Thunderstorm's Custom pictures (Ask AI in Edit Strike Points). Only you, the server's owner, can use it.</p>
       <p class="muted small">With OpenAI, Anthropic or Google, the picture is sent to that company and the cost (well under a cent a picture) goes on your account with them. Ollama runs on a PC of your own, so pictures stay on your network.</p>
       <label class="set-lbl">Provider <select id="aiProv"><option value="">Not Set Up</option>${s.providers.map((x) => `<option value="${esc(x.id)}"${x.id === s.provider ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label>
@@ -352,7 +352,7 @@ const StormPicsUI = (() => {
       <label class="set-lbl">Model <input id="aiModel" autocomplete="off" spellcheck="false" maxlength="100"></label>
       <p class="muted small" id="aiModelSays"></p>
       <label class="sp-sw"><input type="checkbox" id="aiStrikes"${s.strikes ? " checked" : ""}> Suggest Thunderstorm Strike Points</label>
-      <p class="sp-acts"><button type="button" id="aiTest">Test Connection</button> <button type="button" id="aiForget" class="danger-ghost">Forget</button></p>
+      <p class="sp-acts">${save}<button type="button" id="aiTest">Test Connection</button> <button type="button" id="aiForget" class="danger-ghost">Forget</button></p>
       <p id="aiSays" class="small" role="status"></p>
     </div>`;
     const read = (b) => {
@@ -363,9 +363,13 @@ const StormPicsUI = (() => {
       }
       return out;
     };
-    await dialog("AI Helper", html, {
-      ok: "Save",
-      onOpen: (b) => {
+    const save = async (b) => {
+      try { s = await api("/api/aihelper", read(b)); } catch (e) { return e.message; }
+      return "";
+    };
+    return {
+      html, save,
+      wire: (b) => {
         const pv = b.querySelector("#aiProv"), model = b.querySelector("#aiModel");
         model.value = s.model || prov(s.provider)?.model || "";
         let last = s.provider;
@@ -386,16 +390,25 @@ const StormPicsUI = (() => {
         };
         b.querySelector("#aiForget").onclick = async () => {
           try { s = await api("/api/aihelper/forget", {}); pv.value = ""; b.querySelector("#aiKey").value = ""; show(); says.className = "small"; says.textContent = "Forgotten: the key and settings are gone from the server."; }
-          catch (e) { says.textContent = e.message; }
+          catch (e) { says.className = "small notice bad"; says.textContent = e.message; }
+        };
+        const sv = b.querySelector("#aiSave");      // (the page's; a window has its own)
+        if (sv) sv.onclick = async () => {
+          sv.disabled = true;
+          const bad = await save(b);
+          sv.disabled = false;
+          if (!bad) { b.querySelector("#aiKey").value = ""; show(); }
+          says.className = `small notice ${bad ? "bad" : "good"}`; says.textContent = bad || "Saved.";
         };
       },
-      check: async (b) => {
-        try { s = await api("/api/aihelper", read(b)); } catch (e) { return e.message; }
-        return "";
-      },
-    });
+    };
+  }
+  async function aiDialog() {
+    let f;
+    try { f = await aiForm(); } catch (e) { return toast(e.message, 8000); }
+    await dialog("AI Helper", f.html(), { ok: "Save", onOpen: f.wire, check: f.save });
   }
 
-  return { open, editor, aiDialog };
+  return { open, editor, aiForm, aiDialog };
 })();
 window.StormPicsUI = StormPicsUI;
