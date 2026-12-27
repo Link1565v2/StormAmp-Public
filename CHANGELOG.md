@@ -7,6 +7,7 @@ page is reloaded. StormAmp's history before 13 November 2026 isn't recorded here
 
 ## 27 December 2026
 
+- **The TV takes your accent colour too:** the TV player's buttons, the highlight that moves with the remote, progress bars and logo are now in the accent colour of whoever's listening, as on their phone and computer (the splash while it starts stays orange). Shows once the TV app is opened again.
 - **The logo takes your accent colour:** pick an accent colour in Settings › Look and the StormAmp logo's bolt and "Amp" change to it straight away, as StormLight's logo does: in the header, the sign-in page and the loading screen, and on the TV. Amber, or a grey close to the text colour, keeps them orange. The app icons on your home screen can't change, so they stay orange. Shows once the app or page is reloaded.
 
 ## 26 December 2026

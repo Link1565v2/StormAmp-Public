@@ -26,7 +26,8 @@ img { display: block; }
    of icons/brand-mark.png in the text colour) with its bolt in --logo, and the name. The name is
    two stencils of a picture (icons/brand-word-storm.png and -amp.png, cut from brand-word.png, drawn
    in Impact) as the TV doesn't have that font: STORM in the text colour, AMP in --logo. --logo is
-   Plex orange, or the person's accent colour (tv.js logoColour), as StormLight's logo follows its own. */
+   Plex orange, or the person's accent colour (tv.js tvAccent, which sets --accent too), as StormLight's
+   logo follows its own. */
 .brand { display: flex; align-items: center; flex: none; margin-right: 2.4rem; }
 .brand .word { position: relative; display: block; flex: none; height: 1.95rem; width: 11.37rem; }   /* (brand-word.png's 781 x 134) */
 .brand .word::before, .brand .word::after { content: ""; position: absolute; top: 0; left: 0; right: 0; bottom: 0; }
