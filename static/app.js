@@ -6366,17 +6366,40 @@ function linuxPkgFor(ua) {
   if (/\bArch\b|Manjaro|EndeavourOS|Garuda|CachyOS/i.test(ua)) return "pacman";
   return "appimage";
 }
-// (what to do with the file once it's downloaded; `file` is its name as the server sends it)
+// (what to do with the file once it's downloaded; `file` is its name as the server sends it). Each command has a Copy
+// button beside it (28 Dec 2026), handled by linuxCopyClicks.
 function linuxInstallSteps(kind, file) {
   const f = `~/Downloads/${file}`;
+  const cmd = (c) => `<code>${esc(c)}</code> <button type="button" class="lp-copy" data-cmd="${esc(c)}" style="padding:1px 8px;font-size:.85em">Copy</button>`;
   if (kind === "deb") return `<ol class="small"><li>Open <b>${esc(file)}</b> from your Downloads: your software installer opens it, and <b>Install</b> asks for your password.</li>
-    <li>Or in a terminal: <code>sudo apt install ${esc(f)}</code></li>
+    <li>Or in a terminal: ${cmd(`sudo apt install ${f}`)}</li>
     <li>StormAmp is then in your apps menu.</li></ol>`;
-  if (kind === "pacman") return `<ol class="small"><li>In a terminal: <code>sudo pacman -U ${esc(f)}</code></li>
+  if (kind === "pacman") return `<ol class="small"><li>In a terminal: ${cmd(`sudo pacman -U ${f}`)}</li>
     <li>StormAmp is then in your apps menu.</li></ol>`;
-  return `<ol class="small"><li>Make it able to run: in your file manager, its Properties › Permissions › <b>Allow executing file as program</b>; or in a terminal: <code>chmod +x ${esc(f)}</code></li>
-    <li>Open it (double-click, or <code>${esc(f)}</code> in the terminal). Keep it where it is, or move it somewhere of your own first, like <code>~/Applications</code>: it updates itself there.</li>
-    <li>If it won't start on Ubuntu or Mint, install FUSE 2 once: <code>sudo apt install libfuse2t64</code> (on older ones <code>libfuse2</code>).</li></ol>`;
+  return `<ol class="small"><li>Make it able to run: in your file manager, its Properties › Permissions › <b>Allow executing file as program</b>; or in a terminal: ${cmd(`chmod +x ${f}`)}</li>
+    <li>Open it (double-click, or ${cmd(f)} in the terminal). Keep it where it is, or move it somewhere of your own first, like <code>~/Applications</code>: it updates itself there.</li>
+    <li>If it won't start on Ubuntu or Mint, install FUSE 2 once: ${cmd("sudo apt install libfuse2t64")} (on older ones <code>libfuse2</code>).</li></ol>`;
+}
+// The Copy buttons in a box's install steps: the clipboard, or (a page on plain http, where browsers keep it from pages)
+// a hidden box copied the old way; if neither works, the command is selected for Ctrl+C.
+function linuxCopyClicks(b) {
+  b.addEventListener("click", async (ev) => {
+    const btn = ev.target.closest(".lp-copy");
+    if (!btn) return;
+    ev.preventDefault();
+    const text = btn.dataset.cmd;
+    let ok = false;
+    try { await navigator.clipboard.writeText(text); ok = true; } catch {}
+    if (!ok) {
+      const t = document.createElement("textarea");
+      t.value = text; t.setAttribute("readonly", ""); t.style.cssText = "position:fixed;left:-9999px;top:0";
+      b.appendChild(t); t.select();
+      try { ok = document.execCommand("copy"); } catch {}
+      t.remove();
+    }
+    if (ok) { btn.textContent = "Copied ✓"; setTimeout(() => { btn.textContent = "Copy"; }, 2000); }
+    else { const c = btn.previousElementSibling; const r = document.createRange(); r.selectNodeContents(c); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); btn.textContent = "Press Ctrl+C"; }
+  });
 }
 async function offerLinuxApp(asked) {
   const ua = navigator.userAgent, KEY = "ppe.linuxAppOffer", PICK = "ppe.linuxPkg";
@@ -6414,6 +6437,7 @@ async function offerLinuxApp(asked) {
     `<div class="lp-steps"></div>`,
     { ok: "Download", cancel: "Not Now", onOpen: (b) => {
       draw(b);
+      linuxCopyClicks(b);
       b.onchange = (ev) => {
         if (ev.target.name === "linuxPkg") kind = ev.target.value;
         else if (ev.target.name === "linuxArch") { arch = ev.target.value; if (!has(kind, arch)) kind = Object.keys(LINUX_PKGS).find((k) => has(k, arch)) || kind; }
@@ -6427,7 +6451,7 @@ async function offerLinuxApp(asked) {
   location.href = `/api/app/linux/${kind}-${arch}`;
   // (the steps again, as the box went with the click: the download goes on behind this)
   setTimeout(() => dialog("Installing the Linux App",
-    `<p>${esc(file())} is downloading (${mb(kind, arch)}). Once it's done:</p>` + linuxInstallSteps(kind, file()), { ok: "", cancel: "Close" }), 400);
+    `<p>${esc(file())} is downloading (${mb(kind, arch)}). Once it's done:</p>` + linuxInstallSteps(kind, file()), { ok: "", cancel: "Close", onOpen: linuxCopyClicks }), 400);
 }
 // The watch app (2026-11-13: Settings › Devices › Watch App): its download, and how to put it on a watch. Wear OS
 // only installs apps from its Play Store or over adb (wireless debugging), so the first install is from the phone (Install on Watch) or by hand; after that it updates itself.

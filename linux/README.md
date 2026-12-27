@@ -50,8 +50,8 @@ Open StormAmp in a browser on the Linux computer, signed in: it offers **Get the
 **Settings › Devices › Linux App** has it any time (not on phones, TVs or Chromebooks, and not inside the apps). It shows
 the AppImage, the .deb and the Arch package, for x64 or arm64 (the browser's guess ticked). The kind ticked first is the
 one picked last time in that browser, or the one that suits the distro when the browser names it (some Firefox builds
-say Ubuntu, Mint, Debian, Arch or Manjaro), or else the AppImage. How to install the one ticked shows under it, and again
-once the download starts:
+say Ubuntu, Mint, Debian, Arch or Manjaro), or else the AppImage. How to install the one ticked shows under it, each command with a
+**Copy** button, and again once the download starts:
 
 - **AppImage** (any Linux): `chmod +x ~/Downloads/StormAmpPlayer-<version>-x64.AppImage` (or Properties ›
   Permissions › Allow executing file as program), then open it. Move it somewhere of your own first, like
