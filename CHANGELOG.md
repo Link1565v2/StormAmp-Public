@@ -5,6 +5,10 @@ the [StormAmp guide](README.md). "Needs a server restart" means it works once th
 been restarted (the tray icon's menu › Restart server); page changes show once the app or
 page is reloaded. StormAmp's history before 13 November 2026 isn't recorded here.
 
+## 28 December 2026
+
+- **Clearer small icons:** in the tray, the taskbar and a window's title bar, StormAmp's icon is now just its speaker, the dark circle with the S, on white (amber for the server's tray icon). In the Windows app 1.0.35 and the Linux app 1.0.2, which offer the update themselves.
+
 ## 27 December 2026
 
 - **Get the Linux App, with a choice:** on a Linux computer's browser, **Get the Linux App** (offered once a month) and **Settings › Devices › Linux App** now show the AppImage, the .deb and the Arch package for x64 or arm64, with the one for your distro ticked where the browser says which (otherwise the AppImage, which runs anywhere), and how to install the one you pick (each command with a **Copy** button), again once it's downloading. Not offered on phones, TVs or inside the apps. Shows once the page is reloaded.
