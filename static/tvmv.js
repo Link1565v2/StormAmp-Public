@@ -5,7 +5,7 @@
 //   its own sound, from where the song is: the song waits. Back goes back to the song, from
 //   where the video was. The choice is kept (this TV): while it's on, each song with a video
 //   plays it (the next one too, when a video ends).
-// - While a video shows: OK pauses it, ◀ ▶ skip 10 s; the play/pause, next and previous keys,
+// - While a video shows: OK brings up the player bar (tvbar.js; play/pause from there), ◀ ▶ skip 10 s; the play/pause, next and previous keys,
 //   and Play on… from the phone or computer, work the video (next and previous, the songs).
 // - The TV's media player fetches the video without this page's sign-in, so its address has
 //   the stream key (tv.js SK), as the songs' do.
@@ -19,7 +19,7 @@ var TvMv = (function () {
   el.className = "tvmv"; el.hidden = true;
   el.innerHTML = '<video></video>' +
     '<div class="tvmv-song"><div class="tvmv-text"><b class="tvmv-title"></b><span class="tvmv-artist"></span>' +
-    '<small>OK pause · ◀ ▶ 10 s · Back for the song</small></div></div>';
+    '<small>OK controls · ◀ ▶ 10 s · Back for the song</small></div></div>';
   document.body.appendChild(el);
   var video = el.querySelector("video"), song = el.querySelector(".tvmv-song");
 

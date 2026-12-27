@@ -1236,8 +1236,7 @@ Cacodemon whose jaw moves with the music, along with Cyberdemon, Mancubus and Ic
 
 The **visualisers** are on the TVs too (`static/tvviz.js`, the bars button on Now Playing): the
 same six as the web app's, always full screen, with the song small in the bottom-left
-corner, shown as *Song Info In Full Screen* says (below); OK is the remote's tap, showing it for a
-while. ▶ or ▼ the next one, ◀ or ▲
+corner, shown as *Song Info In Full Screen* says (below). OK brings up the player bar (below). ▶ or ▼ the next one, ◀ or ▲
 the one before (OK used to be the next one too, until 24 November 2026); Back leaves it; the media
 keys work as usual. The visualiser settings are each person's (`/api/prefs` "viz", kept on each device
 too, for offline; a device that had its own before sends them up the first time), so the TV
@@ -1273,12 +1272,19 @@ re-synced.
 
 **Music videos** are on the TVs too (`static/tvmv.js`): a song with one has the film button on Now
 Playing, which plays the video full screen with its own sound from where the song is (the song
-waits). OK pauses it, ◀ ▶ skip 10 s, the media keys and *Play on…* work it (next and previous go
+waits). OK brings up the player bar (below), ◀ ▶ skip 10 s, the media keys and *Play on…* work it (next and previous go
 to the next song, and its video if it has one); Back goes back to the song, from where the video
 got to. The choice is kept on that TV: while it's on, each song with a video plays it. The TV
 put away (Home, another app) pauses the video where it is; back, it carries on if it was playing. The TV's
 media player fetches the video with the stream key, as the songs. Not yet: an artist's videos
 on the TV's artist pages.
+
+The **player bar** over the full-screen visualiser and music videos (`static/tvbar.js`, 28 December 2026) is for
+remotes with no play/pause key: OK (the centre button) brings it up with the song, a progress line and Previous,
+Back 10 s, Play/Pause, Forward 10 s and Next, Play/Pause chosen. ◀ ▶ move along it, OK presses the one chosen, and
+it goes after 5 s with no key pressed (each key keeps it up longer). Back puts the bar away first; Back again leaves
+full screen. With the bar away the keys are as above, and the media keys work either way. Its keys are taken on
+`window` before `tvviz.js`'s and `tvmv.js`'s (on `document`), and it wraps `ppeBack` for the Android TV app's Back.
 
 ## Android app (and Android Auto)
 

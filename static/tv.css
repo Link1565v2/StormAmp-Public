@@ -238,3 +238,23 @@ body.tvz-on > header, body.tvz-on > main, body.tvz-on > footer { visibility: hid
 .tvz-text b, .tvz-text span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tvz-text span { opacity: .78; }
 .tvz-text span:empty { display: none; }
+/* the player bar over the visualiser and music videos (tvbar.js): OK brings it up, inside the 5% a TV may crop */
+.tvbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; padding: 5rem 5% 2.6rem; color: #fff;
+  background: linear-gradient(to top, rgba(0,0,0,.88), rgba(0,0,0,.6) 60%, rgba(0,0,0,0)); text-shadow: 0 1px 3px rgba(0,0,0,.8); }
+.tvbar[hidden] { display: none; }
+.tvbar-text b, .tvbar-text span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tvbar-text b { font-size: 1.3rem; font-weight: 600; }
+.tvbar-text span { opacity: .8; margin-top: .15rem; }
+.tvbar-line { display: flex; align-items: center; margin: 1rem 0 1.2rem; font-size: .9rem; }
+.tvbar-line span { flex: none; min-width: 3.6rem; opacity: .85; }
+.tvbar-len { text-align: right; }
+.tvbar-track { flex: 1; height: .35rem; margin: 0 1rem; background: rgba(255,255,255,.25); border-radius: .2rem; overflow: hidden; }
+.tvbar-fill { height: 100%; width: 0; background: var(--accent); }
+.tvbar-btns { display: flex; justify-content: center; align-items: center; }
+.tvbar-b { width: 4.4rem; height: 4.4rem; margin: 0 .9rem; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  color: #fff; background: rgba(255,255,255,.12); flex: none; }
+.tvbar-b svg { width: 2rem; height: 2rem; fill: currentColor; }
+.tvbar-b.tvbar-play { width: 5.6rem; height: 5.6rem; }
+.tvbar-b.tvbar-play svg { width: 2.6rem; height: 2.6rem; }
+.tvbar-b.on { background: var(--accent); color: var(--accent-ink); box-shadow: 0 0 0 .2rem #fff; }
+body.tvbar-on .tvz-song, body.tvbar-on .tvmv-song { visibility: hidden; }

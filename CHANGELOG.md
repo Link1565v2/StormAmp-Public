@@ -7,6 +7,7 @@ page is reloaded. StormAmp's history before 13 November 2026 isn't recorded here
 
 ## 28 December 2026
 
+- **Play/pause on the TV in full screen:** in the full-screen visualiser and music videos on the Samsung and Android TV apps, **OK** (the remote's centre button) now brings up a player bar with **Play/Pause** chosen, plus Previous, Back 10 s, Forward 10 s, Next and how far through the song is, so remotes with no play/pause button can pause without leaving full screen. ◀ ▶ move along it, OK presses, and it goes after a few seconds; Back puts it away, and Back again leaves full screen. (OK used to show the song on the visualiser and pause a video straight away.) The TV picks it up the next time StormAmp opens on it.
 - **Clearer small icons:** in the tray, the taskbar and a window's title bar, StormAmp's icon is now just its speaker, the dark circle with the S, on white (amber for the server's tray icon). In the Windows app 1.0.35 and the Linux app 1.0.2, which offer the update themselves.
 
 ## 27 December 2026
