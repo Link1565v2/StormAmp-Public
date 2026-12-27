@@ -44,8 +44,62 @@ function openTv(url, hash) {
     sessionStorage.setItem("opened", "1");
     history.replaceState(null, "", "#change"); history.pushState(null, "", "#app");
     hash = (hash ? hash + "&" : "#") + "tvapp=2";
+    if (lid) hash += "&tvlid=" + lid;                      // (for the splash's colour next time)
   } catch (e) { /* (then its page has no Change Server) */ }
   location.href = url + "/tv.html" + (hash || "");
+}
+
+// ---- the splash in the accent colour of whoever last listened on this TV (27 Dec 2026). StormAmp's page can't hand
+// this one anything (another site's), so this app makes an id of its own (lid), hands it to the page (#tvlid=), which
+// tells the server who's listening under it, and asks the server for that person's colour by it (/api/tvlook, app.py
+// and tvlook.py), keeping it for the next start. paint: as static/tvaccent.js's tvAccent (the same colours), on
+// launcher.css's variables. StormAmp's own amber, or none: the splash as it is.
+var lid = get("lid");
+if (!/^[0-9a-f]{32}$/.test(lid)) {
+  try {
+    var rnd = new Uint8Array(16);
+    crypto.getRandomValues(rnd);
+    lid = Array.prototype.map.call(rnd, function (x) { return ("0" + x.toString(16)).slice(-2); }).join("");
+    localStorage.setItem("lid", lid);
+  } catch (e) { lid = ""; }
+}
+function paint(hex) {
+  var root = document.documentElement.style, ps = ["--accent", "--accent-ink", "--logo", "--glow", "--glow0", "--splash1", "--splash2"];
+  var mine = typeof hex === "string" && /^#[0-9a-f]{6}$/i.test(hex) && hex.toLowerCase() !== "#e5a00d";
+  if (!mine) {
+    ps.forEach(function (p) { root.removeProperty(p); });
+    return;
+  }
+  var c = [1, 3, 5].map(function (i) { return parseInt(hex.slice(i, i + 2), 16); }), bg = [18, 18, 17];
+  function lum(v) {
+    var l = v.map(function (x) { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); });
+    return 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2];
+  }
+  function contrast(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+  function hx(v) { return "#" + v.map(function (x) { return ("0" + Math.round(x).toString(16)).slice(-2); }).join(""); }
+  for (var i = 0; i < 25 && contrast(c, bg) < 3; i++) c = c.map(function (x) { return x + (255 - x) * 0.08; });
+  var hi = Math.max.apply(null, c), grey = hi - Math.min.apply(null, c) < 0.25 * Math.max(hi, 1);
+  root.setProperty("--accent", hx(c));
+  root.setProperty("--accent-ink", contrast(c, [255, 255, 255]) >= 3 ? "#ffffff" : "#141414");
+  if (grey && contrast(c, [240, 239, 234]) < 1.6) root.removeProperty("--logo");
+  else root.setProperty("--logo", hx(c));
+  // the splash: its glow, and the warm middle of its background, tinted with the colour as it is (not lightened)
+  var o = [1, 3, 5].map(function (i) { return parseInt(hex.slice(i, i + 2), 16); }), rgb = o.join(", ");
+  function tint(f) { return hx(o.map(function (x, k) { return bg[k] + (x - bg[k]) * f; })); }
+  root.setProperty("--glow", "rgba(" + rgb + ", .16)");
+  root.setProperty("--glow0", "rgba(" + rgb + ", 0)");
+  root.setProperty("--splash1", tint(0.12));
+  root.setProperty("--splash2", tint(0.04));
+}
+try { paint(get("accent")); } catch (e) { /* (the colour never stops it starting) */ }
+function askColour(url) {
+  if (!lid || typeof fetch !== "function") return;
+  fetch(url + "/api/tvlook?id=" + lid, { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+    if (!j) return;                                         // (an older StormAmp, without it: as it was)
+    var c = typeof j.accent === "string" && /^#[0-9a-f]{6}$/i.test(j.accent) ? j.accent : "";
+    try { c ? localStorage.setItem("accent", c) : localStorage.removeItem("accent"); } catch (e) { /* */ }
+    try { paint(c); } catch (e) { /* */ }
+  }, function () { /* (no answer: next time) */ });
 }
 
 // Which look (or connect, or Type the Address Instead) is the latest: a look's answers that come after
@@ -60,6 +114,7 @@ function connect(url) {
   msg.className = "msg"; msg.textContent = ""; form.hidden = true; splash.className = "splash";
   // (quiet for the first moment: usually it's connected before there's anything to say)
   var say = setTimeout(function () { msg.textContent = "Connecting to " + url + "…"; }, 1500);
+  askColour(url);
   var done = false;
   var timer = setTimeout(function () { if (!done) { done = true; clearTimeout(say); ask("No answer from " + url + "."); } }, 10000);
   // (any answer will do: the app's page can't read another site's, but it gets one if the server's up)

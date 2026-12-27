@@ -1529,8 +1529,10 @@ Details: [linux/README.md](linux/README.md).
   The TV player takes it too, for whoever's listening (its buttons, focus, progress bars and
   logo, lightened like the dark theme's), and so does its splash while it starts (the glow, the
   bar and the logo, in the last listener's colour kept on that TV: `static/tvaccent.js`, loaded
-  first). The installed TV app's own launch screen before it, a second or so, stays orange: it's
-  part of the app, and doesn't know who's listening yet. The Android app's own screens (car, notification)
+  first). The Samsung TV app's own launch screen before it takes the last listener's colour too
+  (TV app 1.0.7: it makes an id of its own, the TV page tells the server who's listening under it,
+  and the app asks `/api/tvlook` for that person's colour and keeps it: `tvlook.py`); an older TV
+  app's stays orange. The Android app's own screens (car, notification)
   keep amber, and the home-screen and launcher icons can't change, so they stay orange.
 - **Playlists with Edit Mode off** have the basic edits only: **+ Add songs** (beside the Play
   buttons; on a phone, beside Edit playlist) opens the library to add from, with a bar at the

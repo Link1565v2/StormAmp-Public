@@ -7,25 +7,34 @@ html { font-size: 1.25vw; }               /* 24px at 1920 wide */
 html, body { margin: 0; height: 100%; overflow: hidden; }
 body { background: #121211; color: #f0efea; font-family: "Samsung One", "SamsungOne", Tizen, sans-serif; }
 [hidden] { display: none !important; }
+/* the colours: StormAmp's own amber, or those of whoever last listened on this TV (launcher.js paint) */
+:root { --accent: #e5a00d; --logo: #e5a00d; --glow: rgba(229, 160, 13, .16); --glow0: rgba(229, 160, 13, 0);
+  --splash1: #2b2416; --splash2: #1a1814; }
 
 .splash { position: absolute; top: 0; left: 0; right: 0; bottom: 0; overflow: hidden;
-  background: radial-gradient(ellipse 60% 55% at 50% 44%, #2b2416 0%, #1a1814 45%, #121211 100%); }
+  background: radial-gradient(ellipse 60% 55% at 50% 44%, var(--splash1) 0%, var(--splash2) 45%, #121211 100%); }
 .splash .glow { position: absolute; left: 50%; top: 42%; width: 34rem; height: 34rem; margin: -17rem 0 0 -17rem;
-  border-radius: 50%; background: radial-gradient(circle, rgba(229, 160, 13, .16) 0%, rgba(229, 160, 13, 0) 70%);
+  border-radius: 50%; background: radial-gradient(circle, var(--glow) 0%, var(--glow0) 70%);
   -webkit-animation: splash-breathe 3.2s ease-in-out infinite; animation: splash-breathe 3.2s ease-in-out infinite; }
 /* (52rem wide: inside what a TV that crops its edges still shows, photo of the Android TV box 30 Nov 2026) */
 .splash .box { position: absolute; left: 50%; top: 50%; width: 52rem; margin-left: -26rem;
   -webkit-transform: translateY(-50%); transform: translateY(-50%); text-align: center; }
-.splash .logo { display: block; width: 19rem; height: auto; margin: 0 auto;
+/* the logo: logo.png as two stencils, the white parts (logo-ink.png) and the bolt and AMP (logo-accent.png) in --logo */
+.splash .logo { position: relative; display: block; width: 19rem; height: 14.82rem; margin: 0 auto;   /* (logo.png's 1018 x 794) */
   -webkit-animation: splash-in .7s ease-out both; animation: splash-in .7s ease-out both; }
+.splash .logo::before, .splash .logo::after { content: ""; position: absolute; top: 0; left: 0; right: 0; bottom: 0; }
+.splash .logo::before { background: #ffffff;
+  -webkit-mask: url(logo-ink.png) center / contain no-repeat; mask: url(logo-ink.png) center / contain no-repeat; }
+.splash .logo::after { background: var(--logo);
+  -webkit-mask: url(logo-accent.png) center / contain no-repeat; mask: url(logo-accent.png) center / contain no-repeat; }
 .splash .bar { position: relative; width: 12rem; height: .22rem; margin: 2.6rem auto 0; border-radius: .2rem;
   background: rgba(240, 239, 234, .1); overflow: hidden; }
 .splash .bar::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 35%; border-radius: .2rem;
-  background: #e5a00d; -webkit-animation: splash-run 1.3s ease-in-out infinite; animation: splash-run 1.3s ease-in-out infinite; }
+  background: var(--accent); -webkit-animation: splash-run 1.3s ease-in-out infinite; animation: splash-run 1.3s ease-in-out infinite; }
 .splash .msg { font-size: 1.15rem; color: #a3a29b; margin: 1.3rem 0 0; min-height: 1.6rem; }
 .splash .msg.err { color: #ff8a7a; }
 .splash.asking .bar { display: none; }
-.splash.asking .logo { width: 14rem; }   /* (smaller while asking: the set-up and its buttons clear of the bottom edge) */
+.splash.asking .logo { width: 14rem; height: 10.92rem; }   /* (smaller while asking: the set-up and its buttons clear of the bottom edge) */
 
 @-webkit-keyframes splash-in { from { opacity: 0; -webkit-transform: scale(.94); } to { opacity: 1; -webkit-transform: none; } }
 @keyframes splash-in { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
@@ -49,7 +58,7 @@ body { background: #121211; color: #f0efea; font-family: "Samsung One", "Samsung
 .form .addr-row input.port { width: 6rem; }
 .form .hint { margin: .7rem 0; font-size: 1rem; color: #a3a29b; }
 .form button.sch { margin: 0; min-width: 7.5rem; border-radius: .5rem; }
-.form input:focus, .form button:focus { outline: none; box-shadow: 0 0 0 .2rem #e5a00d; }
+.form input:focus, .form button:focus { outline: none; box-shadow: 0 0 0 .2rem var(--accent); }
 
 /* setting up from a phone (launcher.js setUp): the QR code, and the code to type */
 .setup { margin-top: 1.4rem; text-align: left; }
@@ -57,7 +66,7 @@ body { background: #121211; color: #f0efea; font-family: "Samsung One", "Samsung
 .setup .how { overflow: hidden; padding: .4rem; margin: -.4rem; }   /* (room for a button's focus ring, which overflow would cut off) */
 .setup p { margin: 0 0 .6rem; font-size: 1.1rem; color: #c9c8c1; }
 .setup .big { font-size: 1.5rem; color: #f0efea; }
-.setup .code { font-size: 3rem; letter-spacing: .3rem; color: #e5a00d; font-weight: bold; margin: .4rem 0 .8rem; }
+.setup .code { font-size: 3rem; letter-spacing: .3rem; color: var(--accent); font-weight: bold; margin: .4rem 0 .8rem; }
 .setup .small { font-size: .95rem; color: #a3a29b; }
 .setup button { font: inherit; font-size: 1.1rem; padding: .6rem 1.4rem; margin: .4rem .8rem 0 0; border-radius: 2rem; border: 0;
   background: #2a2a27; color: inherit; }

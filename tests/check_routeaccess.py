@@ -54,7 +54,7 @@ SAMPLES = [  # (method, path with its query, owner only?): one or more for every
     ("GET", "/api/playlists", False), ("GET", "/api/prefs", False), ("GET", "/api/push/config", False),
     ("POST", "/api/push/register", False), ("POST", "/api/push/forget", False), ("GET", "/api/notify", False),
     ("GET", "/api/push/setup", O), ("POST", "/api/push/setup", O),   # (Settings › Server › Push Notifications)
-    ("GET", "/api/nowart/123", False), ("GET", "/api/sessions", False), ("GET", "/api/owner-pin", True), ("POST", "/api/owner-pin", True), ("GET", "/api/my-pin", False), ("POST", "/api/my-pin", False), ("GET", "/api/tvsetup/waiting", False), ("POST", "/api/tvsetup/claim", False), ("GET", "/api/tvsetup/status", False), ("GET", "/api/apikeys", False),
+    ("GET", "/api/nowart/123", False), ("GET", "/api/sessions", False), ("GET", "/api/owner-pin", True), ("POST", "/api/owner-pin", True), ("GET", "/api/my-pin", False), ("POST", "/api/my-pin", False), ("GET", "/api/tvsetup/waiting", False), ("POST", "/api/tvsetup/claim", False), ("GET", "/api/tvsetup/status", False), ("POST", "/api/tvlook/set", False), ("GET", "/api/apikeys", False),
     ("POST", "/api/apikeys", False), ("POST", "/api/apikeys/revoke", False),
     ("GET", "/api/apikeys/homeassistant.zip", False), ("POST", "/api/sessions/end", False),
     ("POST", "/api/watch/session", False), ("GET", "/api/playlists/123", False),
@@ -127,7 +127,8 @@ REMOTE = [("POST", "/api/remote/state"), ("GET", "/api/remote/continue"), ("POST
 OPEN_API = {"/api/session", "/api/find", "/api/home/proof", "/api/logout", "/api/plex/start", "/api/plex/tvstart",
             "/api/plex/finish", "/api/plex/home", "/api/plex/home/face", "/api/plex/home/pick", "/api/stormlight/signin", "/api/marquee/signin", "/api/profiles", "/api/profiles/switch", "/api/profiles/forget",
             "/api/setup/start", "/api/setup/servers", "/api/setup/connect",
-            "/api/tvsetup/wait", "/api/tvsetup/done", "/api/tvsetup/ticket", "/api/tvsetup/wrong", "/api/tvsetup/finish"}
+            "/api/tvsetup/wait", "/api/tvsetup/done", "/api/tvsetup/ticket", "/api/tvsetup/wrong", "/api/tvsetup/finish",
+            "/api/tvlook"}
 PARTY_OPEN = {("POST", "/api/party/join"), ("GET", "/api/party/at")}
 PARTY_GUEST = PARTY_OPEN | {("GET", "/api/party/view"), ("GET", "/api/party/poll"), ("GET", "/api/party/search"),
                             ("GET", "/api/party/cover"), ("GET", "/api/party/face"), ("POST", "/api/party/add"),

@@ -203,8 +203,9 @@ def word_stencils():
     # (splash-logo-ink.png) from the orange bolt and AMP (splash-logo-accent.png), for tv.css's .splash
     w, h, px = read_png(os.path.join(HERE, "static", "icons", "splash-logo.png"))
     orange = lambda p: p[2] < 0.6 * p[0]
-    for rel, want in (("splash-logo-ink", False), ("splash-logo-accent", True)):
-        save(f"static/icons/{rel}.png", w, h, [WHITE + (p[3],) if p[3] and orange(p) == want else (0, 0, 0, 0) for p in px])
+    for rel, want in (("splash-logo-ink", False), ("splash-logo-accent", True)):   # (and the TV app's launch screen's)
+        save(f"static/icons/{rel}.png", w, h, [WHITE + (p[3],) if p[3] and orange(p) == want else (0, 0, 0, 0) for p in px],
+             "tizen/" + rel.replace("splash-", "") + ".png")
 
 
 def one_shape():

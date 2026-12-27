@@ -98,7 +98,7 @@ dependencies {
 // both kinds of TV are set up from a phone the same way (MainActivity.tvSetupFile serves it)
 val tvSetupDir = layout.buildDirectory.dir("generated/tvsetup")
 val tvSetupAssets = tasks.register<Copy>("tvSetupAssets") {
-    from(rootProject.file("../tizen")) { include("index.html", "launcher.js", "setup.js", "launcher.css", "logo.png") }
+    from(rootProject.file("../tizen")) { include("index.html", "launcher.js", "setup.js", "launcher.css", "logo.png", "logo-ink.png", "logo-accent.png") }
     into(tvSetupDir.map { it.dir("tvsetup") })
 }
 android.sourceSets["main"].assets.srcDir(tvSetupDir.get().asFile)   // (a plain folder: the build refuses a Provider here)

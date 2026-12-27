@@ -162,6 +162,10 @@ function leave() {
 // the Android TV app has too). Only there: a Samsung TV app from before 1.0.6 has no such list, nor has a browser. The
 // newer one says so as it opens this page (#tvapp=2), which is two steps on from its list.
 if (/[#&]tvapp=2\b/.test(location.hash || "")) try { sessionStorage.setItem("tv.app", "2"); } catch (e) { /* */ }
+// The TV app's own id (launcher 1.0.7, #tvlid=): the server's told who's listening under it, so the app's
+// launch screen, before this page, can be in their accent colour next time (tvlook.py)
+var tvLid = (/[#&]tvlid=([0-9a-f]{32})\b/.exec(location.hash || "") || [])[1] || "";
+try { if (tvLid) sessionStorage.setItem("tv.lid", tvLid); else tvLid = sessionStorage.getItem("tv.lid") || ""; } catch (e) { /* */ }
 var canChange = !!(APP && APP.tvChangeServer);
 if (!APP) try { canChange = sessionStorage.getItem("tv.app") === "2" && history.length > 2; } catch (e) { /* */ }
 function changeServer() {
@@ -848,6 +852,7 @@ function loadHome() {
     if (typeof VizCfg !== "undefined" && r[1].viz) VizCfg.take(r[1].viz);
     if (window.TvViz) TvViz.accent(r[1].accent);
     tvAccent(r[1].accent);
+    if (tvLid) api("/api/tvlook/set", { id: tvLid }).catch(function () { /* (an older StormAmp: the launch screen stays orange) */ });
     renderHome();
   });
 }

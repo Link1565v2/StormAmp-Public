@@ -50,7 +50,13 @@ changes, an AI coding tool can help you adapt the TV app to suit your own TV: po
 
 Opening, it shows StormAmp's splash screen (the logo on a warm glow, a gold line running
 under it) while it connects; the TV page (`static/tv.html`, `#boot`) carries on with the same
-splash until its first screen is ready. The splash's styles are a file of their own
+splash until its first screen is ready. Both are in the accent colour of whoever last listened on
+the TV (TV app 1.0.7, 27 Dec 2026): the app can't read the TV page's, another site's, so it makes a
+random id of its own (`lid`), hands it to the page (`#tvlid=`), which tells the server who's
+listening under it (`POST /api/tvlook/set`), and asks the server for that person's colour by it
+(`GET /api/tvlook?id=`, open: only the colour goes out), keeping it for its next start. The logo is
+`logo.png` as two stencils, `logo-ink.png` and `logo-accent.png` (`tools/make_icons.py`), which the
+Android TV app copies in too. The splash's styles are a file of their own
 (`launcher.css`): Samsung TV apps ignore styles written into the page, as they do scripts,
 which had left the icon full size in the top left.
 

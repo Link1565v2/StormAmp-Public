@@ -79,6 +79,7 @@ import remote as remote_mod
 import party as party_mod
 import queues as queues_mod
 import lastplace
+import tvlook
 import textsearch
 import toptracks
 import topcache
@@ -322,6 +323,7 @@ remote = remote_mod.Remote()   # "Play on…": each person's players (remote.py)
 parties = party_mod.Parties()  # parties: friends adding to what one player is playing (party.py)
 queues = queues_mod.Queues(os.path.join(DATA, "queues.json"))   # recent queues, to get one back (queues.py)
 places = lastplace.Places(os.path.join(DATA, "lastplace.json"))   # each player's last place, to carry on from (lastplace.py)
+tvlooks = tvlook.TvLooks(os.path.join(DATA, "tvlook.json"))   # who last listened on each TV app, for its splash (tvlook.py)
 # songs lent from a phone to another player through the server (lent.py, 5 Dec 2026): never kept, never in a backup
 # (keep_state_copy takes only the *.json at the top of DATA), emptied at start (main) and when its person signs out
 lent = lent_mod.Lent(os.path.join(DATA, "lent"), log=lambda m: print(m, flush=True))
@@ -8213,7 +8215,8 @@ OPEN_API = {"/api/session", "/api/find", "/api/home/proof", "/api/logout", "/api
             "/api/profiles", "/api/profiles/switch", "/api/profiles/forget",
             "/api/setup/start", "/api/setup/servers", "/api/setup/connect",
             # (a TV being set up from a phone: the TV's own asks, and its page swapping its ticket for a sign-in)
-            "/api/tvsetup/wait", "/api/tvsetup/done", "/api/tvsetup/ticket", "/api/tvsetup/wrong", "/api/tvsetup/finish"}
+            "/api/tvsetup/wait", "/api/tvsetup/done", "/api/tvsetup/ticket", "/api/tvsetup/wrong", "/api/tvsetup/finish",
+            "/api/tvlook"}    # (a TV app's launch screen asking for its last listener's accent colour: tvlook.py)
 # A device (a browser, the Android app, a TV) can keep several people signed in, like Plex's
 # profiles ("Who's listening?" in app.js and tv.js): each person's own session, in its own
 # HttpOnly cookie named for them, beside the usual session cookie, which holds whoever's
@@ -9200,6 +9203,15 @@ class Handler(BaseHTTPRequestHandler):
             if not _within(_proof_asks, self._ip(), 30, 60) or not auth.live_sid(sid):
                 raise ApiError(404, "Not found")     # (only a sign-in that's still good, audit 2026-11-20)
             return self._send(200, {"proof": auth.home_proof(sid, n)})
+        if p == "/api/tvlook":
+            # the TV app's launch screen (tizen/launcher.js): the accent colour of whoever last listened on it, by the
+            # random id it made for itself (tvlook.py). Open to any page (the launcher isn't one of this server's); only
+            # the colour goes out, to whoever has the id
+            if self.command != "GET":
+                raise ApiError(405, "Method not allowed")
+            uid = tvlooks.owner(urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("id", [""])[0])
+            accent = (prefs.get(uid) or {}).get("accent") if uid and users.name(uid) else None
+            return self._send(200, {"accent": accent}, headers={"Access-Control-Allow-Origin": "*", "Cache-Control": "no-store"})
         if p.startswith("/api/tvsetup/") and p in OPEN_API:
             return self._tv_setup_open(p)
         if p == "/api/session":
@@ -10695,6 +10707,15 @@ class Handler(BaseHTTPRequestHandler):
             r = _tv_results.get(tid + self.uid)
             mine = any(w["pid"] == tid and w["claim"] and w["claim"]["uid"] == self.uid for w in _tv_waiting.values())
         return self._send(200, {"state": r["state"] if r else "waiting" if mine else "gone"})
+
+    def _api_tvlook_set(self, p, q, m):
+        # the TV page (static/tv.js): this person is listening on the TV app with this id, for its launch screen's
+        # colour next time (tvlook.py)
+        try:
+            tvlooks.set(self._body().get("id"), self.uid)
+        except ValueError as e:
+            raise ApiError(400, str(e))
+        return self._send(200, {"ok": True})
 
     def _api_watch_session(self, p, q, m):
         # StormAmp's watch app (android/wear, 2026-11-11): a sign-in of its own, as the person signed in on the phone
@@ -13162,6 +13183,7 @@ API_ROUTES = [
     ("GET", "/api/tvsetup/waiting", "_api_tvsetup_waiting"),
     ("POST", "/api/tvsetup/claim", "_api_tvsetup_claim"),
     ("GET", "/api/tvsetup/status", "_api_tvsetup_status"),
+    ("POST", "/api/tvlook/set", "_api_tvlook_set"),
     ("GET", "/api/apikeys", "_api_apikeys"),
     ("POST", "/api/apikeys", "_api_apikeys_new"),
     ("POST", "/api/apikeys/revoke", "_api_apikeys_revoke"),
