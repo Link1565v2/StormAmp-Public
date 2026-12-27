@@ -2,13 +2,13 @@
 
     python tools\\make_icons.py [another folder to write it all to, to look at first]
 
-The design: StormAmp's logo (tools/logo-amp.svg, since 2026-12-27: the bolt "S" between two tallboy
-speakers, the speakers and letters white, the bolt in Plex orange) on a dark rounded square. "maskable"
+The design: StormAmp's logo (tools/logo-amp.svg, since 2026-12-27: a radio, its
+speaker the bolt "S" in a dark circle, the radio and letters white, the bolt in Plex orange) on a dark rounded square. "maskable"
 versions keep the drawing inside the middle 60% so Android can crop them to any shape. The S and bolt are
 tools/logo-mark.svg's, unchanged (traced on 2026-12-23 from a picture whose edges were jagged), so every size
 is drawn at that size from its lines.
 
-Writes static/icons/ (with the header's logo as two stencils, brand-mark.png the speakers and letters and
+Writes static/icons/ (with the header's logo as two stencils, brand-mark.png the radio and letters and
 brand-bolt.png the bolt, which the page colours itself so the ink follows the light or dark theme and the bolt
 the person's accent colour, and the TV's word split the same way: word_stencils), branding/, the
 Android and watch launcher icons, the Linux app's icons, the Samsung TV icon and logo, CleanFrame's stormamp.svg (still the plain S,
@@ -75,8 +75,8 @@ def read_png(path):
 
 
 def shapes():
-    """{"speakers": [polygon, ...], "letters": [...], "bolt": [...]}: the SVG's paths, curves as short lines
-    (filled even-odd, so the speakers' drivers are holes with their dust caps inside)."""
+    """{"body": [polygon, ...], "letters": [...], "bolt": [...]}: the SVG's paths, curves as short lines
+    (filled even-odd, so the radio's speaker and tuning slots are holes, and the S sits in the speaker)."""
     with open(SVG, encoding="utf-8") as f:
         svg = f.read()
     out = {}
@@ -133,7 +133,7 @@ def cover(polys, w, h, sx, sy, ox=0.0, oy=0.0, sub=16):
 
 
 S = shapes()
-INK = S["speakers"] + S["letters"]                # everything but the bolt: white, or dark on a light background
+INK = S["body"] + S["letters"]                # everything but the bolt: white, or dark on a light background
 
 
 def mark(w, h, sx, sy, ox, oy, ink=WHITE):
@@ -273,7 +273,7 @@ if __name__ == "__main__":
     save("static/icons/icon-512.png", 512, 512, icon(512), "tizen/icon.png", "linux/StormAmpPlayer/build/icon.png",
          "linux/StormAmpPlayer/src/icon.png")
     save("static/icons/maskable-512.png", 512, 512, icon(512, True))
-    bw, bh = 160, round(160 * VH / VW)                                             # (160 x 135)
+    bw, bh = 160, round(160 * VH / VW)                                             # (160 x 107)
     for part, rel in ((INK, "brand-mark"), (S["bolt"], "brand-bolt")):             # white shapes: the page colours them
         c = [round(255 * v) for v in cover(part, bw, bh, bw / VW, bh / VH)]
         save(f"static/icons/{rel}.png", bw, bh, [WHITE + (a,) if a else (0, 0, 0, 0) for a in c])
