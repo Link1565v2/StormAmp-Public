@@ -1125,9 +1125,10 @@ On Windows, the StormAmp Player app (see Windows app) does the same, with notifi
   FLAC, so the server sends those songs as Apple Lossless instead (see **FLAC on an iPhone or
   iPad** under Player).
 
-Icons are drawn by `python tools\make_icons.py` from `tools\logo-mark.svg` (the
-SB mark, bolt in Plex orange, traced from `tools\source-logo.png`): the web app's icons, the header logo, the logos in
-`branding`, the Android and watch launcher icons, the Samsung TV icon, and the Windows app's and tray's icons. After running it, run
+Icons are drawn by `python tools\make_icons.py` from `tools\logo-amp.svg`, StormAmp's logo since 27 December 2026:
+the SB mark of `tools\logo-mark.svg` (bolt in Plex orange, traced from `tools\source-logo.png`) between two tallboy
+speakers. It draws the web app's icons, the header logo, the logos in `branding` (their STORMAMP lettering is kept in
+`tools\lettering-logo.png` and `tools\lettering-wordmark.png`), the Android and watch launcher icons, the Samsung TV icon, and the Windows app's and tray's icons. After running it, run
 `tools\tray\make_server_icon.ps1` (the server's icon), then rebuild StormAmp.exe (`tools\build_tray.bat`, with
 StormAmp quit) and the apps. The Android TV banner and the Tizen 5.0 TV's icon aren't drawn by it.
 
@@ -1535,7 +1536,7 @@ Details: [linux/README.md](linux/README.md).
   It's made to read in both themes: darkened on the light one if needed, with white or black
   on it. The StormAmp logo follows it, as StormLight's does: the bolt and "Amp" take your colour
   (in the header, the sign-in page and the loading screen, in a browser and in the Android and
-  Windows apps, which show the same page), the S and "Storm" stay in the text colour. Amber, or a
+  Windows apps, which show the same page), the speakers, the S and "Storm" stay in the text colour. Amber, or a
   grey so near the text colour that the bolt would vanish into the S, leaves them Plex orange.
   The TV player takes it too, for whoever's listening (its buttons, focus, progress bars and
   logo, lightened like the dark theme's), and so does its splash while it starts (the glow, the

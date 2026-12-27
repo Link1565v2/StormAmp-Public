@@ -2,17 +2,19 @@
 
     python tools\\make_icons.py [another folder to write it all to, to look at first]
 
-The design: the "SB" mark (tools/logo-mark.svg: white letters, the lightning bolt in Plex orange) on a
-dark rounded square. "maskable" versions keep the drawing inside the middle 60% so Android can crop them
-to any shape. The mark was traced on 2026-12-23 from a picture whose edges were jagged (the bottom stroke
-made the same height on both sides of the bolt), so every size is drawn at that size from its lines.
+The design: StormAmp's logo (tools/logo-amp.svg, since 2026-12-27: the bolt "S" between two tallboy
+speakers, the speakers and letters white, the bolt in Plex orange) on a dark rounded square. "maskable"
+versions keep the drawing inside the middle 60% so Android can crop them to any shape. The S and bolt are
+tools/logo-mark.svg's, unchanged (traced on 2026-12-23 from a picture whose edges were jagged), so every size
+is drawn at that size from its lines.
 
-Writes static/icons/ (with the header's logo as two stencils, brand-mark.png the letters and brand-bolt.png
-the bolt, which the page colours itself so the letters follow the light or dark theme and the bolt the
-person's accent colour, and the TV's word split the same way: word_stencils), branding/, the
-Android and watch launcher icons, the Samsung TV icon and logo, CleanFrame's stormamp.svg, and
-tools/tray/stormamp.ico (StormAmp.exe's tray icon) with the Windows app's app.ico. In the logo and
-wordmark only the mark is redrawn: their STORMAMP lettering stays as it is in the file.
+Writes static/icons/ (with the header's logo as two stencils, brand-mark.png the speakers and letters and
+brand-bolt.png the bolt, which the page colours itself so the ink follows the light or dark theme and the bolt
+the person's accent colour, and the TV's word split the same way: word_stencils), branding/, the
+Android and watch launcher icons, the Samsung TV icon and logo, CleanFrame's stormamp.svg (still the plain S,
+from logo-mark.svg), and tools/tray/stormamp.ico (StormAmp.exe's tray icon) with the Windows app's app.ico.
+The logo and wordmark are put together from the logo and their STORMAMP lettering, kept as it was drawn in
+tools/lettering-logo.png and tools/lettering-wordmark.png.
 
 By hand after it: tools\\tray\\make_server_icon.ps1 (server.ico, from stormamp.ico). Not drawn here: the two
 pictures with a painted background, android's tv_banner.png and tizen/icon-ru7100.png.
@@ -25,8 +27,10 @@ import zlib
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TO = os.path.abspath(sys.argv[1]) if __name__ == "__main__" and len(sys.argv) > 1 else HERE
-SVG = os.path.join(HERE, "tools", "logo-mark.svg")
-VW, VH = 403, 457                                # the SVG's viewBox
+SVG = os.path.join(HERE, "tools", "logo-amp.svg")
+MARK_SVG = os.path.join(HERE, "tools", "logo-mark.svg")      # the plain S and bolt (CleanFrame's one shape)
+with open(SVG, encoding="utf-8") as _f:
+    VW, VH = (float(v) for v in re.search(r'viewBox="0 0 ([\d.]+) ([\d.]+)"', _f.read()).groups())
 BG = (0x1C, 0x1A, 0x16)                          # the icons' square, and the letters on a light background
 WHITE, ORANGE = (255, 255, 255), (0xE5, 0xA0, 0x0D)
 
@@ -71,7 +75,8 @@ def read_png(path):
 
 
 def shapes():
-    """{"letters": [polygon, ...], "bolt": [...]}: the SVG's two paths, curves as short lines."""
+    """{"speakers": [polygon, ...], "letters": [...], "bolt": [...]}: the SVG's paths, curves as short lines
+    (filled even-odd, so the speakers' drivers are holes with their dust caps inside)."""
     with open(SVG, encoding="utf-8") as f:
         svg = f.read()
     out = {}
@@ -128,10 +133,11 @@ def cover(polys, w, h, sx, sy, ox=0.0, oy=0.0, sub=16):
 
 
 S = shapes()
+INK = S["speakers"] + S["letters"]                # everything but the bolt: white, or dark on a light background
 
 
 def mark(w, h, sx, sy, ox, oy, ink=WHITE):
-    L, B = cover(S["letters"], w, h, sx, sy, ox, oy), cover(S["bolt"], w, h, sx, sy, ox, oy)
+    L, B = cover(INK, w, h, sx, sy, ox, oy), cover(S["bolt"], w, h, sx, sy, ox, oy)
     out = []
     for l, b in zip(L, B):
         a = min(1.0, l + b)
@@ -140,8 +146,8 @@ def mark(w, h, sx, sy, ox, oy, ink=WHITE):
 
 
 def icon(n, maskable=False):
-    """The icon: the mark centred on a dark rounded square (a full square for maskable)."""
-    th = round(n * (0.58 if maskable else 0.72)); tw = round(th * VW / VH)
+    """The icon: the logo centred on a dark rounded square (a full square for maskable)."""
+    tw = round(n * (0.6 if maskable else 0.84)); th = round(tw * VH / VW)
     m = mark(n, n, tw / VW, th / VH, (n - tw) // 2, (n - th) // 2)
     r, k = .2 * n, .2 * n * .5522847
     pts = [(r, 0), (n - r, 0), ("c", n - r + k, 0, n, r - k, n, r), (n, n - r), ("c", n, n - r + k, n - r + k, n, n - r, n),
@@ -180,12 +186,17 @@ def write(data, *rels):
         print("wrote", rel)
 
 
-def splice(rel, ox, oy, ink, *copies):
-    """a logo with the mark at ox, oy (at the SVG's own size) drawn again, the rest left as it is."""
-    w, h, px = read_png(os.path.join(HERE, *rel.split("/")))
-    m = mark(w, h, 1, 1, ox, oy, ink)
-    for y in range(oy - 4, oy + VH + 4):
-        px[y * w + ox - 4:y * w + ox + VW + 4] = m[y * w + ox - 4:y * w + ox + VW + 4]
+def lockup(rel, w, h, box, lettering, at, ink, *copies):
+    """a logo or wordmark put together: the logo fitted into box (x, y, width, height), centred, and the
+    STORMAMP lettering (tools/lettering-*.png: STORM white, AMP orange) at `at`, STORM in ink."""
+    bx, by, bw, bh = box
+    k = min(bw / VW, bh / VH)
+    px = mark(w, h, k, k, bx + (bw - VW * k) / 2, by + (bh - VH * k) / 2, ink)
+    lw, lh, lp = read_png(os.path.join(HERE, "tools", lettering))
+    for i, p in enumerate(lp):
+        if p[3]:
+            white = p[2] > 0.6 * p[0]                    # (STORM: white; AMP: orange, which stays)
+            px[(at[1] + i // lw) * w + at[0] + i % lw] = (ink if white else p[:3]) + (p[3],)
     save(rel, w, h, px, *copies)
 
 
@@ -210,8 +221,9 @@ def word_stencils():
 
 def one_shape():
     """CleanFrame's StormAmp mark: the letters and the bolt as one shape in a 24 x 24 box."""
-    with open(SVG, encoding="utf-8") as f:
+    with open(MARK_SVG, encoding="utf-8") as f:
         d = re.sub(r"\s+", " ", " ".join(re.findall(r'\bd="([^"]+)"', f.read())))
+    VW, VH = 403, 457                            # (logo-mark.svg's viewBox)
     k, n = 24 / VH, [0]
     def num(m):
         n[0] += 1                                # x, y, x, y...
@@ -244,21 +256,26 @@ def ico(sizes):
 
 
 if __name__ == "__main__":
-    save("tools/logo-mark.png", VW, VH, mark(VW, VH, 1, 1, 0, 0), "branding/stormamp-mark.png")
-    save("branding/stormamp-mark-dark.png", VW, VH, mark(VW, VH, 1, 1, 0, 0, BG))
+    mw, mh = round(VW), round(VH)
+    save("tools/logo-amp.png", mw, mh, mark(mw, mh, 1, 1, 0, 0), "branding/stormamp-mark.png")
+    save("branding/stormamp-mark-dark.png", mw, mh, mark(mw, mh, 1, 1, 0, 0, BG))
     save("branding/stormamp-icon-1024.png", 1024, 1024, icon(1024))
-    splice("branding/stormamp-logo.png", 308, 60, WHITE, "static/icons/splash-logo.png", "tizen/logo.png")
-    splice("branding/stormamp-logo-dark.png", 308, 60, BG)
-    splice("branding/stormamp-wordmark.png", 60, 60, WHITE)
-    splice("branding/stormamp-wordmark-dark.png", 60, 60, BG)
+    # the logo (1018 x 794: the logo over STORMAMP) and the wordmark (the logo beside it, 457 high, 60 px margins)
+    for ink, end in ((WHITE, ""), (BG, "-dark")):
+        lockup(f"branding/stormamp-logo{end}.png", 1018, 794, (60, 40, 898, 490), "lettering-logo.png", (60, 577), ink,
+               *(("static/icons/splash-logo.png", "tizen/logo.png") if ink == WHITE else ()))
+        ww = round(457 * VW / VH)
+        lockup(f"branding/stormamp-wordmark{end}.png", 60 + ww + 60 + 1626 + 61, 577, (60, 60, ww, 457),
+               "lettering-wordmark.png", (60 + ww + 60, 147), ink)
     res = "/src/main/res/mipmap-xxxhdpi/ic_launcher.png"
     save("static/icons/icon-32.png", 32, 32, icon(32))
     save("static/icons/icon-192.png", 192, 192, icon(192), "android/app" + res, "android/wear" + res)
     save("static/icons/icon-512.png", 512, 512, icon(512), "tizen/icon.png")
     save("static/icons/maskable-512.png", 512, 512, icon(512, True))
-    for part, rel in (("letters", "brand-mark"), ("bolt", "brand-bolt")):       # white shapes: the page colours them
-        c = [round(255 * v) for v in cover(S[part], 113, 128, 113 / VW, 128 / VH)]
-        save(f"static/icons/{rel}.png", 113, 128, [WHITE + (a,) if a else (0, 0, 0, 0) for a in c])
+    bw, bh = 160, round(160 * VH / VW)                                             # (160 x 135)
+    for part, rel in ((INK, "brand-mark"), (S["bolt"], "brand-bolt")):             # white shapes: the page colours them
+        c = [round(255 * v) for v in cover(part, bw, bh, bw / VW, bh / VH)]
+        save(f"static/icons/{rel}.png", bw, bh, [WHITE + (a,) if a else (0, 0, 0, 0) for a in c])
     write(ico((16, 20, 24, 32, 48, 256)), "tools/tray/stormamp.ico", "windows/StormAmpPlayer/app.ico")
     write(one_shape(), "tizen/cleanframe/stormamp.svg")
     word_stencils()
