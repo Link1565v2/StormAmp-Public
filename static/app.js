@@ -601,7 +601,7 @@ async function apiKeysDialog() {
     <div id="akBody">${list(d.keys)}</div>
     <div class="ak-new">
       <input id="akName" maxlength="60" placeholder="Name, e.g. Home Assistant" aria-label="Key name">
-      <select id="akScope" aria-label="What the key can do"><option value="control">Sees and Controls Playback</option><option value="play">Controls and Chooses Music</option><option value="read">Sees What's Playing Only</option>${S.user?.owner ? `<option value="tvapps">Updates the Samsung TV App Only</option>` : ""}</select>
+      <select id="akScope" aria-label="What the key can do"><option value="control">Sees and Controls Playback</option><option value="play">Controls and Chooses Music</option><option value="read">Sees What's Playing Only</option>${S.user?.owner || S.can?.tvApp ? `<option value="tvapps">Updates the Samsung TV App Only</option>` : ""}</select>
       <button type="button" id="akMake">Create Key</button>
     </div>
     <div id="akShow" hidden>
@@ -6601,27 +6601,51 @@ async function tvInstallDialog() {
 // The Samsung TV app from the server (27 Dec 2026, samsungtv.py; owner only): Samsung's Tizen tools (found, or fetched
 // when the owner asks), the owner's signing certificates (pointed at where they are; only their passwords are kept,
 // encrypted), the TVs, and Update: signed and installed in the background. Asked every second while it's open.
+// In the StormAmp app for Windows or Linux (27 Dec 2026, tvsign/) it's all done by that app, on that computer: the
+// certificates and their passwords never reach the server (StormAmpPC.tvState / tvCall, answered by ppeTvDone). In a
+// browser it's the owner's server doing it (samsungtv.py), until that goes.
+const tvCalls = {};
+let tvCallN = 0;
+window.ppeTvDone = (id, json) => { const f = tvCalls[id]; delete tvCalls[id]; if (f) f(json); };
 async function samsungTvDialog() {
+  const PC = window.StormAmpPC;
+  const viaApp = (() => { try { return !!(PC && typeof PC.tvSign === "function" && PC.tvSign()); } catch { return false; } })();
+  if (!viaApp && !S.user?.owner) {
+    return dialog("Samsung TV App", `<p>Putting StormAmp on your own Samsung TVs is done by the StormAmp app on your computer (Windows or Linux), so your Samsung certificates stay on that computer.</p>
+      <p class="small">Open StormAmp in that app, then Settings › Devices › Samsung TV App. Get the app from Settings › Devices.</p>`, { ok: "", cancel: "Close" });
+  }
+  const call = (what, body) => !viaApp ? api(`/api/samsungtv/${what}`, body || {}) : new Promise((res, rej) => {
+    const id = ++tvCallN;
+    tvCalls[id] = (json) => {
+      let o; try { o = JSON.parse(json); } catch { o = { error: "The app gave an answer StormAmp couldn't read" }; }
+      if (o && o.error) rej(new Error(o.error)); else res(o);
+    };
+    try { PC.tvCall(id, what, JSON.stringify(body || {})); } catch (e) { delete tvCalls[id]; rej(e); }
+  });
+  const state = async () => viaApp ? JSON.parse(PC.tvState()) : api("/api/samsungtv");
+  // (the words that differ: this computer, or the server)
+  const W = viaApp ? { here: "this computer", from: "from this computer", kept: "kept encrypted on this computer, and never sent to the server" }
+    : { here: "the server", from: "from here", kept: "kept encrypted on the server" };
   let s, certs = null, adding = false, drawn = "";
-  try { s = await api("/api/samsungtv"); } catch (e) { return toast(e.message, 8000); }
+  try { s = await state(); } catch (e) { return toast(e.message, 8000); }
   let timer = 0;
-  const FROM = { chosen: "the folder you chose", fetched: "fetched from Samsung", found: "found on the server" };
+  const FROM = { chosen: "the folder you chose", fetched: "fetched from Samsung", found: `found on ${W.here}` };
   const when = (t) => t ? new Date(t * 1000).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "";
-  const addrs = () => (s.addresses || []).map((a) => `<b>${esc(a)}</b>`).join(" or ") || "this server's address";
+  const addrs = () => (s.addresses || []).map((a) => `<b>${esc(a)}</b>`).join(" or ") || (viaApp ? "this computer's address" : "this server's address");
   const tizenPart = () => s.tizen
     ? `<p class="small muted">Using Samsung's Tizen tools in ${esc(s.tizen)} (${esc(FROM[s.tizenFrom] || s.tizenFrom)}). <a href="#" id="stTizMore">Change…</a></p>`
-    : `<p>To sign and install the TV app the server needs Samsung's <b>Tizen command line tools</b> (Tizen Studio's). StormAmp can't come with them.</p>` +
-      (s.canFetch ? `<p><button type="button" class="primary" id="stGet">Get Tizen CLI</button> <span class="small muted">fetches Samsung's installer (about ${s.fetchMB} MB) and installs it into StormAmp's data folder. By getting it you accept <a href="${esc(s.licence)}" target="_blank" rel="noopener">Samsung's Tizen Studio licence</a>.</span></p>`
-        : `<p class="small">Samsung has no Tizen tools for this kind of computer. Install Tizen Studio on one it supports (Windows, or 64-bit Intel/AMD Linux) and run StormAmp there.</p>`);
-  const pathPart = () => `<p class="wi-pair small" id="stPathRow" ${s.tizen && !s.chosen ? "hidden" : ""}><input type="text" id="stPath" placeholder="Or the tizen-studio folder already on the server" value="${esc(s.chosen || "")}" style="width:auto;flex:1">` +
+    : `<p>To sign and install the TV app ${W.here} needs Samsung's <b>Tizen command line tools</b> (Tizen Studio's). StormAmp can't come with them.</p>` +
+      (s.canFetch ? `<p><button type="button" class="primary" id="stGet">Get Tizen CLI</button> <span class="small muted">fetches Samsung's installer (about ${s.fetchMB} MB) and installs it into StormAmp's ${viaApp ? "own folder on this computer" : "data folder"}. By getting it you accept <a href="${esc(s.licence)}" target="_blank" rel="noopener">Samsung's Tizen Studio licence</a>.</span></p>`
+        : `<p class="small">Samsung has no Tizen tools for this kind of computer. Install Tizen Studio on one it supports (Windows, or 64-bit Intel/AMD Linux) and ${viaApp ? "use the StormAmp app" : "run StormAmp"} there.</p>`);
+  const pathPart = () => `<p class="wi-pair small" id="stPathRow" ${s.tizen && !s.chosen ? "hidden" : ""}><input type="text" id="stPath" placeholder="Or the tizen-studio folder already on ${W.here}" value="${esc(s.chosen || "")}" style="width:auto;flex:1">` +
     `<button type="button" id="stPathGo">Use This</button>${s.chosen ? `<button type="button" id="stPathClear">Look for One</button>` : ""}${s.tizenFrom === "fetched" ? `<button type="button" id="stRemove">Remove Samsung's Copy</button>` : ""}</p>`;
   const profPart = () => (s.profiles.length ? `<div class="sd-list">${s.profiles.map((p) => `<div class="sd-row"><div class="sd-what"><b>🔏 ${esc(p.name)}</b>` +
       `<div class="muted small">${esc(p.folder)} · ${p.duids ? `${p.duids} TV${p.duids === 1 ? "" : "s"} listed` : "TVs listed unknown"} · passwords saved ${when(p.since)}</div></div>` +
       `<button type="button" data-reprof="${esc(p.name)}">Change…</button><button type="button" class="danger-ghost" data-forget="${esc(p.name)}">Forget</button></div>`).join("")}</div>`
-      : `<p class="small">Choose the folder with your Samsung certificates (<code>author.p12</code> and <code>distributor.p12</code>, made with Tizen Studio's Certificate Manager), and type their two passwords once. The certificates stay where they are; StormAmp keeps only the passwords, encrypted, and uses them only to sign the TV app.</p>`) +
+      : `<p class="small">Choose the folder with your Samsung certificates (<code>author.p12</code> and <code>distributor.p12</code>, made with Tizen Studio's Certificate Manager), and type their two passwords once. The certificates stay where they are; StormAmp keeps only the passwords, ${W.kept}, and uses them only to sign the TV app.</p>`) +
     (adding || !s.profiles.length ? `<div class="st-add">${certs === null ? `<p class="small muted">Looking for certificates…</p>` :
-      (certs.length ? `<p class="small">Found on the server:</p>${certs.map((c, i) => `<label class="small st-cert"><input type="radio" name="stCert" value="${i}" ${i === 0 ? "checked" : ""}> <b>${esc(c.name)}</b> <span class="muted">${esc(c.folder)}${c.duids.length ? ` · ${c.duids.length} TV${c.duids.length === 1 ? "" : "s"}` : ""}</span></label>`).join("")}` +
-        `<label class="small st-cert"><input type="radio" name="stCert" value="typed" ${certs.length ? "" : "checked"}> Another folder:</label>` : `<p class="small muted">None found on the server: type the folder they're in.</p>`) +
+      (certs.length ? `<p class="small">Found on ${W.here}:</p>${certs.map((c, i) => `<label class="small st-cert"><input type="radio" name="stCert" value="${i}" ${i === 0 ? "checked" : ""}> <b>${esc(c.name)}</b> <span class="muted">${esc(c.folder)}${c.duids.length ? ` · ${c.duids.length} TV${c.duids.length === 1 ? "" : "s"}` : ""}</span></label>`).join("")}` +
+        `<label class="small st-cert"><input type="radio" name="stCert" value="typed" ${certs.length ? "" : "checked"}> Another folder:</label>` : `<p class="small muted">None found on ${W.here}: type the folder they're in.</p>`) +
       `<p class="wi-pair"><input type="text" id="stFolder" placeholder="The folder with author.p12 and distributor.p12" style="width:auto;flex:1"></p>` +
       `<p class="wi-pair"><input type="text" id="stName" maxlength="40" placeholder="Name, e.g. My TVs" style="width:auto;flex:1"></p>` +
       `<p class="wi-pair"><input type="password" id="stAuthPw" autocomplete="off" placeholder="Author certificate password" style="width:auto;flex:1"></p>` +
@@ -6630,7 +6654,7 @@ async function samsungTvDialog() {
       : `<p><button type="button" id="stAddProf">Add Certificates…</button></p>`);
   const tvRow = (t) => {
     const profs = s.profiles.length > 1 ? `<select data-tvprof="${esc(t.id)}" aria-label="Certificates for ${esc(t.name)}">${s.profiles.map((p) => `<option ${p.name === t.profile ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select>` : "";
-    const got = t.installed ? `StormAmp ${esc(t.installed)} from here ${when(t.at)}` : "Not installed from here yet";
+    const got = t.installed ? `StormAmp ${esc(t.installed)} ${W.from} ${when(t.at)}` : `Not installed ${W.from} yet`;
     return `<div class="sd-row"><div class="sd-what"><b>📺 ${esc(t.name)}</b>${t.behind && t.installed ? ' <span class="sd-here">Update Available</span>' : ""}` +
       `<div class="muted small">${esc(t.host)}${t.model ? ` · ${esc(t.model)}` : ""}${t.tizen ? ` · Tizen ${esc(t.tizen)}` : ""} · ${got}</div></div>${profs}` +
       `<button type="button" data-check="${esc(t.id)}" ${s.busy ? "disabled" : ""}>Check</button>` +
@@ -6638,7 +6662,7 @@ async function samsungTvDialog() {
       `<button type="button" class="danger-ghost" data-rmtv="${esc(t.id)}" aria-label="Remove ${esc(t.name)}">Remove</button></div>`;
   };
   const foundRow = (f) => `<div class="sd-row"><div class="sd-what"><b>📺 ${esc(f.name || f.model || f.host)}</b>` +
-    `<div class="muted small">${esc(f.host)}${f.model ? ` · ${esc(f.model)}` : ""}${f.devMode ? (s.addresses.includes(f.devIp) ? " · Developer Mode: this server" : ` · Developer Mode: ${esc(f.devIp || "on")}`) : " · Developer Mode off"}</div></div>` +
+    `<div class="muted small">${esc(f.host)}${f.model ? ` · ${esc(f.model)}` : ""}${f.devMode ? ((s.addresses || []).includes(f.devIp) ? ` · Developer Mode: ${W.here}` : ` · Developer Mode: ${esc(f.devIp || "on")}`) : " · Developer Mode off"}</div></div>` +
     `<button type="button" data-addfound="${esc(f.host)}" data-name="${esc(f.name || "")}">Add</button></div>`;
   const draw = (b) => {
     const key = JSON.stringify([s.tizen, s.tizenFrom, s.chosen, s.profiles, s.tvs, s.found, s.busy, s.auto, certs, adding, s.appOk]);
@@ -6661,22 +6685,22 @@ async function samsungTvDialog() {
     const pct = s.progress && s.phase === "fetching" ? ` ${s.progress}%` : "";
     const res = (s.results || []).map((r) => `<li class="${r.ok ? "" : "bad"}"><b>${esc(r.name)}</b>: ${esc(r.msg)}</li>`).join("");
     b.querySelector("#stStatus").innerHTML = (s.phase === "error" ? `<span class="bad">${esc(s.error)}</span>`
-      : !s.appOk ? `<span class="bad">This server hasn't got the TV app's files (its tizen folder).</span>`
+      : !s.appOk ? `<span class="bad">${viaApp ? "The TV app's files haven't come from the server yet." : "This server hasn't got the TV app's files (its tizen folder)."}</span>`
       : esc(s.detail || "") + pct + (s.busy ? " …" : "")) + (res ? `<ul class="small">${res}</ul>` : "");
   };
   const go = async (b, what, body) => {
-    try { s = await api(`/api/samsungtv/${what}`, body || {}); } catch (e) { toast(e.message, 8000); return false; }
+    try { s = await call(what, body); } catch (e) { toast(e.message, 8000); return false; }
     draw(b);
     return true;
   };
   const findCerts = async (b) => {
-    try { certs = (await api("/api/samsungtv/certs", {})).found || []; } catch (e) { certs = []; toast(e.message, 8000); }
+    try { certs = (await call("certs", {})).found || []; } catch (e) { certs = []; toast(e.message, 8000); }
     draw(b);
     const f = b.querySelector("#stFolder"), n = b.querySelector("#stName");
     if (certs.length && f && !f.value) { f.value = certs[0].folder; if (n && !n.value) n.value = certs[0].name; }
   };
   await dialog("Samsung TV App", `<div class="td-page sd-page st-page">
-    <p class="small">Puts StormAmp on your Samsung TVs from here, and keeps it up to date: signed with your own Samsung certificates and installed over each TV's Developer Mode, in the background. StormAmp's TV app is ${esc(s.app || "?")} on this server.</p>
+    <p class="small">Puts StormAmp on your Samsung TVs ${W.from}, and keeps it up to date: signed with your own Samsung certificates and installed over each TV's Developer Mode, in the background. StormAmp's TV app is ${esc(s.app || "?")} on the server.${viaApp ? "" : " (The StormAmp app for Windows or Linux can do this too, keeping the certificates on that computer.)"}</p>
     <h4 class="set-h">Samsung's Tools</h4><div id="stTizen"></div>
     <h4 class="set-h">Signing</h4><div id="stProfs"></div>
     <h4 class="set-h">TVs</h4>
@@ -6691,11 +6715,11 @@ async function samsungTvDialog() {
       ${s.docker ? "" : `<button type="button" id="stLook">Look on the Network</button>`}</p>
     <div id="stFound"></div>
     <p><button type="button" class="primary" id="stAll">Update All TVs</button></p>
-    <label class="small st-auto"><input type="checkbox" class="switch" id="stAuto"> <span><b>Update the TVs by Themselves</b><br><span class="muted">When this server brings a newer TV app, it's put on each TV that's on, checked every half hour. Never while a TV is playing.</span></span></label>
+    <label class="small st-auto"><input type="checkbox" class="switch" id="stAuto"> <span><b>Update the TVs by Themselves</b><br><span class="muted">${viaApp ? "While this app is open, when" : "When"} the server brings a newer TV app, it's put on each TV that's on, checked every half hour. Never while a TV is playing.</span></span></label>
     <div id="stStatus" class="small" aria-live="polite"></div></div>`, { ok: "", cancel: "Close", onOpen: (b) => {
     draw(b);
     if (!s.profiles.length) findCerts(b);
-    timer = setInterval(async () => { try { s = await api("/api/samsungtv"); draw(b); } catch {} }, 1000);
+    timer = setInterval(async () => { try { s = await state(); draw(b); } catch {} }, 1000);
     b.onchange = (ev) => {
       const t = ev.target;
       if (t.id === "stAuto") return go(b, "auto", { on: t.checked });
@@ -6729,7 +6753,7 @@ async function samsungTvDialog() {
         t.disabled = true;
         const ok = await go(b, "profile", { name: v("#stName").trim(), folder: v("#stFolder").trim(), author: v("#stAuthPw"), distributor: v("#stDistPw") });
         t.disabled = false;
-        if (ok) { adding = false; drawn = ""; draw(b); toast("Saved: the passwords are kept encrypted on the server"); }
+        if (ok) { adding = false; drawn = ""; draw(b); toast(`Saved: the passwords are ${W.kept}`); }
         return;
       }
       if (t.dataset.forget) {           // (asked twice: the passwords go; the certificate files aren't touched)

@@ -1335,6 +1335,9 @@ const PEOPLE_GROUPS = [
     ["rip.library", "Rip To Library", "Put what they rip into one of your Plex music folders (they choose which), named as Tidarr's downloads are.", "rip"],
     ["rip.folder", "Rip To Folder", "Keep what they rip in a folder of their choosing on their own PC. Formats other than FLAC are made by the server.", "rip"],
   ] },
+  { name: "Samsung TVs", grants: [
+    ["tvapp", "Samsung TV App", "Put StormAmp on their own Samsung TVs from the StormAmp app on their computer (Windows or Linux), signed with their own Samsung certificates, which stay on that computer. The server only hands out the TV app's files, and passes on an update asked for with their own API key."],
+  ] },
   { name: "Playlists", grants: [
     ["backups", "Playlist Backups", "Their playlists saved each night as CSV and M3U files, in a folder of their own (Settings › Playlist Backups)."],
   ] },

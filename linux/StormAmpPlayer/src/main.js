@@ -26,6 +26,7 @@ const { StormPics } = require("./stormpics");
 const { helperPath } = require("./helper");
 const { Ytm } = require("./ytm");
 const { Rip } = require("./rip");
+const { TvSign } = require("./tvsign");
 const autostart = require("./autostart");
 
 const TEST = !!process.env.STORMAMP_PLAYER_DATA;   // (a test copy: leaves the real settings, autostart and browser alone)
@@ -339,6 +340,7 @@ async function quit() {
   if (A.discord) A.discord.close();
   if (A.ytm) A.ytm.close();     // (syncing through this app stops with it)
   if (A.rip) A.rip.close();     // (a rip under way cancelled, what's half made cleared away, the tracks done kept)
+  if (A.tvsign) A.tvsign.close();   // (automatic TV updates and the relay stop with it)
   if (A.updates && A.updates.quietInstall) { try { await A.updates.install(false); } catch { } }   // (the new version from next time)
   try { keepPlace(); A.set.save(); } catch { }
   app.quit();
@@ -351,6 +353,7 @@ A.installUpdate = async () => {
   if (A.discord) A.discord.close();
   if (A.ytm) A.ytm.close();
   if (A.rip) A.rip.close();
+  if (A.tvsign) A.tvsign.close();
   A.quitting = true;
   app.quit();
 };
@@ -669,6 +672,11 @@ async function start() {
   A.rip.on("changed", (json) => A.js(`window.ppeRip && ppeRip(${json})`));
   A.rip.on("refused", (why) => A.js(`typeof toast === "function" && toast(${JSON.stringify(String(why))}, 5000)`));
   A.rip.on("log", (t) => trace("rip: " + t));
+  // the Samsung TV app: signed by the helper with the person's own certificates (kept there), installed on their TVs,
+  // and an update asked for with an API key passed on to here by the server
+  A.tvsign = new TvSign({ exe: A.ytm.o.exe, dataDir: dataDir(), base: () => A.home.base, cookie: () => A.cookieFor(false), tell: A.tell });
+  A.tvsign.on("changed", (json) => A.js(`window.ppeTv && ppeTv(${json})`));
+  A.tvsign.on("log", (t) => trace("tvsign: " + t));
   A.bridge = makeBridge(A);
 
   createWindow(args.includes("--hidden"));

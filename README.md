@@ -1199,7 +1199,9 @@ A Samsung TV app has to be signed with your own Samsung certificate and installe
 developer mode, so StormAmp can't hand out a ready-made one. The server does it for you instead
 (27 December 2026): **Settings › Devices › Samsung TV App** (the owner's) signs the launcher with your
 certificates and installs it on your TVs, in the background, and can keep them up to date by itself
-(`samsungtv.py`; how, in [tizen/README.md](tizen/README.md)). The player it opens (`static/tv.html`) comes
+(`samsungtv.py`; how, in [tizen/README.md](tizen/README.md)). In the StormAmp app for Windows or Linux it's done by
+that app instead, so the certificates stay on that computer (`tvsign/`, `tvrelay.py`), and anyone the owner allows
+(the "tvapp" grant) can put StormAmp on their own Samsung TVs. The player it opens (`static/tv.html`) comes
 from the server, so it keeps up with StormAmp either way.
 
 A song plays on to the next when the TV's player says it has ended. Some TVs' players don't always say so (a
@@ -4962,6 +4964,9 @@ Added since the list below was written (all offline, stand-ins only):
   not open to guests looking like none, and `"/"` as a folder.
 - `check_tv_setup`: setting a Samsung TV up from a phone (tizen/setup.js's SHA-256, HMAC and QR codes, the
   `/api/tvsetup/` routes, and the launcher itself against a stand-in for something else answering as StormAmp).
+- `check_tvrelay`: the Samsung TV app from the StormAmp app on someone's computer (tvrelay.py, /api/tvapp/*): only
+  people with the "tvapp" grant get the TV app's files and the relay, a "tvapps" key's update reaches only its own
+  person's app and how it went comes back, the app closed is said plainly, a grant taken away stops key and relay.
 - `check_samsungtv`: the Samsung TV App page (samsungtv.py) with stand-in Tizen tools: certificates found, wrong
   passwords refused, passwords kept only encrypted and given to the packager without a command line, Tizen's setting
   put back, a build per Tizen version signed once, automatic updates held while a TV plays, the "tvapps" API key.

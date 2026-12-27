@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The Samsung TV app signed and installed from the StormAmp Player app on the person's own computer
+       (2026-12-27): their certificates and passwords stay on that computer, and never reach the server. A port of
+       the server's samsungtv.py, written once for both apps: the Windows app (windows/StormAmpPlayer) and the Linux
+       app's helper (linux/helper). net8.0 and no UI, as ytmclient is; the passwords are kept in ytmclient's
+       secret store (Secrets/). selftest/ checks it with stand-in Tizen tools, and with Samsung's real ones if given. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>StormAmp.TvSign</AssemblyName>
+    <RootNamespace>StormAmp.TvSign</RootNamespace>
+    <Version>1.0.0</Version>
+    <NoWarn>$(NoWarn);IDE1006;CA1416</NoWarn>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- selftest/ is a project of its own, with its own build folders: not part of this one. -->
+    <Compile Remove="selftest/**" />
+    <None Remove="selftest/**" />
+    <InternalsVisibleTo Include="StormAmp.TvSign.SelfTest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- ISecretStore and SecretStore.ForThisComputer (DPAPI on Windows, a 0600 file on Linux), and through it
+         ProtectedData, which Tizen's own .pwd files need on Windows. -->
+    <ProjectReference Include="..\ytmclient\StormAmp.YtmClient.csproj" />
+  </ItemGroup>
+
+</Project>

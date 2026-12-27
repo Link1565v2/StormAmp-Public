@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Checks for tvsign (the Samsung TV app signed and installed from the player apps). With no arguments: stand-in
+       Tizen tools (this program again, as "fake tizen" / "fake sdb") and a stand-in StormAmp server on 127.0.0.1, no
+       TV, no network. With "real <tizen-studio> <certificates folder> <password>": Samsung's real packager signs the
+       launcher with test certificates. tvsign/README.md says how to run both. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>StormAmp.TvSign.SelfTest</AssemblyName>
+    <RootNamespace>StormAmp.TvSign.SelfTest</RootNamespace>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\StormAmp.TvSign.csproj" />
+  </ItemGroup>
+
+</Project>

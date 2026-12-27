@@ -32,6 +32,9 @@
     <!-- YouTube Music uploads: made, kept and done on this computer, so the server never holds the
          sign-in. Nothing about uploads lives in this project - see ytmclient/README.md. -->
     <ProjectReference Include="..\..\ytmclient\StormAmp.YtmClient.csproj" />
+    <!-- The Samsung TV app signed and installed from here, with the person's own certificates, which stay on this
+         computer (tvsign/, shared with the Linux app's helper). -->
+    <ProjectReference Include="..\..\tvsign\StormAmp.TvSign.csproj" />
   </ItemGroup>
 
 </Project>

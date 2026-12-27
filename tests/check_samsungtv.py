@@ -110,7 +110,10 @@ def main():
 
     import app
     owner_only = {r[2]: (len(r) > 3 and r[3]) for r in app.API_ROUTES}
-    ok(owner_only.get("_api_samsungtv") and owner_only.get("_api_samsungtv_do"), "the Samsung TV routes are owner-only")
+    # (the state and Check/Update routes check for themselves: the owner's page, or a "tvapps" key's own person's app,
+    # tvrelay.py, tests/check_tvrelay.py; everything else is the owner's by the route)
+    ok(owner_only.get("_api_samsungtv_do") and not owner_only.get("_api_samsungtv") and "_tv_relayed" in
+       open(app.__file__, encoding="utf-8").read(), "the Samsung TV routes are owner-only")
     ok(app.API_KEY_PATHS["tvapps"] == {("GET", "/api/samsungtv"), ("POST", "/api/samsungtv/update"),
                                        ("POST", "/api/samsungtv/check")}, "a tvapps key reaches only state, Check, Update")
     ok(not any(p.startswith("/api/samsungtv") for s in ("read", "control", "play") for _, p in app.API_KEY_PATHS[s]),

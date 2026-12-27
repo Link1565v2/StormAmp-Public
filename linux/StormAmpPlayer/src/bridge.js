@@ -74,6 +74,14 @@ function makeBridge(a) {
     ytmUploadSongs: (json) => { a.ytm.uploadSongs(json == null ? "[]" : String(json)); },
     ytmCancel: () => { a.ytm.cancel(); },
 
+    // ---- the Samsung TV app, signed and installed from here (tvsign.js: tvsign/ in the helper; Bridge.cs's tv* on Windows)
+    /** This app can sign and install the Samsung TV app with the person's own certificates. */
+    tvSign: () => true,
+    /** How things stand (samsungtv.py's info(), "where": "app"), as last known: at once, never a secret. */
+    tvState: () => a.tvsign.state(),
+    /** One of the page's actions: answered by ppeTvDone(id, the new state or {error}); how a long one goes by ppeTv. */
+    tvCall: (id, action, json) => { a.tvsign.call(Number(id), String(action || ""), json == null ? "{}" : String(json)); },
+
     // ---- Rip CD (rip.js: the Windows app's ripper in the helper): only an app that can read a CD says true. Whether this
     // person may rip at all, and to where, is the server's (S.can.rip, ripLibrary, ripFolder; ripcd.py checks again)
     rip: () => a.rip.available,
@@ -134,6 +142,8 @@ function makeBridge(a) {
     for (const k of Object.keys(sync)) if (k === "rip" || k.startsWith("rip")) delete sync[k];
     delete later.ripScan; delete later.ripPickFolder;
   }
+  // (likewise the Samsung TV app installer: tvSign missing is the page's "not here")
+  if (!(a.tvsign && a.tvsign.available)) { delete sync.tvSign; delete sync.tvState; delete sync.tvCall; }
   return { sync, later };
 }
 

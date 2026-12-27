@@ -155,6 +155,21 @@ public class Bridge
     }
     public void ytmCancel() => _f.Ytm.Cancel();
 
+    // ---- the Samsung TV app, signed and installed from here (tvsign/; the same calls in the Linux app's bridge.js)
+    /// <summary>This app can sign and install the Samsung TV app with the person's own certificates.</summary>
+    public bool tvSign() => true;
+    /// <summary>How things stand (samsungtv.py's info(), "where": "app"), as last known: at once, never a secret.</summary>
+    public string tvState() => _f.TvApps.Last();
+    /// <summary>One of the page's actions (update, check, find, tizen, certs, profile, addtv…), off the window's thread:
+    /// answered by ppeTvDone(id, the new state or {"error"}); how a long one goes comes by ppeTv.</summary>
+    public void tvCall(int id, string action, string json) => Task.Run(() =>
+    {
+        string r;
+        try { r = _f.TvApps.Call(action, json); }
+        catch (Exception e) { r = new JsonObject { ["error"] = e.Message }.ToJsonString(); }
+        _f.Tell("ppeTvDone", id, r);
+    });
+
     // ---- Rip CD (CdRip.cs; the page's rip.js): only this app can read a CD, so only it says true. Whether this person
     // may rip at all, and to where, is the server's (S.can.rip, ripLibrary, ripFolder; ripcd.py checks again)
     public bool rip() => true;

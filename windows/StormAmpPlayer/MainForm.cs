@@ -24,6 +24,8 @@ public sealed class MainForm : Form
     public Updater Updates { get; }
     /// <summary>YouTube Music uploads done on this computer, so the server never holds the sign-in.</summary>
     public YtmUploads Ytm { get; }
+    /// <summary>The Samsung TV app signed and installed from here, with the person's own certificates (tvsign/).</summary>
+    public StormAmp.TvSign.SamsungTv TvApps { get; }
     /// <summary>"Listening to…" on the Discord app running on this PC, while they have it on.</summary>
     public Discord Discord { get; }
     /// <summary>Rip CD: a disc in this PC's drive, ripped into the library or a folder here (CdRip.cs).</summary>
@@ -79,6 +81,13 @@ public sealed class MainForm : Form
         // (a sign-in handed to the server: only to the web address, and only once this app has asked - AskHandOver)
         Ytm = new YtmUploads(() => Home.Base, () => Cookie(false), () => Set.Server, AskHandOver);
         Ytm.Changed += json => Later(() => { if (_ready) _ = _web.ExecuteScriptAsync($"window.ppeYtm && ppeYtm({json})"); });
+        // the Samsung TV app: signed here with the person's own certificates (their passwords kept for this Windows
+        // account only), the launcher's files from the server, and an update asked for with an API key passed on to here
+        TvApps = new StormAmp.TvSign.SamsungTv(Settings.DataDir, StormAmp.YtmClient.Secrets.SecretStore.ForThisComputer(Settings.DataDir),
+            () => Home.Base, () => Cookie(false));
+        TvApps.Changed += json => Later(() => { if (_ready) _ = _web.ExecuteScriptAsync($"window.ppeTv && ppeTv({json})"); });
+        TvApps.Log += t => Trace(t);
+        TvApps.Start();
         // the Discord app on this PC: what the page says is playing goes there while they have it on
         Discord = new Discord(Set, new AlbumArt());
         // Rip CD: the drive read here, the disc's details and other formats from the server (at home from there too)
@@ -210,6 +219,7 @@ public sealed class MainForm : Form
             try { Rip.Wait(TimeSpan.FromSeconds(3)); } catch (AggregateException) { }
         }
         Ytm.Close();            // (syncing through this app stops with it)
+        TvApps.Close();         // (automatic TV updates and the relay stop with it)
         Discord.Dispose();      // (the "Listening to" status comes off the profile, rather than sticking)
         _tray.Visible = false;
         base.OnFormClosing(e);

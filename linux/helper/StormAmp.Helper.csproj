@@ -32,6 +32,8 @@
 
   <ItemGroup>
     <ProjectReference Include="../../ytmclient/StormAmp.YtmClient.csproj" />
+    <!-- the Samsung TV app signed and installed from here: the same code as the Windows app's (tvsign/) -->
+    <ProjectReference Include="../../tvsign/StormAmp.TvSign.csproj" />
     <!-- Rip CD: the Windows app's own files, the same ones windows/rip-selftest checks -->
     <Compile Include="../../windows/StormAmpPlayer/CdRom.cs" Link="Windows/CdRom.cs" />
     <Compile Include="../../windows/StormAmpPlayer/Flac.cs" Link="Windows/Flac.cs" />

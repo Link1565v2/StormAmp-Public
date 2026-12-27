@@ -126,7 +126,7 @@ try {
     $at = "$sha".Trim()
 
     # --- the server's own files: exactly build.ps1's list
-    $skip = '^(android|windows|tizen|tests|tools|transcriber|libation-helper|branding|installer|linux-installer|ytmclient|homeassistant/tests)/|^homeassistant/pytest\.ini$|^\.git|^run\.bat$|^CLAUDE\.md$'
+    $skip = '^(android|windows|tizen|tests|tools|transcriber|libation-helper|branding|installer|linux-installer|ytmclient|tvsign|homeassistant/tests)/|^homeassistant/pytest\.ini$|^\.git|^run\.bat$|^CLAUDE\.md$'
     # (the READMEs the guide page shows, app.py GUIDE_DOCS: as installer\build.ps1 keeps them. libation-helper and
     # transcriber were missing here, so an edit of either never reached this server: audit 2026-12-11)
     $guideDocs = '^(android|android/wear|windows|tizen|ytmclient|libation-helper|transcriber|linux-installer)/README\.md$'

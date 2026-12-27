@@ -3716,7 +3716,7 @@ async function playerSettings() {
         `<button type="button" id="dGetWatch">Get…</button>`, "div", "wear os galaxy pixel watch smartwatch install download")}
       ${S.user?.owner ? net("Android TV App", "Put StormAmp on an Android TV box from here, over the box's debugging: no computer or adb needed.",
         `<button type="button" id="dTvApp">Install…</button>`, "div", "android tv box google tv shield chromecast install adb sideload") : ""}
-      ${S.user?.owner ? net("Samsung TV App", "Put StormAmp on your Samsung TVs and keep it up to date, signed with your own Samsung certificates: in the background, with no passwords to type each time.",
+      ${S.user?.owner || S.can?.tvApp ? net("Samsung TV App", "Put StormAmp on your Samsung TVs and keep it up to date, signed with your own Samsung certificates: in the background, with no passwords to type each time. In the StormAmp app for Windows or Linux the certificates stay on that computer.",
         `<button type="button" id="dSamsungTv">Manage…</button>`, "div", "samsung tv tizen install update sign certificate developer mode") : ""}
     </div>` : ""}
     ${app ? `<h4 class="set-h">This App</h4>

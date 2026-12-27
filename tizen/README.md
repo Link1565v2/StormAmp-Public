@@ -105,7 +105,23 @@ app version that came with this. (The server's page can't pass anything to the a
 `launcher.js` leaves two steps behind it, `#change` and `#app`: Back from Home lands on `#app`, which closes the app,
 and Change Server on `#change`. The page shows the button only when the app says it can, `#tvapp=2`.)
 
-## Installing from StormAmp (Settings › Devices › Samsung TV App)
+## Installing from the StormAmp app on your computer (Settings › Devices › Samsung TV App)
+
+In the StormAmp app for Windows or Linux (27 December 2026, `tvsign/`, used by both apps) the same page is run by
+that app, on that computer: your certificates and their passwords stay there (Windows: DPAPI; Linux: a file only
+your account can read) and never reach the server. It signs and installs on the TVs on that computer's network, set to
+trust that computer in Developer Mode. The server only hands it the TV app's files (`GET /api/tvapp/launcher`).
+
+Anyone the owner allows (**Settings › People › Samsung TV App**, the "tvapp" grant; the owner always) can use it for
+their own TVs, with their own certificates. **Update the TVs by Themselves** works while the app is open.
+
+An API key with **Updates the Samsung TV App Only** (made by anyone with that grant) asks the server for an update,
+and the server passes it to that person's app while it's open (`tvrelay.py`: the app asks `GET
+/api/tvapp/relay/next`, held open, and says how things stand and how each job went with `POST
+/api/tvapp/relay/state`; nothing secret in either). `GET /api/samsungtv` with the key shows whether the app is open,
+what it last said, and the jobs asked for and how they went. With the app closed an update is refused, said plainly.
+
+## Installing from the StormAmp server (the owner's, in a browser)
 
 The server signs and installs the app for you, from any StormAmp page (the owner's; 27 December 2026,
 `samsungtv.py`, `app.js` `samsungTvDialog`, `tests/check_samsungtv.py`):
@@ -129,6 +145,7 @@ The server signs and installs the app for you, from any StormAmp page (the owner
 4. **Update the TVs by Themselves:** when a server update brings a newer TV app, it's installed on the TVs that answer,
    looked at every half hour, but never while a TV player is playing (that would close StormAmp on that TV).
 
+Until the app's way has replaced it, the owner's key goes to the server's own signing when the owner's app is closed.
 An API key made by the owner with **Updates the Samsung TV App Only** reaches just this page's state, Check and Update
 (`GET /api/samsungtv`, `POST /api/samsungtv/check`, `POST /api/samsungtv/update` with `{"tvs": [ids]}` or `{}` for all),
 so Home Assistant or a script can start an update. Nothing else: not the certificates, passwords or TV list.

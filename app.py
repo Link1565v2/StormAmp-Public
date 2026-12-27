@@ -97,6 +97,7 @@ import ytvideo
 import ripcd
 import tvinstall
 import samsungtv
+import tvrelay
 import mvalign
 import atmosconv
 import netfs
@@ -331,6 +332,8 @@ stv = samsungtv.SamsungTv(DATA, os.path.join(HERE, "tizen"), lambda: auth.settin
                           lambda v: auth.save_setting("samsungTv", v), dpapi.protect, dpapi.unprotect,
                           lambda: any(d.get("kind") == "tv" and (d.get("state") or {}).get("playing")
                                       for d in remote.playing()))
+# ... and from the StormAmp app on each person's own computer (tvrelay.py, tvsign/): their certificates stay there
+tvr = tvrelay.TvRelay()
 remote = remote_mod.Remote()   # "Play on…": each person's players (remote.py)
 parties = party_mod.Parties()  # parties: friends adding to what one player is playing (party.py)
 queues = queues_mod.Queues(os.path.join(DATA, "queues.json"))   # recent queues, to get one back (queues.py)
@@ -1824,8 +1827,12 @@ def transcriber_status():
 #   rip.library     put what they rip into one of Plex's music folders (their choice of which)
 #   rip.folder      keep what they rip in a folder on their own PC; FLAC is made there, any other
 #                   format by the server's ffmpeg
+#   tvapp           put StormAmp on their own Samsung TVs with the StormAmp app on their own computer (27 Dec 2026,
+#                   tvrelay.py, tvsign/): signed with their own Samsung certificates, kept on that computer. The
+#                   server only hands out the TV app's files, and passes on an update asked for with their key
 GRANTS = ("books", "readalong", "audible", "tidal.search", "tidal.play", "tidal.download", "tidal.atmos", "tidal.sync", "ytm", "ytm.upload",
-          "ytm.search", "ytm.download", "spotify", "backups", "apikeys", "rip", "rip.library", "rip.folder")
+          "ytm.search", "ytm.download", "spotify", "backups", "apikeys", "rip", "rip.library", "rip.folder",
+          "tvapp")
 
 
 def ticked(uid):
@@ -2183,7 +2190,9 @@ def can_info(uid):
             "spotify": "spotify" in g,
             # ripping CDs in the Windows app (18 Dec 2026, ripcd.py): at all, into the library, into a folder of theirs
             "rip": "rip" in g and ("rip.library" in g or "rip.folder" in g),
-            "ripLibrary": "rip.library" in g, "ripFolder": "rip.folder" in g}
+            "ripLibrary": "rip.library" in g, "ripFolder": "rip.folder" in g,
+            # their own Samsung TVs, from the StormAmp app on their computer (27 Dec 2026, tvrelay.py)
+            "tvApp": "tvapp" in g}
 
 
 # YouTube Music paths that are the owner's whoever asks: the Google Cloud client everyone's
@@ -8572,7 +8581,7 @@ class Handler(BaseHTTPRequestHandler):
         # (nor the app on someone's computer answering their YouTube Music calls: a sync is
         # thousands of those, and each is only half of a call this server made itself)
         path = getattr(self, "path", "")
-        if "/api/" in path and getattr(self, "command", "GET") != "GET" and not path.startswith("/api/ytm/relay/"):
+        if "/api/" in path and getattr(self, "command", "GET") != "GET" and not path.startswith(("/api/ytm/relay/", "/api/tvapp/relay/")):
             # (turned away - not signed in, or an address that isn't there: an old TV page's /api/tv/diag, or anyone
             # at all making them up - is logged NOTFOUND_LINES a minute at most of each, then how many weren't: anyone
             # could fill the log with them otherwise. Audit 2026-11-27 L24)
@@ -10549,8 +10558,8 @@ class Handler(BaseHTTPRequestHandler):
         if not may(self.uid, "apikeys"):
             raise ApiError(403, "The owner hasn't let you make API keys")
         b = self._body()
-        if b.get("scope") == "tvapps" and not self.owner:
-            raise ApiError(403, "Only the owner can make a key that updates the TV apps")
+        if b.get("scope") == "tvapps" and not may(self.uid, "tvapp"):
+            raise ApiError(403, "The owner hasn't let you put StormAmp on your Samsung TVs")
         try:
             key = auth.new_api_key(self.uid, b.get("name"), b.get("scope"))
         except ValueError as e:
@@ -11136,10 +11145,60 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiError(e.status, str(e))
         return self._send(200, tvi.info())
 
+    def _tv_relayed(self):
+        """A "tvapps" key's ask goes to its person's StormAmp app (tvrelay.py) when that's open, and always for
+        anyone but the owner; the owner's, with the app closed, to this server's own signing (samsungtv.py)."""
+        if not self.api_scope:
+            if not self.owner:
+                raise ApiError(403, "The Samsung TV app page is in the StormAmp app on your computer")
+            return False
+        if not may(self.uid, "tvapp"):
+            raise ApiError(403, "The owner hasn't let you put StormAmp on your Samsung TVs")
+        return tvr.online(self.uid) or not self.owner
+
     def _api_samsungtv(self, p, q, m):
-        # The Samsung TV app (owner only, as the route says; an owner's "tvapps" key too): Tizen's tools, the saved
-        # certificates (never their passwords), the TVs, and the job going on
+        # The Samsung TV app: the owner's page here (Tizen's tools, the saved certificates (never their passwords),
+        # the TVs, the job going on), or for a "tvapps" key how things stand in its person's StormAmp app
+        if self._tv_relayed():
+            return self._send(200, tvr.info(self.uid))
         return self._send(200, stv.info())
+
+    def _api_samsungtv_ask(self, p, q, m):
+        # a "tvapps" key (or the owner's page): update or check the TVs
+        what, b = m.group(1), self._body()
+        if self._tv_relayed():
+            try:
+                job = tvr.ask(self.uid, what, tvs=b.get("tvs"), tv=b.get("tv"))
+            except tvrelay.Offline as e:
+                raise ApiError(503, str(e))
+            return self._send(202, {"job": job, **tvr.info(self.uid)})
+        return self._api_samsungtv_do(p, q, m)
+
+    def _api_tvapp_launcher(self, p, q, m):
+        # the TV app's own files, for the StormAmp app on someone's computer to sign with their certificates
+        if not may(self.uid, "tvapp"):
+            raise ApiError(403, "The owner hasn't let you put StormAmp on your Samsung TVs")
+        files = {}
+        for f in samsungtv.APP_FILES + tuple(samsungtv.ICONS.values()):
+            try:
+                with open(os.path.join(stv.app, f), "rb") as fh:
+                    files[f] = base64.b64encode(fh.read()).decode("ascii")
+            except OSError:
+                raise ApiError(503, "This server hasn't got the TV app's files (its tizen folder)")
+        return self._send(200, {"version": stv.app_version(), "files": files, "playing": bool(stv.tv_playing())},
+                          headers={"Cache-Control": "private, no-store"})
+
+    def _api_tvapp_relay(self, p, q, m):
+        # the StormAmp app on someone's computer: "anything for me?" (held open) and how things stand there
+        if not may(self.uid, "tvapp"):
+            raise ApiError(403, "The owner hasn't let you put StormAmp on your Samsung TVs")
+        if m.group(1) == "next":
+            if self.command != "GET":
+                raise ApiError(405, "GET only")
+            return self._send(200, {"job": tvr.next(self.uid)})
+        if self.command != "POST":
+            raise ApiError(405, "POST only")
+        return self._send(200, tvr.say(self.uid, self._body()))
 
     def _api_samsungtv_do(self, p, q, m):
         what, b = m.group(1), self._body()
@@ -13380,9 +13439,13 @@ API_ROUTES = [
     (None, "/api/app/watch.apk", "_api_app_watch_apk"),
     ("GET", "/api/tvinstall", "_api_tvinstall", True),
     ("POST", re.compile(r"/api/tvinstall/(find|pair|install|adb|adbpath|adbremove)"), "_api_tvinstall_do", True),
-    ("GET", "/api/samsungtv", "_api_samsungtv", True),
-    ("POST", re.compile(r"/api/samsungtv/(update|check|find|tizen|tizenremove|tizenpath|certs|profile|forgetprofile|addtv|edittv|removetv|auto)"),
+    ("GET", "/api/samsungtv", "_api_samsungtv"),
+    ("POST", re.compile(r"/api/samsungtv/(update|check)"), "_api_samsungtv_ask"),
+    ("POST", re.compile(r"/api/samsungtv/(find|tizen|tizenremove|tizenpath|certs|profile|forgetprofile|addtv|edittv|removetv|auto)"),
      "_api_samsungtv_do", True),
+    ("GET", "/api/tvapp/launcher", "_api_tvapp_launcher"),
+    ("GET", re.compile(r"/api/tvapp/relay/(next)"), "_api_tvapp_relay"),
+    ("POST", re.compile(r"/api/tvapp/relay/(state)"), "_api_tvapp_relay"),
     (None, "/api/app/windows", "_api_app_windows"),
     (None, "/api/app/windows.exe", "_api_app_windows_exe"),
     (None, "/api/app/windows-setup.exe", "_api_app_windows_setup"),

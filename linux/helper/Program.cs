@@ -8,6 +8,7 @@ namespace StormAmp.Helper;
 /// The Linux StormAmp app's .NET half: code the Windows app already has, run unchanged, one job a process.
 ///   stormamp-helper ytm --data &lt;folder&gt;   YouTube Music uploads (Ytm.cs; ytmclient)
 ///   stormamp-helper rip --data &lt;folder&gt;   Rip CD (Rip.cs; the Windows app's CdRip with LinuxCdReader)
+///   stormamp-helper tvsign --data &lt;folder&gt;   the Samsung TV app signed and installed from here (TvSign.cs; tvsign)
 /// One JSON object a line both ways: each job's own lines are written out in its file. Every job also takes
 /// {"set":{"base":..,"cookie":..,"web":..}}, the server's address now and the page's sign-in cookie, sent again by the
 /// app whenever they change. stdin closing means the app has gone: the job stops.
@@ -31,13 +32,14 @@ static class Program
         string job = args.Length > 0 ? args[0] : "";
         int at = Array.IndexOf(args, "--data");
         var data = at >= 0 && at + 1 < args.Length ? args[at + 1] : null;
-        if (job is not ("ytm" or "rip") || string.IsNullOrWhiteSpace(data))
+        if (job is not ("ytm" or "rip" or "tvsign") || string.IsNullOrWhiteSpace(data))
         {
-            Console.Error.WriteLine("usage: stormamp-helper ytm|rip --data <folder>");
+            Console.Error.WriteLine("usage: stormamp-helper ytm|rip|tvsign --data <folder>");
             return 2;
         }
         Directory.CreateDirectory(data);
         if (job == "ytm") await YtmJob.Run(data);
+        else if (job == "tvsign") await TvSignJob.Run(data);
         else await RipJob.Run(data);
         return 0;
     }
