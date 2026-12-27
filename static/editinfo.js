@@ -419,7 +419,7 @@ const EditInfo = (() => {
     try { P = await api("/api/edit/providers", { keys: { [pid]: "" } }); } catch (e) { return toast(e.message, 7000); }
     toast("That key is forgotten", 4000);
     $("#dlg").close();
-    setTimeout(providersDialog);
+    setTimeout(() => keepBack(providersDialog));
   });
 
   return {

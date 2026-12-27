@@ -433,10 +433,11 @@ async function tvSetupDialog(code = "", tv = null, say = "") {
   W.tvAsking = false;
   if (!b) { if (tv) W.tvSkip.add(tv.id); return; }
   const typed = b.querySelector("#tvCode").value;
-  if (!tvCodeOk(typed)) return tvSetupDialog(typed, tv, "A TV's code is nine letters and numbers, like ABC-DEF-GHJ.");
+  const again = (say) => keepBack(() => tvSetupDialog(typed, tv, say));   // (asked again with its way back)
+  if (!tvCodeOk(typed)) return again("A TV's code is nine letters and numbers, like ABC-DEF-GHJ.");
   let r;
   try { r = await api("/api/tvsetup/claim", { code: typed }); }
-  catch (e) { return tvSetupDialog(typed, tv, e.message); }   // (too many tries too: said with the code as typed)
+  catch (e) { return again(e.message); }   // (too many tries too: said with the code as typed)
   W.tvSkip.add(r.id);
   toast(`Setting up ${r.name || "the TV"}…`, 20000);
   for (let i = 0; i < 40; i++) {                   // (the TV checks every couple of seconds: a minute or so at most)
@@ -444,7 +445,7 @@ async function tvSetupDialog(code = "", tv = null, say = "") {
     let st;
     try { st = (await api(`/api/tvsetup/status?id=${r.id}`)).state; } catch { continue; }
     if (st === "done") return toast(`${r.name || "The TV"} is set up as you.`, 6000);
-    if (st === "wrong") return tvSetupDialog(typed, tv, "That isn't the code the TV shows. Check it and try again.");
+    if (st === "wrong") return again("That isn't the code the TV shows. Check it and try again.");
     if (st === "gone") return toast("The TV stopped waiting. Start again on the TV.", 8000);
   }
   toast("The TV didn't answer. Check it's still showing the code, and try again.", 8000);
@@ -1137,9 +1138,18 @@ function toast(msg, ms = 3500, act) {
 // the window stays as it is, everything typed in it kept, with that said under it; nothing (or "") and it closes as OK
 // did. The user's rule (23 Dec 2026): a box is never emptied, or put back as it was, because what's in it won't do.
 let dlgFrom = null;   // { back, until }
+let dlgOn = null;     // (the last window's way back: keepBack)
+// The user's rule (27 Dec 2026): every page opened from Settings can go back. A page that closes and opens itself (or
+// the next step) again keeps its "‹ Settings" with keepBack(open), as sub() in player.js gives it the first time.
+function keepBack(open) {
+  const was = dlgOn;
+  if (was) dlgFrom = { back: was.back, label: was.label, until: Date.now() + 20000 };
+  return Promise.resolve().then(open).finally(() => { if (was) dlgFrom = null; });
+}
 function dialog(title, html, { ok = "OK", cancel = "Cancel", onOpen, check } = {}) {
   const from = dlgFrom && Date.now() < dlgFrom.until ? dlgFrom.back : null, fromName = (from && dlgFrom.label) || "Settings";
   dlgFrom = null;
+  dlgOn = from ? { back: from, label: fromName } : null;
   return new Promise((resolve) => {
     const d = $("#dlg");
     const back = $("#dlgBack");
@@ -6381,7 +6391,7 @@ async function watchAppDialog() {
       "<p>This phone can put it on your watch over the Wi-Fi, using the watch's Wireless debugging: no computer needed.</p>" +
       `<p class="muted small">Or <a href="/api/app/watch.apk">download the APK</a> to install it some other way.</p>`,
       { ok: "Install on Watch", cancel: "Close" });
-    if (go) setTimeout(watchInstallDialog);
+    if (go) setTimeout(() => keepBack(watchInstallDialog));
     return;
   }
   const ok = await dialog("Get the Watch App",

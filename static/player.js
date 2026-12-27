@@ -4021,7 +4021,7 @@ async function playerSettings() {
       const out = b.querySelector("#dLogout");
       if (out) out.onclick = () => { $("#dlg").close(); $("#btnLogout").click(); };
       const gpc = b.querySelector("#dGetPc");
-      if (gpc) gpc.onclick = () => { $("#dlg").close(); offerWindowsApp(true); };
+      if (gpc) gpc.onclick = sub(() => offerWindowsApp(true));
       const gw = b.querySelector("#dGetWatch");
       if (gw) gw.onclick = sub(watchAppDialog);
       const gtv = b.querySelector("#dTvApp");

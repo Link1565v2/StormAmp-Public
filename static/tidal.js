@@ -1391,7 +1391,7 @@ async function peopleDialog() {
     // just shared with someone in Plex: ask plex.tv again rather than wait for the kept answer
     b.querySelector("#ppAgain").onclick = async (ev) => {
       ev.target.disabled = true;
-      try { await api("/api/people/refresh", {}); $("#dlg")?.close(); peopleDialog(); }
+      try { await api("/api/people/refresh", {}); $("#dlg")?.close(); keepBack(peopleDialog); }
       catch (e) { ev.target.disabled = false; toast(e.message, 8000); }
     };
     // Delete Keys: at once (not on Save), asked twice
