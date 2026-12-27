@@ -688,6 +688,8 @@ class Window(Adw.ApplicationWindow):
         p = page("Folders")
         self.editors = {}
         for key, title, _t, _ro, why in core.FOLDERS:
+            if key == "videos":
+                p.add(self._mv_place_group())
             g = group(title, why)
             ed = FolderEditor(self, "folders." + key, self.settings["folders"][key],
                               "/mnt/stormamp/" + key, optional=key != "data")
@@ -710,6 +712,21 @@ class Window(Adw.ApplicationWindow):
             self._add_extra(e)
         p.add(self.extra_group)
         self.stack.add_titled(p, "folders", "Folders").set_icon_name("folder-symbolic")
+
+    def _mv_place_group(self):
+        """Where music videos go once they're downloaded or moved out of the music folder (STORMAMP_MV_PLACE)."""
+        g = group("Music Videos Go In", "Where YouTube Music videos go once yt-dlp has downloaded them, and where "
+                  "Tidarr's are moved to. Separate Folder: the Music Videos folder below (Plex's Global music videos "
+                  "path), one folder per artist. Alongside The Music: in the Music folder, beside each song's own "
+                  "file, named the way Plex links a video to its song. Choose In StormAmp leaves it to StormAmp's "
+                  "Settings › Folders.")
+        keys = [k for k, _l in core.MV_PLACES]
+        cur = self.settings.get("mvPlace", "")
+        self.mv_place = dropdown([lbl for _k, lbl in core.MV_PLACES], keys.index(cur) if cur in keys else 0)
+        self.f_mvplace = Field("Music Videos Go In", widget=self.mv_place)
+        self.fields["mvPlace"] = self.f_mvplace
+        g.add(self.f_mvplace)
+        return g
 
     def _add_extra(self, entry):
         i = len(self.extra_eds)
@@ -841,6 +858,7 @@ class Window(Adw.ApplicationWindow):
         s["plex"] = {"scheme": "https" if self.plex_scheme.get_selected() == 1 else "http",
                      "host": self.f_plex.text(), "port": self.plex_port.get_text().strip()}
         s["source"] = ["github", "folder", "image"][self.src.get_selected()]
+        s["mvPlace"] = core.MV_PLACES[self.mv_place.get_selected()][0]
         self._gather_background(s)
         s["sourceFolder"] = self.f_srcdir.text()
         s["image"] = self.f_image.text()
@@ -885,7 +903,7 @@ class Window(Adw.ApplicationWindow):
                 f.error(errs.get(k))
         if errs:
             first = sorted(errs)[0]
-            self.stack.set_visible_child_name("settings" if not first.startswith(("folders", "extra"))
+            self.stack.set_visible_child_name("settings" if not first.startswith(("folders", "extra", "mvPlace"))
                                               else "folders")
 
     # ------------------------------------------------------------ doing things

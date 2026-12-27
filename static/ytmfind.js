@@ -108,7 +108,7 @@
       `<div class="muted small">${[artistsHtml(v), v.official && "Official video", v.clean && v.clean !== v.title && esc(v.title)].filter(Boolean).join(" · ")}</div></div>` +
       `<span class="muted small hide-m">${v.duration ? fmtDur(v.duration) : ""}</span>` +
       `<button class="link-btn" data-ytm-preview="${esc(v.id)}" title="Watch it in YouTube's own player, on a screen of its own" aria-label="Preview">▶<span class="hide-m"> Preview</span></button>` +
-      (vOn() ? `<button class="ghost small" data-ytm-vdl="${esc(v.id)}" ${busy || done ? "disabled" : ""} aria-label="${word}" title="Download the video with yt-dlp into Plex's music videos folder">` +
+      (vOn() ? `<button class="ghost small" data-ytm-vdl="${esc(v.id)}" ${busy || done ? "disabled" : ""} aria-label="${word}" title="Download the video with yt-dlp into your music videos">` +
         `<span class="hide-m">${word}</span><span class="show-m">${done ? "✓" : busy ? "…" : s === "failed" ? "↻" : "⬇"}</span></button>` : "") +
       `<button class="ghost more" data-ytm-vmore="${esc(v.id)}" title="More" aria-label="More options">⋮</button></li>`;
   }
@@ -165,7 +165,7 @@
       const have = d.songs.length - songs.length + d.albums.length - als.length, miss = songs.length + als.length;
       const shown = all ? songs : songs.slice(0, YTM_LIB_SHOW);
       // (all of YouTube Music's music videos of theirs, looked over first: ytvideo.js, 16 Dec 2026)
-      const allv = vOn() ? `<button type="button" class="ghost small" data-ytm-allvids title="Every music video ${typeof MVDL !== "undefined" && MVDL.on() ? "Tidal and YouTube Music have" : "YouTube Music lists"} of theirs, into Plex's music videos folder: you see the list first">⬇<span class="hide-m"> Download</span> All Videos…</button>` : "";
+      const allv = vOn() ? `<button type="button" class="ghost small" data-ytm-allvids title="Every music video ${typeof MVDL !== "undefined" && MVDL.on() ? "Tidal and YouTube Music have" : "YouTube Music lists"} of theirs, into your music videos: you see the list first">⬇<span class="hide-m"> Download</span> All Videos…</button>` : "";
       let h = head(true, ` <span class="muted small">${!d.songs.length && !d.albums.length ? "nothing found of theirs"
         : miss ? `${miss} not in Plex${have ? ` · you have ${have}` : ""}` : "you have them all"}` +
         `${d.albums.some((a) => a.incomplete) ? ` · ${d.albums.filter((a) => a.incomplete).length} incomplete` : ""}</span>` +
@@ -654,7 +654,7 @@
       ${x.folders.length > 1 ? `<h3>Folder</h3><select id="dYtdlFolder" style="width:100%">${x.folders.map((f) => `<option value="${esc(f.path)}" ${(x.settings.folder || x.folders[0].path) === f.path ? "selected" : ""}>${esc(f.path)} (${esc(f.name)})</option>`).join("")}</select>`
         : `<p class="small">${x.folders[0]?.path ? `Saved in: <b>${esc(x.folders[0].path)}</b>` : sayHtml("StormAmp can't see Plex's music folder from here, so there's nowhere to save songs. Say where it is in Settings › Folders.", "ytdlDialog", "YouTube Music Downloads")}</p>`}
       <h3>Music Videos</h3>
-      <p class="small">Music videos (the search's <b>Videos</b>, a song's ⋮ <i>Find Music Video…</i>, or <b>Download All Videos</b> on an artist's page) go in Plex's music videos folder as “Artist - Title” with an .nfo, like Tidal's.</p>
+      <p class="small">Music videos (the search's <b>Videos</b>, a song's ⋮ <i>Find Music Video…</i>, or <b>Download All Videos</b> on an artist's page) go ${mvGoesTo(x.mvPlace)} with an .nfo, like Tidal's.</p>
       ${radio("ytdlVid", "h264", "Plays everywhere: H.264 up to 1080p, in an .mp4 (every TV plays it as it is, the 2019 Samsung too, which can't play AV1)", x.settings.video || "h264")}
       ${radio("ytdlVid", "h264-720", "Smaller: H.264 up to 720p, in an .mp4", x.settings.video)}
       ${radio("ytdlVid", "best", "Best picture: up to 4K (VP9 before AV1), in an .mkv. Bigger; older TVs have Plex convert it as they play", x.settings.video)}

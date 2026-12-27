@@ -71,6 +71,42 @@ class Compose(unittest.TestCase):
         self.assertNotIn("zzuserzz", t)                       # no username in it
         self.assertEqual(core.check_settings(s), {})
 
+    def test_music_videos(self):
+        # where they go (StormAmp's Settings › Folders › Music Videos) and where Tidarr's and yt-dlp's land
+        s = settings()
+        t = core.compose_text(s)
+        self.assertNotIn("STORMAMP_MV_PLACE", t)              # chosen in StormAmp, as before 1.0.6
+        self.assertNotIn("STORMAMP_TIDARR_VIDEOS", t)
+        self.assertNotIn("STORMAMP_VIDEO_WORK", t)
+        s["mvPlace"] = "alongside"
+        self.assertIn("mvPlace", core.check_settings(s))       # needs the music folder
+        s["folders"]["music"].update(enabled=True, host="/srv/music", readOnly=True)
+        self.assertIn("mvPlace", core.check_settings(s))       # ... one it may change
+        s["folders"]["music"]["readOnly"] = False
+        s["folders"]["tidarrvideos"].update(enabled=True, host="/srv/tidarr/videos")
+        s["folders"]["videowork"].update(enabled=True, host="/srv/scratch")
+        self.assertEqual(core.check_settings(s), {})
+        t = core.compose_text(s)
+        self.assertIn('STORMAMP_MV_PLACE: "alongside"', t)
+        self.assertIn('STORMAMP_TIDARR_VIDEOS: "/tidarr-videos"', t)
+        self.assertIn('STORMAMP_VIDEO_WORK: "/video-downloads"', t)
+        self.assertIn('source: "/srv/tidarr/videos"', t)
+        self.assertIn('target: "/video-downloads"', t)
+        s["mvPlace"] = "folder"
+        self.assertIn("mvPlace", core.check_settings(s))       # needs the music videos folder
+        s["folders"]["videos"].update(enabled=True, host="/srv/videos")
+        self.assertEqual(core.check_settings(s), {})
+        self.assertIn('STORMAMP_MV_PLACE: "folder"', core.compose_text(s))
+        s["mvPlace"] = "elsewhere"
+        self.assertIn("mvPlace", core.check_settings(s))
+        # the video downloads folder is made when it isn't there; Tidarr's is said to be missing
+        s["mvPlace"] = ""
+        s["folders"]["videowork"]["host"] = "/no/such/scratch"
+        s["folders"]["tidarrvideos"]["host"] = "/no/such/tidarr"
+        s["folders"]["videos"]["host"] = "/"
+        s["folders"]["music"]["host"] = "/"
+        self.assertEqual(list(core.check_there(s)), ["folders.tidarrvideos.host"])
+
     def test_yaml_parses(self):
         try:
             import yaml

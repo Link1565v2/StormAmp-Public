@@ -25,12 +25,12 @@ const MVDL = (() => {
     </label>`;
 
   // the list to tick, and download the ticked ones; `artist`: the library's name for them
-  async function choose(title, intro, vids, artist, tick) {
+  async function choose(title, intro, vids, artist, tick, place) {
     try { Object.assign(S.tdr, Object.fromEntries(Object.entries(await api("/api/tidarr/states", { ids: vids.map((v) => v.id) })).filter(([, s]) => s))); } catch {}
     const body = await dialog(title, `<div class="td-page mvd-page">
       <p class="small">${intro}</p>
       ${vids.length ? `<div class="mvd-list">${vids.map((v, i) => row(v, i, tick(v))).join("")}</div>
-      <p class="muted small">Tidarr saves them in your music folder; StormAmp then moves each to Plex's music videos folder (as an .mp4) and Plex adds it to ${esc(artist)}. That takes a few minutes after Tidarr's done.</p>` : ""}
+      <p class="muted small">Tidarr saves them in your music folder; StormAmp then puts each ${mvGoesTo(place)} (as an .mp4, with an .nfo) and Plex adds it to ${esc(artist)}. That takes a few minutes after Tidarr's done.</p>` : ""}
       </div>`, { ok: vids.length ? "Download" : "", cancel: vids.length ? "Cancel" : "Close" });
     if (!body) return;
     const picked = [...body.querySelectorAll(".mvd-list input:checked")].map((b) => vids[+b.dataset.i]);
@@ -46,7 +46,7 @@ const MVDL = (() => {
     const n = d.videos.length, want = d.videos.filter((v) => v.song && !v.have && !v.haveOther && !v.coming).length;
     choose(`Music videos of ${d.artist.library}`, !n ? `Tidal has no videos of ${esc(d.artist.name)}.` :
       `Tidal has ${plural(n, "video")} of ${esc(d.artist.name)}. Ticked: ${want ? `${want === 1 ? "the one" : `the ${want}`} of songs in your library you haven't a video of` : "none (you have the videos of all the songs in your library)"}.`,
-      d.videos, d.artist.library, (v) => v.song && !v.have && !v.haveOther && !v.coming);   // (another version of one: not ticked)
+      d.videos, d.artist.library, (v) => v.song && !v.have && !v.haveOther && !v.coming, d.mvPlace);   // (another version of one: not ticked)
   }
 
   async function forTrack(t) {
@@ -56,7 +56,7 @@ const MVDL = (() => {
     const n = d.videos.length;
     choose(`Music video of “${d.track.title}”`, !n ? `Tidal has no video of “${esc(d.track.title)}” by ${esc(d.track.artist)}.` :
       `Tidal has ${n === 1 ? "a video" : plural(n, "video")} of “${esc(d.track.title)}” by ${esc(d.track.artist)}${d.have ? ` (you have ${d.have === 1 ? "one" : d.have} already)` : ""}.`,
-      d.videos, d.track.artist, (v) => n === 1 && !v.have && !v.coming);
+      d.videos, d.track.artist, (v) => n === 1 && !v.have && !v.coming, d.mvPlace);
   }
 
   // ⋮ menus: a library song's
@@ -131,7 +131,7 @@ const MVDL = (() => {
       }, 2000);
     };
     const body = await dialog("Music videos from Tidal", `<div class="td-page mvd-page">
-      <p class="small">Music videos you download from Tidal (an artist's page, or a song's ⋮ menu: <i>Find music video on Tidal…</i>) land in your music folder, as Tidarr can only save there. StormAmp moves each to Plex's music videos folder as it arrives: made an .mp4 (the same picture and sound), named “Artist - Title”, checked, then the original deleted; Plex then adds it to the artist. Videos that come with albums move too, unless the artist has that song's video already.</p>
+      <p class="small">Music videos you download from Tidal (an artist's page, or a song's ⋮ menu: <i>Find music video on Tidal…</i>) land in your music folder, as Tidarr can only save there. StormAmp puts each ${mvGoesTo(st.mvPlace)} as it arrives: made an .mp4 (the same picture and sound), checked, then the original deleted; Plex then adds it to the artist. Videos that come with albums move too, unless the artist has that song's video already.</p>
       <div id="mvdStatus"></div>
       <div id="mvdNfo"></div>
       <p><button type="button" id="mvdScan" class="ghost">Look Through the Music Folder for Videos</button></p>

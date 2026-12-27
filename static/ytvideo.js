@@ -1,6 +1,6 @@
 "use strict";
 // Music videos from YouTube Music, downloaded with yt-dlp (16 Dec 2026: app.py /api/ytdl/videos, ytvideo.py) into
-// Plex's music videos folder the way Tidal's are filed ("Artist - Title.mp4" + .nfo in the artist's folder), then
+// where Tidal's are filed (Settings › Folders › Music Videos: Plex's music videos folder or alongside the music), then
 // Plex adds them to the artist. One from the search's Videos (ytmfind.js) or a song's ⋮ menu; all of an artist's at
 // once from their page (Download All Videos): a list to look over first, with a count, ticking what you haven't got.
 // Who may: as YouTube Music's song downloads (Settings › People: ytm.download, which needs ytm.search).
@@ -55,7 +55,7 @@ const YTV = (() => {
           ${vids.some(isLive) ? `<label class="small" title="Leave live performances unticked (kept on this device)"><input type="checkbox" data-ytv-nolive ${noLive() ? "checked" : ""}> Untick Live Videos</label>` : ""}
           <button type="button" class="link-btn" data-ytv-all>Tick All</button> <button type="button" class="link-btn" data-ytv-none>Untick All</button></p>
         <div class="mvd-list">${vids.map(row).join("")}</div>
-        <p class="muted small">${vids.some(isT) ? "Tidal's are downloaded with Tidarr and moved from your music folder; " : ""}${vids.some((v) => !isT(v)) ? "YouTube Music's are downloaded with yt-dlp, in the format chosen in Settings › YouTube Music Downloads; " : ""}each goes in Plex's music videos folder as “Artist - Title” with an .nfo, and Plex adds it to the artist. Ones you have (the same song and version) or that are already on their way are skipped. Activity shows how it's going.</p>` : ""}
+        <p class="muted small">${vids.some(isT) ? "Tidal's are downloaded with Tidarr and moved from your music folder; " : ""}${vids.some((v) => !isT(v)) ? "YouTube Music's are downloaded with yt-dlp, in the format chosen in Settings › YouTube Music Downloads; " : ""}each goes ${mvGoesTo(d.mvPlace)} with an .nfo, and Plex adds it to the artist. Ones you have (the same song and version) or that are already on their way are skipped. Activity shows how it's going.</p>` : ""}
       </div>`, { ok: n && !d.problem ? "Download" : "", cancel: n && !d.problem ? "Cancel" : "Close", onOpen: (b) => {
       if (!n) return;
       b.addEventListener("change", () => count(b));

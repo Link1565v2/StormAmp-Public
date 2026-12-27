@@ -125,10 +125,17 @@ there too.
 |---|---|---|
 | Data Folder (always) | `/data` | settings, sign-ins, caches and the secret key |
 | Music | `/music` | downloads, Tidarr, making Atmos songs stereo, deleting songs |
-| Music Videos | `/videos` | where downloaded and Tidarr videos go |
+| Music Videos | `/videos` | where downloaded and Tidarr videos go, with **Music Videos Go In** at Separate Folder |
+| Tidarr's Videos | `/tidarr-videos` | only if Tidarr saves videos somewhere other than the music folder |
+| Video Downloads | `/video-downloads` | where yt-dlp downloads videos before they're moved (else the data folder) |
 | Playlist Backups | `/backups` | backups kept outside the data folder |
 | Plex's Data Folder | `/plexdata`, read only | what only Plex's own database has |
 | Other Folders | you choose | anything else |
+
+**Music Videos Go In**, above the Music Videos folder, is where downloaded and Tidarr videos end up: **Separate
+Folder** (the Music Videos folder, which you then need), **Alongside The Music** (beside each song in the Music
+folder, which you then need, not read only) or **Choose In StormAmp** (StormAmp's **Settings > Folders > Music
+Videos**, the usual). The first two are kept for the server, and StormAmp's Settings shows them but can't change them.
 
 Tidarr saves into the music folder, so it needs no folder of its own unless you keep one apart. The folder
 inside StormAmp is best the same as the path Plex uses. Otherwise add the pair in StormAmp's **Settings >

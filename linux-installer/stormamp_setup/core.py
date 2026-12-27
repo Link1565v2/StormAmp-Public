@@ -32,7 +32,15 @@ FOLDERS = [
      "Your music library. Best at the same path Plex uses for it; otherwise add the pair in StormAmp's "
      "Settings › Folders. Needed for downloads, Tidarr, making Atmos songs stereo and deleting songs."),
     ("videos", "Music Videos", "/videos", False,
-     "Plex's music videos folder, where downloaded and Tidarr videos are moved to."),
+     "Plex's music videos folder (its Global music videos path), where downloaded and Tidarr videos go when Music "
+     "Videos Go In is Separate Folder. Not needed for Alongside The Music."),
+    ("tidarrvideos", "Tidarr's Videos", "/tidarr-videos", False,
+     "Only if Tidarr saves music videos somewhere other than the music folder: where they land once downloaded. "
+     "StormAmp looks there and moves each one where music videos go. Leave it off when Tidarr saves into the music "
+     "folder (the usual way)."),
+    ("videowork", "Video Downloads", "/video-downloads", False,
+     "Where yt-dlp saves YouTube Music videos while it downloads them, before each is moved where music videos go. "
+     "Leave it off to use the data folder. A folder on the same drive as the music videos makes the move quicker."),
     ("backups", "Playlist Backups", "/backups", False,
      "A folder of your own for the nightly playlist backups (choose /backups in StormAmp's Settings › "
      "Playlist Backups). Without it they're kept in the data folder."),
@@ -43,9 +51,14 @@ FOLDERS = [
 ]
 # What each one's switch says: turning it on is adding it, not using one that's been chosen already.
 ADD_FOLDER = {"music": "Add A Music Folder", "videos": "Add A Music Videos Folder",
+              "tidarrvideos": "Add A Folder For Tidarr's Videos", "videowork": "Add A Folder For Video Downloads",
               "backups": "Add A Playlist Backups Folder", "plexdata": "Add Plex's Data Folder"}
 FOLDER_KEYS = [f[0] for f in FOLDERS]
+MADE = ("data", "backups", "videowork")         # the folders Setup makes when they aren't there
 SHARE_PORTS = {"smb": 445, "nfs": 2049}
+# Where music videos go once they're downloaded or moved out of the music folder (StormAmp's Settings › Folders ›
+# Music Videos; STORMAMP_MV_PLACE). "": chosen in StormAmp itself, as before Setup 1.0.6.
+MV_PLACES = [("", "Choose In StormAmp"), ("folder", "Separate Folder"), ("alongside", "Alongside The Music")]
 
 
 class SetupError(Exception):
@@ -78,6 +91,7 @@ def default_settings():
         "updates": "off",              # off | tell | auto
         "updateHour": 4,
         "offered": False,              # whether running as a service has been offered
+        "mvPlace": "",                 # MV_PLACES: where music videos go ("" chosen in StormAmp)
     }
 
 
@@ -267,6 +281,16 @@ def check_settings(s):
                 raise ValueError
         except (TypeError, ValueError):
             errs[f] = "A number (the account's id, e.g. 1000)."
+    if s.get("mvPlace", "") not in [k for k, _l in MV_PLACES]:
+        errs["mvPlace"] = "Choose where music videos go."
+    elif s.get("mvPlace") == "alongside":
+        m = s["folders"]["music"]
+        if not m.get("enabled"):
+            errs["mvPlace"] = "Alongside The Music needs the Music folder: add it on the Folders page."
+        elif m.get("readOnly"):
+            errs["mvPlace"] = "Alongside The Music puts videos in the Music folder, so it can't be read only."
+    elif s.get("mvPlace") == "folder" and not s["folders"]["videos"].get("enabled"):
+        errs["mvPlace"] = "Separate Folder needs the Music Videos folder: add it on the Folders page."
     if s.get("updates") not in ("off", "tell", "auto"):
         errs["updates"] = "off, tell or auto."
     if not isinstance(s.get("updateHour"), int) or not 0 <= s["updateHour"] <= 23:
@@ -321,11 +345,12 @@ def _check_mount(e, where, errs, targets):
 
 
 def check_there(s):
-    """Folders that should already exist and don't, as check_settings gives its problems. The data and backups
-    folders are made if they're missing; an empty music folder made from a typing mistake would only confuse."""
+    """Folders that should already exist and don't, as check_settings gives its problems. The data, backups and
+    video downloads folders are made if they're missing; an empty music folder made from a typing mistake would only
+    confuse."""
     errs = {}
     todo = [("folders." + k, s["folders"][k]) for k in FOLDER_KEYS
-            if k not in ("data", "backups") and s["folders"][k].get("enabled")]
+            if k not in MADE and s["folders"][k].get("enabled")]
     todo += [("extra.%d" % i, e) for i, e in enumerate(s.get("extra") or [])]
     for where, e in todo:
         if e.get("share") or not e.get("host"):
@@ -476,6 +501,12 @@ def compose_text(s):
         env.append(("STORMAMP_PLEX_DATA", pd["target"]))
     if plex_url(s):
         env.append(("STORMAMP_PLEX_URL", plex_url(s)))
+    if s.get("mvPlace") in ("folder", "alongside"):
+        env.append(("STORMAMP_MV_PLACE", s["mvPlace"]))
+    for key, var in (("tidarrvideos", "STORMAMP_TIDARR_VIDEOS"), ("videowork", "STORMAMP_VIDEO_WORK")):
+        f = s["folders"][key]
+        if f.get("enabled"):
+            env.append((var, f["target"].rstrip("/") or "/"))
     out = [
         "# Written by StormAmp Server Setup %s. It's written again each time you save there, so changes" % VERSION,
         "# made here by hand are lost: put your own in compose.override.yaml beside this file instead",
@@ -738,12 +769,12 @@ def prepare_install_folder(r, s):
 
 
 def prepare_folders(r, s):
-    """Makes the data and backups folders if they aren't there, belonging to the account in the compose file, so
-    the container can write there."""
+    """Makes the data, backups and video downloads folders if they aren't there, belonging to the account in the
+    compose file, so the container can write there."""
     uid, gid = int(s["uid"]), int(s["gid"])
     for label, e in mounts(s):
         is_data = e is s["folders"]["data"]
-        if e.get("share") or not (is_data or e is s["folders"]["backups"]):
+        if e.get("share") or not (is_data or any(e is s["folders"][k] for k in MADE[1:])):
             continue
         p = host_folder(e)
         if os.path.isdir(p):

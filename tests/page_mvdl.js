@@ -58,6 +58,7 @@ function load({ can = true, offline = false, server = {} } = {}) {
   env.toast = (m) => env.toasts.push(m);
   env.esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   env.plural = (n, w) => `${n} ${n === 1 ? w : w + "s"}`;
+  env.mvGoesTo = (place) => place === "alongside" ? "beside its song" : "in Plex's music videos folder";   // (app.js's)
   env.fmtDur = (ms) => (ms ? `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}` : "");
   env.extImg = (k, u) => `/ext/${k}/${u}`;
   env.TDR_TEXT = { queue: "waiting", processing: "downloading" };
@@ -66,7 +67,7 @@ function load({ can = true, offline = false, server = {} } = {}) {
   env.isBook = (t) => !!t.book;
   env.setTimeout = () => ++env.timers;
   env.clearTimeout = () => {};
-  const names = ["S", "api", "$", "dialog", "toast", "esc", "plural", "fmtDur", "extImg", "TDR_TEXT", "tdrDownload", "isTidal", "isBook", "setTimeout", "clearTimeout"];
+  const names = ["S", "api", "$", "dialog", "toast", "esc", "plural", "mvGoesTo", "fmtDur", "extImg", "TDR_TEXT", "tdrDownload", "isTidal", "isBook", "setTimeout", "clearTimeout"];
   env.M = new Function(...names, code + "\nreturn MVDL;")(...names.map((n) => env[n]));
   return env;
 }

@@ -64,6 +64,17 @@ folder for the parts that change files: making Atmos songs stereo, downloads, mo
 deleting songs. Mounting it at the same path Plex uses is simplest; otherwise add the pair in
 **Settings > Folders > Where Plex's Files Are**.
 
+## Music videos
+
+Where downloaded (yt-dlp) and Tidarr videos go is StormAmp's **Settings > Folders > Music Videos**: **Separate
+Folder** (Plex's music videos folder, mounted as `/videos` at the path Plex uses, or paired) or **Alongside The
+Music** (beside each song in the music folder, which then can't be read only). To set it for the server instead,
+put `STORMAMP_MV_PLACE: "folder"` or `"alongside"` under `environment:`. If Tidarr saves its videos somewhere
+other than the music folder, mount that folder and name it in `STORMAMP_TIDARR_VIDEOS` (e.g. `/tidarr-videos`):
+StormAmp looks there too and moves each one where music videos go. yt-dlp downloads into the data folder's cache
+first; to use another folder, mount it and name it in `STORMAMP_VIDEO_WORK` (e.g. `/video-downloads`). StormAmp
+Server Setup does all three on its Folders page.
+
 ## Plex on the same machine
 
 A Plex installed the normal way (its `.deb`, the AUR, a snap) stays as it is. StormAmp runs in Docker beside it and talks

@@ -12,6 +12,14 @@ at the artist again.
 A video asked for here is expected (its title and artist kept in mvdl.json, beside the
 settings) and moved as soon as it turns up. One that came with an album is moved too unless
 the artist has that song's video already: those wait in Settings › Tidarr for the owner.
+
+Where they go is the owner's choice (Settings › Folders › Music Videos, 27 Dec 2026; place()):
+  folder     Separate Folder: Plex's music videos folder, as above (the default, as it always was).
+  alongside  Alongside The Music: in the music library itself, the way Plex takes a music video kept with the songs:
+             beside the song's own file, named after it, "07 Thunderstruck - Thunderstruck-video.mp4" (Plex links a
+             video to a song when its name starts with the song file's name, in the same folder, and ends "-video"),
+             or, with no such song in the library, in the artist's folder as "Thunderstruck-video.mp4" (on the
+             artist's page). No music videos folder is needed then. The .nfo goes beside it either way.
 """
 import jsonstore
 import glob
@@ -32,6 +40,10 @@ VIDEO_DIRS = {"video", "videos", "musicvideos"}     # a folder of videos (by its
 STEADY = 90             # s a file is left alone after it last changed (Tidarr may still be writing it)
 EXPECT_DAYS = 7         # a video asked for that hasn't turned up by then is given up on
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+PLACES = ("folder", "alongside")
+AUDIO_EXT = {".flac", ".mp3", ".m4a", ".alac", ".aac", ".ogg", ".opus", ".wav", ".wma", ".aiff", ".aif", ".dsf", ".ape", ".wv"}
+# what ends the name of a music video kept with the songs, by Plex's naming (its kinds of music video)
+INLINE = re.compile(r"-(video|live|lyrics|behindthescenes|interview|concert)$", re.I)
 
 
 class MoveError(Exception):
@@ -135,6 +147,31 @@ def display_title(stem, artist):
     return s.strip(" -") or stem
 
 
+def inline_titles(stem):
+    """What a music video kept with the songs is called, from its file name: "07 Thunderstruck - Thunderstruck-video"
+    -> ["07 Thunderstruck - Thunderstruck", "Thunderstruck"] (whole, then after the song file's name). [] for a name
+    that isn't one (no "-video" or the like at its end)."""
+    m = INLINE.search(stem or "")
+    if not m:
+        return []
+    s = stem[:m.start()].strip()
+    out = [s] if s else []
+    if " - " in s:
+        out.append(s.split(" - ", 1)[1].strip())
+    return [x for x in out if x]
+
+
+def free_stem(folder, stem, taken):
+    """A name not taken in the folder: "Name", "Name (2)", ...; a "-video" ending stays at the end, as Plex needs it:
+    "Name (2)-video"."""
+    m = INLINE.search(stem)
+    base, end = (stem[:m.start()], stem[m.start():]) if m else (stem, "")
+    out, n = stem, 2
+    while taken(folder, out):
+        out, n = f"{base} ({n}){end}", n + 1
+    return out
+
+
 def nfo(meta):
     """The .nfo beside each video (as the others in the music videos folder have)."""
     rows = [f"    <{k}>{escape(str(meta[k]))}</{k}>" for k in ("title", "artist", "album", "year") if meta.get(k)]
@@ -146,10 +183,17 @@ class Mover:
     can't be used from here; `artist_name(name)` -> the library's name for an artist (or
     the name); `refresh(artist)`: have Plex look at the artist's videos again."""
 
-    def __init__(self, state_path, locate, artist_name, refresh, log=print, song_info=None):
+    def __init__(self, state_path, locate, artist_name, refresh, log=print, song_info=None, place=None, also_look=None):
         self.path, self.locate, self.artist_name, self.refresh, self.log = state_path, locate, artist_name, refresh, log
-        # song_info(artist, title) -> the library's song a video is of: {"title", "album", "year"} or None
+        # song_info(artist, title) -> the library's song a video is of: {"title", "album", "year", "file" (its path
+        # from here, for Alongside The Music)} or None
         self.song_info = song_info or (lambda artist, title: None)
+        # place() -> "folder" (Plex's music videos folder) or "alongside" (with the songs); locate() then gives None
+        # for the music videos folder when there's none and it isn't needed
+        self.place = place or (lambda: "folder")
+        # also_look() -> more folders Tidarr's videos may land in (Docker: Setup's Tidarr Saves Videos In), looked
+        # through as the music folders are
+        self.also_look = also_look or (lambda: [])
         self.lock, self.run_lock = threading.Lock(), threading.Lock()
         self.seen = {}                  # path -> (size, mtime) at the last look
         self.busy = None                # what's being moved now
@@ -178,9 +222,105 @@ class Mover:
             return dict(self.state["expected"])
 
     # ---- finding them
-    def _files(self, roots, since=None):
-        """Video files in the music folders (only in artist folders changed since `since`)."""
+    def alongside(self):
+        return self.place() == "alongside"
+
+    def _placed(self):
+        """The videos this app has put in place (normcase'd paths)."""
+        with self.lock:
+            return {os.path.normcase(m.get("to") or "") for m in self.state["moved"]} - {""}
+
+    def _incoming(self, path, placed, inline):
+        """A video file in the music folders that's still to be moved: not one this app put there (Alongside The
+        Music), nor one being written by it (".part"), nor, with the setting on, one already named as Plex takes a
+        video kept with the songs ("-video")."""
+        name = os.path.basename(path)
+        if os.path.normcase(path) in placed:
+            return False
+        return not (inline and (re.search(r"(?i)\.part(\.|$)", name) or INLINE.search(os.path.splitext(name)[0])))
+
+    def artist_dirs(self, roots, artist):
+        """The artist's folders in the music folders (however each is written)."""
+        name = self.artist_name(artist) or artist
+        want = {ukey(name), ukey(artist)} - {""}
         out = []
+        for root in roots:
+            try:
+                out += [e.path for e in os.scandir(root) if want and e.is_dir() and ukey(e.name) in want]
+            except OSError:
+                pass
+        return out
+
+    def target(self, meta, src=None, where=None):
+        """Where a video of meta's song goes, by the setting: (folder, file name without its extension, still to be
+        made free: free_stem). src: the file it's from (Tidarr's, in the album's folder beside its song). where: the
+        locate() already done."""
+        roots, vroot = where or self.locate()
+        name = self.artist_name(meta["artist"]) or meta["artist"] or "Unknown"
+        if not self.alongside():
+            return self.dest_dir(vroot, name), safe(f"{name} - {meta['title']}")
+        title = safe(meta["title"])
+        if src:                         # (Tidarr's "NN Title.ts" beside its "NN Title.flac": that's the song)
+            d, stem = os.path.dirname(src), os.path.splitext(os.path.basename(src))[0]
+            if any(os.path.isfile(os.path.join(d, stem + x)) for x in AUDIO_EXT) and self._in(d, roots):
+                return d, f"{stem} - {title}-video"
+        info = {}
+        try:
+            info = self.song_info(name, meta["title"]) or {}
+        except Exception:               # noqa: BLE001 (no song known: the artist's folder)
+            pass
+        f = info.get("file")
+        if f and os.path.isfile(f) and self._in(os.path.dirname(f), roots):
+            return os.path.dirname(f), f"{os.path.splitext(os.path.basename(f))[0]} - {title}-video"
+        dirs = self.artist_dirs(roots, name)
+        return (dirs[0] if dirs else os.path.join(roots[0], safe(name))), f"{title}-video"
+
+    @staticmethod
+    def _in(d, roots):
+        d = os.path.normcase(os.path.abspath(d))
+        return any(d == r or d.startswith(r.rstrip(os.sep) + os.sep) for r in (os.path.normcase(os.path.abspath(x)) for x in roots))
+
+    def videos_of(self, artist, where=None):
+        """The artist's music videos where the setting keeps them: [(path, [what its name may say the song is])]."""
+        roots, vroot = where or self.locate()
+        out = []
+        if not self.alongside():
+            folder = self.dest_dir(vroot, self.artist_name(artist) or artist)
+            try:
+                for e in os.scandir(folder):
+                    stem, ext = os.path.splitext(e.name)
+                    if ext.lower() in VIDEO_EXT | {".webm", ".avi"} and e.is_file():
+                        out.append((e.path, [stem]))
+            except OSError:
+                pass
+            return out
+        for top in self.artist_dirs(roots, artist):
+            for d, dirs, files in os.walk(top):
+                dirs[:] = [x for x in dirs if not x.startswith(".")]
+                for f in files:
+                    stem, ext = os.path.splitext(f)
+                    if ext.lower() in VIDEO_EXT | {".webm", ".avi"}:
+                        names = inline_titles(stem)
+                        if names:
+                            out.append((os.path.join(d, f), names))
+        return out
+
+    def existing(self, artist, title, same=None, have=None):
+        """The artist's video of this song where the setting keeps them: its path, or None. same(name, title,
+        artist): whether a file's name is of the song (by default, as has_song matches). have: videos_of already
+        gathered."""
+        k = videos.song_key(title)
+        same = same or (lambda n, t, a: k in videos.video_keys(n, a))
+        for path, names in (self.videos_of(artist) if have is None else have):
+            if any(same(n, title, artist) for n in names):
+                return path
+        return None
+
+    def _files(self, roots, since=None):
+        """Video files in the music folders still to be moved (only in artist folders changed since `since`)."""
+        out = []
+        placed, inline = self._placed(), self.alongside()
+        out_ok = lambda p: self._incoming(p, placed, inline)     # noqa: E731
         for root in roots:
             try:
                 tops = list(os.scandir(root))
@@ -189,7 +329,7 @@ class Mover:
             for e in tops:
                 try:
                     if e.is_file():
-                        if os.path.splitext(e.name)[1].lower() in VIDEO_EXT:
+                        if os.path.splitext(e.name)[1].lower() in VIDEO_EXT and out_ok(e.path):
                             out.append((root, e.path))
                         continue
                     if not e.is_dir() or e.name.startswith(("$", ".")) or e.name == "System Volume Information":
@@ -200,7 +340,8 @@ class Mover:
                     continue
                 for d, dirs, files in os.walk(e.path):
                     dirs[:] = [x for x in dirs if not x.startswith(".")]
-                    out += [(root, os.path.join(d, f)) for f in files if os.path.splitext(f)[1].lower() in VIDEO_EXT]
+                    out += [(root, os.path.join(d, f)) for f in files
+                            if os.path.splitext(f)[1].lower() in VIDEO_EXT and out_ok(os.path.join(d, f))]
         return out
 
     @staticmethod
@@ -255,12 +396,14 @@ class Mover:
         return None
 
     def found(self, full=False):
-        """Videos in the music folders now: [{"path", "size", "meta", "dest", "have", "steady"}]."""
+        """Videos in the music folders now: [{"path", "size", "meta", "folder", "stem", "have", "steady"}]."""
         roots, vroot = self.locate()
+        where = (roots, vroot)
         expected = self.expected()
         since = None if full else min([self.state.get("scanned") or time.time()] + [e.get("at", 0) for e in expected.values()]) - 600
         now, out = time.time(), []
-        for root, path in self._files(roots, since):
+        have = {}                       # artist -> videos_of (once each, not once a video)
+        for root, path in self._files(self._look_in(roots), since):
             try:
                 st = os.stat(path)
             except OSError:
@@ -268,18 +411,37 @@ class Mover:
             prev = self.seen.get(path)
             self.seen[path] = (st.st_size, st.st_mtime)
             meta = self._meta(path, root, expected)
-            folder = self.dest_dir(vroot, meta["artist"] or "Unknown")
-            out.append({"path": path, "size": st.st_size, "meta": meta, "folder": folder,
-                        "have": self.has_song(folder, meta["artist"], meta["title"]),
+            artist = meta["artist"] or "Unknown"
+            folder, stem = self.target({**meta, "artist": artist}, path, where)
+            if artist not in have:
+                have[artist] = self.videos_of(artist, where)
+            there = self.existing(artist, meta["title"], have=have[artist])
+            out.append({"path": path, "size": st.st_size, "meta": meta, "folder": folder, "stem": stem,
+                        "have": os.path.basename(there) if there else None,
                         "steady": now - st.st_mtime >= STEADY and (prev == (st.st_size, st.st_mtime) or now - st.st_mtime > 600),
                         # (not written to for STEADY: what a hand-picked move needs, audit 2026-12-11 L1)
                         "settled": now - st.st_mtime >= STEADY,
                         "failed": self.state["failed"].get(path)})
         return out
 
+    def _look_in(self, roots):
+        """The music folders, and any more Tidarr's videos may land in (also_look), each once."""
+        out, seen = [], set()
+        try:
+            more = list(self.also_look() or [])
+        except Exception:               # noqa: BLE001
+            more = []
+        for r in list(roots) + more:
+            k = os.path.normcase(os.path.abspath(r))
+            if r and k not in seen and os.path.isdir(r):
+                seen.add(k)
+                out.append(r)
+        return out
+
     # ---- moving them
-    def move_one(self, path, meta, folder):
-        """Move one video into `folder` as "Artist - Title.mp4" (+ .nfo): -> the new file."""
+    def move_one(self, path, meta, folder, stem=None):
+        """Move one video into `folder` as "Artist - Title.mp4" (or `stem`: target's name for it) (+ .nfo): -> the
+        new file."""
         ext = os.path.splitext(path)[1].lower()
         st0 = os.stat(path)
         src = probe(path)
@@ -303,13 +465,11 @@ class Mover:
             self.log(f"Music videos: {os.path.basename(path)} was moved before its last steps were done: finishing them")
             return self._finish(path, was, meta, st0)
         out_ext = ".mp4" if ext in (".ts", ".mp4", ".m4v") else ext
-        name = safe(f"{self.artist_name(meta['artist']) or meta['artist']} - {meta['title']}")
+        name = stem or safe(f"{self.artist_name(meta['artist']) or meta['artist']} - {meta['title']}")
         os.makedirs(folder, exist_ok=True)
-        dst, n = os.path.join(folder, name + out_ext), 2
         # (a name taken by another video of the same name in any format, or by its .nfo, is taken: the .nfo of an .mkv
-        # there was written over by a forced move to .mp4, L2)
-        while self._taken(folder, os.path.splitext(os.path.basename(dst))[0]):
-            dst, n = os.path.join(folder, f"{name} ({n}){out_ext}"), n + 1
+        # there was written over by a forced move to .mp4, L2. "Name (2)-video" with the setting on: free_stem)
+        dst = os.path.join(folder, free_stem(folder, name, self._taken) + out_ext)
         tmp = dst + ".part" + out_ext
         try:
             if ext == ".ts":
@@ -413,7 +573,30 @@ class Mover:
         _, vroot = self.locate()
         with self.lock:
             mine = {os.path.normcase(m["to"]) for m in self.state["moved"]}
+            placed = [(m["to"], m.get("artist") or "") for m in self.state["moved"] if m.get("to")]
         out = []
+        if self.alongside() or not vroot:
+            # (kept with the songs: only the ones this app put there, not a walk through the whole library)
+            seen = set()
+            for path, artist in placed:
+                k = os.path.normcase(path)
+                if k in seen or not os.path.isfile(path):
+                    continue
+                seen.add(k)
+                stem = os.path.splitext(path)[0]
+                redo = False
+                if os.path.isfile(stem + ".nfo"):
+                    try:
+                        with open(stem + ".nfo", encoding="utf-8-sig") as x:
+                            if "<album>" in x.read():
+                                continue
+                    except OSError:
+                        continue
+                    redo = True
+                names = inline_titles(os.path.basename(stem))
+                title = names[-1] if names else display_title(os.path.basename(stem), artist)
+                out.append({"path": path, "artist": artist, "title": title, "redo": redo})
+            return out
         for d, dirs, files in os.walk(vroot):
             if os.path.normcase(d) == os.path.normcase(vroot):
                 continue                            # (an artist's folder each)
@@ -471,7 +654,7 @@ class Mover:
         """Move what's ready: every expected video, and album ones the artist hasn't got (or,
         given `paths`, just those, whether or not). -> {"moved": [...], "failed": [...], "left": n}"""
         with self.run_lock:
-            roots, _ = self.locate()
+            roots = self._look_in(self.locate()[0])
             items = self.found(full or bool(paths))
             if paths is not None:
                 want = set(paths)
@@ -489,7 +672,7 @@ class Mover:
                     continue
                 self.busy = os.path.basename(x["path"])
                 try:
-                    dst = self.move_one(x["path"], x["meta"], x["folder"])
+                    dst = self.move_one(x["path"], x["meta"], x["folder"], x.get("stem"))
                 except (MoveError, OSError, subprocess.SubprocessError) as e:
                     msg = str(e)
                     self.log(f"Music videos: {msg}")
@@ -533,6 +716,8 @@ class Mover:
         that artist, or None (no such artist in the library: looked at again next time, in
         case they're added). -> [the artists' folders Plex was asked about]"""
         _, vroot = self.locate()
+        if self.alongside() or not vroot:
+            return []                   # (kept with the songs: Plex is asked to look at the artist as each is put in place)
         with self.lock:
             done = dict(self.state.get("plexSeen") or {})
         seen, asked = {}, []

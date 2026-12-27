@@ -124,6 +124,12 @@ def interactive(s):
         extra.append(ask_folder("Other Folder %d" % n, "", {}, "/other%d" % n, "/mnt/stormamp/other%d" % n,
                                 passwords, optional=False))
     s["extra"] = extra
+    keys = [k for k, _l in core.MV_PLACES]
+    print("\nWhere music videos go once they're downloaded (yt-dlp) or moved out of the music folder (Tidarr):\n"
+          "Separate Folder is the Music Videos folder above; Alongside The Music puts each beside its song in the\n"
+          "Music folder; Choose In StormAmp leaves it to StormAmp's Settings > Folders.")
+    s["mvPlace"] = keys[choose("Music videos go in", [lbl for _k, lbl in core.MV_PLACES],
+                               keys.index(s.get("mvPlace", "")) if s.get("mvPlace", "") in keys else 0)]
 
     print("\n== Settings ==")
     s["port"] = int(ask("Port StormAmp answers on (usual: 8765)", s["port"], lambda v: core.check_port(v, False)))

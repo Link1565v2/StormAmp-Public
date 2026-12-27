@@ -1489,6 +1489,24 @@ def folder_trouble(otherwise, folders=None):
     return otherwise
 
 
+def mv_place():
+    """Where music videos go (Settings › Folders › Music Videos, 27 Dec 2026: mvmove.py): "folder", Plex's music videos
+    folder (the default, as it always was), or "alongside", in the music library beside their songs. Setup on Linux
+    can set it for the server (STORMAMP_MV_PLACE): then that's it, and Settings says so."""
+    env = (os.environ.get("STORMAMP_MV_PLACE") or "").strip().lower()
+    if env in mvmove.PLACES:
+        return env
+    p = _folders().get("mvPlace")
+    return p if p in mvmove.PLACES else "folder"
+
+
+def mv_also_look():
+    """More folders Tidarr's videos may land in (Docker: Setup's "Tidarr Saves Videos In", STORMAMP_TIDARR_VIDEOS,
+    folders with ":" or "," between them), looked through as the music folders are."""
+    raw = os.environ.get("STORMAMP_TIDARR_VIDEOS") or ""
+    return [x.strip() for x in re.split(r"[,:]" if os.name != "nt" else r"[,;]", raw) if x.strip()]
+
+
 def video_folder():
     """Plex's music videos folder (Settings > Extras), and where it is from here."""
     try:
@@ -1508,6 +1526,8 @@ def folder_settings():
             "plexDbFound": os.path.isfile(plex_db()), "plexElsewhere": plex_db_elsewhere(),
             "pathMap": path_pairs(), "folderFor": f.get("folderFor") or {},
             "music": music, "video": video,
+            # (where music videos go: mv_place. placeFixed: Setup set it for this server, so it's changed there)
+            "mvPlace": mv_place(), "mvPlaceFixed": (os.environ.get("STORMAMP_MV_PLACE") or "").strip().lower() in mvmove.PLACES,
             # (what the pairs and the overrides are for: these are the parts that need the files)
             # (what only reads a file borrows it from Plex without them: file_here)
             "needsFiles": ["making Atmos songs stereo", "moving music videos into place", "downloads into your library",
@@ -1562,8 +1582,12 @@ def save_folders(body):
         if not pathmap.is_abs(herep):
             raise ApiError(400, f"A folder must be a full path, like M:\\Music or \\\\server\\Music (not {herep})")
         over[plexp] = herep
+    place = body.get("mvPlace", _folders().get("mvPlace"))
+    if place not in (None, *mvmove.PLACES):
+        raise ApiError(400, "Music videos go in a separate folder or alongside the music")
     auth.save_setting("folders", {"snapshots": snaps or None, "plexDb": db or None,
-                                  "pathMap": pairs or None, "folderFor": over or None})
+                                  "pathMap": pairs or None, "folderFor": over or None,
+                                  "mvPlace": None if place in (None, "folder") else place})
     return folder_settings()
 
 
@@ -3832,11 +3856,18 @@ def mover():
 
 def mv_locate():
     """(Plex's music folders, its music videos folder), as this PC sees them (Settings ›
-    Folders: the prefix pairs and any folder pointed somewhere by hand)."""
+    Folders: the prefix pairs and any folder pointed somewhere by hand). With music videos kept alongside the music
+    (mv_place), the music videos folder isn't needed: None."""
+    if mv_place() == "alongside":
+        roots = [f["path"] for f in music_folders() if f["ok"]]
+        if not roots:
+            raise mvmove.MoveError(folder_trouble("Plex's music folder isn't reachable from here, and music videos go "
+                                                  "alongside the music: find it in Settings › Folders › Network Folder"))
+        return roots, None
     video = video_folder()
     if not video["plex"]:
         raise mvmove.MoveError("Plex has no music videos folder: set one in Plex (Settings › Extras, "
-                               "“Global music videos path”)")
+                               "“Global music videos path”), or keep music videos alongside the music in Settings › Folders")
     if not video["ok"]:
         raise mvmove.MoveError(folder_trouble(f"Plex's music videos folder ({_where_says(video)}) isn't reachable from here: "
                                               "say where it is in Settings › Folders", [video]))
@@ -3987,7 +4018,9 @@ def mv_song_info(artist, title, memo=None):
         return None
     first = min(songs, key=lambda t: (int(t.get("year") or 9999), len(t.get("title") or "")))
     return {"title": re.sub(r"\s*[\(\[][^\)\]]*(?:remaster|version|edit|mix)[^\)\]]*[\)\]]\s*$", "", first["title"], flags=re.I).strip(),
-            "album": first.get("album") or None, "year": first.get("year") or None}
+            "album": first.get("album") or None, "year": first.get("year") or None,
+            # (where its file is from here: a video kept alongside the music goes beside it, mvmove.Mover.target)
+            "file": map_path(first.get("file")) or None}
 
 
 def artist_songs(artist_rk, name):
@@ -4977,7 +5010,7 @@ def tidal_videos_artist(px, artist_rk):
     vids = _tidal_ask("videos", "artist_videos", a["id"]) or []
     have = artist_videos(px, artist_rk)["videos"]
     return {"artist": {"id": a["id"], "name": a["name"], "library": name},
-            "videos": _tidal_video_marks(vids, name, have, artist_songs(artist_rk, name))}
+            "videos": _tidal_video_marks(vids, name, have, artist_songs(artist_rk, name)), "mvPlace": mv_place()}
 
 
 def tidal_videos_track(px, rk):
@@ -4997,7 +5030,7 @@ def tidal_videos_track(px, rk):
     have = [v for v in mine["videos"] if v["ratingKey"] in mine["tracks"].get(rk, [])]
     return {"track": {"ratingKey": rk, "title": t["title"], "artist": name, "album": t.get("album"),
                       "year": t.get("year")},
-            "videos": _tidal_video_marks(vids, name, have, [t]), "have": len(have)}
+            "videos": _tidal_video_marks(vids, name, have, [t]), "have": len(have), "mvPlace": mv_place()}
 
 
 def mv_found(v):
@@ -5030,7 +5063,7 @@ def mv_status():
         problem = None
     except (mvmove.MoveError, ApiError) as e:
         problem = str(e)
-    return {**mover().status(), "problem": problem, "ffmpeg": bool(mvmove.tool("ffmpeg")),
+    return {**mover().status(), "problem": problem, "ffmpeg": bool(mvmove.tool("ffmpeg")), "mvPlace": mv_place(),
             "scan": {k: _mv_scan[k] for k in ("running", "at", "found", "error")}}
 
 
@@ -5252,9 +5285,9 @@ def ytv_marked(vids):
     """Videos marked for the page (ytvideo.VideoDownloader.mark): {"videos", "problem"}. No music videos folder here:
     the videos unmarked, and why."""
     try:
-        return {"videos": ytv_job().mark(vids), "problem": None}
+        return {"videos": ytv_job().mark(vids), "problem": None, "mvPlace": mv_place()}
     except ytdl.DownloadError as e:
-        return {"videos": vids, "problem": str(e)}
+        return {"videos": vids, "problem": str(e), "mvPlace": mv_place()}
 
 
 def _lib_titles(rk, name):
@@ -5320,7 +5353,7 @@ def _ytdl_version(exe):
 def ytdl_status():
     return {"ytdlp": _ytdl_version(_ytdl_tools.ytdlp()), "deno": _ytdl_version(_ytdl_tools.deno()),
             "installing": _ytdl_tools.busy, "installError": _ytdl_install.get("error"),
-            "ffmpeg": bool(mvmove.tool("ffmpeg")), "settings": ytdl_settings(),
+            "ffmpeg": bool(mvmove.tool("ffmpeg")), "settings": ytdl_settings(), "mvPlace": mv_place(),
             "folders": [{"path": f["path"], "name": f["name"]} for f in music_folders() if f["ok"]],
             **(_ytdl.status() if _ytdl else {}),
             "videos": ({"queue": len(_ytv.queue), "recent": _ytv.status()["recent"]} if _ytv else None)}
@@ -13559,7 +13592,8 @@ def main():
     threading.Thread(target=top_kept.watch, daemon=True).start()
     global _mover
     _mover = mvmove.Mover(os.path.join(os.path.dirname(os.path.abspath(a.settings)), "mvdl.json"),
-                          lambda: mv_locate(), mv_artist_name, mv_refresh, song_info=lambda a, t: mv_song_info(a, t))
+                          lambda: mv_locate(), mv_artist_name, mv_refresh, song_info=lambda a, t: mv_song_info(a, t),
+                          place=mv_place, also_look=mv_also_look)
     threading.Thread(target=_mover.watch, args=(lambda: plex is not None and bool(tidarr_cfg().get("key")),),
                      daemon=True).start()
     threading.Thread(target=mv_catch_up, daemon=True).start()
@@ -13574,6 +13608,9 @@ def main():
     _ytv = ytvideo.VideoDownloader(os.path.join(os.path.dirname(os.path.abspath(a.settings)), "ytvideo.json"), _ytdl_tools,
                                    ytdl_settings, mv_locate, _mover, lambda: mvmove.tool("ffmpeg"), mv_refresh,
                                    song_title=ytv_song_title, song_titles=ytv_song_titles,
+                                   # (Docker: Setup's Video Downloads folder, where yt-dlp works; else the data folder's cache)
+                                   work=os.path.join(os.environ["STORMAMP_VIDEO_WORK"].strip(), "stormamp-ytvideo")
+                                   if (os.environ.get("STORMAMP_VIDEO_WORK") or "").strip() else None,   # (a folder of its own in it: what's left there is cleared at start)
                                    log=lambda m: print(m, flush=True))
     _ytv.start()
     global _atmos

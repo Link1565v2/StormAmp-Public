@@ -4256,6 +4256,17 @@ The owner can download music videos from Tidal with Tidarr too:
   title comes from the file name without the artist and the "(Official Video)"-type words, or
   the library's own title when the song is found. Plex itself doesn't read .nfo files; they're
   for other apps (Kodi, Jellyfin and the like) and for keeping the folder tidy.
+- **Where they go** (27 December 2026): **Settings › Folders › Music Videos** chooses, for Tidal's and YouTube
+  Music's videos alike (`mv_place`, `mvmove.Mover.target`). **Separate Folder** (the default, and what it always
+  did) is Plex's music videos folder, as above. **Alongside The Music** keeps them in the music library itself, the
+  way Plex links a video kept with the songs: in the song's own folder, named after its file and ending
+  **-video**, such as `07 Thunderstruck - Thunderstruck-video.mp4` beside `07 Thunderstruck.flac` (Tidal's that
+  came with an album stay in that album's folder, beside their song). A video of a song the library hasn't got
+  goes in the artist's folder as `Thunderstruck-video.mp4` (Plex shows it on the artist's page). No music videos
+  folder is needed then. The .nfo goes beside each video either way, and **Write them** looks at the ones StormAmp
+  put there (not the whole library). Changing it leaves videos already in place where they are. On a Linux
+  server, StormAmp Server Setup can set it for the server (`STORMAMP_MV_PLACE`); Settings then says so and
+  can't change it. Checked offline by `tests/check_mvplace.py`.
 - **Videos Plex hasn't taken in:** Plex only looks for an artist's music videos when it refreshes
   the artist, so a video put in the music videos folder some other way (by hand, say) can sit
   there unseen. Every 10 minutes, with or without Tidarr, StormAmp compares each artist folder
@@ -4761,6 +4772,8 @@ where Plex looks for them the same way Tidal's are (Music videos from Tidal, abo
 videos path** (here `M:\Music Videos`), in the artist's folder (the one there already, however it's written,
 else a new one with the library's name for them), as **Artist - Title.mp4** with an **.nfo** beside it (title,
 artist, and the album and year of your library's song it's of), then Plex is asked to look at the artist again.
+With **Settings › Folders › Music Videos** at **Alongside The Music**, each goes beside its song in the music
+library instead, as Tidal's do (above), and "you have it" looks there.
 - **One video:** the library search's **On YouTube Music** has a **Videos** list (▶ Preview, **Download Video**,
   and ⋮ **All Videos of …**). A YouTube Music song's ⋮ has **Find Music Video…** and **All Videos of …**; a
   library song's ⋮ has **Find Music Video on YouTube Music…** (only videos of that very song by that artist).

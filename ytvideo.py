@@ -19,6 +19,10 @@ A video is skipped, not downloaded, when the artist's folder has a video of that
 a live one isn't the studio one) or one of that song is already waiting here. Titles are matched strictly, with what
 describes the video ("(Official Video)", "[4K]", "HD", the artist's name before a dash) taken off first.
 
+Where it goes follows Settings › Folders › Music Videos, as Tidal's do (mvmove.Mover.target, 27 Dec 2026): the music
+videos folder, or alongside the music, beside the song's file as "<its file name> - Title-video.mp4" (or in the
+artist's folder as "Title-video.mp4" when the library hasn't got the song). The .nfo goes beside it either way.
+
 Downloading this way is against YouTube's terms of service: the owner was told, and chose to (ytdl.py).
 """
 import os
@@ -135,10 +139,27 @@ class VideoDownloader(ytdl.Downloader):
                          work=work or os.path.join(os.path.dirname(state_path), "cache", "ytvideo"), log=log, run=run, now=now)
 
     def _vroot(self):
+        """The music videos folder, or with videos kept alongside the music (no such folder needed), the first music
+        folder: where there must be room (ytdl.Downloader.root)."""
         try:
-            return self.locate()[1]
+            roots, vroot = self.locate()
         except mvmove.MoveError as e:
             raise ytdl.DownloadError(str(e), 409) from None
+        return vroot or roots[0]
+
+    def _where(self):
+        try:
+            return self.locate()
+        except mvmove.MoveError as e:
+            raise ytdl.DownloadError(str(e), 409) from None
+
+    def _have(self, name, title, where, cache=None):
+        """The artist's video of this song (this version) where the setting keeps them: its path, or None."""
+        if cache is None:
+            return self.mover.existing(name, title, same_song, self.mover.videos_of(name, where))
+        if name not in cache:
+            cache[name] = self.mover.videos_of(name, where)
+        return self.mover.existing(name, title, same_song, cache[name])
 
     def _look(self):
         """The song-title lookup for one list of videos (mark, request): song_titles' when there is one."""
@@ -163,16 +184,15 @@ class VideoDownloader(ytdl.Downloader):
         """Each video marked for the page: "clean" (its song's title), "have" (the artist's folder has it), "coming"
         (waiting or downloading here), "dupe" (another video of the same song is earlier in the list: the
         official one first). Raises DownloadError when there's no music videos folder."""
-        vroot = self.root()
+        self.root()
+        where = self._where()
         folders, keys = {}, []
         look = self._look()
         for v in vids:
             name, title = self.name_of(v, look)
-            if name not in folders:
-                folders[name] = self.mover.dest_dir(vroot, name)
             v["clean"], v["filedAs"] = title, name
             v["k"] = match_key(name, title)
-            v["have"] = bool(have_video(folders[name], name, title))
+            v["have"] = bool(self._have(name, title, where, folders))
             s = self.states.get(v.get("id")) or {}
             v["coming"] = s.get("state") in BUSY
             v["state"] = s.get("state")
@@ -195,14 +215,15 @@ class VideoDownloader(ytdl.Downloader):
             raise ytdl.DownloadError("Expected the videos to download (500 at most)")
         if not self.tools.ytdlp():
             raise ytdl.DownloadError("yt-dlp isn't installed yet: Settings › YouTube Music Downloads", 409)
-        vroot = self.root()
+        self.root()
+        where = self._where()
         self._room(by, vids, "videos")          # (audit 18 Dec: ytdl.WAITING_MAX a person, refused past it)
         batch = str(batch)[:200] if isinstance(batch, str) and batch.strip() else None
         bid = int(self.now() * 1000) if batch else None
         with self.lock:
             waiting = [s.get("key") for s in self.states.values() if s.get("state") in BUSY and s.get("key")]
         queued = already = have = 0
-        look = self._look()
+        look, folders = self._look(), {}
         for v in vids:
             if not isinstance(v, dict) or not ytdl.VIDEO_ID.fullmatch(str(v.get("id") or "")):
                 raise ytdl.DownloadError("Not a YouTube Music video")
@@ -222,7 +243,7 @@ class VideoDownloader(ytdl.Downloader):
                 have += 1
                 continue
             name, title = self.name_of(item, look)
-            if have_video(self.mover.dest_dir(vroot, name), name, title):
+            if self._have(name, title, where, folders):
                 have += 1
                 continue
             key = self._key(name, title)
@@ -281,12 +302,13 @@ class VideoDownloader(ytdl.Downloader):
         quality = cfg.get("video") if cfg.get("video") in QUALITIES else "h264"
         self._update_now()
         self._set(vid, "downloading", song=v)
-        vroot = self.root()
+        self.root()
+        where = self._where()
         name, title = self.name_of(v)
-        folder = self.mover.dest_dir(vroot, name)
-        there = have_video(folder, name, title)
+        folder, base = self.mover.target({"artist": name, "title": title}, where=where)
+        there = self._have(name, title, where)
         if there:
-            self._set(vid, "finished", note="already in your music videos", file=os.path.join(folder, there))
+            self._set(vid, "finished", note="already in your music videos", file=there)
             return
         os.makedirs(self.work, exist_ok=True)
         tmp = tempfile.mkdtemp(prefix=vid + "-", dir=self.work)
@@ -298,10 +320,7 @@ class VideoDownloader(ytdl.Downloader):
                 raise ytdl.DownloadError("What yt-dlp saved doesn't look like a whole video", 502)
             ext = os.path.splitext(src)[1].lower()
             os.makedirs(folder, exist_ok=True)
-            base, n = mvmove.safe(f"{name} - {title}"), 2
-            stem = base
-            while self.mover._taken(folder, stem):
-                stem, n = f"{base} ({n})", n + 1
+            stem = mvmove.free_stem(folder, base, self.mover._taken)
             dest = os.path.join(folder, stem + ext)
             part = dest + ".part"               # (a name Plex doesn't take for a video, till it's whole)
             try:

@@ -719,7 +719,7 @@ const MV = (() => {
     // (every music video Tidal and YouTube Music have of theirs, in one list: ytvideo.js, 16 Dec 2026; with only one of
     // the two allowed, that one's)
     const yb = typeof YTV !== "undefined" && YTV.on();
-    const more = yb ? `<button class="ghost small mv-ytall" title="Every music video ${MVDL.on() ? "Tidal and YouTube Music have" : "YouTube Music lists"} of theirs, into Plex's music videos folder: you see the list first">Download All Videos…</button>`
+    const more = yb ? `<button class="ghost small mv-ytall" title="Every music video ${MVDL.on() ? "Tidal and YouTube Music have" : "YouTube Music lists"} of theirs, into your music videos: you see the list first">Download All Videos…</button>`
       : MVDL.on() ? `<button class="ghost small mv-more" title="Find this artist's videos on Tidal, to download with Tidarr">Find More on Tidal</button>` : "";
     if (!into.isConnected || (!d?.videos?.length && !more)) return;
     if (!d?.videos?.length) {

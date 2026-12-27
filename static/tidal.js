@@ -1467,7 +1467,7 @@ async function tidarrPage() {
         ${st.hasKey || st.url ? `<button type="button" id="dTdrForget" class="danger-ghost">Disconnect Tidarr</button>` : ""}</p>
       ${tdFold("More", `<p class="muted small">Set Tidarr's own Plex settings (PLEX_URL, PLEX_TOKEN, PLEX_LIBRARY) so Plex scans as soon as a download finishes; otherwise new songs appear at Plex's next scheduled scan.</p>
         <p class="muted small">Find On Network looks for Tidarr on its usual port, 8484, of each machine on this server's own home network, and lists only those that answer as Tidarr does.</p>`)}`)}
-    ${st.hasKey ? `${sec("videos", "Music Videos", `<p class="small td-lead">Find videos on an artist's page or in a song's ⋮ menu. They're moved to Plex's music videos folder as they arrive.</p>
+    ${st.hasKey ? `${sec("videos", "Music Videos", `<p class="small td-lead">Find videos on an artist's page or in a song's ⋮ menu. They're moved where your music videos go (Plex's music videos folder, or alongside the music) as they arrive.</p>
       <p class="tdr-btns"><button type="button" id="dTdrVideos" class="ghost">Music Videos…</button></p>`)}
     ${sec("atmos", "Dolby Atmos", `<p class="small td-lead">Releases Tidal has only in Dolby Atmos (when Tidarr's tiddl has <code>atmos_filter = "allow"</code>) can't be played by browsers or most phones, so StormAmp makes each a stereo FLAC as it arrives.</p>
       <label class="tdr-switch"><input type="checkbox" id="dTdrAtmos"> Make Dolby Atmos downloads stereo</label>

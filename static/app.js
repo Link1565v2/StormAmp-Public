@@ -202,6 +202,7 @@ async function foldersDialog(at) {
   let err = "", v = { snapshots: f.snapshots, plexDb: f.plexDb };
   let pairs = (f.pathMap || []).map((x) => ({ ...x }));
   let over = { ...(f.folderFor || {}) };
+  let place = f.mvPlace || "folder";                 // (where music videos go: mvmove.py, 27 Dec 2026)
   // (back from Network Folder: what was typed here and not saved yet, with what that window changed since)
   const was = S.foldersTyped;
   S.foldersTyped = null;
@@ -210,10 +211,11 @@ async function foldersDialog(at) {
     const now = (f.pathMap || []).filter((y) => !was.base.some((z) => same(y, z)));
     const gone = was.base.filter((z) => !(f.pathMap || []).some((y) => same(y, z)));
     pairs = [...was.pairs.filter((x) => !gone.some((z) => same(x, z)) && !now.some((y) => from(y) === from(x))), ...now];
-    v = was.v; over = was.over;
+    v = was.v; over = was.over; place = was.place || place;
   }
   const read = (b) => {                               // (what's in the boxes now)
     v = { snapshots: b.querySelector("#fSnaps").value.trim(), plexDb: b.querySelector("#fDb").value.trim() };
+    place = b.querySelector("[name=fMvPlace]:checked")?.value || place;
     for (const el of b.querySelectorAll("[data-for]")) {
       const k = el.dataset.for, val = el.value.trim();
       if (val) over[k] = val; else delete over[k];
@@ -241,6 +243,11 @@ async function foldersDialog(at) {
       <input id="fDb" style="width:100%" placeholder="${esc(f.defaults.plexDb)}" value="${esc(v.plexDb)}">
       <p class="muted small">${f.plexElsewhere ? "Not used: Plex runs on another machine." :
         `Read (never written) to find hidden repeat entries in playlists. Empty: found automatically (shown)${f.plexDbFound ? "." : ", but it isn't there."}`}</p>
+      <h4>Music Videos</h4>
+      <div class="row f-mvplace">
+        <label><input type="radio" name="fMvPlace" value="folder" ${place !== "alongside" ? "checked" : ""} ${f.mvPlaceFixed ? "disabled" : ""}> <span>Separate Folder</span></label>
+        <label><input type="radio" name="fMvPlace" value="alongside" ${place === "alongside" ? "checked" : ""} ${f.mvPlaceFixed ? "disabled" : ""}> <span>Alongside The Music</span></label></div>
+      <p class="muted small">Where music videos go once they're downloaded (YouTube Music's) or moved out of the music folder (Tidarr's). <b>Separate Folder</b>: Plex's music videos folder${f.video?.plex ? ` (<code>${esc(f.video.plex)}</code>)` : ", set in Plex under Settings › Extras › Global music videos path (none yet)"}, one folder per artist, as “Artist - Title”. <b>Alongside The Music</b>: in your music library, beside the song's own file, named after it with “-video” at the end, which is how Plex links a video to its song; one with no song in your library goes in the artist's folder. Either way an .nfo goes beside each. Videos already in place stay where they are.${f.mvPlaceFixed ? " <b>Set for this server in StormAmp Server Setup</b>: change it there." : ""}</p>
       <h4>Where Plex's Files Are</h4>
       <p><button type="button" id="fNet">${[...(f.music || []), f.video?.plex ? f.video : { seen: true }].some((x) => !(x.seen ?? x.ok)) ? "Find My Music Folder" : "Network Folder…"}</button>
         <span class="muted small">On another computer or a NAS? This finds it and signs in to it for you.</span></p>
@@ -266,7 +273,7 @@ async function foldersDialog(at) {
         wire();
         b.querySelector("#fNet").onclick = () => {
           read(b);
-          S.foldersTyped = { v, over, pairs: pairs.map((x) => ({ ...x })), base: (f.pathMap || []).map((x) => ({ ...x })) };
+          S.foldersTyped = { v, over, place, pairs: pairs.map((x) => ({ ...x })), base: (f.pathMap || []).map((x) => ({ ...x })) };
           setGoOpen("Folders › Network Folder", () => foldersDialog("back"), "Folders");
         };
         if (at === "files") setTimeout(() => {                 // (once it's open: the first folder StormAmp can't see)
@@ -279,7 +286,8 @@ async function foldersDialog(at) {
     read(body);
     pairs = pairs.filter((x) => (x.from || "").trim() || (x.to || "").trim());
     try {
-      f = await api("/api/folders", { snapshots: v.snapshots, plexDb: v.plexDb, pathMap: pairs, folderFor: over });
+      f = await api("/api/folders", { snapshots: v.snapshots, plexDb: v.plexDb, pathMap: pairs, folderFor: over,
+        ...(f.mvPlaceFixed ? {} : { mvPlace: place }) });
       S.backups = null;                            // Import reads the folders afresh
       document.dispatchEvent(new Event("ppe-folders"));
       return toast("Folders saved");
@@ -1007,6 +1015,12 @@ $("#whoPlex").onclick = async () => {
 };
 
 // ---------------------------------------------------------------- a message that names a setting opens it
+// Where music videos go (Settings › Folders › Music Videos, 27 Dec 2026: mvmove.py), for the pages' words. place: the
+// server's "mvPlace" (Separate Folder, "folder", when it isn't known).
+function mvGoesTo(place) {
+  return place === "alongside" ? "beside its song in your music library (named after the song's file, ending “-video”; one with no song there goes in the artist's folder)"
+    : "in Plex's music videos folder as “Artist - Title”";
+}
 // The user's rule (24 Dec 2026): never just say "it's in Settings › Folders"; put a button there that opens it.
 // sayHtml(msg): the message as HTML, with that button after it (back: the name of the window it's in, on window, to
 // come back to). A toast gets its button by itself. These are all the owner's, so only the owner sees the button.
