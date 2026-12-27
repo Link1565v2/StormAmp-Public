@@ -75,3 +75,5 @@ windows/TidalMirror/obj/
 /full-audit-*.md
 /linux-docker-evaluation*.md
 /MMPR Power Coins/
+/tizen/build/
+/tizen/sign-tv.json

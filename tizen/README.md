@@ -105,30 +105,66 @@ app version that came with this. (The server's page can't pass anything to the a
 `launcher.js` leaves two steps behind it, `#change` and `#app`: Back from Home lands on `#app`, which closes the app,
 and Change Server on `#change`. The page shows the button only when the app says it can, `#tvapp=2`.)
 
-## Installing (from a machine with Tizen Studio)
+## Installing (from a Windows PC with Tizen Studio)
 
-The TVs' Developer mode trusts a machine on the network (e.g. 192.168.1.20) that has Tizen
-Studio and a Samsung signing profile (its distributor certificate must cover the TVs). The app lives there in `~/Projects/StormAmpTV/` (`app/` is a copy of this folder).
+The TVs' Developer Mode trusts one PC on the network (e.g. 192.168.1.10), which needs Samsung's
+Tizen Studio command line tools and a Samsung signing profile (its distributor certificate must
+cover the TVs). Signing and installing are done there by `sign-tv.ps1` in this folder, which makes
+both TVs' builds straight from this folder, so there's nothing to copy.
 
-1. Copy this folder's `config.xml`, `index.html`, `launcher.js`, `setup.js`, `launcher.css`, `logo.png` and
-   `icon.png` to `~/Projects/StormAmpTV/app/`. For a **Tizen 5.0 TV**, copy `icon-ru7100.png` over
-   `app/icon.png` (its app bar's tiles are 512 x 423; the Tizen 6.5 TV's icon is square), sign and
-   install it, then put the square `icon.png` back for the Tizen 6.5 TV.
-2. On that machine, as your own user (not sudo): `~/Projects/StormAmpTV/sign.sh`. Samsung's packager
-   asks for the certificate passwords (the profile's saved-password files don't exist, so the
-   script signs with a temporary copy of the profile that asks for them).
-3. Install, with the TV switched on:
+**Once, to set up the PC:**
 
-       sdb connect 192.168.1.40:26101      # the TV's address (e.g. the Tizen 6.5 TV)
-       cd ~/Projects/StormAmpTV && tizen install -n StormAmp.wgt -s 192.168.1.40:26101 -- "$PWD/signed"
+1. Install the Tizen Studio CLI (`web-cli_Tizen_Studio_<version>_windows-64.exe` from
+   download.tizen.org; it brings its own Java), e.g. `<installer> --accept-license C:\tizen-studio`.
+   It asks for administrator rights. Its data folder (`tizen-studio-data`) goes beside it.
+2. Add the signing profile, pointing at your `author.p12` and `distributor.p12`, with no saved
+   passwords (`sign-tv.ps1` asks for them each time anyway). Either make it in Tizen Studio's
+   Certificate Manager, or write `tizen-studio-data\profile\profiles.xml` yourself:
 
-   It says "install completed"; `sdb -s 192.168.1.40:26101 shell 0 applist` lists
+       <profiles active="MyProfile" version="3.1">
+       <profile name="MyProfile">
+       <profileitem ca="" distributor="0" key="D:\Certificates\author.p12" password="" rootca=""/>
+       <profileitem ca="" distributor="1" key="D:\Certificates\distributor.p12" password="" rootca=""/>
+       <profileitem ca="" distributor="2" key="" password="" rootca=""/>
+       </profile>
+       </profiles>
+
+3. Put your own values in `sign-tv.json` here (git leaves it out):
+
+       { "tizenStudio": "C:\\tizen-studio", "profile": "MyProfile",
+         "q60b": "192.168.1.40", "ru7100": "192.168.1.41" }
+
+4. On each TV, point Developer Mode at this PC: open **Apps**, press **1 2 3 4 5** on the remote,
+   turn **Developer mode** On, enter the PC's address as **Host PC IP**, choose OK, then restart
+   the TV (hold the remote's power button until it turns off and on again). The PC's address must
+   not change: give it a fixed address, or a DHCP reservation in the router.
+
+**Each time the app changes:**
+
+1. In PowerShell, in this folder: `.\sign-tv.ps1`. It signs the Tizen 6.5 TV's build (the square
+   `icon.png`) into `build\q60b\`, then the Tizen 5.0 TV's (`icon-ru7100.png` as its icon, as that
+   TV's app bar tiles are 512 x 423) into `build\ru7100\`. Samsung's packager asks for the
+   certificate passwords for each (type them; they aren't shown). It signs with a temporary copy of
+   the profile with the passwords blanked, and puts Tizen's `default.profiles.path` back as it was,
+   even if it stops part way. `-Only q60b` or `-Only ru7100` makes just one.
+2. Install, with the TV switched on: `.\sign-tv.ps1 -Install` signs and then installs both. Or
+   install a build that's already signed by hand:
+
+       $sdb = "C:\tizen-studio\tools\sdb.exe"; $tizen = "C:\tizen-studio\tools\ide\bin\tizen.bat"
+       & $sdb connect 192.168.1.40:26101
+       & $tizen install -n StormAmp.wgt -s 192.168.1.40:26101 -- "$PWD\build\q60b"
+
+   It says "install completed"; `& $sdb -s 192.168.1.40:26101 shell 0 applist` lists
    'StormAmp' 'StrmAmpTV1.StormAmp'. On the Tizen 5.0 TV, "download failed[116]" means its storage
-   is full (as with CleanFrame), not a certificate problem.
+   is full (as with CleanFrame), not a certificate problem. `sdb connect` failing, or the install
+   refused, usually means the TV's Host PC IP isn't this PC (step 4 above).
 
    A TV's address can change from month to month. To find
    a TV, ask each address for Samsung's device info on port 8001
-   (`curl -s http://<ip>:8001/api/v2/` gives its modelName).
+   (`curl.exe -s http://<ip>:8001/api/v2/` gives its modelName).
+
+On Linux or macOS the same steps work with Tizen Studio there: `tizen package -t wgt -s <profile>
+-o <out> -- <folder with the app's files>` signs, then `sdb connect` and `tizen install` as above.
 
 Samsung TV apps block scripts written into the page itself (only script files run), so the
 launcher's script is `launcher.js`. With one inline, the app stops at its icon and

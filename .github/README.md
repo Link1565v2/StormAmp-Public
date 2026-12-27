@@ -101,6 +101,8 @@ certificate. You do this once per TV, from a computer on the same network:
        tizen package -t wgt -s <your profile> -- <that folder>
        tizen install -n StormAmp.wgt -s <TV address>:26101 -- <that folder>
 
+   On Windows, `tizen\sign-tv.ps1` does steps 5 and 6 for both kinds of TV (see `tizen/README.md`).
+
 7. Open **StormAmp** on the TV. It looks for your server on the network (or type its address), and you sign in
    with a code at plex.tv/link.
 
