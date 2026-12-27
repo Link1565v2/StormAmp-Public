@@ -12,6 +12,7 @@ made by ffmpeg here, a stand-in for the AI services and a throwaway data folder.
 """
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -342,6 +343,14 @@ check("Windows app: only bare names in the linked folder are served", 'name.Cont
 aihelp.URLS.clear()
 aihelp.URLS.update(was_urls)
 fake.shutdown()
+
+# the Windows app: a bridge call only reaches the page when MainForm.cs Inject names it (27 Dec 2026: none of these were)
+pc = os.path.join(here, "windows", "StormAmpPlayer")
+bridge = open(os.path.join(pc, "Bridge.cs"), encoding="utf-8").read()
+inject = open(os.path.join(pc, "MainForm.cs"), encoding="utf-8").read().split("static string Inject(", 1)[1].split("Object.freeze(o)", 1)[0]
+calls = re.findall(r"^    public \w+\?? (\w+)\(", bridge, re.M)
+missing = [c for c in calls if f'"{c}"' not in inject]
+check("Windows app: every call the bridge has is given to the page", len(calls) > 20 and not missing, missing)
 
 print("ALL PASS" if not fails else f"{fails} FAILED")
 sys.exit(1 if fails else 0)

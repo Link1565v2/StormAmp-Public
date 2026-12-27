@@ -408,7 +408,8 @@ public sealed class MainForm : Form
             "appUpdate", "checkUpdate", "updateAskDone", "downloadUpdate", "installUpdate",
             "discord", "discordOn", "discordStatus", "setDiscord", "discordNowPlaying",
             "ytmUploads", "ytmStatus", "ytmSignIn", "ytmSignOut", "ytmUpload", "ytmUploadSongs", "ytmMoveToServer", "ytmSignInForServer", "ytmCancel",
-            "rip", "ripStart", "ripStatus", "ripSetOffset", "ripCancel", "ripEject", "ripFolder", "ripOpenFolder"];
+            "rip", "ripStart", "ripStatus", "ripSetOffset", "ripCancel", "ripEject", "ripFolder", "ripOpenFolder",
+            "stormFolder", "stormPickFolder", "stormUnlink", "stormSavePoints", "stormHostName"];
           const o = {};
           for (const m of M) o[m] = (...a) => h[m](...a);
           let seq = 0; const wait = new Map();
