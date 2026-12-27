@@ -1285,7 +1285,7 @@ function showWho(fromHeader) {
   focusEl(at || $(".person"));
 }
 function renderWho() {
-  if (W.home) return renderHome();
+  if (W.home) return renderHomeUsers();
   var def = lsGet("tv.default") || "";
   $("#whoTitle").textContent = W.manage ? "Remove someone from this TV" : "Who's listening?";
   var html = W.profiles.map(function (u) {
@@ -1318,7 +1318,7 @@ $("#people").addEventListener("click", function (ev) {
 });
 $("#whoDefault").addEventListener("click", function (ev) {
   if (ev.target.closest("[data-always]")) {      // (Select User's Always Use This Account)
-    H.always = !H.always; renderHome();
+    H.always = !H.always; renderHomeUsers();
     return focusEl($("#whoDefault [data-always]"));
   }
   var b = ev.target.closest("[data-def]"); if (!b) return;
@@ -1406,12 +1406,14 @@ function homeShow(users, ask) {
   H.users = users || []; H.always = !!(a && H.users.some(function (u) { return u.id === a; }));
   W.home = true; W.manage = false;
   show("who", true);                // (not pushed: Back goes to where it was before, never a used code or this list again)
-  renderHome();
+  renderHomeUsers();
   var at = document.querySelector("#people .person");
   focusEl(at);
   if (ask) homeChoose(ask);
 }
-function renderHome() {
+// (named apart from the home screen's renderHome: with the same name this one, coming later, replaced it, and the
+// TV's home screen showed no playlists; 27 Dec 2026)
+function renderHomeUsers() {
   $("#whoTitle").textContent = "Select User";
   $("#people").innerHTML = H.users.map(function (u) {
     var sub = u.current ? "Listening now" : u.managed ? "Managed Account" : u.admin ? "Admin" : "";
