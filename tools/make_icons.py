@@ -77,7 +77,7 @@ def read_png(path):
 
 
 def shapes():
-    """{"body": [polygon, ...], "body-small": [...], "letters": [...], "bolt": [...]}: the SVG's paths, curves as short lines
+    """{"body": [polygon, ...], "letters": [...], "bolt": [...]}: the SVG's paths, curves as short lines
     (filled even-odd, so the radio's speaker and tuning slots are holes, and the S sits in the speaker)."""
     with open(SVG, encoding="utf-8") as f:
         svg = f.read()
@@ -136,14 +136,10 @@ def cover(polys, w, h, sx, sy, ox=0.0, oy=0.0, sub=16):
 
 S = shapes()
 INK = S["body"] + S["letters"]                # everything but the bolt: white, or dark on a light background
-# 32 px and under (the favicon, tray and .ico sizes) the tuning slots only blur, so those draw "body-small":
-# the radio without them, closed up round the speaker (hidden in the SVG; same coordinates, narrower)
-INK_SMALL = S["body-small"] + S["letters"]
-SMALL_W = max(x for poly in S["body-small"] for x, _ in poly)
 
 
-def mark(w, h, sx, sy, ox, oy, ink=WHITE, small=False):
-    L, B = cover(INK_SMALL if small else INK, w, h, sx, sy, ox, oy), cover(S["bolt"], w, h, sx, sy, ox, oy)
+def mark(w, h, sx, sy, ox, oy, ink=WHITE):
+    L, B = cover(INK, w, h, sx, sy, ox, oy), cover(S["bolt"], w, h, sx, sy, ox, oy)
     out = []
     for l, b in zip(L, B):
         a = min(1.0, l + b)
@@ -153,20 +149,32 @@ def mark(w, h, sx, sy, ox, oy, ink=WHITE, small=False):
 
 def icon(n, maskable=False, server=False):
     """The icon: the logo centred on a dark rounded square (a full square for maskable). server: on an amber
-    square instead, with the speaker filled dark (the hole would show the amber, and the bolt with it)."""
+    square instead, with the speaker filled dark (the hole would show the amber, and the bolt with it).
+    32 px and under (the favicon, tray and .ico sizes) it's only the speaker: the dark circle with the S, on a white
+    rounded square (amber for the server), with no outline round it (the user's ask, 28 Dec 2026)."""
     small = n <= 32 and not maskable
-    vw = SMALL_W if small else VW
-    # whole-pixel margins, the same each side (rounding the width and height apart left the small icons a
-    # pixel high or to the left): the width's margin from n, the height from the drawing's own shape
-    mx = round(n * (1 - (0.6 if maskable else (0.76 if server else 0.9) if small else 0.84)) / 2); tw = n - 2 * mx
-    k = tw / vw; th = VH * k
-    m = mark(n, n, k, k, mx, (n - th) / 2, small=small)
-    tile = ORANGE if server else BG
-    if server:   # the dark speaker under the mark: logo-amp.svg's circle, (410, 380) radius 300
-        disc = [(410 + 300 * math.cos(i * math.pi / 64), 380 + 300 * math.sin(i * math.pi / 64)) for i in range(128)]
-        d = cover([disc], n, n, k, k, mx, (n - th) / 2)
-        m = [tuple(round(v * (a / 255) + q * (1 - a / 255)) for v, q in zip(px[:3], BG)) + (max(a, round(255 * dv)),) if (a or dv) else px
-             for px, dv in zip(m, d) for a in (px[3],)]
+    disc = [(410 + 300 * math.cos(i * math.pi / 64), 380 + 300 * math.sin(i * math.pi / 64)) for i in range(128)]
+    if small:
+        tile = ORANGE if server else WHITE
+        k = n * 0.82 / 600; ox, oy = n / 2 - 410 * k, n / 2 - 380 * k     # (logo-amp.svg's speaker: (410, 380), radius 300)
+        D, L, B = (cover(part, n, n, k, k, ox, oy) for part in ([disc], S["letters"], S["bolt"]))
+        m = []
+        for d, l, b in zip(D, L, B):
+            col = [BG[i] * d + tile[i] * (1 - d) for i in range(3)]               # the speaker, then the S over it
+            col = [WHITE[i] * l + col[i] * (1 - l) for i in range(3)]
+            col = [ORANGE[i] * b + col[i] * (1 - b) for i in range(3)]
+            m.append(tuple(round(v) for v in col) + (255,))
+    else:
+        tile = ORANGE if server else BG
+        # whole-pixel margins, the same each side (rounding the width and height apart left the small icons a
+        # pixel high or to the left): the width's margin from n, the height from the drawing's own shape
+        mx = round(n * (1 - (0.6 if maskable else 0.84)) / 2); tw = n - 2 * mx
+        k = tw / VW; th = VH * k
+        m = mark(n, n, k, k, mx, (n - th) / 2)
+        if server:   # the dark speaker under the mark
+            d = cover([disc], n, n, k, k, mx, (n - th) / 2)
+            m = [tuple(round(v * (a / 255) + q * (1 - a / 255)) for v, q in zip(px[:3], BG)) + (max(a, round(255 * dv)),) if (a or dv) else px
+                 for px, dv in zip(m, d) for a in (px[3],)]
     r, k = .2 * n, .2 * n * .5522847
     pts = [(r, 0), (n - r, 0), ("c", n - r + k, 0, n, r - k, n, r), (n, n - r), ("c", n, n - r + k, n - r + k, n, n - r, n),
            (r, n), ("c", r - k, n, 0, n - r + k, 0, n - r), (0, r), ("c", 0, r - k, r - k, 0, r, 0)]
