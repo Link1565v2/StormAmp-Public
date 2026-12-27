@@ -5,6 +5,10 @@ the [StormAmp guide](README.md). "Needs a server restart" means it works once th
 been restarted (the tray icon's menu › Restart server); page changes show once the app or
 page is reloaded. StormAmp's history before 13 November 2026 isn't recorded here.
 
+## 27 December 2026
+
+- **The logo takes your accent colour:** pick an accent colour in Settings › Look and the StormAmp logo's bolt and "Amp" change to it straight away, as StormLight's logo does: in the header, the sign-in page and the loading screen, and on the TV. Amber, or a grey close to the text colour, keeps them orange. The app icons on your home screen can't change, so they stay orange. Shows once the app or page is reloaded.
+
 ## 26 December 2026
 
 - **Pictures in the guide:** the Guide page now shows the screenshots that were only on GitHub, and StormAmp Server Setup (Linux) has a step-by-step guide with pictures. Needs a server restart.

@@ -1,6 +1,19 @@
 // The Android app is window.StormAmpApp here. A copy of the app from before 26 Dec 2026 calls itself PlaylistsApp.
 if (!window.StormAmpApp && window.PlaylistsApp) window.StormAmpApp = window.PlaylistsApp;
 
+// The person's accent colour (app.js Accent keeps its style as ppe.accentCss), up before the loading
+// screen shows, so the logo's bolt and "Amp" are already in their colour rather than changing from orange.
+(function () {
+  try {
+    var css = localStorage.getItem("ppe.accent") && localStorage.getItem("ppe.accentCss");
+    if (!css) return;
+    var el = document.createElement("style");
+    el.id = "accentStyle";
+    el.textContent = css;
+    document.head.appendChild(el);
+  } catch (e) { /* (none kept: StormAmp's own orange till app.js) */ }
+})();
+
 // Before anything shows (index.html <head>). In the Android app the page sits between the
 // status bar and the navigation bar, which are often different heights; Android's own launch
 // screen centres the app's icon on the whole screen, so the loading screen's logo (#boot) is

@@ -67,16 +67,17 @@ input:focus, select:focus, button:focus-visible { outline: 2px solid var(--accen
 .top { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--panel); }
 .brand { font-weight: 700; letter-spacing: .2px; }
 /* the logo's mark: the letters (icons/brand-mark.png as a stencil, so they take the theme's
-   text colour) with the bolt (brand-bolt.png) over them in Plex orange, as "Amp" is */
+   text colour) with the bolt (brand-bolt.png) over them in --logo, as "Amp" is: Plex orange, or the
+   person's accent colour once they've chosen one (app.js Accent, as StormLight's logo follows its menu colour) */
 .brand.logo { display: flex; align-items: center; gap: 7px; text-transform: uppercase; font-family: Impact, Haettenschweiler, "Arial Narrow", sans-serif-condensed, sans-serif;
   font-weight: 400; font-size: 21px; letter-spacing: 1.2px; line-height: 1; }
 .brand-mark { position: relative; flex: none; width: 22px; height: 25px; }
 .brand-mark::before, .brand-mark::after { content: ""; position: absolute; inset: 0; }
 .brand-mark::before { background: currentColor;
   -webkit-mask: url(icons/brand-mark.png) center / contain no-repeat; mask: url(icons/brand-mark.png) center / contain no-repeat; }
-.brand-mark::after { background: #e5a00d;
+.brand-mark::after { background: var(--logo, #e5a00d);
   -webkit-mask: url(icons/brand-bolt.png) center / contain no-repeat; mask: url(icons/brand-bolt.png) center / contain no-repeat; }
-.brand.logo .amp { color: #e5a00d; }
+.brand.logo .amp { color: var(--logo, #e5a00d); }
 .layout { flex: 1; display: flex; min-height: 0; }
 
 .side { width: 270px; flex: none; border-right: 1px solid var(--line); display: flex; flex-direction: column; background: var(--panel); }

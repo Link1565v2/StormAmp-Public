@@ -1509,7 +1509,12 @@ Details: [windows/README.md](windows/README.md).
   *Cancel* puts back what you had. *StormAmp's own* goes back to amber. Kept with the pins in
   `prefs.json`, so it's theirs on every device they sign in on (and on this one from the start).
   It's made to read in both themes: darkened on the light one if needed, with white or black
-  on it. The TV player and the Android app's own screens (car, notification) keep amber.
+  on it. The StormAmp logo follows it, as StormLight's does: the bolt and "Amp" take your colour
+  (in the header, the sign-in page and the loading screen, in a browser and in the Android and
+  Windows apps, which show the same page), the S and "Storm" stay in the text colour. Amber, or a
+  grey so near the text colour that the bolt would vanish into the S, leaves them Plex orange.
+  The TV player's logo takes it too; the rest of the TV and the Android app's own screens (car,
+  notification) keep amber, and the home-screen and launcher icons can't change, so they stay orange.
 - **Playlists with Edit Mode off** have the basic edits only: **+ Add songs** (beside the Play
   buttons; on a phone, beside Edit playlist) opens the library to add from, with a bar at the
   top saying which playlist: every page works as usual (search, artists, albums, play, ⋮), and

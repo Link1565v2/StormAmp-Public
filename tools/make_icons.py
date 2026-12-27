@@ -8,7 +8,8 @@ to any shape. The mark was traced on 2026-12-23 from a picture whose edges were 
 made the same height on both sides of the bolt), so every size is drawn at that size from its lines.
 
 Writes static/icons/ (with the header's logo as two stencils, brand-mark.png the letters and brand-bolt.png
-the bolt, which the page colours itself so the letters follow the light or dark theme), branding/, the
+the bolt, which the page colours itself so the letters follow the light or dark theme and the bolt the
+person's accent colour, and the TV's word split the same way: word_stencils), branding/, the
 Android and watch launcher icons, the Samsung TV icon and logo, CleanFrame's stormamp.svg, and
 tools/tray/stormamp.ico (StormAmp.exe's tray icon) with the Windows app's app.ico. In the logo and
 wordmark only the mark is redrawn: their STORMAMP lettering stays as it is in the file.
@@ -188,6 +189,18 @@ def splice(rel, ox, oy, ink, *copies):
     save(rel, w, h, px, *copies)
 
 
+def word_stencils():
+    """The TV's STORMAMP (static/icons/brand-word.png, drawn in Impact) as two white stencils the same size,
+    brand-word-storm.png and brand-word-amp.png, cut at the gap before the A: tv.css colours STORM in the
+    text colour and AMP in the person's accent colour (--logo), as the web app's logo has them."""
+    w, h, px = read_png(os.path.join(HERE, "static", "icons", "brand-word.png"))
+    gap = [x for x in range(w) if all(px[y * w + x][3] == 0 for y in range(h))]
+    cut = max(x for x in gap if x < w * 0.7)             # (the last clear column before the A)
+    for rel, keep in (("brand-word-storm", lambda x: x < cut), ("brand-word-amp", lambda x: x >= cut)):
+        save(f"static/icons/{rel}.png", w, h, [WHITE + (p[3],) if p[3] and keep(i % w) else (0, 0, 0, 0)
+                                                for i, p in enumerate(px)])
+
+
 def one_shape():
     """CleanFrame's StormAmp mark: the letters and the bolt as one shape in a 24 x 24 box."""
     with open(SVG, encoding="utf-8") as f:
@@ -241,3 +254,4 @@ if __name__ == "__main__":
         save(f"static/icons/{rel}.png", 113, 128, [WHITE + (a,) if a else (0, 0, 0, 0) for a in c])
     write(ico((16, 20, 24, 32, 48, 256)), "tools/tray/stormamp.ico", "windows/StormAmpPlayer/app.ico")
     write(one_shape(), "tizen/cleanframe/stormamp.svg")
+    word_stencils()

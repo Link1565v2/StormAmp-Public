@@ -37,9 +37,13 @@ const serverAway = (s) => (s >= 502 && s <= 504) || (s >= 520 && s <= 530);
 // Each person's own (their prefs on the server, so it follows them to every device; kept on
 // this one too, to show from the start). One colour, made into the theme's accent for light and
 // dark: nudged darker (lighter) till it stands out from the background, with white on it
-// (black on light colours), and its soft tints mixed into the background.
+// (black on light colours), and its soft tints mixed into the background. The logo's bolt and
+// "Amp" (--logo, style.css .brand.logo) take it too, as StormLight's logo takes its menu colour;
+// with none chosen they stay Plex orange. Its style is kept here as well (ppe.accentCss), for
+// boot.js to put up before the loading screen's logo shows.
 const Accent = (() => {
   const LIGHT_BG = [246, 246, 244], DARK_BG = [22, 22, 21], WHITE = [255, 255, 255], BLACK = [20, 20, 20];
+  const LIGHT_TEXT = [29, 29, 27], DARK_TEXT = [236, 235, 230], LOGO = "#e5a00d";      // (style.css's --text; the logo's orange)
   const ok = (c) => (typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c) ? c.toLowerCase() : null);
   const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
   const hex = (c) => "#" + c.map((x) => Math.round(Math.max(0, Math.min(255, x))).toString(16).padStart(2, "0")).join("");
@@ -49,19 +53,23 @@ const Accent = (() => {
     return 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2];
   };
   const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-  function vars(c, bg, toward, soft, sel) {
+  function vars(c, bg, toward, soft, sel, text) {
     let a = c;
     for (let i = 0; i < 25 && contrast(a, bg) < 3; i++) a = mix(a, toward, 0.08);
     const ink = contrast(a, WHITE) >= 3 ? "#ffffff" : "#141414";      // (white where it reads; black on light colours)
-    return { accent: hex(a), ink, soft: hex(mix(a, bg, soft)), sel: hex(mix(a, bg, sel)) };
+    // the logo: the accent as it stands out here, but Plex orange for StormAmp's own amber (as it's
+    // always been) and for a grey so near the text colour that the bolt would vanish into the S
+    const grey = Math.max(...a) - Math.min(...a) < 0.25 * Math.max(...a, 1);
+    const logo = hex(c) === LOGO || (grey && contrast(a, text) < 1.6) ? LOGO : hex(a);
+    return { accent: hex(a), ink, soft: hex(mix(a, bg, soft)), sel: hex(mix(a, bg, sel)), logo };
   }
-  const css = (v) => `--accent: ${v.accent}; --accent-ink: ${v.ink}; --accent-soft: ${v.soft}; --sel: ${v.sel};`;
+  const css = (v) => `--accent: ${v.accent}; --accent-ink: ${v.ink}; --accent-soft: ${v.soft}; --sel: ${v.sel}; --logo: ${v.logo};`;
   // StormAmp's own (style.css's)
-  const OWN = { light: { accent: "#c77700", ink: "#ffffff", soft: "#fbeed8", sel: "#fdf1dc" },
-    dark: { accent: "#e5a00d", ink: "#1a1400", soft: "#3a2c0c", sel: "#3a2f17" } };
+  const OWN = { light: { accent: "#c77700", ink: "#ffffff", soft: "#fbeed8", sel: "#fdf1dc", logo: LOGO },
+    dark: { accent: "#e5a00d", ink: "#1a1400", soft: "#3a2c0c", sel: "#3a2f17", logo: LOGO } };
   // how a colour comes out in the light theme and the dark
-  const look = (c) => ((c = ok(c)) ? { light: vars(rgb(c), LIGHT_BG, BLACK, 0.84, 0.88), dark: vars(rgb(c), DARK_BG, WHITE, 0.78, 0.8) } : OWN);
-  let el = null, saved = null;
+  const look = (c) => ((c = ok(c)) ? { light: vars(rgb(c), LIGHT_BG, BLACK, 0.84, 0.88, LIGHT_TEXT), dark: vars(rgb(c), DARK_BG, WHITE, 0.78, 0.8, DARK_TEXT) } : OWN);
+  let el = document.getElementById("accentStyle"), saved = null;   // (boot.js's, put up early)
   try { saved = ok(localStorage.getItem("ppe.accent")); } catch {}
   // show it (null: StormAmp's own amber)
   function show(c) {
@@ -74,14 +82,18 @@ const Accent = (() => {
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { ${dark} } }
 :root[data-theme="dark"] { ${dark} }`;
   }
+  // (what boot.js puts up next time: this person's own, not one being tried in Settings)
+  const keep = () => { try { saved && el ? localStorage.setItem("ppe.accentCss", el.textContent) : localStorage.removeItem("ppe.accentCss"); } catch {} };
   // this person's (from the server, or chosen): shown and kept here; save: to the server too
   async function set(c, save) {
     saved = ok(c);
     show(saved);
     try { saved ? localStorage.setItem("ppe.accent", saved) : localStorage.removeItem("ppe.accent"); } catch {}
+    keep();
     if (save) await savePref({ accent: saved });
   }
   show(saved);
+  keep();
   return { show, set, look, get: () => saved };
 })();
 

@@ -833,6 +833,22 @@ function markPlaying() {
 }
 
 // ---------------------------------------------------------------- home
+// The logo's bolt and AMP (tv.css --logo) in this person's accent colour, as on their phone and computer
+// (app.js Accent: lightened till it stands out on the TV's dark background), or Plex orange with none, with
+// StormAmp's own amber, or with a grey so near the text colour that the bolt would vanish into the S.
+function logoColour(hex) {
+  var root = document.documentElement.style;
+  if (typeof hex !== "string" || !/^#[0-9a-f]{6}$/i.test(hex) || hex.toLowerCase() === "#e5a00d") { root.removeProperty("--logo"); return; }
+  var c = [1, 3, 5].map(function (i) { return parseInt(hex.slice(i, i + 2), 16); }), bg = [18, 18, 17];
+  function lum(v) {
+    var l = v.map(function (x) { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); });
+    return 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2];
+  }
+  for (var i = 0; i < 25 && (lum(c) + 0.05) / (lum(bg) + 0.05) < 3; i++) c = c.map(function (x) { return x + (255 - x) * 0.08; });
+  var hi = Math.max.apply(null, c), grey = hi - Math.min.apply(null, c) < 0.25 * Math.max(hi, 1);
+  if (grey && (lum([240, 239, 234]) + 0.05) / (lum(c) + 0.05) < 1.6) { root.removeProperty("--logo"); return; }   // (a grey near the text colour: the bolt would vanish)
+  root.setProperty("--logo", "#" + c.map(function (x) { return ("0" + Math.round(x).toString(16)).slice(-2); }).join(""));
+}
 function loadHome() {
   return Promise.all([
     api("/api/playlists"),
@@ -844,6 +860,7 @@ function loadHome() {
     // the ones in it), as on their phone and computer
     if (typeof VizCfg !== "undefined" && r[1].viz) VizCfg.take(r[1].viz);
     if (window.TvViz) TvViz.accent(r[1].accent);
+    logoColour(r[1].accent);
     renderHome();
   });
 }

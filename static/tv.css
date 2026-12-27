@@ -3,7 +3,7 @@
    no min()/clamp(), no aspect-ratio, no :focus-visible. */
 :root {
   --bg: #121211; --panel: #1d1d1b; --panel2: #2a2a27; --text: #f0efea; --muted: #a3a29b;
-  --line: #34342f; --accent: #e5a00d; --accent-ink: #1a1400;
+  --line: #34342f; --accent: #e5a00d; --accent-ink: #1a1400; --logo: #e5a00d;
 }
 html { font-size: 1.25vw; }               /* 24px at 1920 wide */
 html, body { margin: 0; height: 100%; overflow: hidden; }
@@ -23,18 +23,25 @@ img { display: block; }
 /* header */
 .top { flex: none; display: flex; align-items: center; padding: 1.2rem 3rem .6rem; }
 /* the StormAmp logo, as the web app has it (style.css .brand.logo): the S (a stencil
-   of icons/brand-mark.png in the text colour) with its bolt in orange, and the name. The name is
-   a picture (icons/brand-word.png, drawn in Impact) as the TV doesn't have that font. */
+   of icons/brand-mark.png in the text colour) with its bolt in --logo, and the name. The name is
+   two stencils of a picture (icons/brand-word-storm.png and -amp.png, cut from brand-word.png, drawn
+   in Impact) as the TV doesn't have that font: STORM in the text colour, AMP in --logo. --logo is
+   Plex orange, or the person's accent colour (tv.js logoColour), as StormLight's logo follows its own. */
 .brand { display: flex; align-items: center; flex: none; margin-right: 2.4rem; }
-.brand .word { display: block; height: 1.95rem; width: auto; }
+.brand .word { position: relative; display: block; flex: none; height: 1.95rem; width: 11.37rem; }   /* (brand-word.png's 781 x 134) */
+.brand .word::before, .brand .word::after { content: ""; position: absolute; top: 0; left: 0; right: 0; bottom: 0; }
+.brand .word::before { background: var(--text);
+  -webkit-mask: url(icons/brand-word-storm.png) center / contain no-repeat; mask: url(icons/brand-word-storm.png) center / contain no-repeat; }
+.brand .word::after { background: var(--logo);
+  -webkit-mask: url(icons/brand-word-amp.png) center / contain no-repeat; mask: url(icons/brand-word-amp.png) center / contain no-repeat; }
 .brand-mark { position: relative; flex: none; width: 2.6rem; height: 3rem; margin-right: .7rem; }
 .brand-mark::before, .brand-mark::after { content: ""; position: absolute; top: 0; left: 0; right: 0; bottom: 0; }
 .brand-mark::before { background: var(--text);
   -webkit-mask: url(icons/brand-mark.png) center / contain no-repeat; mask: url(icons/brand-mark.png) center / contain no-repeat; }
-.brand-mark::after { background: var(--accent);
+.brand-mark::after { background: var(--logo);
   -webkit-mask: url(icons/brand-bolt.png) center / contain no-repeat; mask: url(icons/brand-bolt.png) center / contain no-repeat; }
 .brand.big { justify-content: center; margin: 0 0 1.6rem; }
-.brand.big .word { height: 3.45rem; }
+.brand.big .word { height: 3.45rem; width: 20.11rem; }
 .brand.big .brand-mark { width: 4.6rem; height: 5.3rem; margin-right: 1.1rem; }
 .tabs { display: flex; }
 .tab { padding: .5rem 1.4rem; border-radius: 2rem; margin-right: .6rem; color: var(--muted); font-size: 1.1rem; font-weight: 600; }
