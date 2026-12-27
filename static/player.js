@@ -4023,11 +4023,11 @@ async function playerSettings() {
       const gpc = b.querySelector("#dGetPc");
       if (gpc) gpc.onclick = () => { $("#dlg").close(); offerWindowsApp(true); };
       const gw = b.querySelector("#dGetWatch");
-      if (gw) gw.onclick = () => { $("#dlg").close(); setTimeout(watchAppDialog); };
+      if (gw) gw.onclick = sub(watchAppDialog);
       const gtv = b.querySelector("#dTvApp");
-      if (gtv) gtv.onclick = () => { $("#dlg").close(); setTimeout(tvInstallDialog); };
+      if (gtv) gtv.onclick = sub(tvInstallDialog);
       const gstv = b.querySelector("#dSamsungTv");
-      if (gstv) gstv.onclick = () => { $("#dlg").close(); setTimeout(samsungTvDialog); };
+      if (gstv) gstv.onclick = sub(samsungTvDialog);
       const ntf = b.querySelector("#dNotify");
       if (ntf) ntf.onclick = sub(notifyDialog);
       const car = b.querySelector("#dCar");
