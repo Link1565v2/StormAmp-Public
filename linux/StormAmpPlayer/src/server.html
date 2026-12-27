@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'">
+<title>StormAmp Server</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 14px 18px; background: #121214; color: #e8e8ec; font: 14px/1.45 system-ui, "Noto Sans", "Ubuntu", "Cantarell", sans-serif; }
+  p { margin: 0 0 8px; color: #a9a9b3; }
+  label.h { display: block; margin: 12px 0 4px; color: #e8e8ec; }
+  .row { display: flex; gap: 6px; }
+  select, input, button { font: inherit; color: inherit; background: #26262c; border: 1px solid #3a3a42; border-radius: 6px; padding: 6px 8px; }
+  input.addr { flex: 1; min-width: 0; }
+  input.port { width: 70px; }
+  select.scheme { width: 92px; }
+  select.saved { flex: 1; }
+  #err { min-height: 2.6em; color: #ff7b72; margin-top: 10px; }
+  .btns { display: flex; justify-content: flex-end; gap: 8px; }
+  button { padding: 7px 18px; cursor: pointer; }
+  button.primary { background: #6c5ce7; border-color: #6c5ce7; color: #fff; }
+  button:disabled { opacity: .5; cursor: default; }
+  #savedBox[hidden] { display: none; }
+</style>
+</head>
+<body>
+<div id="savedBox" hidden>
+  <label class="h" for="saved">Saved Servers:</label>
+  <div class="row"><select id="saved" class="saved" aria-label="Saved servers"></select><button type="button" id="forget" disabled>Forget</button></div>
+</div>
+<label class="h" for="web">The address of your StormAmp server. The usual port is 8765; leave the port empty for an address that has none, like music.example.com:</label>
+<div class="row">
+  <select id="webS" class="scheme" aria-label="StormAmp's address: http or https"><option>http://</option><option>https://</option></select>
+  <input id="web" class="addr" autocomplete="off" spellcheck="false" aria-label="StormAmp's address">
+  <input id="webP" class="port" maxlength="5" inputmode="numeric" placeholder="Port" aria-label="StormAmp's port (usually 8765; leave it empty for none)">
+</div>
+<label class="h" for="home">Home Address (optional): the same server on your home network, e.g. http://, 192.168.1.10 and port 8765. While it answers, the music comes straight from there. Leave it empty for none.</label>
+<div class="row">
+  <select id="homeS" class="scheme" aria-label="Home Address: http or https"><option>http://</option><option>https://</option></select>
+  <input id="home" class="addr" autocomplete="off" spellcheck="false" placeholder="e.g. 192.168.1.10" aria-label="Home Address">
+  <input id="homeP" class="port" maxlength="5" inputmode="numeric" placeholder="Port" aria-label="Home Address port (usually 8765; leave it empty for none)">
+</div>
+<div id="err" role="alert"></div>
+<div class="btns"><button type="button" id="ok" class="primary">Connect</button><button type="button" id="cancel">Cancel</button></div>
+<script src="server.js"></script>
+</body>
+</html>

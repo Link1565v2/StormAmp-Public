@@ -27,6 +27,16 @@ public static class Program
 
     public static async Task<int> Main()
     {
+        // the Linux store keeps the sign-in under $XDG_DATA_HOME/stormamp whatever folder it's given: pointed at a
+        // throwaway one here, so a run never leaves a stand-in sign-in where the real Linux app would read it (27 Dec)
+        var xdg = Path.Combine(Path.GetTempPath(), "stormamp-ytmclient-xdg-" + Guid.NewGuid().ToString("N")[..8]);
+        if (!OperatingSystem.IsWindows()) Environment.SetEnvironmentVariable("XDG_DATA_HOME", xdg);
+        try { return await Run(); }
+        finally { try { if (Directory.Exists(xdg)) Directory.Delete(xdg, true); } catch (IOException) { } }
+    }
+
+    static async Task<int> Run()
+    {
         Cookies_();
         Authorization_();
         Reading_();

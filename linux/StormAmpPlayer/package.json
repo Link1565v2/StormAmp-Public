@@ -1,0 +1,84 @@
+{
+  "name": "stormamp-player",
+  "productName": "StormAmp Player",
+  "version": "1.0.0",
+  "description": "StormAmp Player for Linux: your StormAmp music server in a window of its own, with media keys, tray and notifications",
+  "main": "src/main.js",
+  "desktopName": "stormamp-player.desktop",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "author": "StormAmp",
+  "homepage": "https://github.com/Link1565v2/StormAmp-Public",
+  "scripts": {
+    "start": "electron .",
+    "check": "node tests/check_player.js",
+    "helper": "dotnet publish ../helper -c Release -r linux-x64 -o helper/x64 && dotnet publish ../helper -c Release -r linux-arm64 -o helper/arm64",
+    "dist": "electron-builder --linux AppImage deb pacman"
+  },
+  "build": {
+    "appId": "io.github.stormamp.player",
+    "productName": "StormAmp Player",
+    "executableName": "stormamp-player",
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "helper/${arch}",
+        "to": "helper",
+        "filter": [
+          "stormamp-helper"
+        ]
+      }
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb",
+        "pacman"
+      ],
+      "icon": "build/icon.png",
+      "category": "AudioVideo",
+      "maintainer": "StormAmp <stormamp@users.noreply.github.com>",
+      "syncDesktopName": true,
+      "synopsis": "Your StormAmp music server, in a window of its own",
+      "artifactName": "StormAmpPlayer-${version}-${arch}.${ext}",
+      "desktop": {
+        "entry": {
+          "Name": "StormAmp",
+          "GenericName": "Music Player",
+          "Comment": "Your StormAmp music server, in a window of its own",
+          "Categories": "AudioVideo;Audio;Player;",
+          "Keywords": "music;player;plex;stormamp;"
+        }
+      }
+    },
+    "deb": {
+      "recommends": [
+        "pkexec | policykit-1"
+      ]
+    },
+    "pacman": {
+      "depends": [
+        "gtk3",
+        "nss",
+        "libnotify",
+        "libxss",
+        "libxtst",
+        "xdg-utils",
+        "at-spi2-core",
+        "util-linux-libs",
+        "libsecret"
+      ]
+    }
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  }
+}

@@ -470,7 +470,7 @@ async function fyAutoDialog() {
   await dialog("Year Videos For Everyone", `<div class="fy-auto">
     <p class="small muted">On 1 December, StormAmp makes everyone's year so far as a video, one at a time from midnight: each person
       with at least ${fyNum(st.min)} plays this year, whether or not they use StormAmp yet (theirs waits for them in Made for You).
-      At ${st.tellHour} am they're told it's ready, on phones and the Windows app with Year videos switched on. If the server's off
+      At ${st.tellHour} am they're told it's ready, on phones and the Windows and Linux apps with Year videos switched on. If the server's off
       on the 1st, it does it when it's back, up to the 3rd.</p>
     <label class="set-row"><span class="set-text"><b>Make Them On 1 December</b></span><input type="checkbox" class="switch" id="yvaOn" ${st.on ? "checked" : ""}></label>
     <p class="small" id="yvaSaid" aria-live="polite">${esc(said(st))}</p>

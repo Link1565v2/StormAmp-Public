@@ -17,6 +17,7 @@
 /StormAmp.exe
 /apk/
 /pcapp/
+/linuxapp/
 __pycache__/
 *.pyc
 android/**/build/

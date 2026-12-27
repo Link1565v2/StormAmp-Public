@@ -509,12 +509,12 @@ function tdYtmSetup(st) {
     : `${w?.error ? `<p class="notice bad">${esc(w.error)}</p>` : ""}
         ${hereIn ? `<div class="td-row"><button type="button" id="tdSignInHere" class="primary">Sign In with This Computer's Browser</button>
           <span class="muted small">Your own browser opens at Google's sign-in page. Sign in, close it, and the sign-in goes to StormAmp - nothing of it is kept on this computer.</span></div>`
-          : isOwner || noWin ? "" : `<p class="muted small">Easiest: open this page in the StormAmp app for Windows, which signs you in with a button. Without a Windows PC, copy the sign-in from a browser instead (below).</p>`}
+          : isOwner || noWin ? "" : `<p class="muted small">Easiest: open this page in the StormAmp app for Windows or Linux, which signs you in with a button. Without either, copy the sign-in from a browser instead (below).</p>`}
         ${isOwner && !noWin ? `<div class="td-row"><button type="button" id="tdWindowIn" ${hereIn ? "" : "class=\"primary\""}>Sign In to YouTube Music</button>
           <span class="muted small">Opens a sign-in window${b.window ? ` of ${esc(b.window)}` : ""} on the StormAmp PC (not on this device, if you're elsewhere). Sign in there, then close it.</span></div>` : ""}
         ${httpNote}
         <details class="td-paste" ${noWin && !hereIn ? "open" : ""}>
-          <summary>${noWin && !hereIn ? "Copy the Sign-In from a Browser" : `Or Copy the Sign-In from a Browser${hereIn || isOwner ? "" : " (without a Windows PC)"}`}</summary>
+          <summary>${noWin && !hereIn ? "Copy the Sign-In from a Browser" : `Or Copy the Sign-In from a Browser${hereIn || isOwner ? "" : " (without the computer app)"}`}</summary>
           ${isOwner && !noWin ? `<p class="muted small">You're the owner, so <b>Sign In to YouTube Music</b> above does this for you in a window on the StormAmp PC. This way is for signing in from some other computer's browser instead.</p>` : ""}
           <p class="muted small">Google only takes uploads from a signed-in YouTube Music session, and it won't let an app sign in for you (it answers "This browser or app may not be secure"). So make the sign-in in your own browser and hand it over - once; StormAmp keeps it from lapsing afterwards.</p>
           <p class="notice small"><b>What you're handing over.</b> What you copy holds your YouTube session: anything holding it can act as you on YouTube - your history, subscriptions, playlists and uploads - so treat it as the account itself, not as permission to upload. It's kept encrypted on ${isOwner ? (noWin ? "the StormAmp server" : "this PC") : "the StormAmp PC, which is someone else's machine: whoever runs it could read it"}, used only for your own uploads, and never shown again.
@@ -560,7 +560,7 @@ function tdYtmSetup(st) {
                `Your YouTube sign-in stays on this computer and never goes to StormAmp. Your playlists sync through this app${mayUpload ? ", and it uploads from here" : ""} - so only while it's open.`)
           : `<p class="muted small">${tdPcOld()
                ? "There's a third way - keeping your sign-in on this computer - but this app is too old for it. Update it in Settings, and the choice appears here."
-               : "There's a third way: keep your sign-in on your own computer, with the StormAmp app for Windows syncing from there, so StormAmp never holds it. Open this page in that app to choose it."}</p>`}`;
+               : "There's a third way: keep your sign-in on your own computer, with the StormAmp app for Windows or Linux syncing from there, so StormAmp never holds it. Open this page in that app to choose it."}</p>`}`;
   // Only the way they've picked is spelled out: with nothing picked, showing one way's
   // instructions underneath would be answering the question for them.
   const chosen = way === "pc" ? `<div id="tdPcPanel">${tdPcPanel()}</div>`
@@ -1309,7 +1309,7 @@ const PEOPLE_GROUPS = [
     ["ytm.download", "Download", "Download songs and albums from those results with yt-dlp, into your music folder (Settings › YouTube Music Downloads).", "ytm.search"],
   ] },
   { name: "CDs", grants: [
-    ["rip", "Rip CDs", "Rip audio CDs in the StormAmp app for Windows, looked up on MusicBrainz with their covers. Tick where they may rip to as well: one of these is needed."],
+    ["rip", "Rip CDs", "Rip audio CDs in the StormAmp app for Windows or Linux, looked up on MusicBrainz with their covers. Tick where they may rip to as well: one of these is needed."],
     ["rip.library", "Rip To Library", "Put what they rip into one of your Plex music folders (they choose which), named as Tidarr's downloads are.", "rip"],
     ["rip.folder", "Rip To Folder", "Keep what they rip in a folder of their choosing on their own PC. Formats other than FLAC are made by the server.", "rip"],
   ] },

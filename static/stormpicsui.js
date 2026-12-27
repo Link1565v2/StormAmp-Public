@@ -52,7 +52,7 @@ const StormPicsUI = (() => {
       ${pcHere ? `<p class="muted small">A folder of pictures on this PC. Your other devices on the same home network sync them straight from here (they never go through the server) while this app is open. Strike points are saved beside each picture as a .storm.json file.</p>
         <p class="sp-acts"><button type="button" id="spPcLink">Link A Folder…</button> <button type="button" id="spPcScan">Check Now</button> <button type="button" id="spPcUnlink" class="danger-ghost">Unlink</button></p>
         <p id="spPcSays" class="muted small" role="status"></p>`
-      : otherDevice ? `<p class="muted small">Pictures from a folder linked in the StormAmp app on your Windows PC, synced straight from that PC while this device is on the same home network (never through the server).</p>
+      : otherDevice ? `<p class="muted small">Pictures from a folder linked in the StormAmp app on your computer, synced straight from that computer while this device is on the same home network (never through the server).</p>
         <label class="sp-sw"><input type="checkbox" id="spSync"${SP.syncOn() ? " checked" : ""}> Sync Pictures From My PC</label>
         <p class="sp-acts"><button type="button" id="spSyncNow">Sync Now</button> <span id="spSyncSays" class="muted small" role="status"></span></p>`
       : `<p class="muted small">This browser can't link to your PC.</p>`}

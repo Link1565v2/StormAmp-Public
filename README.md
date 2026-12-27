@@ -1383,6 +1383,19 @@ A real CD has not been ripped with it yet.
 A Windows browser signed in to StormAmp offers it once a month; **Settings › Account › Windows App** any time.
 Details: [windows/README.md](windows/README.md).
 
+## Linux app
+
+`linux/StormAmpPlayer` is the same app for Linux desktops (27 December 2026), built with Electron (the same Chromium
+the Windows app's WebView2 is): tray, media keys (MPRIS), downloads to a folder, Music on This Computer and its
+playlists, notifications, **Start When I Sign In**, Discord, Your Pictures from this computer, and, with its built-in
+helper (`linux/helper`, .NET, self-contained, so nobody needs .NET), YouTube Music uploads and **Rip CD** as on
+Windows. It comes as an AppImage, a .deb and an Arch package, each for x64 and arm64, and updates itself from the
+server only with a package signed with the Linux app's own key (`linux/publish.py`, which puts them in `linuxapp/`;
+`GET /api/app/linux`, `GET /api/app/linux/<kind>-<arch>`, for the same people as the Android and Windows apps). A
+Linux computer's browser signed in to StormAmp offers it once a month once there's one published; **Settings ›
+Account › Linux App** any time. Not published yet, and not yet run on GNOME or KDE or with a real CD.
+Details: [linux/README.md](linux/README.md).
+
 ## Player
 
 ![The library: an artist's page with Play, Shuffle and Radio, their top tracks and albums, and the playlists on the left](docs/screenshots/artist.png)

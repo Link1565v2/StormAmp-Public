@@ -33,7 +33,7 @@
     const keep = () => { try { localStorage.setItem(PREF, JSON.stringify(pref)); } catch { /* (this visit only) */ } };
     const before = window.ppeRip;
 
-    if (!PC?.rip) { main.innerHTML = `<p class="muted">Rip CD works in the StormAmp app for Windows, on a PC with a CD drive.</p>`; return () => {}; }
+    if (!PC?.rip) { main.innerHTML = `<p class="muted">Rip CD works in the StormAmp app for Windows or Linux, on a computer with a CD drive.</p>`; return () => {}; }
     if (!can.rip) { main.innerHTML = `<p class="muted">The owner hasn't let you rip CDs.</p>`; return () => {}; }
 
     window.ppeRip = (st) => { if (!stopped) progress(st); };
@@ -108,7 +108,7 @@
       const d = drive;
       if (!d) return;
       if (typeof d.offset === "number") { d.off = d.offset; offNote = `Kept for this drive${d.model ? ` (${d.model})` : ""}.`; return fillOff(); }
-      if (!d.model) { d.off = d.off ?? 0; offNote = "Windows didn't say what this drive is: set its read offset if you know it."; return fillOff(); }
+      if (!d.model) { d.off = d.off ?? 0; offNote = `${typeof pcOS === "function" && pcOS() === "linux" ? "Linux" : "Windows"} didn't say what this drive is: set its read offset if you know it.`; return fillOff(); }
       try {
         const r = await call(`/api/rip/offset?model=${encodeURIComponent(d.model)}`);
         if (r.found) { d.off = r.offset; offNote = `From AccurateRip's list for the ${r.name} (${r.count} ${r.count === 1 ? "person agrees" : "people agree"}).`; }

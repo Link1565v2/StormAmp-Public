@@ -7,6 +7,7 @@ page is reloaded. StormAmp's history before 13 November 2026 isn't recorded here
 
 ## 27 December 2026
 
+- **A StormAmp app for Linux (not out yet):** the Windows app's Linux twin is built: tray, media keys, downloads, Music on This Computer, notifications, YouTube Music uploads and Rip CD, as an AppImage, a .deb or an Arch package. Once it's published, a Linux computer's browser offers it, and **Settings › Account › Linux App** gets it. Needs a server restart.
 - **The TV's starting screen takes your accent colour too:** the glow, the bar and the logo on the screen while StormAmp starts on the TV are in the colour of whoever listened last on that TV. The TV app's own screen for the first second or so stays orange. Shows once the TV app is opened again.
 - **The TV takes your accent colour too:** the TV player's buttons, the highlight that moves with the remote, progress bars and logo are now in the accent colour of whoever's listening, as on their phone and computer (the splash while it starts stays orange). Shows once the TV app is opened again.
 - **YouTube Music artists have their own page:** searching the library lists YouTube Music's artists too. Tap one, or an artist's name on a YouTube Music song, for their popular songs, albums, singles and videos, with Preview, Download, Add to Playlist, Follow and Find On Tidal, as Tidal's artist pages have. Two artists with the same name each get their own page. Needs a server restart.

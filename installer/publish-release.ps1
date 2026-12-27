@@ -66,6 +66,14 @@ $extras = @(
 # StormAmp Server Setup for Linux, as linux-installer/packaging/make-packages.sh last built it. (get.sh names the
 # release it downloads from, so it keeps working whether or not a newer release has them.)
 $lin = [regex]::Match((Get-Content (Join-Path $root "linux-installer\get.sh") -Raw), '(?m)^VERSION=(\S+)').Groups[1].Value
+# The Linux app (linux/StormAmpPlayer), as linux/publish.py last put it in linuxapp\: each package it has, if any.
+$lj = Join-Path $root "linuxapp\StormAmpPlayer-linux.json"
+if (Test-Path $lj) {
+    $lv = (Get-Content $lj -Raw | ConvertFrom-Json).version
+    foreach ($f in Get-ChildItem (Join-Path $root "linuxapp") -File | Where-Object { $_.Name -match '^StormAmpPlayer-(x64|arm64)\.(AppImage|deb|pkg\.tar\.xz)$' }) {
+        $extras += @{ from = "linuxapp\$($f.Name)"; as = $f.Name -replace '^StormAmpPlayer-', "StormAmp-Linux-App-$lv-" }
+    }
+} else { Write-Host "Leaving out the Linux app: nothing in linuxapp\ (linux\publish.py)" }
 foreach ($n in @("stormamp-server-setup_${lin}_all.deb", "stormamp-server-setup-$lin-1-any.pkg.tar.zst")) {
     if (Test-Path (Join-Path $root "linux-installer\dist\$n")) { $extras += @{ from = "linux-installer\dist\$n"; as = $n } }
     else { Write-Host "Leaving out $n`: it isn't in linux-installer\dist" }

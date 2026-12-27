@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The Linux StormAmp app's .NET half (2026-12-27): code the Windows app already has, run unchanged, as one small
+       program the Electron app starts once for each job and talks to over stdin/stdout, one JSON object a line:
+         stormamp-helper ytm (data folder)   YouTube Music uploads and syncing through this computer (ytmclient)
+         stormamp-helper rip (data folder)   Rip CD (the Windows app's CdRip, CdRom, AccurateRip and Flac, with a
+                                               Linux CD reader of its own, LinuxCdReader.cs)
+       Published self-contained for linux-x64 and linux-arm64, so nobody needs .NET installed.
+       Build: npm run helper in linux/StormAmpPlayer (see linux/README.md). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>stormamp-helper</AssemblyName>
+    <RootNamespace>StormAmp.Helper</RootNamespace>
+    <Version>1.0.0</Version>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>partial</TrimMode>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>none</DebugType>
+    <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
+    <!-- (ytmclient reads one JSON string with JsonSerializer: kept working once trimmed) -->
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+    <!-- (the Windows app's files below carry its own warnings: Windows-only calls that are never made here) -->
+    <NoWarn>$(NoWarn);CA1416;IL2026;IL2104</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../ytmclient/StormAmp.YtmClient.csproj" />
+    <!-- Rip CD: the Windows app's own files, the same ones windows/rip-selftest checks -->
+    <Compile Include="../../windows/StormAmpPlayer/CdRom.cs" Link="Windows/CdRom.cs" />
+    <Compile Include="../../windows/StormAmpPlayer/Flac.cs" Link="Windows/Flac.cs" />
+    <Compile Include="../../windows/StormAmpPlayer/CdRip.cs" Link="Windows/CdRip.cs" />
+    <Compile Include="../../windows/StormAmpPlayer/AccurateRip.cs" Link="Windows/AccurateRip.cs" />
+    <Compile Include="../../windows/StormAmpPlayer/ServerApi.cs" Link="Windows/ServerApi.cs" />
+    <PackageReference Include="TagLibSharp" Version="2.3.0" />
+  </ItemGroup>
+
+</Project>

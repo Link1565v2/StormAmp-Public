@@ -905,7 +905,7 @@ function aboutRows(app, pcs, row, net) {
     try { i = JSON.parse(window.StormAmpApp.serverInfo()); } catch {}
     if (i) { const home = i.home && i.atHome; where = home ? i.home : i.web; how = home ? "the home address" : "the web address"; }
   } else if (pcs) {
-    appVer = `StormAmp for Windows ${pcs.version || ""}`;
+    appVer = `StormAmp for ${pcOS() === "linux" ? "Linux" : "Windows"} ${pcs.version || ""}`;
     const home = pcs.homeServer && pcs.atHome; where = home ? pcs.homeServer : pcs.server; how = home ? "the home address" : "the web address";
   }
   const row2 = (t, d, k) => row(t, d, "", "div", k);
@@ -3754,7 +3754,8 @@ async function playerSettings() {
       ${row("Close to Tray", "The window's ✕ puts StormAmp in the tray, and the music plays on. Quit from the tray icon's menu.", sw("dPcTray", pcs.closeToTray), "label", "minimise minimize background close")}
       ${dsc ? row("Show On Discord", discordWords(dsc), `<span class="set-upd">${sw("dPcDiscord", dsc.on)}<button type="button" id="dPcDiscordSet">${dsc.hasApp ? "Change…" : "Set Up…"}</button></span>`,
         "div", "discord rich presence listening to status profile game activity") : ""}
-      ${PCA.startWithWindows ? row("Start with Windows", "StormAmp opens in the tray when you sign in to Windows, ready to play and to tell you when downloads finish.", sw("dPcStart", PCA.startWithWindows()), "label", "startup boot login launch automatically") : ""}
+      ${PCA.startWithWindows ? (pcOS() === "linux" ? row("Start When I Sign In", "StormAmp opens in the tray when you sign in to this computer, ready to play and to tell you when downloads finish.", sw("dPcStart", PCA.startWithWindows()), "label", "startup boot login launch automatically autostart")
+        : row("Start with Windows", "StormAmp opens in the tray when you sign in to Windows, ready to play and to tell you when downloads finish.", sw("dPcStart", PCA.startWithWindows()), "label", "startup boot login launch automatically")) : ""}
       ${PCA.notifyPrefs ? row("Notifications", "Downloads, uploads, syncs and backups when they finish, new releases and app updates, while StormAmp's open (or in the tray): each can be turned off.", `<button type="button" id="dNotify">Choose…</button>`) : ""}
       ${row("StormAmp Server", `Where the app finds StormAmp: ${esc(pcs.server)}` + (pcs.homeServer
         ? `<br>Home Address: ${esc(pcs.homeServer)}, ${pcs.atHome ? "answering: the music comes straight from there now" : "not answering here: the music comes from the address above"}.`
@@ -3780,7 +3781,9 @@ async function playerSettings() {
       ${S.can?.apikeys ? net("API Keys", "Let Home Assistant and other home apps see and control your players, and choose what plays.",
         `<button type="button" id="dKeys">Open…</button>`, "div", "home assistant token integration voice") : ""}
       ${/Windows NT/.test(navigator.userAgent) && !PCA ? net("Windows App", "StormAmp as an app of its own on this PC: plays from the tray, media keys, downloads to a folder you choose, your own music folders.",
-        `<button type="button" id="dGetPc">Get…</button>`, "div", "install download desktop program") : ""}
+        `<button type="button" id="dGetPc">Get…</button>`, "div", "install download desktop program")
+        : linuxDesktop() && !PCA ? net("Linux App", "StormAmp as an app of its own on this computer: plays from the tray, media keys, downloads to a folder you choose, your own music folders.",
+        `<button type="button" id="dGetPc">Get…</button>`, "div", "install download desktop program appimage deb arch") : ""}
       ${net("Watch App", "StormAmp on a Wear OS watch (Galaxy Watch 4 and later, Pixel Watch): controls the phone's StormAmp, and plays songs it keeps on the watch.",
         `<button type="button" id="dGetWatch">Get…</button>`, "div", "wear os galaxy pixel watch smartwatch install download")}
       ${net("Switch Person", "Someone else using this device: they sign in as themselves.",
@@ -4093,7 +4096,7 @@ async function playerSettings() {
   if (dd) window.StormAmpPC.setDiscord(dd.checked, null);
   const ps = body.querySelector("#dPcStart");
   if (ps && ps.checked !== window.StormAmpPC.startWithWindows() && !window.StormAmpPC.setStartWithWindows(ps.checked))
-    toast("Couldn't change Start with Windows", 6000);
+    toast(pcOS() === "linux" ? "Couldn't change Start When I Sign In" : "Couldn't change Start with Windows", 6000);
   const wasReporting = PS.report;
   PS.report = body.querySelector("#dReport").checked;
   if (wasReporting && !PS.report) reportStopped();

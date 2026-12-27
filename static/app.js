@@ -381,7 +381,8 @@ async function notifyDialog() {
       <div class="sd-list">${jobs.map(row).join("")}</div>` : ""}
     <p class="small"${jobs.length ? ` style="margin-top:14px"` : ""}>Looked for by the app itself, every few hours.</p>
     <div class="sd-list">${own.map(row).join("")}</div>
-    <p class="muted small">${d.pc ? "Only while StormAmp's open or in the tray (Settings › This App › Start with Windows keeps it there). Windows' own Settings › System › Notifications can also silence them."
+    <p class="muted small">${d.pc ? (pcOS() === "linux" ? "Only while StormAmp's open or in the tray (Settings › This App › Start When I Sign In keeps it there). Your desktop's own notification settings can also silence them."
+      : "Only while StormAmp's open or in the tray (Settings › This App › Start with Windows keeps it there). Windows' own Settings › System › Notifications can also silence them.")
       : "Android's own settings for StormAmp can also silence each kind, or all of them."}</p></div>`, { ok: "", cancel: "Close", onOpen: (b) => {
     b.onchange = (ev) => { const c = ev.target.closest("[data-kind]"); if (c) NA.setNotify(c.dataset.kind, c.checked); };
   } });
@@ -6299,11 +6300,21 @@ async function offerAndroidApp() {
   try { localStorage.setItem(KEY, String(Date.now())); } catch {}
   if (ok) location.href = "/api/app/android.apk";
 }
+// Which StormAmp app for computers this page is in: "linux" (it says so: StormAmpPC.platform, 27 Dec 2026), "windows"
+// (the Windows app has no such call), or "" (neither: a browser, or a phone).
+function pcOS() {
+  const P = window.StormAmpPC;
+  if (!P) return "";
+  try { return P.platform && P.platform() === "linux" ? "linux" : "windows"; } catch { return "windows"; }
+}
+// A Linux computer's browser (not a phone's, not a Chromebook's, not a TV's)
+const linuxDesktop = () => /\bLinux\b|X11/.test(navigator.userAgent) && !/Android|CrOS|\b(TV|SMART-TV|Tizen|webOS)\b/i.test(navigator.userAgent);
 // On a Windows PC in its browser (not in the app), signed in: the Windows app offered (2026-11-13), as the Android
 // one is: once a month, if one's published here and the server lets this person have it (apk_allowed). From
-// Settings (asked: true): any time, saying so if there isn't one.
+// Settings (asked: true): any time, saying so if there isn't one. On a Linux computer's browser: the Linux app.
 async function offerWindowsApp(asked) {
   const ua = navigator.userAgent, KEY = "ppe.pcAppOffer";
+  if (!/Windows NT/.test(ua) && linuxDesktop()) return offerLinuxApp(asked);
   if (!asked && (S.offline || !S.user || !/Windows NT/.test(ua) || window.StormAmpPC || /StormAmpPC\//.test(ua))) return;
   if (!asked) try { if (Date.now() - Number(localStorage.getItem(KEY) || 0) < 30 * 864e5) return; } catch { return; }
   let rel;
@@ -6316,6 +6327,30 @@ async function offerWindowsApp(asked) {
     { ok: "Download", cancel: "Not Now" });
   try { localStorage.setItem(KEY, String(Date.now())); } catch {}
   if (ok) location.href = "/api/app/windows-setup.exe";
+}
+// The same for a Linux computer (27 Dec 2026: linux/StormAmpPlayer): its packages for this computer's kind of
+// processor, the AppImage first (it runs on any Linux and updates itself), a .deb or an Arch package to choose instead.
+async function offerLinuxApp(asked) {
+  const ua = navigator.userAgent, KEY = "ppe.linuxAppOffer";
+  if (!asked && (S.offline || !S.user || window.StormAmpPC || /StormAmpPC\//.test(ua))) return;
+  if (!asked) try { if (Date.now() - Number(localStorage.getItem(KEY) || 0) < 30 * 864e5) return; } catch { return; }
+  let rel;
+  try { rel = await api("/api/app/linux"); } catch (e) { if (asked) toast(e.message, 6000); return; }
+  const arch = /aarch64|arm64/i.test(ua) ? "arm64" : "x64";
+  const KINDS = [["appimage", "AppImage", "runs on any Linux: make it executable and open it. It updates itself."],
+                 ["deb", "Debian / Ubuntu package (.deb)", "installs with your software installer or apt; updates ask for your password."],
+                 ["pacman", "Arch package (.pkg.tar.xz)", "installs with pacman -U; updates ask for your password."]];
+  const have = KINDS.filter(([k]) => rel?.packages?.[`${k}-${arch}`]);
+  if (!have.length) { if (asked) toast(`There's no Linux app published on this StormAmp yet${rel?.version && rel.version !== "0" ? " for this kind of computer" : ""}`, 6000); return; }
+  if (!asked && $("#dlg").open) return;
+  let pick = have[0][0];
+  const mb = (k) => Math.max(1, Math.round(rel.packages[`${k}-${arch}`].size / 1048576));
+  const ok = await dialog("Get the Linux App",
+    `<p>StormAmp has an app for Linux: it plays from the tray with the window closed, works with your keyboard's media keys and your desktop's media controls, keeps downloads in a folder you choose, and plays music from your own folders.</p>` +
+    have.map(([k, name, how], i) => `<label class="rradio" style="display:block;margin:6px 0"><input type="radio" name="linuxPkg" value="${k}"${i ? "" : " checked"}> <b>${esc(name)}</b> (${mb(k)} MB): ${esc(how)}</label>`).join(""),
+    { ok: "Download", cancel: "Not Now", onOpen: (b) => { b.onchange = (ev) => { if (ev.target.name === "linuxPkg") pick = ev.target.value; }; } });
+  try { localStorage.setItem(KEY, String(Date.now())); } catch {}
+  if (ok) location.href = `/api/app/linux/${pick}-${arch}`;
 }
 // The watch app (2026-11-13: Settings › Account › Watch App): its download, and how to put it on a watch. Wear OS
 // only installs apps from its Play Store or over adb (wireless debugging), so the first install is from the phone (Install on Watch) or by hand; after that it updates itself.

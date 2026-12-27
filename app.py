@@ -222,6 +222,43 @@ def windows_release():
     return _pcapp_seen[1]
 
 
+LINUXAPP_DIR = os.path.join(HERE, "linuxapp")   # the Linux app, as linux/publish.py left it (packages + StormAmpPlayer-linux.json)
+LINUX_PACKAGES = {           # its packages, by "kind-arch" (the kind the app was installed as; Node's name for the arch)
+    f"{kind}-{arch}": (f"StormAmpPlayer-{arch}{ext}", ctype)
+    for kind, ext, ctype in (("appimage", ".AppImage", "application/vnd.appimage"),
+                             ("deb", ".deb", "application/vnd.debian.binary-package"),
+                             ("pacman", ".pkg.tar.xz", "application/x-xz"))
+    for arch in ("x64", "arm64")}
+_linuxapp_seen = [None, None]
+
+
+def linux_release():
+    """The published Linux app (linux/StormAmpPlayer): {version, packages: {"appimage-x64": {size, sha256, signature},
+    ...}}, only the packages whose file is there at the size it says, or None if there are none. The app's updater
+    (linux/StormAmpPlayer/src/updater.js) asks for it, and checks each package's signature itself."""
+    path = os.path.join(LINUXAPP_DIR, "StormAmpPlayer-linux.json")
+    try:
+        sizes = {k: os.path.getsize(os.path.join(LINUXAPP_DIR, f)) for k, (f, _) in LINUX_PACKAGES.items()
+                 if os.path.isfile(os.path.join(LINUXAPP_DIR, f))}
+        stamp = (os.path.getmtime(path), tuple(sorted(sizes.items())))
+    except OSError:
+        return None
+    if _linuxapp_seen[0] != stamp:
+        try:
+            with open(path, encoding="utf-8") as f:
+                info = json.load(f)
+            ver = info.get("version") if isinstance(info, dict) else None
+            pk = info.get("packages") if isinstance(info, dict) else None
+            ok = isinstance(ver, str) and re.fullmatch(r"\d+(\.\d+){1,3}", ver) and isinstance(pk, dict)
+            have = {k: {"size": v["size"], "sha256": str(v.get("sha256", "")), "signature": str(v.get("signature", ""))}
+                    for k, v in (pk.items() if ok else ())
+                    if k in sizes and isinstance(v, dict) and v.get("size") == sizes[k]}
+            _linuxapp_seen[:] = [stamp, {"version": ver, "packages": have} if ok and have else None]
+        except (OSError, ValueError):
+            return None
+    return _linuxapp_seen[1]
+
+
 APK_GETS_PER_DAY = 12   # downloads of the Android app a day, each person (not the owner; a resumed download's later parts don't count)
 _apk_gets = {}
 
@@ -235,7 +272,8 @@ def apk_allowed(uid, owner, rng, release=None):
     if not (release or android_release)():
         raise ApiError(404, {None: "No Android app published here yet (gradlew publishApk)",
                              windows_release: "No Windows app published here yet (windows\\publish.ps1)",
-                             watch_release: "No watch app published here yet (gradlew :wear:publishWearApk)"}.get(release, "Not published here"))
+                             watch_release: "No watch app published here yet (gradlew :wear:publishWearApk)",
+                             linux_release: "No Linux app published here yet (linux/publish.py)"}.get(release, "Not published here"))
     if plex is None:
         raise plex_unavailable()
     if not music_keys(plex):
@@ -8164,7 +8202,7 @@ def guide_pictures():
 # The guide page's documents (guide.html, /api/guide?doc=): the README and the others it links to, by their paths
 # in the program folder. Nothing else is ever read for it. (installer/build.ps1 keeps these in the installer.)
 GUIDE_DOCS = {"README.md": "StormAmp", "CHANGELOG.md": "What's New", "docker/README.md": "Linux and Docker", "linux-installer/README.md": "StormAmp Server Setup for Linux", "android/README.md": "Android app", "android/wear/README.md": "Watch app",
-              "windows/README.md": "Windows app", "tizen/README.md": "Samsung TVs",
+              "windows/README.md": "Windows app", "linux/README.md": "Linux app", "tizen/README.md": "Samsung TVs",
               "homeassistant/README.md": "Home Assistant",
               "ytmclient/README.md": "YouTube Music uploads from your own computer",
               "libation-helper/README.md": "Libation helper (Audible)", "transcriber/README.md": "Read-along transcriber"}
@@ -11014,6 +11052,25 @@ class Handler(BaseHTTPRequestHandler):
         return self._send_file(os.path.join(PCAPP_DIR, "StormAmpPlayer.exe"), "application/vnd.microsoft.portable-executable",
                                {"Cache-Control": "private, no-store", "Content-Disposition": 'attachment; filename="StormAmpPlayer.exe"'})
 
+    def _api_app_linux(self, p, q, m):
+        # the Linux app's newest version and its packages (its updater, and the page offering it to a Linux browser)
+        if not linux_release():
+            return self._send(200, {"version": "0", "packages": {}})
+        apk_allowed(self.uid, self.owner, None, linux_release)
+        return self._send(200, linux_release())
+
+    def _api_app_linux_package(self, p, q, m):
+        # one package ("appimage-x64", "deb-arm64", ...): for the updater, and for a computer that hasn't the app yet
+        kind = m.group(1)
+        apk_allowed(self.uid, self.owner, self.headers.get("Range") or "", linux_release)
+        if kind not in (linux_release() or {}).get("packages", {}):
+            raise ApiError(404, "That package of the Linux app isn't published here")
+        name, ctype = LINUX_PACKAGES[kind]
+        ver = linux_release()["version"]
+        return self._send_file(os.path.join(LINUXAPP_DIR, name), ctype,
+                               {"Cache-Control": "private, no-store",
+                                "Content-Disposition": f'attachment; filename="{name.replace("StormAmpPlayer-", f"StormAmpPlayer-{ver}-")}"'})
+
     def _api_browse_artists(self, p, q, m):
         return self._send(200, browser().artist_list())
 
@@ -13163,6 +13220,8 @@ API_ROUTES = [
     (None, "/api/app/windows", "_api_app_windows"),
     (None, "/api/app/windows.exe", "_api_app_windows_exe"),
     (None, "/api/app/windows-setup.exe", "_api_app_windows_setup"),
+    (None, "/api/app/linux", "_api_app_linux"),
+    (None, re.compile(r"/api/app/linux/((?:appimage|deb|pacman)-(?:x64|arm64))"), "_api_app_linux_package"),
     (None, "/api/browse/artists", "_api_browse_artists"),
     (None, "/api/browse/search", "_api_browse_search"),
     (None, re.compile(r"/api/browse/(artist|album)/(\d+)"), "_api_browse_one"),

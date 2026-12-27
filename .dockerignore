@@ -14,6 +14,7 @@
 !android/README.md
 !android/wear/README.md
 !windows/README.md
+!linux/README.md
 !tizen/README.md
 !ytmclient/README.md
 !libation-helper/README.md
@@ -24,6 +25,7 @@
 !homeassistant/
 !apk/
 !pcapp/
+!linuxapp/
 
 # (and even then, not these)
 **/.venv

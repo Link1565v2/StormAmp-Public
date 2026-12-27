@@ -71,6 +71,7 @@ SAMPLES = [  # (method, path with its query, owner only?): one or more for every
     ("POST", "/api/import", False), ("GET", "/api/app/android", False), ("GET", "/api/app/android.apk", False),
     ("GET", "/api/app/watch", False), ("GET", "/api/app/watch.apk", False), ("GET", "/api/app/windows", False),
     ("GET", "/api/app/windows.exe", False), ("GET", "/api/app/windows-setup.exe", False),
+    ("GET", "/api/app/linux", False), ("GET", "/api/app/linux/appimage-x64", False),   # (the Linux app, 27 Dec 2026)
     ("GET", "/api/browse/artists", False), ("GET", "/api/browse/search", False),
     ("GET", "/api/browse/album/123", False), ("GET", "/api/edit/image", O), ("GET", "/api/edit/providers", O),
     ("POST", "/api/edit/providers", O), ("POST", "/api/edit/lookup/123", O), ("POST", "/api/edit/bulk/123", O),

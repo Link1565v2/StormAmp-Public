@@ -1,7 +1,7 @@
 # StormAmp's server for Linux, in Docker (23 Dec 2026). See docker/README.md.
 #   docker build -t stormamp .
 # What goes in is listed in .dockerignore (everything else is left out: private/, audit notes, test kits...).
-# apk/ and pcapp/ (the phone, watch and Windows apps the server hands out) go in when they're in the folder
+# apk/, pcapp/ and linuxapp/ (the phone, watch, Windows and Linux apps the server hands out) go in when they're in the folder
 # being built from; without them the server runs, it just can't offer those downloads.
 FROM python:3.13-slim
 
