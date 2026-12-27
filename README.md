@@ -1127,7 +1127,7 @@ On Windows, the StormAmp Player app (see Windows app) does the same, with notifi
 
 Icons are drawn by `python tools\make_icons.py` from `tools\logo-amp.svg`, StormAmp's logo since 27 December 2026:
 the SB mark of `tools\logo-mark.svg` (bolt in Plex orange, traced from `tools\source-logo.png`) as the speaker of a
-radio, with three tuning slots beside it. It draws the web app's icons, the header logo, the logos in `branding` (their STORMAMP lettering is kept in
+radio, with three tuning slots beside it (left out at 32 px and under, where the hidden "body-small" path is drawn instead). It draws the web app's icons, the header logo, the logos in `branding` (their STORMAMP lettering is kept in
 `tools\lettering-logo.png` and `tools\lettering-wordmark.png`), the Android and watch launcher icons, the Samsung TV icon, and the Windows app's and tray's icons. After running it, run
 `tools\tray\make_server_icon.ps1` (the server's icon), then rebuild StormAmp.exe (`tools\build_tray.bat`, with
 StormAmp quit) and the apps. The Android TV banner and the Tizen 5.0 TV's icon aren't drawn by it (their painted

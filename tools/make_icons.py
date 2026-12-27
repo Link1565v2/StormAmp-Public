@@ -75,7 +75,7 @@ def read_png(path):
 
 
 def shapes():
-    """{"body": [polygon, ...], "letters": [...], "bolt": [...]}: the SVG's paths, curves as short lines
+    """{"body": [polygon, ...], "body-small": [...], "letters": [...], "bolt": [...]}: the SVG's paths, curves as short lines
     (filled even-odd, so the radio's speaker and tuning slots are holes, and the S sits in the speaker)."""
     with open(SVG, encoding="utf-8") as f:
         svg = f.read()
@@ -134,10 +134,14 @@ def cover(polys, w, h, sx, sy, ox=0.0, oy=0.0, sub=16):
 
 S = shapes()
 INK = S["body"] + S["letters"]                # everything but the bolt: white, or dark on a light background
+# 32 px and under (the favicon, tray and .ico sizes) the tuning slots only blur, so those draw "body-small":
+# the radio without them, closed up round the speaker (hidden in the SVG; same coordinates, narrower)
+INK_SMALL = S["body-small"] + S["letters"]
+SMALL_W = max(x for poly in S["body-small"] for x, _ in poly)
 
 
-def mark(w, h, sx, sy, ox, oy, ink=WHITE):
-    L, B = cover(INK, w, h, sx, sy, ox, oy), cover(S["bolt"], w, h, sx, sy, ox, oy)
+def mark(w, h, sx, sy, ox, oy, ink=WHITE, small=False):
+    L, B = cover(INK_SMALL if small else INK, w, h, sx, sy, ox, oy), cover(S["bolt"], w, h, sx, sy, ox, oy)
     out = []
     for l, b in zip(L, B):
         a = min(1.0, l + b)
@@ -147,8 +151,10 @@ def mark(w, h, sx, sy, ox, oy, ink=WHITE):
 
 def icon(n, maskable=False):
     """The icon: the logo centred on a dark rounded square (a full square for maskable)."""
-    tw = round(n * (0.6 if maskable else 0.84)); th = round(tw * VH / VW)
-    m = mark(n, n, tw / VW, th / VH, (n - tw) // 2, (n - th) // 2)
+    small = n <= 32 and not maskable
+    vw = SMALL_W if small else VW
+    tw = round(n * (0.6 if maskable else 0.9 if small else 0.84)); th = round(tw * VH / vw)
+    m = mark(n, n, tw / vw, th / VH, (n - tw) // 2, (n - th) // 2, small=small)
     r, k = .2 * n, .2 * n * .5522847
     pts = [(r, 0), (n - r, 0), ("c", n - r + k, 0, n, r - k, n, r), (n, n - r), ("c", n, n - r + k, n - r + k, n, n - r, n),
            (r, n), ("c", r - k, n, 0, n - r + k, 0, n - r), (0, r), ("c", 0, r - k, r - k, 0, r, 0)]
