@@ -6715,7 +6715,7 @@ async function samsungTvDialog() {
       ${s.docker ? "" : `<button type="button" id="stLook">Look on the Network</button>`}</p>
     <div id="stFound"></div>
     <p><button type="button" class="primary" id="stAll">Update All TVs</button></p>
-    <label class="small st-auto"><input type="checkbox" class="switch" id="stAuto"> <span><b>Update the TVs by Themselves</b><br><span class="muted">${viaApp ? "While this app is open, when" : "When"} the server brings a newer TV app, it's put on each TV that's on, checked every half hour. Never while a TV is playing.</span></span></label>
+    <label class="set-row st-auto"><span class="set-text"><b>Update the TVs by Themselves</b><small>${viaApp ? "While this app is open, when" : "When"} the server brings a newer TV app, it's put on each TV that's on, checked every half hour. Never while a TV is playing.</small></span><input type="checkbox" class="switch" id="stAuto"></label>
     <div id="stStatus" class="small" aria-live="polite"></div></div>`, { ok: "", cancel: "Close", onOpen: (b) => {
     draw(b);
     if (!s.profiles.length) findCerts(b);

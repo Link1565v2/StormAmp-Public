@@ -1976,7 +1976,8 @@ a.tdr-btn { display: inline-block; background: var(--accent); color: var(--accen
 /* the Samsung TV App page (samsungTvDialog): folders, names and passwords typed as text, not codes */
 .st-page .wi-pair input { letter-spacing: normal; text-align: left; }
 .st-page .st-cert { display: block; margin: 4px 0; }
-.st-page .st-auto { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0; }
+.st-page .st-auto { margin: 10px 0; }
+.td-page input.switch { width: 42px; height: 24px; }   /* (a switch on a .td-page keeps its size: the page's tick boxes are 20px) */
 .st-page .sd-row select { flex: none; max-width: 10em; }
 .ak-new { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .ak-new input { flex: 1 1 180px; min-width: 0; }
