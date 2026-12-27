@@ -6,7 +6,7 @@
 // - Strike Points: the picture with each bolt drawn, from where it starts in the clouds (blue) to where it lands
 //   (yellow). Drag either end; tap the picture to add one; Guess Again, Ask AI (a Custom one, with the AI helper set
 //   up), Delete Point, Clear All; or Plain Bolts (none: bolts anywhere, top to bottom).
-// - AI Helper (Settings › Server and Services › AI Helper, the owner's): the AI that can suggest strike points (aihelp.py).
+// - AI Helper (Settings › Services › AI Helper, the owner's): the AI that can suggest strike points (aihelp.py).
 const StormPicsUI = (() => {
   const SP = window.StormPics;
   const owner = () => document.body.classList.contains("is-owner");
@@ -336,7 +336,7 @@ const StormPicsUI = (() => {
     setTimeout(open);
   }
 
-  // ---- AI Helper (the owner's): one form, in a window (Settings › Server) and as a page (Services › AI Helper, tidal.js)
+  // ---- AI Helper (the owner's): one form, in a window (Settings › Services) and as a page (Services › AI Helper, tidal.js)
   // html(save): the form, with the page's own Save button beside the others; wire(b): its buttons; save(b): "" or what's wrong
   async function aiForm() {
     let s = await api("/api/aihelper");

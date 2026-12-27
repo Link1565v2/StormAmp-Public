@@ -73,7 +73,7 @@ AppImage it runs from, or from dpkg's or pacman's own list of the package's file
 The server offers what's in `linuxapp/` (app.py `linux_release`): `/api/app/linux` says the version and each package's
 size, SHA-256 and signature, and `/api/app/linux/<kind>-<arch>` (`appimage-x64`, `deb-arm64`, `pacman-x64`...) is the
 package, for the same people the Android and Windows apps are for. A Linux computer's browser is offered the app once a
-month (Get the Linux App, or Settings › Account › Linux App), the AppImage first and the others to choose. The app
+month (Get the Linux App, or Settings › Devices › Linux App), the AppImage first and the others to choose. The app
 updates from its own kind and processor's package, and only takes one signed with the key whose public half is in
 `src/updater.js`; the signed line names the package (`StormAmpPlayerLinux|deb-x64|<version>|<size>|<sha256>`), so a
 package can't stand in for another. The AppImage swaps itself; a .deb or Arch package is installed with pkexec, which

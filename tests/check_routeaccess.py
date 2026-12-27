@@ -53,7 +53,7 @@ SAMPLES = [  # (method, path with its query, owner only?): one or more for every
     ("GET", "/api/library/deleted", O), ("POST", "/api/library/deleted", O),
     ("GET", "/api/playlists", False), ("GET", "/api/prefs", False), ("GET", "/api/push/config", False),
     ("POST", "/api/push/register", False), ("POST", "/api/push/forget", False), ("GET", "/api/notify", False),
-    ("GET", "/api/push/setup", O), ("POST", "/api/push/setup", O),   # (Settings › Server › Push Notifications)
+    ("GET", "/api/push/setup", O), ("POST", "/api/push/setup", O),   # (Settings › Services › Push Notifications)
     ("GET", "/api/nowart/123", False), ("GET", "/api/sessions", False), ("GET", "/api/owner-pin", True), ("POST", "/api/owner-pin", True), ("GET", "/api/my-pin", False), ("POST", "/api/my-pin", False), ("GET", "/api/tvsetup/waiting", False), ("POST", "/api/tvsetup/claim", False), ("GET", "/api/tvsetup/status", False), ("POST", "/api/tvlook/set", False), ("GET", "/api/apikeys", False),
     ("POST", "/api/apikeys", False), ("POST", "/api/apikeys/revoke", False),
     ("GET", "/api/apikeys/homeassistant.zip", False), ("POST", "/api/sessions/end", False),

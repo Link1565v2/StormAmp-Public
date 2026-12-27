@@ -78,7 +78,7 @@ lock screen and notification, with Bluetooth and headset buttons, and in the bac
 - **More:** the equaliser (`Equaliser.kt`, Settings › Equaliser…), a home-screen widget and a
   quick-settings tile (`PlayerWidget.kt`), music stored on the phone and Phone Playlists (`LocalMusic.kt`,
   `PhonePlaylists.kt`: never sent to the server, unless Play Phone Songs On Other Devices is turned on), Keep Playing and Start radio (`Hub.kt`), notifications of
-  the server's jobs (below), and putting the watch app on a watch (`WatchInstall.kt`, Settings › Account ›
+  the server's jobs (below), and putting the watch app on a watch (`WatchInstall.kt`, Settings › Devices ›
   Watch App › Install on Watch; see `wear/README.md`). Before it goes on the watch, the watch app from the
   server must be signed with the same key as the phone app, or it's refused and nothing is installed (so a
   phone running a debug build can't put the server's release watch app on).
@@ -257,7 +257,7 @@ name in "Play on…"). Leaving with Home pauses the music.
 
 To install, from the server (27 Dec 2026, `tvinstall.py`, owner only): turn on Developer options and
 Network debugging (or USB debugging; Android 11 and later can use Wireless debugging) on the box, then on any
-StormAmp page **Settings › Account › Android TV App › Install…**: the box found on the network (`adb mdns
+StormAmp page **Settings › Devices › Android TV App › Install…**: the box found on the network (`adb mdns
 services`), or its address typed, **Install**, and **Allow** on the box the first time. Wireless debugging with a
 code pairs first. The server uses Google's adb: one already there (a path chosen in that dialog, PATH, an Android
 Studio SDK), or **Get ADB** fetches `platform-tools-latest-<os>.zip` from Google into the data folder
@@ -494,7 +494,7 @@ until there's news. Only a blank nudge goes through Google; the app then asks St
 what's changed, so no song, book or playlist name leaves your server.
 
 The server's owner sets it up once, with a Firebase project of their own (free). The easiest way
-is **Settings › Server › Push Notifications** in StormAmp: it shows these steps, and you choose
+is **Settings › Services › Push Notifications** in StormAmp: it shows these steps, and you choose
 the two files there instead of copying them, check Google accepts the key, or turn it off. By hand:
 
 1. At <https://console.firebase.google.com>: **Create a project** (any name; Google Analytics

@@ -67,8 +67,8 @@ You don't need to fetch the apps from anywhere. The server carries them and give
 - **Android phones** are offered the app when they open StormAmp in the browser.
 - **Android TV** boxes use that same Android app, which opens a screen made for the remote. Put it on the box
   once (see [TV apps](#tv-apps)); after that it updates itself from the server like the phone app.
-- **Wear OS watches** get the watch app from the phone (**Settings › Account › Watch App › Install on Watch**).
-- **Windows PCs** are offered the Windows app in the browser, or from **Settings › Account › Windows App**.
+- **Wear OS watches** get the watch app from the phone (**Settings › Devices › Watch App › Install on Watch**).
+- **Windows PCs** are offered the Windows app in the browser, or from **Settings › Devices › Windows App**.
 - **Samsung TVs** need the TV app installed by hand (see [TV apps](#tv-apps), below).
 
 Once installed, **each app updates itself from your server**. When the server updates, the apps follow.
@@ -111,7 +111,7 @@ stays up to date by itself. More detail: [tizen/README.md](../tizen/README.md).
 
 Your server can put the app on the box for you. On the box, turn on Developer options and **Network debugging**
 (some boxes call it USB debugging; Android 11 and later can use Wireless debugging instead). Then, signed in to
-StormAmp as the server's owner, open **Settings › Account › Android TV App › Install…**, pick the box (or type its
+StormAmp as the server's owner, open **Settings › Devices › Android TV App › Install…**, pick the box (or type its
 address) and choose **Install**. The box asks to allow it once. The server does this with Google's `adb`: if it hasn't
 got it, **Get ADB** fetches it from Google for you. StormAmp in Docker can't look for the box on the network, so type
 its address there.

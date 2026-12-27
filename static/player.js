@@ -3657,8 +3657,6 @@ async function playerSettings() {
     ${window.ppeRemote?.setHtml?.(row) || ""}
     <h4 class="set-h">Playback</h4>
     <div class="set-card">
-      ${signedIn ? net("Play On…", "Play on another of your players: a TV, a phone, another browser, or a Chromecast.",
-        `<button type="button" id="dDevices">Choose…</button>`, "div", "cast chromecast tv speaker remote connect device elsewhere") : ""}
       ${row("Crossfade", `At off, tracks play back to back with no gap.${app ? " The Android app plays gapless; crossfade isn't in it yet." : ""}`,
         `<span class="set-xf"><input id="dXf" type="range" class="slider" min="0" max="12" step="1" value="${PS.crossfade}"><span id="dXfV"></span></span>`, "div", "fade gap gapless")}
       ${row("Keep playing", `Once a playlist's songs are all in the queue, the rest of it fills with more like them: by similar artists and what's played together.${app ? "" : " Not after audiobooks, or with Repeat on."}`, sw("dAutoplay", PS.autoplay !== false), "label", "autoplay radio endless")}
@@ -3674,18 +3672,9 @@ async function playerSettings() {
       ${row("Equaliser", eqHere() ? (eqActive() ? `On: ${esc(EQ_PRESETS.find(([id]) => id === PS.eq.preset)?.[1] || "your own")}.` : "Off.") + " Bass, treble and the rest, as you like them."
         : window.StormAmpApp ? "Update the app to have it." : "In the Android app, on a computer, or on an iPhone: this browser would stop the music when the screen's off.",
         `<button type="button" id="dEq" ${eqHere() ? "" : "disabled"}>Equaliser…</button>`, "div", "eq equalizer bass treble presets")}
+      ${net("Report to Plex", `Shows on the Plex dashboard and in Tautulli as “${esc(deviceName())}”, and counts plays once a track is past halfway.`, sw("dReport", PS.report), "label", "tautulli scrobble history plex")}
     </div>
-    <h4 class="set-h">Look</h4>
-    <div class="set-card">
-      ${row("Accent colour", "Yours: on every device you sign in on.",
-        `<button type="button" id="dAccent" class="acc-cur"><span class="acc-chip"></span>${esc(accName(Accent.get()))}</button>`, "div", "color colour theme")}
-      ${row("Tabs", "The order of Playlists, Library, Books and the rest in the header, and which of them show. Yours: on every device you sign in on.", `<button type="button" id="dTabs">Change…</button>`)}
-      ${row("Playlist Sections", "The order of Pinned, Playlists, Smart, Shared With Me and the rest in your playlist list, and which of them show. Yours: on every device you sign in on.", `<button type="button" id="dPlSec">Change…</button>`, "div", "sections groups arrange reorder hide playlists list headings")}
-      ${row("Visualisers", "Colours, motion, shapes, song titles and more. Also: right-click (or long-press) a visualiser.", `<button type="button" id="dViz">Open…</button>`, "div", "visualizer animation waves")}
-      ${row("Themes", "Holidays, games and films, and bands: their colours, shapes and effects in the visualisers.", `<button type="button" id="dThemes">Open…</button>`)}
-      ${!app && isTouch() ? row("Visualiser on this phone (experimental)", "It reads the song's copy on the phone (downloaded, or kept ahead), so the music still plays on the lock screen. A song that's streaming (the first one played, say) is fetched once more for it as a small MP3, about 1 MB a minute. It uses more battery while it shows.", sw("dVizPhone", PS.vizPhone), "label") : ""}
-    </div>
-    <h4 class="set-h">Streaming and Data</h4>
+    <h4 class="set-h">Streaming and Downloads</h4>
     <div class="set-card">
       ${net("Streaming quality", `For tracks that aren't downloaded. Plex converts to MP3, as Plexamp does; a FLAC is about 1,000 kbps. Plex's MP3s vary with the music, so the size is a guide.${app ? " The first time, a track's MP3 can take a few seconds to start while Plex converts it." : ""}`,
         quality("dStream"), "div", "bitrate mp3 flac kbps")}
@@ -3702,40 +3691,31 @@ async function playerSettings() {
       : someDl ? row("Remove All Downloads", `Downloading is for the StormAmp apps now, not web browsers. What this browser downloaded before still plays, and can be removed: this deletes all of it (every song, playlist, album and book). Your library and playlists aren't touched. ${esc(est)}`,
         `<button type="button" id="dPurge" class="danger">Remove All Downloads</button>`, "div", "delete clear purge wipe offline storage space") : ""}
     </div>
-    <h4 class="set-h">Plex</h4>
+    <h4 class="set-h">Look</h4>
     <div class="set-card">
-      ${net("Report to Plex", `Shows on the Plex dashboard and in Tautulli as “${esc(deviceName())}”, and counts plays once a track is past halfway.`, sw("dReport", PS.report), "label", "tautulli scrobble history")}
-      ${S.server ? net("Plex Server", `${esc(S.server.name)} · ${esc(S.server.url)}${S.server.ok ? "" : `<br><span class="bad">${esc(S.server.error)}</span>`}`, `<button type="button" id="dServer">Change…</button>`) : ""}
-      ${S.server && document.body.classList.contains("is-owner") ? net("Music Libraries", "Which of Plex's music libraries StormAmp uses, if it has more than one.", `<button type="button" id="dMusicLibs">Choose…</button>`, "div", "section several multiple second library tick") : ""}
+      ${row("Accent colour", "Yours: on every device you sign in on.",
+        `<button type="button" id="dAccent" class="acc-cur"><span class="acc-chip"></span>${esc(accName(Accent.get()))}</button>`, "div", "color colour theme")}
+      ${row("Tabs", "The order of Playlists, Library, Books and the rest in the header, and which of them show. Yours: on every device you sign in on.", `<button type="button" id="dTabs">Change…</button>`)}
+      ${row("Playlist Sections", "The order of Pinned, Playlists, Smart, Shared With Me and the rest in your playlist list, and which of them show. Yours: on every device you sign in on.", `<button type="button" id="dPlSec">Change…</button>`, "div", "sections groups arrange reorder hide playlists list headings")}
+      ${row("Visualisers", "Colours, motion, shapes, song titles and more. Also: right-click (or long-press) a visualiser.", `<button type="button" id="dViz">Open…</button>`, "div", "visualizer animation waves")}
+      ${row("Themes", "Holidays, games and films, and bands: their colours, shapes and effects in the visualisers.", `<button type="button" id="dThemes">Open…</button>`)}
+      ${!app && isTouch() ? row("Visualiser on this phone (experimental)", "It reads the song's copy on the phone (downloaded, or kept ahead), so the music still plays on the lock screen. A song that's streaming (the first one played, say) is fetched once more for it as a small MP3, about 1 MB a minute. It uses more battery while it shows.", sw("dVizPhone", PS.vizPhone), "label") : ""}
     </div>
-    ${S.server ? `<h4 class="set-h">Music Services</h4>
-    <div class="set-card">
-      ${net("Tidal", "Copy playlists to Tidal and keep them in step.", `<button type="button" id="dTidal">Open</button>`)}
-      ${net("YouTube Music", "Copy playlists to YouTube Music, and upload songs it doesn't have.", `<button type="button" id="dYtm">Open</button>`)}
-      ${net("Tidarr", (S.server.tidarr ? "Connected: download songs from your Tidal playlists that aren't in your library." : "Your Tidal downloader: get songs from your Tidal playlists that aren't in your library.") +
-        " Its page is under Services.", `<button type="button" id="dTidarr">Open…</button>`, "div", "tidarr tidal downloader download address api key find network")}
-      ${net("YouTube Music Downloads", "Download songs from YouTube Music's search results with yt-dlp, into your music folder.",
-        `<button type="button" id="dYtdl">${S.can?.ytmDownload ? "Change…" : "Set Up…"}</button>`, "div", "yt-dlp ytdlp youtube download deno opus")}
-      ${document.body.classList.contains("is-owner") ? net("Pay Back on Tidal", "Songs you play from your library also play on Tidal at the same time, muted, on the StormAmp PC: so the artist is paid for songs you downloaded.",
-        `<button type="button" id="dTidalPay">Open…</button>`, "div", "tidarr royalties artist paid streams stream count support") : ""}
-    </div>` : ""}
     ${relSettings(net, sw)}
-    ${S.server ? `<h4 class="set-h">Server</h4>
-    <div class="set-card" data-k="stormamp owner">
-      ${net("Dashboard", "What's playing everywhere, the server's health, the library in numbers and who's been listening to what.", `<button type="button" id="dDash">Open</button>`)}
-      ${net("People", "What the others who use StormAmp can do: Books and Audible, Tidal, playlist backups and API keys.", `<button type="button" id="dPeople">Open…</button>`, "div", "permissions users access allow")}
-      ${net("Playlist Backups", "Each night, your playlists (and whoever's you allow) as CSV and M3U files: the ones Import offers.", `<button type="button" id="dPbk">Open…</button>`)}
-      ${net("Self-Hosted Services", "Where Tidarr, Audiobookshelf, the read-along transcriber and the Libation helper are: their addresses and keys.", `<button type="button" id="dSvc">Open…</button>`)}
-      ${net("Information Providers", "Where Edit Info's Look Up gets song, album and artist details besides Plex's own agents: MusicBrainz, Wikipedia, Tidal, TheAudioDB, Last.fm, Discogs.", `<button type="button" id="dInfoProv">Open…</button>`, "div", "metadata musicbrainz discogs lastfm last.fm theaudiodb wikipedia cover art edit info lookup agents")}
-      ${net("Folders", "Editor snapshots and the Plex database.", `<button type="button" id="dFolders">Open…</button>`)}
-      ${document.body.classList.contains("is-owner") ? net("Duplicate songs", "Songs in the library more than once: the same artist, title, version and length. Looks only; tidy up in Plex.", `<button type="button" id="dDupes">Scan…</button>`) : ""}
-      ${document.body.classList.contains("is-owner") ? net("Deleted Songs", "Songs you deleted from the library: put them back, or remove their files for good.", `<button type="button" id="dDeleted">Open…</button>`, "div", "delete remove trash bin recycle undo restore put back") : ""}
-      ${document.body.classList.contains("is-owner") ? net("Genres", "The genres Plex has on your albums: see which albums have one, and take it off them.", `<button type="button" id="dGenres">Open…</button>`) : ""}
-      ${document.body.classList.contains("is-owner") ? net("Push Notifications", "The Firebase project the phone app's job notifications come through: set it up here.", `<button type="button" id="dPushSetup">Open…</button>`, "div", "firebase fcm google push notifications phone android set up service account google-services") : ""}
-      ${document.body.classList.contains("is-owner") && window.StormPicsUI ? row("AI Helper", "An AI (OpenAI, Claude, Gemini or Ollama on your own PC) the server can ask for help: for now, suggesting Thunderstorm's strike points.", `<button type="button" id="dAiHelper">Open…</button>`, "div", "ai artificial intelligence chatgpt openai claude anthropic gemini google ollama api key llm") : ""}
-      ${document.body.classList.contains("is-owner") ? net("Year Videos For Everyone", "On 1 December, everyone's year so far as a video, and a notification when it's ready.", `<button type="button" id="dYvAuto">Open…</button>`) : ""}
-      ${net("Server Updates", `This is StormAmp ${esc(S.server?.version || "")}. New versions: whether and when they're fetched and installed.`, `<button type="button" id="dUpdates">Open…</button>`, "div", "update upgrade version release beta roll back")}
-      ${net("Restart", "Restart StormAmp's server on the PC: after updating it, or if something's stuck.", `<button type="button" id="dRestart">Restart…</button>`, "div", "reboot stuck")}
+    ${signedIn ? `<h4 class="set-h">Devices</h4>
+    <div class="set-card">
+      ${net("Play On…", "Play on another of your players: a TV, a phone, another browser, or a Chromecast.",
+        `<button type="button" id="dDevices">Choose…</button>`, "div", "cast chromecast tv speaker remote connect device elsewhere")}
+      ${net("Set Up a TV", "Sign a TV in as you: type in the code StormAmp shows on it. No typing with the remote.",
+        `<button type="button" id="dTvSetup">Set Up…</button>`, "div", "tv television samsung code qr pair")}
+      ${/Windows NT/.test(navigator.userAgent) && !PCA ? net("Windows App", "StormAmp as an app of its own on this PC: plays from the tray, media keys, downloads to a folder you choose, your own music folders.",
+        `<button type="button" id="dGetPc">Get…</button>`, "div", "install download desktop program")
+        : linuxDesktop() && !PCA ? net("Linux App", "StormAmp as an app of its own on this computer: plays from the tray, media keys, downloads to a folder you choose, your own music folders.",
+        `<button type="button" id="dGetPc">Get…</button>`, "div", "install download desktop program appimage deb arch") : ""}
+      ${net("Watch App", "StormAmp on a Wear OS watch (Galaxy Watch 4 and later, Pixel Watch): controls the phone's StormAmp, and plays songs it keeps on the watch.",
+        `<button type="button" id="dGetWatch">Get…</button>`, "div", "wear os galaxy pixel watch smartwatch install download")}
+      ${S.user?.owner ? net("Android TV App", "Put StormAmp on an Android TV box from here, over the box's debugging: no computer or adb needed.",
+        `<button type="button" id="dTvApp">Install…</button>`, "div", "android tv box google tv shield chromecast install adb sideload") : ""}
     </div>` : ""}
     ${app ? `<h4 class="set-h">This App</h4>
     <div class="set-card">${row("StormAmp Server", srvInfo(), `<button type="button" id="dApp">Change…</button>`, "div", "server address home web url change")}
@@ -3774,20 +3754,10 @@ async function playerSettings() {
     <div class="set-card">
       ${net("Signed-In Devices", "Where you're signed in to StormAmp, and signing out the ones you don't use.",
         `<button type="button" id="dSessions">Open…</button>`, "div", "sign out sessions phones browsers")}
-      ${net("Set Up a TV", "Sign a TV in as you: type in the code StormAmp shows on it. No typing with the remote.",
-        `<button type="button" id="dTvSetup">Set Up…</button>`, "div", "tv television samsung code qr pair")}
       ${net("Profile PIN", "Asked for when someone else on a shared device (a TV, a tablet) switches to you. Off until you set one.",
         `<button type="button" id="dOwnerPin">Choose…</button>`, "div", "pin lock profile switch password owner")}
       ${S.can?.apikeys ? net("API Keys", "Let Home Assistant and other home apps see and control your players, and choose what plays.",
         `<button type="button" id="dKeys">Open…</button>`, "div", "home assistant token integration voice") : ""}
-      ${/Windows NT/.test(navigator.userAgent) && !PCA ? net("Windows App", "StormAmp as an app of its own on this PC: plays from the tray, media keys, downloads to a folder you choose, your own music folders.",
-        `<button type="button" id="dGetPc">Get…</button>`, "div", "install download desktop program")
-        : linuxDesktop() && !PCA ? net("Linux App", "StormAmp as an app of its own on this computer: plays from the tray, media keys, downloads to a folder you choose, your own music folders.",
-        `<button type="button" id="dGetPc">Get…</button>`, "div", "install download desktop program appimage deb arch") : ""}
-      ${net("Watch App", "StormAmp on a Wear OS watch (Galaxy Watch 4 and later, Pixel Watch): controls the phone's StormAmp, and plays songs it keeps on the watch.",
-        `<button type="button" id="dGetWatch">Get…</button>`, "div", "wear os galaxy pixel watch smartwatch install download")}
-      ${S.user?.owner ? net("Android TV App", "Put StormAmp on an Android TV box from here, over the box's debugging: no computer or adb needed.",
-        `<button type="button" id="dTvApp">Install…</button>`, "div", "android tv box google tv shield chromecast install adb sideload") : ""}
       ${net("Switch Person", "Someone else using this device: they sign in as themselves.",
         `<button type="button" id="dWho">Switch…</button>`, "div", "user account change profile")}
       ${net("Log Out", `Signed in as ${esc(S.user?.name || "you")}. Log out on this device.`,
@@ -3798,6 +3768,42 @@ async function playerSettings() {
       ${net("Guide", `How everything works${S.server ? " and how to set it up" : ""}: the README that comes with StormAmp, searchable.`, `<button type="button" id="dGuide">Open</button>`, "div", "help manual readme documentation wiki how")}
       ${net("What's New", "What's changed in StormAmp lately, newest first, in everyday words.", `<button type="button" id="dNews">Open</button>`, "div", "changelog changes new updates release notes history")}
       ${aboutRows(app, pcs, row, net)}</div>
+    ${S.server ? `<h4 class="set-h" data-group="server">Library</h4>
+    <div class="set-card" data-k="stormamp owner server">
+      ${net("Plex Server", `${esc(S.server.name)} · ${esc(S.server.url)}${S.server.ok ? "" : `<br><span class="bad">${esc(S.server.error)}</span>`}`, `<button type="button" id="dServer">Change…</button>`)}
+      ${document.body.classList.contains("is-owner") ? net("Music Libraries", "Which of Plex's music libraries StormAmp uses, if it has more than one.", `<button type="button" id="dMusicLibs">Choose…</button>`, "div", "section several multiple second library tick plex") : ""}
+      ${net("Information Providers", "Where Edit Info's Look Up gets song, album and artist details besides Plex's own agents: MusicBrainz, Wikipedia, Tidal, TheAudioDB, Last.fm, Discogs.", `<button type="button" id="dInfoProv">Open…</button>`, "div", "metadata musicbrainz discogs lastfm last.fm theaudiodb wikipedia cover art edit info lookup agents")}
+      ${net("Folders", "Editor snapshots, the Plex database, the network folder and where music videos go.", `<button type="button" id="dFolders">Open…</button>`, "div", "music videos network folder snapshots database")}
+      ${document.body.classList.contains("is-owner") ? net("Duplicate songs", "Songs in the library more than once: the same artist, title, version and length. Looks only; tidy up in Plex.", `<button type="button" id="dDupes">Scan…</button>`) : ""}
+      ${document.body.classList.contains("is-owner") ? net("Deleted Songs", "Songs you deleted from the library: put them back, or remove their files for good.", `<button type="button" id="dDeleted">Open…</button>`, "div", "delete remove trash bin recycle undo restore put back") : ""}
+      ${document.body.classList.contains("is-owner") ? net("Genres", "The genres Plex has on your albums: see which albums have one, and take it off them.", `<button type="button" id="dGenres">Open…</button>`) : ""}
+    </div>
+    <h4 class="set-h" data-group="server">Services</h4>
+    <div class="set-card" data-k="stormamp owner server music services">
+      ${net("Tidal", "Copy playlists to Tidal and keep them in step.", `<button type="button" id="dTidal">Open</button>`)}
+      ${net("YouTube Music", "Copy playlists to YouTube Music, and upload songs it doesn't have.", `<button type="button" id="dYtm">Open</button>`)}
+      ${net("Tidarr", (S.server.tidarr ? "Connected: download songs from your Tidal playlists that aren't in your library." : "Your Tidal downloader: get songs from your Tidal playlists that aren't in your library.") +
+        " Its page is under Services.", `<button type="button" id="dTidarr">Open…</button>`, "div", "tidarr tidal downloader download address api key find network")}
+      ${net("YouTube Music Downloads", "Download songs from YouTube Music's search results with yt-dlp, into your music folder.",
+        `<button type="button" id="dYtdl">${S.can?.ytmDownload ? "Change…" : "Set Up…"}</button>`, "div", "yt-dlp ytdlp youtube download deno opus")}
+      ${document.body.classList.contains("is-owner") ? net("Pay Back on Tidal", "Songs you play from your library also play on Tidal at the same time, muted, on the StormAmp PC: so the artist is paid for songs you downloaded.",
+        `<button type="button" id="dTidalPay">Open…</button>`, "div", "tidarr royalties artist paid streams stream count support") : ""}
+      ${net("Self-Hosted Services", "Where Tidarr, Audiobookshelf, the read-along transcriber and the Libation helper are: their addresses and keys.", `<button type="button" id="dSvc">Open…</button>`, "div", "audiobookshelf libation whisper readalong address key")}
+      ${document.body.classList.contains("is-owner") && window.StormPicsUI ? row("AI Helper", "An AI (OpenAI, Claude, Gemini or Ollama on your own PC) the server can ask for help: for now, suggesting Thunderstorm's strike points.", `<button type="button" id="dAiHelper">Open…</button>`, "div", "ai artificial intelligence chatgpt openai claude anthropic gemini google ollama api key llm") : ""}
+      ${document.body.classList.contains("is-owner") ? net("Push Notifications", "The Firebase project the phone app's job notifications come through: set it up here.", `<button type="button" id="dPushSetup">Open…</button>`, "div", "firebase fcm google push notifications phone android set up service account google-services") : ""}
+    </div>
+    <h4 class="set-h" data-group="server">People</h4>
+    <div class="set-card" data-k="stormamp owner server">
+      ${net("People", "What the others who use StormAmp can do: Books and Audible, Tidal, playlist backups and API keys.", `<button type="button" id="dPeople">Open…</button>`, "div", "permissions users access allow")}
+      ${net("Playlist Backups", "Each night, your playlists (and whoever's you allow) as CSV and M3U files: the ones Import offers.", `<button type="button" id="dPbk">Open…</button>`)}
+      ${document.body.classList.contains("is-owner") ? net("Year Videos For Everyone", "On 1 December, everyone's year so far as a video, and a notification when it's ready.", `<button type="button" id="dYvAuto">Open…</button>`) : ""}
+    </div>
+    <h4 class="set-h" data-group="server">Server</h4>
+    <div class="set-card" data-k="stormamp owner">
+      ${net("Dashboard", "What's playing everywhere, the server's health, the library in numbers and who's been listening to what.", `<button type="button" id="dDash">Open</button>`)}
+      ${net("Server Updates", `This is StormAmp ${esc(S.server?.version || "")}. New versions: whether and when they're fetched and installed.`, `<button type="button" id="dUpdates">Open…</button>`, "div", "update upgrade version release beta roll back")}
+      ${net("Restart", "Restart StormAmp's server on the PC: after updating it, or if something's stuck.", `<button type="button" id="dRestart">Restart…</button>`, "div", "reboot stuck")}
+    </div>` : ""}
     <div id="dFindDeep"></div>
     ${setFoot()}</div>`, {
     ok: "Save",
@@ -3897,28 +3903,36 @@ async function playerSettings() {
       const page = b.querySelector(".settings"), strip = b.querySelector("#dSetTabs");
       $("#dlg").classList.add("dlg-settings");                  // (a steady height: it doesn't jump about from tab to tab)
       $("#dlg").addEventListener("close", () => $("#dlg").classList.remove("dlg-settings"), { once: true });
-      const names = [];
+      // (27 Dec 2026, the user's "sort the settings menu better": no longer A to Z. The page's own order: everyone's
+      // tabs first (Playback, Streaming and Downloads, Look ... Account, About), then the owner's server tabs
+      // (data-group="server": Library, Services, People, Server) after a "Server" divider in the strip)
+      const names = [], server = new Set();
       for (const h of page.querySelectorAll(":scope > .set-h")) {
         const card = h.nextElementSibling;
         if (!card?.classList.contains("set-card")) continue;
         const n = h.textContent.trim();
         h.dataset.tab = card.dataset.tab = n;
+        if (h.dataset.group === "server") server.add(n);
         if (!names.includes(n)) names.push(n);
       }
-      names.sort((x, y) => x.localeCompare(y, undefined, { sensitivity: "base" }));
       // (the device being controlled, remote.js setHtml: first, and never the tab kept as the last one open)
       const far = page.querySelector(":scope > .set-h[data-far]")?.dataset.tab;
       if (far) names.unshift(...names.splice(names.indexOf(far), 1));
-      strip.innerHTML = names.map((n) => `<button type="button" role="tab" data-tab="${esc(n)}">${esc(n)}</button>`).join("");
+      // (the divider and the server tabs as one piece, so a computer's wrapped strip never leaves "Server" on its own)
+      const tabBtn = (n) => `<button type="button" role="tab" data-tab="${esc(n)}">${esc(n)}</button>`;
+      const srvNames = names.filter((n) => server.has(n));
+      strip.innerHTML = names.filter((n) => !server.has(n)).map(tabBtn).join("")
+        + (srvNames.length ? `<span class="set-tabgrp" role="presentation"><span class="set-tabsep" aria-hidden="true">Server</span>${srvNames.map(tabBtn).join("")}</span>` : "");
       let tab = "";
       try { tab = localStorage.getItem("ppe.setTab") || ""; } catch {}
-      tab = { StormAmp: "Server", App: "This App" }[tab] || tab;     // (their names until 23 Dec 2026)
+      // (their names until 23 Dec 2026, and until 27 Dec 2026)
+      tab = { StormAmp: "Server", App: "This App", "Streaming and Data": "Streaming and Downloads", Plex: "Library", "Music Services": "Services" }[tab] || tab;
       if (!names.includes(tab)) tab = names.includes("Playback") ? "Playback" : names[0];
       const showTab = (n) => {
         tab = n;
         if (n !== far) try { localStorage.setItem("ppe.setTab", n); } catch {}
         for (const el of page.querySelectorAll(":scope > [data-tab]")) el.classList.toggle("set-on", el.dataset.tab === n);
-        for (const t of strip.children) {
+        for (const t of strip.querySelectorAll("[data-tab]")) {
           const on = t.dataset.tab === n;
           t.setAttribute("aria-selected", on ? "true" : "false");
           t.tabIndex = on ? 0 : -1;

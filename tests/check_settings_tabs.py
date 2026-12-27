@@ -55,7 +55,7 @@ for btn, fn in pairs:
     check(f"Settings has the button that opens {fn} (#{btn})", f'id="{btn}"' in player)
 
 settings = player[player.index("async function playerSettings("):player.index("// Settings' App version")]
-heads = re.findall(r'<h4 class="set-h">([^<$]+)</h4>\s*<div class="set-card', settings) + \
+heads = re.findall(r'<h4 class="set-h"(?: data-group="server")?>([^<$]+)</h4>\s*<div class="set-card', settings) + \
     re.findall(r'<h4 class="set-h">([^<$]+)</h4>\s*<div class="set-card', player[player.index("function diagSettings("):player.index("window.ppeCarHelp")])
 check("the sections are found", len(heads) >= 10, heads)
 small = {"and", "or", "of", "to", "the", "a", "on", "in", "for"}
@@ -63,12 +63,23 @@ for h in heads:
     words = h.split()
     check(f"tab \"{h}\" is in Title Case", all(w[0].isupper() or (i and w in small) for i, w in enumerate(words)))
 
-# (23 Dec 2026: the server's settings are the owner's tab, and what everyone has is under About)
-check("the Server tab is only there for the owner", '${S.server ? `<h4 class="set-h">Server</h4>' in settings)
-about = settings[settings.index('<h4 class="set-h">About</h4>'):]
+# (27 Dec 2026, "sort the settings menu better": everyone's tabs first in the page's order, not A to Z, then the
+# owner's server tabs, all four inside one S.server, after everyone's (About last of those))
+srv = re.search(r'\$\{S\.server \? `<h4 class="set-h" data-group="server">Library</h4>(.*?)</div>` : ""\}', settings, re.S)
+check("the server tabs are only there for the owner", bool(srv))
+srv_tabs = re.findall(r'<h4 class="set-h" data-group="server">([^<]+)</h4>', settings)
+check("the server tabs are Library, Services, People, Server", srv_tabs == ["Library", "Services", "People", "Server"], srv_tabs)
+check("every server tab is inside the owner's part", bool(srv) and all(f'data-group="server">{t}</h4>' in srv.group(0) for t in srv_tabs))
+check("the server tabs come after About", settings.index('<h4 class="set-h">About</h4>') < settings.index('data-group="server">Library'))
+check("tabs are no longer sorted A to Z", "names.sort(" not in settings)
+check("the strip has the Server divider", 'class="set-tabsep"' in settings)
+about = settings[settings.index('<h4 class="set-h">About</h4>'):settings.index('data-group="server">Library')]
 for i in ("dGuide", "dNews"):
     check(f"#{i} is under About, once", f'id="{i}"' in about and settings.count(f'id="{i}"') == 1)
-check("a tab kept by its old name opens the new one", 'StormAmp: "Server", App: "This App"' in settings)
+check("a tab kept by its old name opens the new one", 'StormAmp: "Server", App: "This App"' in settings
+      and '"Streaming and Data": "Streaming and Downloads", Plex: "Library", "Music Services": "Services"' in settings)
+app_js = js["app.js"]
+check("Open buttons know the new tab names", "(?:Library|Services|People|Server|Plex) › " in app_js)
 
 check("Check For Updates is in Title Case", "Check for Updates</button>" not in player and player.count(">Check For Updates</button>") == 2)
 foot = re.search(r"function setFoot\(\) \{(.*?)\n\}", player, re.S)

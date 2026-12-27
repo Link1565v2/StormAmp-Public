@@ -166,7 +166,7 @@ async function finishSetup() {
 // somewhere by hand (paths.py). Empty means the default.
 // at "files": opened from a message that Plex's folder can't be seen, so straight to where it's said. Saving tells the
 // page (ppe-folders), so that message goes once it's put right.
-// Settings › Plex › Music Libraries (24 Dec 2026, the owner's): which of Plex's music libraries StormAmp uses, for a server
+// Settings › Library › Music Libraries (24 Dec 2026, the owner's): which of Plex's music libraries StormAmp uses, for a server
 // with several. The songs, albums and artists of the ticked ones are shown as one library.
 async function musicLibrariesDialog() {
   let d;
@@ -415,7 +415,7 @@ async function ownerPinDialog() {
   if (b && r) toast(r.set ? "PIN saved" : "PIN turned off", 5000);
 }
 // Setting up a TV from this phone (audit 2026-11-27, M15; tizen/launcher.js, app.py TV_CODE_CHARS). The TV shows a
-// code (ABC-DEF-GHJ); typed in here (Settings › Account › Set Up a TV, or the box that comes up by itself while a
+// code (ABC-DEF-GHJ); typed in here (Settings › Devices › Set Up a TV, or the box that comes up by itself while a
 // TV's waiting, tvWatch), the server signs the TV in as whoever typed it, once the TV has checked it's really this
 // server. The QR code on the TV opens the Android app here with the code filled in (stormamp://link/tvsetup/...).
 const tvCodeOk = (c) => /^[2-9A-HJ-NP-Z]{9}$/.test(String(c || "").replace(/[\s-]/g, "").toUpperCase());
@@ -506,7 +506,7 @@ async function sessionsDialog() {
     };
   } });
 }
-// Settings › Server › Push Notifications (the owner's, 2026-12-23): the Firebase project the phone apps' job
+// Settings › Services › Push Notifications (the owner's, 2026-12-23): the Firebase project the phone apps' job
 // notifications come through, set up here instead of by copying two files into the server's private folder
 // (push.py set_app/set_key, app.py _api_push_setup). The key goes to the server once and is never shown back:
 // only which project each file is from.
@@ -1033,7 +1033,7 @@ const SET_GO = {
   "Music Libraries": () => musicLibrariesDialog(),
   "AI Helper": () => window.StormPicsUI.aiDialog(),
 };
-const SET_GO_RE = new RegExp(`Settings › (?:(?:Server|Plex) › )?(${Object.keys(SET_GO).join("|")})`);
+const SET_GO_RE = new RegExp(`Settings › (?:(?:Library|Services|People|Server|Plex) › )?(${Object.keys(SET_GO).join("|")})`);
 const setGoIn = (msg) => document.body.classList.contains("is-owner") ? SET_GO_RE.exec(String(msg ?? ""))?.[1] : undefined;
 const setGoLabel = (go, msg) => go !== "Folders › Network Folder" ? `Open ${go}` : /\bfind\b/i.test(msg) ? "Find My Music Folder" : "Open Network Folder";
 function sayHtml(msg, back = "", label = "") {
@@ -6366,7 +6366,7 @@ async function offerLinuxApp(asked) {
   try { localStorage.setItem(KEY, String(Date.now())); } catch {}
   if (ok) location.href = `/api/app/linux/${pick}-${arch}`;
 }
-// The watch app (2026-11-13: Settings › Account › Watch App): its download, and how to put it on a watch. Wear OS
+// The watch app (2026-11-13: Settings › Devices › Watch App): its download, and how to put it on a watch. Wear OS
 // only installs apps from its Play Store or over adb (wireless debugging), so the first install is from the phone (Install on Watch) or by hand; after that it updates itself.
 async function watchAppDialog() {
   let rel;

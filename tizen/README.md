@@ -67,7 +67,7 @@ privilege) for the server's `/api/find` on port 8765, a couple of dozen at a tim
 code (like `ABC-DEF-GHJ`) and a QR code, and tells each StormAmp that answered that a TV's waiting.
 
 - On a phone signed in to StormAmp, a box comes up by itself (**A TV Is Waiting**): type the code
-  in it and press **Set Up**. Or it's in **Settings › Account › Set Up a TV**, or, on an Android
+  in it and press **Set Up**. Or it's in **Settings › Devices › Set Up a TV**, or, on an Android
   phone with the StormAmp app, scan the QR code (it opens the app with the code filled in:
   `stormamp://link/tvsetup/...`, which needs the app from 27 November 2026 or later).
 - The TV then opens StormAmp signed in as whoever typed the code, and remembers the server.

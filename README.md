@@ -437,11 +437,16 @@ installer (`tests\check_updates.py` tests the server's part offline, `tests\chec
 
 ![Settings in tabs, here Playback: crossfade, Keep Playing, queue size and more](docs/screenshots/settings.png)
 
-**Settings** (the gear at the top, or on the player) is in tabs, one for each part, in A to Z order: About,
-Account, Android Auto, App, Local Music, Logging, Look, Music Services, Playback, Plex, StormAmp, Streaming and
-Data. Only the parts that apply show: App, Local Music and Android Auto in the apps, Music Services and most of
-StormAmp for the owner, Account once you're signed in. On a phone the tabs are a strip that scrolls sideways;
-on a computer they wrap onto a second line. Each device remembers the tab you had open last (Playback the
+**Settings** (the gear at the top, or on the player) is in tabs, one for each part, everyday ones first:
+Playback, Streaming and Downloads, Look, New Releases, Devices (Play On, Set Up a TV, and the Windows, Linux,
+watch and Android TV apps), This App, Local Music, Android Auto, Logging, Account and About. Then, after a small
+**Server** divider, the owner's: Library (the Plex server, music libraries, information providers, folders,
+duplicate, deleted songs and genres), Services (Tidal, YouTube Music, Tidarr, YouTube Music downloads, Pay Back
+on Tidal, self-hosted services, the AI helper and push notifications), People (people, playlist backups and
+year videos) and Server (the dashboard, server updates and restart). Only the parts that apply show: This App,
+Local Music and Android Auto in the apps, the server tabs for the owner, Devices and Account once you're signed
+in. While you're controlling another player, its own tab (On …) comes first. On a phone the tabs are a strip
+that scrolls sideways; on a computer they wrap onto a second line. Each device remembers the tab you had open last (Playback the
 first time). Offline, the settings that need StormAmp are greyed out, as before.
 
 **Search Settings** at the top looks through every tab at once: each setting's name, what it says, other words
@@ -1207,7 +1212,7 @@ the server's log (`mv-convert`, `mv-playing`, `mv-failed`).
 
 **Android TV** boxes use the Android app itself: on a TV it opens the same `static/tv.html`
 (and plays with that page's `<audio>`, as the Samsungs do), so leaving StormAmp with Home pauses
-it. The server's owner puts the app on a box from any StormAmp page, **Settings › Account › Android TV App**
+it. The server's owner puts the app on a box from any StormAmp page, **Settings › Devices › Android TV App**
 (`tvinstall.py`, with Google's adb, which the server fetches from Google when asked: **Get ADB**), and after that it
 updates itself. See [android/README.md](android/README.md#android-tv).
 
@@ -1303,7 +1308,7 @@ Also in the Android app (details in [android/README.md](android/README.md)):
 
 - **Notifications** of the server's jobs (Tidal downloads, uploads, syncs, backups, Audible, read-along text),
   each with a switch in **Settings › Notifications**, through Google's push with no names sent through
-  Google (`push.py`, `Notify.kt`). The owner sets up a Firebase project once, in **Settings › Server ›
+  Google (`push.py`, `Notify.kt`). The owner sets up a Firebase project once, in **Settings › Services ›
   Push Notifications**.
 - **A home-screen widget** (the song, its cover, previous, play/pause, next) and a **quick-settings tile**
   that plays or pauses.
@@ -1348,7 +1353,7 @@ Also in the Android app (details in [android/README.md](android/README.md)):
 - **Tiles:** the player, and Recent (the favourite and playlists played lately).
 
 - **Installing:** Wear OS only installs apps from its Play Store or over wireless debugging, so the
-  first time it's from the phone: **Settings › Account › Watch App › Install on Watch**, with the watch's
+  first time it's from the phone: **Settings › Devices › Watch App › Install on Watch**, with the watch's
   Wireless debugging on (pair once with the code it shows). By hand with adb works too.
 - **Updates:** after that the watch updates itself from the server: it looks about twice a day and notifies
   when there's a new version; tapping it installs (the watch asks to confirm).
@@ -1382,7 +1387,7 @@ Each track is also checked with **AccurateRip** (what other people's rips of the
 with the drive's read offset put right (from AccurateRip's list of drives, or as set): *Accurate*, *Not
 Accurate* or *Not in AccurateRip*; a match only when shifted offers the drive's right offset.
 A real CD has not been ripped with it yet.
-A Windows browser signed in to StormAmp offers it once a month; **Settings › Account › Windows App** any time.
+A Windows browser signed in to StormAmp offers it once a month; **Settings › Devices › Windows App** any time.
 Details: [windows/README.md](windows/README.md).
 
 ## Linux app
@@ -1477,7 +1482,7 @@ Details: [linux/README.md](linux/README.md).
 - **Settings' own windows** (Accent colour, Tab order, Visualisers, People, Playlist Backups,
   Self-Hosted Services, Folders, Duplicate songs, Deleted Songs, Genres, Restart) have **‹ Settings** at the top, back to Settings
   (as Cancel, then Settings again). `dlgFrom` in `app.js` is set for that window only.
-- **Self-Hosted Services** (the owner): *Settings › Server › Self-Hosted Services* has
+- **Self-Hosted Services** (the owner): *Settings › Services › Self-Hosted Services* has
   Tidarr, Audiobookshelf, the read-along transcriber and the Libation helper together, each
   with whether it's answering (Connected, its version or model, or the error), its address
   (http:// or https:// from a drop-down; one typed or pasted into the box moves into the drop-down) and,
@@ -2579,7 +2584,7 @@ strikes anywhere, top to bottom: On This Device and From My PC pictures start wi
 
 ### AI Helper
 
-Settings › Server › **AI Helper**, or **Services › AI Helper** (the same form; the owner only), links an AI service to the server: OpenAI (ChatGPT), Claude,
+Settings › Services › **AI Helper**, or **Services › AI Helper** (the same form; the owner only), links an AI service to the server: OpenAI (ChatGPT), Claude,
 Gemini, or Ollama on a PC of your own. Paste its API key (Ollama needs only its address); it's kept encrypted on
 the server and never sent back to a browser. **Test Connection** checks it, **Forget** removes it. With
 **Suggest Thunderstorm Strike Points** ticked, **Ask AI** in a Custom picture's strike point editor sends the AI a small copy of the
@@ -2674,7 +2679,7 @@ From each person's own plays in Plex and Plex's "similar" lists (`foryou.py`; no
   restart carries on and it's never twice a year. Since 11 Dec 2026 it waits for the library after a restart, tries
   anyone whose video failed again on later looks up to the 3rd (3 tries, an hour apart), and **Make Everyone's Now**
   is kept apart from it (pressing it doesn't stand for the 1 December run). Each video file has a name of its own
-  (`<base>.<hex>.mp4`, its `.sig` naming the current one), so a new one never waits on an old one being watched. Settings › Server › **Year Videos For Everyone** (the owner):
+  (`<base>.<hex>.mp4`, its `.sig` naming the current one), so a new one never waits on an old one being watched. Settings › People › **Year Videos For Everyone** (the owner):
   **Make Them On 1 December** (setting `yearVideosAuto`, on unless switched off), how it went (by numbers only), and
   **Make Everyone's Now** (this year's, each told as it's ready). `GET`/`POST /api/foryou/auto`, the owner's.
   Test: `tests/check_yearvideo_auto.py`.
@@ -2987,7 +2992,7 @@ before continuing. A track matched twice is dropped, since Plex can't hold the s
 
 ## Duplicate songs
 
-**Settings › Server › Duplicate songs › Scan…** (the owner only) lists songs that are in the
+**Settings › Library › Duplicate songs › Scan…** (the owner only) lists songs that are in the
 Plex library more than once. It only looks: nothing in the library changes, and any tidying is
 done in Plex, or by deleting the copy you don't want (see Deleting songs). It's worked out on the server (`dupes.py`) from the library as last read, in a few
 seconds, and kept until the library's read again.
@@ -3036,7 +3041,7 @@ that album's folder again. Plex's own delete isn't used, its trash is never empt
 needn't be on. The song goes from StormAmp at once, even if Plex still lists it. A song playing just then may be in
 use, and is left where it is.
 
-**Settings › Server › Deleted Songs** lists them (and the message after a delete has **Undo**):
+**Settings › Library › Deleted Songs** lists them (and the message after a delete has **Undo**):
 - **Put Back** moves the files back and, once Plex has read them (a minute or so), puts the song back where it was in
   your playlists. It's never written over a file that's there now. Plex gives it a new number, so its play count and
   rating in Plex may start again.
@@ -3065,7 +3070,7 @@ or services.
 
 ## Genres
 
-**Settings › Server › Genres › Open…** (the owner only) lists every genre Plex has on the library's
+**Settings › Library › Genres › Open…** (the owner only) lists every genre Plex has on the library's
 albums, most albums first, with a box to find one. It's read from Plex a genre at a time (every music
 library) and kept a day in `cache/album-genres.json`; **Read Again From
 Plex** reads it now. Tapping a genre lists its albums (artist, year and all their genres), each ticked.
@@ -3180,7 +3185,7 @@ The providers (`infoproviders.py`):
 | Last.fm | an API key | Genres from listeners' tags, short biographies, album covers |
 | Discogs | a personal access token | Years, genres and styles, labels, covers, artist profiles |
 
-Keys are yours: you make them yourself and paste them into **Settings › Server › Information
+Keys are yours: you make them yourself and paste them into **Settings › Library › Information
 Providers**, which also says which providers Look Up uses. Each is kept encrypted on the
 StormAmp PC (Windows DPAPI, like the other keys here), is never sent back to any page, and only
 ever goes to the provider it belongs to. Every request says it's StormAmp and waits its turn —
@@ -3961,7 +3966,7 @@ compilation that only has a song of theirs isn't.
 - **What's in Plex already isn't listed** (2026-12-24, the owner's: "hide new releases already in a plex library"):
   Tidal's too, which stayed listed with a ✓ before (`app.release_owned`). An album or EP is left out once Plex has as
   many songs of it as Tidal's; one you have part of stays, marked ✓. A single is left out when its song is on any of
-  their albums. Libraries unticked in Settings › Plex › Music Libraries count too, those shared with that person.
+  their albums. Libraries unticked in Settings › Library › Music Libraries count too, those shared with that person.
   One left out is noted as seen, so nothing tells of it, and it's listed again if its songs leave Plex.
   `python tests\check_follow_owned.py` checks it with a made-up library.
 - **Library › Following** (first in the artists list, with how many are new): New Releases,
@@ -4008,7 +4013,7 @@ songs in your **On Tidal** playlists that aren't in your library can be download
 anyone you let in Settings › People).
 Set it up in **Services › Tidarr**, the owner's page of its own (a tab after the services' own and before
 StormLight; nobody else sees it, and the server keeps `/api/tidarr`, `/api/tidarr/setup`, `/api/tidarr/forget` and
-`/api/tidarr/scan` to the owner). *Settings › Music Services › Tidarr › Open…* goes there too. Tidarr's address
+`/api/tidarr/scan` to the owner). *Settings › Services › Tidarr › Open…* goes there too. Tidarr's address
 (**http://** or **https://** from the drop-down, then e.g. `192.168.1.20` and port `8484`, its usual one) and its API key (in Tidarr's settings
 dialog). **Save** checks the key, then keeps it DPAPI-encrypted in `settings.json`; if it won't do, why is said under
 the boxes and the address and key stay as typed. Give Tidarr its own Plex settings (`PLEX_URL`, `PLEX_TOKEN`,
@@ -4309,7 +4314,7 @@ The owner can download music videos from Tidal with Tidarr too:
 ### Pay Back on Tidal (artists paid for what you download)
 
 Songs downloaded with Tidarr and played from the library aren't Tidal streams, so the artist
-isn't paid for them. **Pay Back on Tidal** (Settings › Music Services, the owner's; off until
+isn't paid for them. **Pay Back on Tidal** (Settings › Services, the owner's; off until
 you turn it on) fixes that: while you play a library song in StormAmp, the same song plays on
 Tidal at the same time, on your own Tidal account, in a hidden Tidal web player on the StormAmp
 PC with the sound off. It's Tidal's own player, so Tidal counts the play as it would anyone's.
@@ -4319,7 +4324,7 @@ PC with the sound off. It's Tidal's own player, so Tidal counts the play as it w
   With two of your players going at once, the one that started last is followed; the other's
   song carrying on never takes Tidal back (its next song, or the followed one stopping, does).
 - **Only real listens.** Only your plays (it's your Tidal), only while a player is online and
-  reporting (Settings › Plex › Report to Plex on), and only songs with a sure Tidal match: the
+  reporting (Settings › Playback › Report to Plex on), and only songs with a sure Tidal match: the
   same matches the Tidal sync uses (a song never matched is looked up the first time it plays;
   an unsure match is left until you check it on the Tidal page). Songs played offline and sent
   later are never played back, and a player that goes quiet counts as stopped after 40 seconds; if it comes back on the same song, Tidal carries

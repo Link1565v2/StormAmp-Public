@@ -75,7 +75,7 @@ function tdUploadNote(u) {
 const MQ_PID = "stormlight";
 // (Services › Tidarr's page, the owner's, the same way: 23 Dec 2026, the user's ask. Before, a window from Settings)
 const TDR_PID = "tidarr";
-// (Services › AI Helper, the owner's: 27 Dec 2026, the user's ask. The same form as Settings › Server's: stormpicsui.js)
+// (Services › AI Helper, the owner's: 27 Dec 2026, the user's ask. The same form as Settings › Services': stormpicsui.js)
 const AI_PID = "aihelper";
 const OWN_PIDS = [MQ_PID, TDR_PID, AI_PID];
 
@@ -179,7 +179,7 @@ async function stormlightPage() {
   });
 }
 
-// Services › AI Helper (the owner's): the form Settings › Server › AI Helper opens in a window, as a page
+// Services › AI Helper (the owner's): the form Settings › Services › AI Helper opens in a window, as a page
 async function aiHelperPage() {
   const page = $("#tdPage");
   clearInterval(tdPoll);                           // (no service's sync watched from here)

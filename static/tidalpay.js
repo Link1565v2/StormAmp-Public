@@ -1,5 +1,5 @@
 "use strict";
-// Pay Back on Tidal (Settings › Music Services, the owner's; the server's side is tidalmirror.py, the PC's is
+// Pay Back on Tidal (Settings › Services, the owner's; the server's side is tidalmirror.py, the PC's is
 // windows/TidalMirror): songs the owner plays from the library also play on Tidal at the same time, muted, in a
 // hidden Tidal web player on the StormAmp PC, so the artist is paid for songs downloaded with Tidarr.
 async function tidalPayDialog() {

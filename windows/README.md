@@ -250,7 +250,7 @@ in by hand. Apps from before this (1.0.x) don't check, so install the first sign
 
 It also builds the installer, `dist\StormAmpSetup.exe` (setup.iss; needs Inno Setup 6:
 `winget install JRSoftware.InnoSetup`), and puts it in `pcapp\` too. Signed-in people on a Windows PC
-get it from StormAmp in their browser: it's offered once a month, and Settings › Account › Windows App
+get it from StormAmp in their browser: it's offered once a month, and Settings › Devices › Windows App
 offers it any time (only to people the server would give the Android app to).
 
 The installer is for one Windows user and needs no admin. You choose the folder

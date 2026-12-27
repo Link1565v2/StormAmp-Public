@@ -33,14 +33,14 @@ includes WearLink.
     gradlew :wear:publishWearApk
 
 builds the release APK and puts it beside the phone's, as `apk/StormAmpWatch.apk` with
-`StormAmpWatch.json` (version, size, SHA-256). The server then offers it in Settings › Account ›
+`StormAmpWatch.json` (version, size, SHA-256). The server then offers it in Settings › Devices ›
 Watch App (`/api/app/watch`, `/api/app/watch.apk`; signed-in people with the music library, the
 same daily download count as the phone app). The server installer (`installer/build.ps1`) takes
 `apk/` as it is, so it carries the watch app too.
 
 ## Getting it onto a watch, and updates
 
-- **From the phone, no PC** (`app/.../WatchInstall.kt`, Settings › Account › Watch App › Install on
+- **From the phone, no PC** (`app/.../WatchInstall.kt`, Settings › Devices › Watch App › Install on
   Watch in the phone app): with Wireless debugging on, the phone finds the watch on the Wi-Fi, pairs
   with the code from the watch's Pair new device screen (once; the key stays in the phone app's
   files), and installs the server's watch APK over adb (Kadb), after checking its SHA-256, that it's

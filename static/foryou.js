@@ -456,7 +456,7 @@ setTimeout(async () => {
 }, 8000);
 
 
-// Settings › Server › Year Videos For Everyone (the owner's; 2026-12-07): the 1 December run (app.py yv_auto_*),
+// Settings › People › Year Videos For Everyone (the owner's; 2026-12-07): the 1 December run (app.py yv_auto_*),
 // on or off, how this year's went, and Make Everyone's Now.
 async function fyAutoDialog() {
   let st;
