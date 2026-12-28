@@ -160,7 +160,9 @@ again on every call). Nothing to install on the PC:
 - **Looking it up** (the server, `ripcd.py`): MusicBrainz by the disc's ID, then by its table of contents (for a
   pressing nobody has attached the ID to), then gnudb (asked as "stormamp", never with anyone's email: it may
   refuse), or a search by artist and album with that many tracks. Pick a release, edit the artist, album, year,
-  genre, disc number and each track's title and artist, untick tracks to leave out. Or **Type It In**.
+  genre, disc number and each track's title and artist, untick tracks to leave out. **Skip Lookup** goes straight
+  there with nothing filled in; **Find Close Matches** lists releases like the words typed, to choose from; **Clear
+  Names** starts over.
 - **FLAC** is made on the PC (`Flac.cs`, lossless, a few per cent bigger than `flac -8`) and tagged with
   TagLibSharp: names, numbers, year, genre, the MusicBrainz release, release group, disc and recording IDs,
   and the Cover Art Archive's front cover.

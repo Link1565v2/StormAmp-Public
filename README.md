@@ -1389,7 +1389,7 @@ status. That only works beside the Discord desktop app on the same PC:
 Discord gives a server or a phone no way to set someone's status, so there's no Android or iPhone
 version of it, and each person runs it on their own PC for their own Discord.
 **Rip CD** (Activity › Quick Settings, in this app only, since 18 December 2026) rips an audio CD in the PC's
-drive: looked up on MusicBrainz by its disc ID (then by its track lengths, then gnudb, or a search by name), the
+drive: looked up on MusicBrainz by its disc ID (then by its track lengths, then gnudb; or skipped), the
 release picked and its names edited, then each track read carefully (twice, compared, a piece that differs read
 again until two reads agree; or once, for speed), made into FLAC on the PC and tagged with the cover, and saved
 **into the library** (one of Plex's music folders, as `Album Artist\[Year] Album\NN. Title`, Plex told to look) or
@@ -1401,7 +1401,11 @@ Each track is also checked with **AccurateRip** (what other people's rips of the
 with the drive's read offset put right (from AccurateRip's list of drives, or as set): *Accurate*, *Not
 Accurate* or *Not in AccurateRip*; a match only when shifted offers the drive's right offset.
 A disc found nowhere, or with nobody answering, still rips: with nothing typed it's *Unknown Artist*, *Unknown Album
-(date and time)*. MusicBrainz slow or busy is asked again for up to 75 seconds, then **Try Again** is offered.
+(date and time)*. MusicBrainz slow or busy is asked again for up to 75 seconds; **Skip Lookup** doesn't wait, and
+**Look Discs Up Automatically** unticked never asks. How it went is said (*Found 3 Releases*, *Not Found*, *Lookup
+Skipped*, *Couldn't Look It Up*), with **Search Again**. **Find Close Matches** lists up to 25 MusicBrainz releases
+like the artist and/or album typed, misspellings allowed, with how close each is (its names and number of tracks);
+the one chosen fills the names in (`POST /api/rip/search`, `/api/rip/release`).
 **Choose Picture** uses a cover of the person's own (made a JPEG of at most 1400 pixels in the panel, kept in the
 server's memory for that rip), and every CD drive is listed with its make and what's in it.
 A real CD has not been ripped with it yet.

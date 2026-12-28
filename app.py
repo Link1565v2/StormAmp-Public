@@ -12382,7 +12382,15 @@ class Handler(BaseHTTPRequestHandler):
                                         "folders": rip_folders(self.owner) if "rip.library" in g else []})
             if p == "/api/rip/lookup" and post:
                 b = self._body()
-                return self._send(200, ripcd.lookup(b.get("toc"), b.get("words") if isinstance(b.get("words"), dict) else None))
+                return self._send(200, ripcd.lookup(b.get("toc")))
+            if p == "/api/rip/search" and post:         # (28 Dec 2026: what's like these words, closest first)
+                b, n = self._body(), None
+                if isinstance(b.get("tracks"), int) and 1 <= b["tracks"] <= 99:
+                    n = int(b["tracks"])
+                return self._send(200, {"matches": ripcd.close_matches(str(b.get("artist") or "")[:200], str(b.get("album") or "")[:200], n)})
+            if p == "/api/rip/release" and post:        # (...and the one picked, with its tracks)
+                b = self._body()
+                return self._send(200, {"release": ripcd.release(b.get("id"), b.get("toc"))})
             if p == "/api/rip/accuraterip" and not post:
                 n = one("tracks")
                 return self._send(200, rip_accuraterip(int(n) if n.isdigit() and len(n) < 3 else -1, one("id1"), one("id2"), one("cddb")))

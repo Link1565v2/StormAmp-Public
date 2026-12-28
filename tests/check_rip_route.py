@@ -360,6 +360,18 @@ app._rip_covers.clear()
 covers.update(answer=None, problem=None)
 check("a release's cover: 503 when it couldn't be asked for, 404 when there's none", (st1, cover_of(LIBRARY, {"release": "a"})[0]) == (503, 404), st1)
 
+# ---- close matches, and the one picked (28 Dec 2026)
+import ripcd  # noqa: E402
+said = []
+ripcd.close_matches = lambda a, b, n=None: said.append((a, b, n)) or [{"id": "x", "match": 90}]
+ripcd.release = lambda i, toc: said.append((i, toc)) or {"id": i}
+ask = lambda path, who, body: post(path, who, json.dumps(body).encode(), headers=J)
+check("close matches, not allowed to rip: 403, nobody asked", ask("/api/rip/search", NONE, {"album": "A"})[0] == 403 and ask("/api/rip/release", NONE, {"id": "x"})[0] == 403 and not said)
+st, d = ask("/api/rip/search", FOLDER, {"artist": "A" * 999, "album": None, "tracks": "9"})
+check("close matches: words cut short, a number of tracks that isn't one left out", st == 200 and d["matches"][0]["match"] == 90 and said == [("A" * 200, "", None)], f"{st} {d} {said}")
+st, d = ask("/api/rip/release", FOLDER, {"id": "abc", "toc": {"first": 1}})
+check("the one picked is given back", st == 200 and d == {"release": {"id": "abc"}} and said[-1] == ("abc", {"first": 1}), f"{st} {d}")
+
 srv.shutdown()
 print(f"\n{'ALL PASS' if not fails else f'{fails} FAILED'}")
 sys.exit(1 if fails else 0)

@@ -24,6 +24,17 @@
 .ripv .rrel.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
 .ripv .rsearch, .ripv .rrow { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-end; }
 .ripv .rsearch input { flex: 1 1 160px; }
+.ripv .rfound { font-size: 13px; margin: 0 0 10px; }
+.ripv .rcard h3 { font-size: 13px; font-weight: 600; margin: 14px 0 8px; }
+.ripv .rlook { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.ripv #rClose:not(:empty) { margin-top: 10px; }
+.ripv .rclose { max-height: 320px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
+.ripv .rclose th { position: sticky; top: 0; background: var(--panel); }
+.ripv .rclose td, .ripv .rclose th { white-space: nowrap; }
+.ripv .rclose td:nth-child(2) { white-space: normal; min-width: 180px; }
+.ripv .rclose tr.on td { background: var(--panel2); }
+.ripv .rlink { background: none; border: 0; padding: 4px 0; color: var(--accent); cursor: pointer; text-align: left; font: inherit; }
+.ripv .rlink:hover, .ripv .rlink:focus-visible { text-decoration: underline; }
 .ripv .ralbum { display: flex; gap: 16px; align-items: flex-start; }
 .ripv .rcover { width: 150px; height: 150px; border-radius: 8px; object-fit: cover; flex: none; background: var(--line); }
 .ripv .rcov { display: flex; flex-direction: column; gap: 6px; width: 150px; flex: none; }
@@ -54,4 +65,5 @@
 @media (max-width: 640px) {
   .ripv .ralbum { flex-direction: column; }
   .ripv .rtracks th:nth-child(4), .ripv .rtracks td:nth-child(4) { display: none; }
+  .ripv .rclose .rtracks th:nth-child(4), .ripv .rclose .rtracks td:nth-child(4) { display: table-cell; }
 }

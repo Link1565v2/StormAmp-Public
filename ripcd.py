@@ -8,8 +8,9 @@ Looking a disc up, best first:
   2. MusicBrainz by the table of contents itself ("fuzzy": releases whose tracks are the same lengths, for a
      pressing nobody has attached the disc ID to yet).
   3. gnudb (what was freedb), by the freedb disc ID. Never asked with anyone's email: it may refuse, and says so.
-  4. A search by words (artist and album, as typed), the releases with that many tracks first.
 Each answer is a list of releases, each with its tracks, for the person to pick from and edit before ripping.
+A search by words (artist and album, as typed) is asked for apart: close_matches lists what's like them, closest
+first, and release gets the one picked.
 
 Covers come from the Cover Art Archive (a release's front cover, else its release group's).
 
@@ -24,6 +25,7 @@ Where in the library: Album Artist\\[Year] Album\\NN. Title.ext, the way Tidarr'
 (ytdl.place), with "D-NN. Title" for a set of more than one disc. A file already there is never replaced.
 """
 import base64
+import difflib
 import hashlib
 import html
 import json
@@ -128,7 +130,7 @@ def _mb_release(r, toc_tracks=None, discid=None):
 
 # (28 Dec 2026) MusicBrainz has spells of taking 10-20 s to connect, or answering 503 to most of what it's asked, while
 # everything else is quick: one 20 s try gave up on a disc it had. So a disc is asked for again until PATIENCE is up.
-PATIENCE = 75               # (s: for a disc, or a search and its releases)
+PATIENCE = 75               # (s: for a disc, a search, or a release picked from it)
 COVER_PATIENCE = 50         # (s: the app waits 60 for a cover)
 
 
@@ -167,25 +169,66 @@ def mb_by_disc(discid, toc, get=ip._get):
     return [_mb_release(r, n, discid if exact else None) for r in rels], ("disc" if exact else "toc")
 
 
-def mb_search(artist, album, tracks, get=ip._get):
-    """Releases found by words: the ones with this many tracks on a disc first. Their tracks need asking for one at a
-    time (search doesn't give them): the first few only."""
-    bits = [f"release:{ip._quote(album)}"] + ([f"artist:{ip._quote(artist)}"] if artist else [])
+CLOSE = 25                  # (how many a search for close matches lists)
+
+
+def _words(s):
+    """A name as its words, for comparing and searching: small letters, no marks."""
+    return re.findall(r"\w+", str(s or "").casefold().replace("'", "").replace("\u2019", ""))
+
+
+def _alike(a, b):
+    """How alike two names are, 0 to 1. One that has all the other's words ("Album (Deluxe Edition)") is close."""
+    x, y = _words(a), _words(b)
+    if not x or not y:
+        return 0.0
+    r = difflib.SequenceMatcher(None, " ".join(x), " ".join(y)).ratio()
+    return max(r, 0.85) if set(x) <= set(y) else r
+
+
+def _any_of(field, text):
+    """field:(any of these words, spelt about like that), for MusicBrainz's search."""
+    ws = _words(text)[:12]
+    return f"{field}:({' OR '.join(w if len(w) < 4 else f'({w} OR {w}~)' for w in ws)})" if ws else ""
+
+
+def close_matches(artist, album, tracks=None, get=ip._get):
+    """Releases like these words, closest first, as MusicBrainz Picard's search lists them (28 Dec 2026): one question,
+    so quick, and their tracks only asked for once one is picked (release). Each has "match" (0-100: the album's name,
+    the artist's and the number of tracks, of what was given) and "counts" (each disc's tracks)."""
+    q = " AND ".join(x for x in (_any_of("release", album), _any_of("artist", artist)) if x)
+    if not q:
+        raise RipError("Type an artist or an album to search for")
     if tracks:
-        bits.append(f"tracksmedium:{int(tracks)}")
-    doc = get("musicbrainz", f"{ip.MB}/release", {"query": " AND ".join(bits), "fmt": "json", "limit": 8})
+        q = f"({q}) AND (tracksmedium:{int(tracks)}^2 OR tracksmedium:[1 TO 99])"      # (that many tracks: first, not only)
+    doc = patient(get, time.monotonic() + PATIENCE)("musicbrainz", f"{ip.MB}/release", {"query": q, "fmt": "json", "limit": 50})
     out = []
-    for r in (doc.get("releases") or [])[:4]:
-        if not r.get("id") or not MBID.fullmatch(r["id"]):
+    for r in doc.get("releases") or []:
+        if not MBID.fullmatch(r.get("id") or ""):
             continue
-        try:
-            full = get("musicbrainz", f"{ip.MB}/release/{r['id']}", {"inc": INC, "fmt": "json"})
-        except ip.LookupError_:
-            if not out:
-                raise
-            break                   # (the ones it did give are worth having)
-        out.append(_mb_release(full, tracks))
-    return out
+        counts = [m.get("track-count") or 0 for m in r.get("media") or []]
+        who = ip._mb_credit(r)
+        bits = ([(0.5, _alike(album, r.get("title")))] if _words(album) else []) + ([(0.3, _alike(artist, who))] if _words(artist) else [])
+        if tracks:
+            near = min((abs(c - tracks) for c in counts if c), default=99)
+            bits.append((0.2, 1.0 if near == 0 else 0.5 if near <= 2 else 0.0))
+        label = ((r.get("label-info") or [{}])[0].get("label") or {}).get("name") or ""
+        fmts = list(dict.fromkeys(m.get("format") for m in r.get("media") or [] if m.get("format")))
+        out.append({"id": r["id"], "title": r.get("title") or "", "artist": who, "year": ip._year(r.get("date")),
+                    "country": r.get("country") or "", "label": label, "format": " + ".join(fmts), "note": r.get("disambiguation") or "",
+                    "counts": counts, "match": round(100 * sum(w * v for w, v in bits) / sum(w for w, _ in bits))})
+    # (as close as each other: CDs before vinyl and downloads, then MusicBrainz's own order)
+    out.sort(key=lambda x: (-x["match"], "CD" not in x["format"]))
+    return out[:CLOSE]
+
+
+def release(mbid, toc, get=ip._get):
+    """One release, picked from close_matches: with its tracks, as lookup gives them, its disc like this one chosen."""
+    toc = check_toc(toc)
+    if not MBID.fullmatch(str(mbid or "")):
+        raise RipError("That isn't a MusicBrainz release")
+    full = patient(get, time.monotonic() + PATIENCE)("musicbrainz", f"{ip.MB}/release/{mbid}", {"inc": INC, "fmt": "json"})
+    return _mb_release(full, len(toc["offsets"]), disc_id(toc))
 
 
 # ------------------------------------------------------------------ gnudb (freedb)
@@ -262,28 +305,21 @@ def parse_xmcd(body, cat, did):
             "cover": False, "genre": kv.get("DGENRE", "").strip()}
 
 
-def lookup(toc, words=None, get=ip._get, fetch=None):
-    """The disc's releases, best way first (see the top). words: {"artist", "album"} for a search by words.
-    Returns {"discid", "freedb", "releases", "how", "problems"}."""
+def lookup(toc, get=ip._get, fetch=None):
+    """The disc's releases, best way first (see the top). Returns {"discid", "freedb", "releases", "how", "problems"}."""
     toc = check_toc(toc)
     did, fid = disc_id(toc), freedb_id(toc)
     get = patient(get, time.monotonic() + PATIENCE)
     problems, rel, how = [], [], None
-    if words and (str(words.get("album") or "").strip()):
+    try:
+        rel, how = mb_by_disc(did, toc, get)
+    except ip.LookupError_ as e:
+        problems.append(str(e))
+    if not rel:
         try:
-            rel, how = mb_search(str(words.get("artist") or "")[:200], str(words["album"])[:200], len(toc["offsets"]), get), "search"
+            rel, how = gnudb(toc, fetch), "gnudb"
         except ip.LookupError_ as e:
             problems.append(str(e))
-    else:
-        try:
-            rel, how = mb_by_disc(did, toc, get)
-        except ip.LookupError_ as e:
-            problems.append(str(e))
-        if not rel:
-            try:
-                rel, how = gnudb(toc, fetch), "gnudb"
-            except ip.LookupError_ as e:
-                problems.append(str(e))
     return {"discid": did, "freedb": fid, "releases": rel, "how": how if rel else None, "problems": problems}
 
 

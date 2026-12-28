@@ -114,17 +114,38 @@ r = ripcd.lookup(TOC, get=nothing, fetch=lambda u: "202 No match\n")
 check("nothing anywhere: no releases, no fuss", r["releases"] == [] and r["how"] is None, r)
 
 
+# ---- a search for close matches (28 Dec 2026): one question, closest first; tracks only for the one picked
+ID = "0000000%d-2222-3333-4444-555555555555"
+credit = lambda n: [{"name": n, "joinphrase": ""}]
+HITS = [{"id": ID % 1, "title": "Kill 'Em All", "artist-credit": credit("Metallica"), "date": "1983", "media": [{"format": '12" Vinyl', "track-count": 6}]},
+        {"id": ID % 2, "title": "Something Else", "artist-credit": credit("Nobody"), "media": [{"format": "CD", "track-count": 6}]},
+        {"id": ID % 3, "title": "Kill \u2019Em All", "artist-credit": credit("Metallica"), "date": "1988", "country": "US", "media": [{"format": "CD", "track-count": 6}],
+         "label-info": [{"label": {"name": "Elektra"}}]},
+        {"id": ID % 4, "title": "Kill 'Em All", "artist-credit": credit("Metallica"), "media": [{"format": "CD", "track-count": 12}]},
+        {"id": "not-an-id", "title": "Kill 'Em All", "media": []}, {"id": ID % 5}]
+
+
 def search_get(pid, url, params=None, **k):
     asked.append((pid, url, dict(params or {})))
-    if url.endswith("/release"):
-        return {"releases": [{"id": REL["id"]}, {"id": "not-an-id"}]}
-    return REL
+    return {"releases": HITS} if url.endswith("/release") else REL
 
 
 asked.clear()
-r = ripcd.lookup(TOC, words={"artist": "Metallica", "album": "Kill Em All"}, get=search_get)
-check("a search by words: asked with the number of tracks; a bad id never asked for", r["how"] == "search" and len(r["releases"]) == 1
-      and "tracksmedium:6" in asked[0][2]["query"] and len(asked) == 2, asked)
+r = ripcd.close_matches("Metalica", "Kill Em All", 6, get=search_get)
+check("close matches: one question only; a bad id left out", len(asked) == 1 and len(r) == 5, asked)
+check("...closest first, a CD before vinyl as close, the wrong number of tracks after, another album last but one with nothing",
+      [x["id"][7] for x in r] == ["3", "1", "4", "2", "5"] and r[0]["match"] > 90 > r[3]["match"], [(x["id"][7], x["match"]) for x in r])
+check("...with what tells pressings apart", (r[0]["year"], r[0]["country"], r[0]["label"], r[0]["format"], r[0]["counts"]) == (1988, "US", "Elektra", "CD", [6]), r[0])
+q = asked[0][2]["query"]
+check("...misspellings allowed, the number of tracks a hint and not a must", "metalica~" in q and "tracksmedium:6^2" in q and "[1 TO 99]" in q, q)
+asked.clear()
+ripcd.close_matches('a") OR id:*', "", None, get=search_get)
+check("...the artist alone will do, and typed marks don't reach the search", asked[0][2]["query"] == "artist:(a OR or OR id)", asked)
+check("...nothing typed: refused, nobody asked", raises(lambda: ripcd.close_matches(" ", "?!", 6, get=search_get)) and len(asked) == 1)
+asked.clear()
+r = ripcd.release(REL["id"], TOC, get=search_get)
+check("the one picked: its tracks, asked for by its id", r["id"] == REL["id"] and len(r["tracks"]) > 0 and asked[0][1].endswith("/release/" + REL["id"]), asked)
+check("...anything but a MusicBrainz id refused", raises(lambda: ripcd.release("../artist/x", TOC, get=search_get)) and raises(lambda: ripcd.release(None, TOC, get=search_get)) and len(asked) == 1)
 
 # ---- MusicBrainz slow or busy (28 Dec 2026): asked again till the time's up, then said in words
 def slow(fails_first, again=True):
@@ -170,21 +191,6 @@ for err, want, again in [(ip.urllib.error.URLError(TimeoutError("_ssl.c:1015: Th
         e = ex
     check(f"MusicBrainz {want}: said in words, asked again: {again}", e and want in str(e) and "_ssl" not in str(e) and e.again is again, e)
 ip.urllib.request.urlopen = real_open
-n = []
-
-
-def second_fails(pid, url, params=None, **k):
-    if url.endswith("/release"):
-        return {"releases": [{"id": REL["id"]}, {"id": REL["id"]}]}
-    n.append(1)
-    if len(n) > 1:
-        raise ip.LookupError_("no", again=False)
-    return REL
-
-
-r = ripcd.lookup(TOC, words={"artist": "", "album": "X"}, get=second_fails)
-check("a search whose second release can't be had keeps the first", len(r["releases"]) == 1 and not r["problems"], r)
-
 # ---- a cover of the person's own
 import base64  # noqa: E402
 JPG = b"\xff\xd8\xff\xe0" + b"x" * 50

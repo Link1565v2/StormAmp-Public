@@ -2,7 +2,7 @@
 // Rip CD (18 Dec 2026): a full-screen panel over the app (activity.js PANES.rip), in the StormAmp app for Windows only -
 // the one that can read a CD (window.StormAmpPC.rip; CdRip.cs) - and only for someone allowed to (S.can.rip, and
 // ripLibrary / ripFolder for where to; ripcd.py checks again). The disc is found in the PC's drive, looked up on
-// MusicBrainz (then gnudb, or a search by words), picked from and edited, then ripped: into one of Plex's music
+// MusicBrainz (then gnudb; or skipped, or searched for by words), picked from and edited, then ripped: into one of Plex's music
 // folders or a folder on this PC, in the format chosen, with how each track's reading went - and, with the drive's
 // read offset put right, whether each track matches other people's rips on AccurateRip (AccurateRip.cs).
 (() => {
@@ -29,7 +29,11 @@
     let drives = [], drive = null, info = null, found = null, pick = null, ed = null, ownedFor = "", owned = false;
     let arDisc = null, offNote = "";
     let asked = 0;              // (each look-up's number: one that's been left behind changes nothing)
-    let last = null;            // (the search last made, for Try Again; null: the disc itself)
+    let outcome = "";           // (the disc's look-up: "found", "none", "down" (nobody could say), "skipped", "off")
+    // the search for close matches, as MusicBrainz Picard has it (28 Dec 2026): {artist, album, state, list, error, open
+    // (the one being fetched), on (the one in use)}. For this disc only.
+    let close = null, closeAsked = 0;
+    let sought = null;          // (what's typed in the search boxes: {a, b}, kept when the page is drawn again)
     let own = null;             // (a cover of the person's own: {token, disc})
     let pref = {};
     try { pref = JSON.parse(localStorage.getItem(PREF) || "{}") || {}; } catch { pref = {}; }
@@ -61,7 +65,7 @@
       if (!drives.length) { main.innerHTML = `<p class="muted">This PC has no CD drive.</p>${again()}`; wire(); return; }
       const withDisc = drives.filter((d) => d.toc);
       drive = withDisc.find((d) => d.drive === pref.drive) || withDisc[0] || drives.find((d) => d.drive === pref.drive) || drives[0];
-      if (drive.toc) lookup(); else noDisc();
+      if (drive.toc) start(); else noDisc();
     }
     // ---- every CD drive on this computer, with what it is and what's in it (28 Dec 2026: it was only the ones with
     // an audio CD, by letter alone)
@@ -79,30 +83,115 @@
     }
     const again = () => `<p class="rbtns"><button type="button" class="ghost" data-r="scan">Look Again</button></p>`;
 
-    async function lookup(words) {
+    // a disc just found in the drive: looked up, unless the person has turned that off
+    async function start() {
+      const d = drive;
+      found = null; pick = null; outcome = "";
+      close = null; closeAsked++; sought = null;
+      if (own && own.disc !== d.discid) own = null;
+      arDisc = null; offNote = "";
+      accurate(); offset();
+      if (pref.auto !== false) return lookup();
+      return leave("off");
+    }
+
+    // no look-up, or one left behind (Skip Lookup): straight to the names, those typed or found already kept
+    async function leave(why) {
+      const n = ++asked;
+      if (!info) try { info = await call("/api/rip"); } catch { /* (FLAC alone is offered) */ }
+      if (stopped || n !== asked) return;
+      outcome = why;
+      if (ed && ed.disc_ === drive.discid) draw(); else blank();
+    }
+
+    async function lookup() {
       const n = ++asked, d = drive;
       if (ed && $("#rArtist")) read();
-      // (what's been typed for this disc is kept when nothing's found or nobody answers)
+      // (what's been typed or picked for this disc is kept when nothing's found, nobody answers, or it's skipped)
       const typed = ed && ed.disc_ === d.discid ? ed : null;
-      if (own && own.disc !== d.discid) own = null;
-      last = words || null;
-      found = null; pick = null;
-      if (!words) { arDisc = null; offNote = ""; accurate(); offset(); }
-      draw(`<div class="rcard"><p class="muted" id="rLooking">Looking the disc up on MusicBrainz…</p>
-        <p class="rbtns"><button type="button" class="ghost" data-r="skip">Type It In Instead</button></p></div>`);
-      setTimeout(() => { if (n === asked && $("#rLooking")) $("#rLooking").textContent = "MusicBrainz is slow to answer: still trying, for up to a minute and a half…"; }, 8000);
+      draw(`<div class="rcard"><p class="rfound"><b>Looking Up…</b> <span class="muted" id="rLooking">Asking MusicBrainz about this disc.</span></p>
+        <p class="rbtns"><button type="button" class="primary" data-r="skip">Skip Lookup</button></p></div>`);
+      setTimeout(() => { if (n === asked && $("#rLooking")) $("#rLooking").textContent = "MusicBrainz is slow to answer: still trying, for up to a minute and a half. Skip it if you know this disc isn't there."; }, 8000);
+      let f;
       try {
-        const [f, i] = await Promise.all([call("/api/rip/lookup", { toc: drive.toc, words: words || null }), info ? Promise.resolve(info) : call("/api/rip")]);
-        info = i;
-        if (n !== asked) return;
-        found = f;
+        const [r, i] = await Promise.all([call("/api/rip/lookup", { toc: d.toc }), info ? Promise.resolve(info) : call("/api/rip")]);
+        info = i; f = r;
       } catch (e) {
         if (stopped || n !== asked) return;
-        found = { releases: [], problems: [e.message] };
+        f = { releases: [], problems: [e.message] };
         if (!info) try { info = await call("/api/rip"); } catch { /* (said below) */ }
       }
       if (stopped || n !== asked) return;
-      if (found.releases.length) choose(0); else if (typed) { ed = typed; draw(); } else blank();
+      outcome = f.releases.length ? "found" : f.problems?.length ? "down" : "none";
+      found = f; pick = null;
+      if (outcome === "found") { if (close) close.on = ""; choose(0); } else if (typed) { ed = typed; draw(); } else blank();
+    }
+
+    // ---- close matches: releases like the words typed, closest first; one picked fills the page in. Its own part of
+    // the page, filled in as it goes, so nothing typed elsewhere waits for it or is lost
+    async function searchClose() {
+      const artist = $("#rSA").value.trim(), album = $("#rSB").value.trim();
+      if (!artist && !album) return toast2("Type an artist or an album to search for");
+      const n = ++closeAsked;
+      close = { artist, album, state: "asking", list: [], open: "", on: "" };
+      fillClose();
+      setTimeout(() => { if (n === closeAsked && close?.state === "asking") { close.slow = true; fillClose(); } }, 8000);
+      try {
+        const r = await call("/api/rip/search", { artist, album, tracks: drive.tracks.filter((t) => t.audio).length });
+        if (stopped || n !== closeAsked) return;
+        close.list = r.matches || [];
+        close.state = close.list.length ? "found" : "none";
+      } catch (e) {
+        if (stopped || n !== closeAsked) return;
+        close.state = "down"; close.error = e.message;
+      }
+      fillClose();
+    }
+    async function openClose(id) {
+      const n = ++closeAsked, c = close;
+      c.open = id; c.error = "";
+      fillClose();
+      try {
+        const r = (await call("/api/rip/release", { id, toc: drive.toc })).release;
+        if (stopped || n !== closeAsked) return;
+        c.open = ""; c.on = id; pick = null;
+        return use(r);
+      } catch (e) {
+        if (stopped || n !== closeAsked) return;
+        c.open = ""; c.error = e.message;
+      }
+      fillClose();
+    }
+    function stopClose() {
+      closeAsked++;
+      if (close?.open) close.open = ""; else if (close) close.state = "skipped";
+      fillClose();
+    }
+    const badge = (kind, word) => `<b class="${kind}">${esc(word)}</b>`;
+    function closeHtml() {
+      const c = close;
+      if (!c) return "";
+      const stop = `<button type="button" class="ghost small" data-r="stopclose">Skip</button>`;
+      const n = c.list.length, said = [c.artist, c.album].filter(Boolean).join(" · ");
+      const line = c.state === "asking" ? `<b>Searching…</b> <span class="muted">${c.slow ? "MusicBrainz is slow to answer: still trying." : `Asking MusicBrainz for ${esc(said)}.`}</span> ${stop}`
+        : c.state === "skipped" ? `${badge("muted", "Search Skipped")}`
+        : c.state === "none" ? `${badge("warn", "No Close Matches")} <span class="muted">Nothing like ${esc(said)} on MusicBrainz. Try fewer words, or only the artist.</span>`
+        : c.state === "down" ? `${badge("err", "Couldn't Search")} <span class="err">${esc(c.error)}</span>`
+        : `${badge("ok", `Found ${n} Close Match${n === 1 ? "" : "es"}`)} <span class="muted">Closest first. Choose one to use its names.</span>`;
+      const tracks = drive.tracks.filter((t) => t.audio).length;
+      const rows = c.list.map((m) => `<tr class="${m.id === c.on ? "on" : ""}"><td class="${m.match >= 90 ? "ok" : m.match >= 70 ? "warn" : "muted"}">${m.match}%</td>`
+        + `<td><button type="button" class="rlink" data-close="${esc(m.id)}"${c.open ? " disabled" : ""}>${esc(m.title)}</button>${m.note ? ` <span class="muted small">${esc(m.note)}</span>` : ""}${m.id === c.open ? ` <span class="muted small">Getting Its Tracks…</span>` : ""}</td>`
+        + `<td>${esc(m.artist)}</td><td class="${m.counts.includes(tracks) ? "ok" : "muted"}">${esc(m.counts.join(" + "))}</td><td>${esc(m.year || "")}</td><td>${esc(m.country)}</td><td>${esc(m.label)}</td><td>${esc(m.format)}</td></tr>`).join("");
+      return `<p class="rfound small" role="status">${line}${c.open ? ` ${stop}` : ""}</p>${c.state === "found" && c.error ? `<p class="small err">${esc(c.error)}</p>` : ""}`
+        + (n ? `<div class="rclose"><table class="rtracks"><thead><tr><th>Match</th><th>Album</th><th>Artist</th><th>Tracks</th><th>Year</th><th>Country</th><th>Label</th><th>Format</th></tr></thead><tbody>${rows}</tbody></table></div>` : "");
+    }
+    function fillClose() {
+      const x = $("#rClose");
+      if (!x) return;
+      const top = x.querySelector(".rclose")?.scrollTop || 0;
+      x.innerHTML = closeHtml();
+      if (top && x.querySelector(".rclose")) x.querySelector(".rclose").scrollTop = top;
+      wire();
     }
 
     // ---- AccurateRip: is the disc there (asked once a disc), and the drive's read offset (kept by the app, else
@@ -154,11 +243,15 @@
 
     function choose(i) {
       pick = i;
-      const r = found.releases[i];
+      if (close) close.on = "";
+      use(found.releases[i]);
+    }
+
+    function use(r) {
       const audio = drive.tracks.filter((t) => t.audio);
       ed = { artist: r.artist, album: r.title, year: r.year || "", genre: r.genre || "", disc: r.disc || 1, discs: r.discs || 1,
              release: r.source === "musicbrainz" ? r.id : "", group: r.group || "", cover: !!r.cover, disc_: drive.discid,
-             tracks: audio.map((t, k) => {
+             has: r.tracks.length, tracks: audio.map((t, k) => {
                const m = r.tracks[k] || {};
                return { n: t.n, title: m.title || `Track ${t.n}`, artist: m.artist && m.artist !== r.artist ? m.artist : "", recording: m.recording || "", on: true, secs: t.secs };
              }) };
@@ -172,14 +265,16 @@
       const dest = pref.dest === "folder" && can.ripFolder ? "folder" : libOk ? "library" : can.ripFolder ? "folder" : "library";
       const folder = (() => { try { return JSON.parse(PC.ripFolder()); } catch { return { folder: "" }; } })();
       const discLine = clock(drive.tracks.filter((t) => t.audio).reduce((a, t) => a + t.secs, 0));
-      const down = found?.problems?.length && !found.releases.length;      // (not "it isn't there": nobody could say)
       const rels = found?.releases || [];
       const relList = rels.map((r, i) => `<button type="button" class="rrel${i === pick ? " on" : ""}" data-pick="${i}">`
         + `<b>${esc(r.title)}</b><span>${esc(r.artist)}</span><span class="muted small">${esc([r.year, r.country, r.label, r.discs > 1 ? `Disc ${r.disc} of ${r.discs}` : "", r.format, r.source === "gnudb" ? "gnudb" : ""].filter(Boolean).join(" · "))}</span></button>`).join("");
-      const how = !found ? "" : found.how === "disc" ? "Found on MusicBrainz by this disc's ID." : found.how === "toc" ? "Found on MusicBrainz by its track lengths (no disc ID there yet): check it's the right one."
-        : found.how === "gnudb" ? "Not on MusicBrainz: found on gnudb. Check the names." : found.how === "search" ? "Found by searching MusicBrainz: check it's the right pressing."
-        : down ? "Couldn't be looked up just now. Try again in a while, or rip it as it is."
-        : "Not found. Search by name, type it in, or rip it as it is.";
+      const how = outcome === "found" ? badge("ok", `Found ${rels.length} Release${rels.length === 1 ? "" : "s"}`) + ` <span class="muted">${found.how === "disc" ? "On MusicBrainz, by this disc's ID."
+          : found.how === "toc" ? "On MusicBrainz, by its track lengths (no disc ID there yet): check it's the right one." : "On gnudb, not MusicBrainz: check the names."}</span>`
+        : outcome === "none" ? badge("warn", "Not Found") + ` <span class="muted">MusicBrainz and gnudb don't have this disc. Search for close matches, type the names in, or rip it as it is.</span>`
+        : outcome === "down" ? badge("err", "Couldn't Look It Up") + ` <span class="muted">Search again in a while, or rip it as it is.</span>`
+        : outcome === "skipped" ? badge("muted", "Lookup Skipped") + ` <span class="muted">Type the names in, or rip it as it is.</span>`
+        : badge("muted", "Not Looked Up") + ` <span class="muted">Look it up, type the names in, or rip it as it is.</span>`;
+      const few = ed?.has != null && ed.has !== ed.tracks.length ? `<p class="rwarn">That release's disc has ${ed.has} track${ed.has === 1 ? "" : "s"} and yours has ${ed.tracks.length}: check it's the right one.</p>` : "";
       const cover = own ? `<img class="rcover" alt="Your cover picture" src="/api/rip/cover?own=${encodeURIComponent(own.token)}">`
         : ed?.release || ed?.group ? `<img class="rcover" alt="" src="/api/rip/cover?release=${encodeURIComponent(ed.release)}&group=${encodeURIComponent(ed.group)}">` : `<span class="rcover none">No cover</span>`;
       main.innerHTML = `
@@ -187,10 +282,14 @@
           <span class="sp"></span><button type="button" class="ghost small" data-r="scan">Look Again</button><button type="button" class="ghost small" data-r="eject">Eject</button>
           <p id="rArDisc" class="small muted"></p></div>
         ${note ? note : `
-        <div class="rcard"><h2>Which Release</h2><p class="muted small">${esc(how)}${found?.problems?.length ? ` <span class="err">${esc(found.problems.join("; "))}</span>` : ""}</p>
+        <div class="rcard"><h2>Which Release</h2><p class="rfound small" id="rHow" role="status">${how}${(outcome === "found" || outcome === "down") && found?.problems?.length ? ` <span class="err">${esc(found.problems.join("; "))}</span>` : ""}</p>
           <div class="rrels">${relList}</div>
-          <div class="rsearch"><input id="rSA" placeholder="Artist" value="${esc(pref.sa || ed?.artist || "")}" aria-label="Artist to search for"><input id="rSB" placeholder="Album" value="${esc(pref.sb || "")}" aria-label="Album to search for">
-            <button type="button" class="ghost" data-r="search">Search</button><button type="button" class="ghost" data-r="blank">Type It In</button>${found?.problems?.length ? `<button type="button" class="ghost" data-r="retry">Try Again</button>` : ""}</div></div>
+          <div class="rlook"><button type="button" class="ghost" data-r="retry">${outcome === "off" || outcome === "skipped" ? "Look It Up" : "Search Again"}</button><button type="button" class="ghost" data-r="blank">Clear Names</button>
+            <label class="rchk"><input type="checkbox" id="rAuto"${pref.auto === false ? "" : " checked"}> Look Discs Up Automatically</label></div>
+          <h3>Search for Close Matches</h3>
+          <div class="rsearch"><input id="rSA" placeholder="Artist" value="${esc(sought?.a ?? ed.artist)}" aria-label="Artist to search for"><input id="rSB" placeholder="Album" value="${esc(sought?.b ?? ed.album)}" aria-label="Album to search for">
+            <button type="button" class="ghost" data-r="search">Find Close Matches</button></div>
+          <div id="rClose">${closeHtml()}</div>${few}</div>
         <div class="rcard"><h2>Album</h2>
           <div class="ralbum"><div class="rcov">${cover}
             ${drive.ownCover ? `<button type="button" class="ghost small" data-r="cover">Choose Picture</button>${own ? `<button type="button" class="ghost small" data-r="nocover">Remove My Picture</button>` : ""}<input type="file" id="rCovFile" accept="image/*" hidden>`
@@ -357,7 +456,10 @@
       root.querySelectorAll("[data-r]").forEach((b) => { b.onclick = () => act(b.dataset.r); });
       root.querySelectorAll("[data-pick]").forEach((b) => { b.onclick = () => choose(+b.dataset.pick); });
       const dr = $("#rDrive");
-      if (dr) dr.onchange = () => { if ($("#rArtist")) read(); drive = drives.find((d) => d.drive === dr.value); pref.drive = drive.drive; keep(); if (drive.toc) { ed = null; lookup(); } else noDisc(); };
+      if (dr) dr.onchange = () => { if ($("#rArtist")) read(); drive = drives.find((d) => d.drive === dr.value); pref.drive = drive.drive; keep(); if (drive.toc) { ed = null; start(); } else noDisc(); };
+      const au = $("#rAuto"); if (au) au.onchange = () => { pref.auto = au.checked; keep(); };
+      root.querySelectorAll("[data-close]").forEach((b) => { b.onclick = () => openClose(b.dataset.close); });
+      for (const id of ["#rSA", "#rSB"]) { const x = $(id); if (x) x.oninput = () => { sought = { a: $("#rSA").value, b: $("#rSB").value }; }; if (x) x.onkeydown = (ev) => { if (ev.key === "Enter") { ev.preventDefault(); searchClose(); } }; }
       const cf = $("#rCovFile"); if (cf) cf.onchange = () => takeCover(cf.files[0]);
       for (const id of ["#rArtist", "#rAlbum"]) { const x = $(id); if (x) x.onchange = () => checkOwned(); }
       root.querySelectorAll('input[name="rDest"]').forEach((x) => { x.onchange = fmtNote; });
@@ -378,24 +480,13 @@
       }
       if (k === "rip") return rip();
       if (k === "all" || k === "none") { root.querySelectorAll("[data-on]").forEach((x) => { x.checked = k === "all"; }); return; }
-      if (k === "blank") return blank();
-      if (k === "retry") return lookup(last);
+      if (k === "blank") { if (close) close.on = ""; return blank(); }
+      if (k === "retry") return lookup();
       if (k === "cover") return $("#rCovFile").click();
       if (k === "nocover") { own = null; read(); return draw(); }
-      if (k === "skip") {
-        const n = ++asked;
-        if (!info) try { info = await call("/api/rip"); } catch { /* (FLAC alone is offered) */ }
-        if (stopped || n !== asked) return;
-        found = null;
-        if (ed && ed.disc_ === drive.discid) return draw();
-        return blank();
-      }
-      if (k === "search") {
-        const a = $("#rSA").value.trim(), b = $("#rSB").value.trim();
-        if (!b) return toast2("Type the album's name to search for");
-        pref.sa = a; pref.sb = b; keep();
-        return lookup({ artist: a, album: b });
-      }
+      if (k === "skip") return leave("skipped");
+      if (k === "search") return searchClose();
+      if (k === "stopclose") return stopClose();
       if (k === "folder") {
         const r = await PC.ripPickFolder();
         if (r?.error) return toast2(r.error);
