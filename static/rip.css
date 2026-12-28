@@ -79,3 +79,6 @@
 .ripv .rknown { border-color: var(--good, #3c9); }
 .ripv .rknown ul { margin: 0 0 8px; padding-left: 18px; font-size: 13px; }
 .ripv .rknown li { margin: 0 0 6px; overflow-wrap: anywhere; }
+.ripv .rfind { white-space: nowrap; text-align: right; }
+.ripv .rtrk > td { max-width: 0; border-top: 0; padding: 4px 6px 14px; }
+.ripv .rtrk .rfound { margin: 8px 0; }

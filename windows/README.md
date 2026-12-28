@@ -160,6 +160,9 @@ again on every call). Nothing to install on the PC:
   (`CdRip.Remember`, `CdRip.Ripped`, given with the drives by `Scan`), this computer's only. Library rips: the server's
   `rip-discs.json` (`ripcd.remember`, from the ID tagged in each FLAC the app sends, so older apps' count too; asked
   by `/api/rip/ripped`, for those who may rip into the library). Files moved or renamed since aren't found.
+- **Find**, beside each track (28 December 2026): that track alone looked for among MusicBrainz's recordings
+  (`ripcd.track_matches`, `/api/rip/tracks`), for a mixtape. Closest by title and artist, then length (a hint only:
+  mixtapes fade and cut); the one chosen gives the track its title, artist and MusicBrainz recording ID.
 - **Past Rips**: how each of the last 30 rips went, track by track, kept in `rip-reports` in the app's data folder;
   **Copy Report** puts one on the clipboard.
 - **Read offset.** Every make and model of drive reads audio a little early or late (by a set number of

@@ -12417,6 +12417,11 @@ class Handler(BaseHTTPRequestHandler):
             if p == "/api/rip/release" and post:        # (...and the one picked, with its tracks)
                 b = self._body()
                 return self._send(200, {"release": ripcd.release(b.get("id"), b.get("toc"))})
+            if p == "/api/rip/tracks" and post:         # (28 Dec 2026: one track by itself, for a mixtape)
+                b = self._body()
+                n = b.get("secs")
+                n = float(n) if isinstance(n, (int, float)) and not isinstance(n, bool) and 0 < n < 6000 else None
+                return self._send(200, {"matches": ripcd.track_matches(str(b.get("title") or "")[:200], str(b.get("artist") or "")[:200], n)})
             if p == "/api/rip/accuraterip" and not post:
                 n = one("tracks")
                 return self._send(200, rip_accuraterip(int(n) if n.isdigit() and len(n) < 3 else -1, one("id1"), one("id2"), one("cddb")))

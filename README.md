@@ -1407,7 +1407,8 @@ with the drive's read offset put right (from AccurateRip's list of drives, or as
 Accurate* or *Not in AccurateRip*; a match only when shifted offers the drive's right offset.
 A disc found nowhere, or with nobody answering, still rips: with nothing typed it's *Unknown Artist*, *Unknown Album
 (date and time)*. MusicBrainz slow or busy is asked again for up to 75 seconds; **Skip Lookup** doesn't wait, and
-**Look Discs Up Automatically** unticked never asks. How it went is said (*Found 3 Releases*, *Not Found*, *Lookup
+**Look Discs Up Automatically** unticked never asks. For a mixtape or compilation nobody has listed, **Find** beside a
+track looks for that track alone (by title and/or artist, its length helping put the matches in order). How it went is said (*Found 3 Releases*, *Not Found*, *Lookup
 Skipped*, *Couldn't Look It Up*), with **Search Again**. **Find Close Matches** lists up to 25 MusicBrainz releases
 like the artist and/or album typed, misspellings allowed, with how close each is (its names and number of tracks);
 the one chosen fills the names in (`POST /api/rip/search`, `/api/rip/release`).

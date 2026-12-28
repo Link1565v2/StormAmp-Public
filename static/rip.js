@@ -36,6 +36,9 @@
     // (the one being fetched), on (the one in use)}. For this disc only.
     let close = null, closeAsked = 0;
     let sought = null;          // (what's typed in the search boxes: {a, b}, kept when the page is drawn again)
+    // one track looked for by itself, for a mixtape or compilation nobody has listed (28 Dec 2026): {n, title, artist,
+    // state, list, error, slow}, the one open
+    let trk = null, trkAsked = 0;
     let own = null;             // (a cover of the person's own: {token, disc})
     // (28 Dec 2026) where this disc's been ripped to before, newest first, with its files still there: this computer's
     // folders from the app (CdRip.Ripped, 1.0.38), the library's from the server (ripcd.ripped). [] when it hasn't been
@@ -106,7 +109,7 @@
     async function start() {
       const d = drive;
       found = null; pick = null; outcome = "";
-      close = null; closeAsked++; sought = null;
+      close = null; closeAsked++; sought = null; trk = null; trkAsked++;
       if (own && own.disc !== d.discid) own = null;
       arDisc = null; offNote = "";
       accurate(); offset();
@@ -216,6 +219,69 @@
       if (close?.open) close.open = ""; else if (close) close.state = "skipped";
       fillClose();
     }
+    // ---- one track by itself: a line under it with what to search for and what's like it; one picked names that track
+    // alone. Filled in by itself too, so what's typed elsewhere stays
+    const plain = (s) => (/^(unknown artist|various( artists)?|va|track \d+)?$/i.test(String(s || "").trim()) ? "" : String(s).trim());
+    function openTrack(n) {
+      trkAsked++;
+      const was = trk?.n;
+      root.querySelector(".rtrk")?.remove();
+      trk = null;
+      if (was === n) return;                    // (pressed again: put away)
+      const k = ed.tracks.findIndex((t) => t.n === n), row = $(`[data-find="${n}"]`)?.closest("tr");
+      if (k < 0 || !row) return;
+      trk = { n, title: plain($(`[data-title="${k}"]`).value), artist: plain($(`[data-artist="${k}"]`).value) || plain($("#rArtist").value), state: "", list: [] };
+      row.insertAdjacentHTML("afterend", trkRow());
+      fillTrack();
+      if (trk.title) searchTrack(); else $("#rTT").focus();
+    }
+    const trkRow = () => `<tr class="rtrk"><td colspan="6"><div class="rsearch"><input id="rTT" placeholder="Title" value="${esc(trk.title)}" aria-label="Title to search for, track ${trk.n}"><input id="rTA" placeholder="Artist" value="${esc(trk.artist)}" aria-label="Artist to search for, track ${trk.n}">
+      <button type="button" class="ghost small" data-r="findtrack">Search</button><button type="button" class="ghost small" data-r="closetrack">Close</button></div><div id="rTrk"></div></td></tr>`;
+    async function searchTrack() {
+      const t = trk;
+      if (!t.title && !t.artist) return toast2("Type a title or an artist to search for");
+      const n = ++trkAsked, secs = ed.tracks.find((x) => x.n === t.n)?.secs;
+      Object.assign(t, { state: "asking", list: [], error: "", slow: false, said: [t.title, t.artist].filter(Boolean).join(" · ") });
+      fillTrack();
+      setTimeout(() => { if (n === trkAsked && t.state === "asking") { t.slow = true; fillTrack(); } }, 8000);
+      try {
+        const r = await call("/api/rip/tracks", { title: t.title, artist: t.artist, secs });
+        if (stopped || n !== trkAsked) return;
+        t.list = r.matches || [];
+        t.state = t.list.length ? "found" : "none";
+      } catch (e) {
+        if (stopped || n !== trkAsked) return;
+        t.state = "down"; t.error = e.status === 404 ? "The StormAmp server needs a restart for this" : e.message;
+      }
+      fillTrack();
+    }
+    function fillTrack() {
+      const x = $("#rTrk"), t = trk;
+      if (!x || !t) return;
+      const secs = ed.tracks.find((y) => y.n === t.n)?.secs || 0, n = t.list.length;
+      const line = t.state === "asking" ? `<b>Searching…</b> <span class="muted">${t.slow ? "MusicBrainz is slow to answer: still trying." : `Asking MusicBrainz for ${esc(t.said)}.`}</span>`
+        : t.state === "none" ? `${badge("warn", "No Matches")} <span class="muted">Nothing like ${esc(t.said)} on MusicBrainz. Try fewer words, or only the title.</span>`
+        : t.state === "down" ? `${badge("err", "Couldn't Search")} <span class="err">${esc(t.error)}</span>`
+        : t.state === "found" ? `${badge("ok", `Found ${n} Match${n === 1 ? "" : "es"}`)} <span class="muted">Closest first. This track is ${clock(secs)}. Choose one to use its title and artist.</span>`
+        : `<span class="muted">Type the title, the artist or both. MusicBrainz goes by names, so it can't tell what a track is from its sound.</span>`;
+      const rows = t.list.map((m, i) => `<tr><td class="${m.match >= 90 ? "ok" : m.match >= 70 ? "warn" : "muted"}">${m.match}%</td>`
+        + `<td><button type="button" class="rlink" data-take="${i}">${esc(m.title)}</button>${m.note ? ` <span class="muted small">${esc(m.note)}</span>` : ""}</td><td>${esc(m.artist)}</td>`
+        + `<td class="${m.secs && Math.abs(m.secs - secs) <= 4 ? "ok" : "muted"}">${m.secs ? clock(m.secs) : ""}</td><td>${esc([m.album, m.year].filter(Boolean).join(", "))}</td></tr>`).join("");
+      x.innerHTML = `<p class="rfound small" role="status">${line}</p>`
+        + (n ? `<div class="rclose"><table class="rtracks"><thead><tr><th>Match</th><th>Title</th><th>Artist</th><th>Length</th><th>On</th></tr></thead><tbody>${rows}</tbody></table></div>` : "");
+      wire();
+    }
+    function takeTrack(m) {
+      const k = ed.tracks.findIndex((t) => t.n === trk.n), n = trk.n;
+      read();
+      const t = ed.tracks[k];
+      t.title = m.title; t.recording = m.id; t.found = true;
+      t.artist = m.artist === ed.artist ? "" : m.artist;
+      $(`[data-title="${k}"]`).value = t.title; $(`[data-artist="${k}"]`).value = t.artist;
+      openTrack(n);                             // (put away)
+      const b = $(`[data-find="${n}"]`);
+      if (b) { b.insertAdjacentHTML("beforebegin", b.previousElementSibling ? "" : `<span class="ok small">Found</span> `); b.focus(); }
+    }
     const badge = (kind, word) => `<b class="${kind}">${esc(word)}</b>`;
     function closeHtml() {
       const c = close;
@@ -284,7 +350,7 @@
     }
 
     function blank() {
-      pick = null;
+      pick = null; trk = null; trkAsked++;
       ed = { artist: "", album: "", year: "", genre: "", disc: 1, discs: 1, release: "", group: "", disc_: drive.discid,
              tracks: drive.tracks.filter((t) => t.audio).map((t) => ({ n: t.n, title: `Track ${t.n}`, artist: "", recording: "", on: true, secs: t.secs })) };
       draw();
@@ -297,6 +363,7 @@
     }
 
     function use(r) {
+      trk = null; trkAsked++;
       const audio = drive.tracks.filter((t) => t.audio);
       ed = { artist: r.artist, album: r.title, year: r.year || "", genre: r.genre || "", disc: r.disc || 1, discs: r.discs || 1,
              release: r.source === "musicbrainz" ? r.id : "", group: r.group || "", cover: !!r.cover, disc_: drive.discid,
@@ -351,11 +418,13 @@
               <label>Disc<input id="rDisc" inputmode="numeric" value="${ed.disc}"></label><label>Of<input id="rDiscs" inputmode="numeric" value="${ed.discs}"></label></div>
             <p id="rOwned" class="rwarn" hidden></p></div></div></div>
         <div class="rcard"><h2>Tracks <span class="sp"></span><button type="button" class="ghost small" data-r="all">All</button><button type="button" class="ghost small" data-r="none">None</button></h2>
-          <table class="rtracks"><thead><tr><th></th><th>#</th><th>Title</th><th>Artist (if not the album's)</th><th>Length</th></tr></thead><tbody>
+          <table class="rtracks"><thead><tr><th></th><th>#</th><th>Title</th><th>Artist (if not the album's)</th><th>Length</th><th></th></tr></thead><tbody>
           ${ed.tracks.map((t, k) => `<tr><td><input type="checkbox" data-on="${k}"${t.on ? " checked" : ""} aria-label="Rip track ${t.n}"></td><td>${t.n}</td>`
             + `<td><input data-title="${k}" value="${esc(t.title)}" aria-label="Track ${t.n} title"></td><td><input data-artist="${k}" value="${esc(t.artist)}" placeholder="${esc(ed.artist)}" aria-label="Track ${t.n} artist"></td>`
-            + `<td class="muted">${clock(t.secs)}${known[0]?.tracks.some((w) => w.n === t.n && w.there) ? ` <span class="ok small">Ripped</span>` : ""}</td></tr>`).join("")}
-          </tbody></table></div>
+            + `<td class="muted">${clock(t.secs)}${known[0]?.tracks.some((w) => w.n === t.n && w.there) ? ` <span class="ok small">Ripped</span>` : ""}</td>`
+            + `<td class="rfind">${t.found ? `<span class="ok small">Found</span> ` : ""}<button type="button" class="ghost small" data-find="${t.n}" aria-label="Find track ${t.n} on MusicBrainz">Find</button></td></tr>${trk?.n === t.n ? trkRow() : ""}`).join("")}
+          </tbody></table>
+          <p class="muted small">A mixtape or compilation nobody has listed? <b>Find</b> looks for one track by itself on MusicBrainz.</p></div>
         <div class="rcard"><h2>Rip To</h2>
           ${can.ripLibrary ? `<div class="rradio"><label><input type="radio" name="rDest" value="library"${dest === "library" ? " checked" : ""}${libOk ? "" : " disabled"}> <b>Library</b></label>
             ${libOk ? `<select id="rLib" aria-label="Music folder">${info.folders.map((f) => `<option value="${f.id}"${+pref.lib === f.id ? " selected" : ""}>${esc(f.name)}</option>`).join("")}</select>
@@ -373,6 +442,7 @@
           <p class="rbtns"><button type="button" class="primary" data-r="rip">Rip CD</button></p></div>`}`;
       wire();
       fillAr();
+      if (trk) fillTrack();
       if (!note) { fmtNote(); checkOwned(); fillOff(); }
     }
 
@@ -607,6 +677,9 @@
       const au = $("#rAuto"); if (au) au.onchange = () => { pref.auto = au.checked; keep(); };
       root.querySelectorAll("[data-close]").forEach((b) => { b.onclick = () => openClose(b.dataset.close); });
       for (const id of ["#rSA", "#rSB"]) { const x = $(id); if (x) x.oninput = () => { sought = { a: $("#rSA").value, b: $("#rSB").value }; }; if (x) x.onkeydown = (ev) => { if (ev.key === "Enter") { ev.preventDefault(); searchClose(); } }; }
+      root.querySelectorAll("[data-find]").forEach((b) => { b.onclick = () => openTrack(+b.dataset.find); });
+      root.querySelectorAll("[data-take]").forEach((b) => { b.onclick = () => takeTrack(trk.list[+b.dataset.take]); });
+      for (const id of ["#rTT", "#rTA"]) { const x = $(id); if (x) { x.oninput = () => { trk.title = $("#rTT").value.trim(); trk.artist = $("#rTA").value.trim(); }; x.onkeydown = (ev) => { if (ev.key === "Enter") { ev.preventDefault(); searchTrack(); } }; } }
       const cf = $("#rCovFile"); if (cf) cf.onchange = () => takeCover(cf.files[0]);
       for (const id of ["#rArtist", "#rAlbum"]) { const x = $(id); if (x) x.onchange = () => checkOwned(); }
       root.querySelectorAll('input[name="rDest"]').forEach((x) => { x.onchange = fmtNote; });
@@ -645,6 +718,8 @@
       if (k === "skip") return leave("skipped");
       if (k === "search") return searchClose();
       if (k === "stopclose") return stopClose();
+      if (k === "findtrack") return searchTrack();
+      if (k === "closetrack") return openTrack(trk.n);
       if (k === "folder") {
         const r = await PC.ripPickFolder();
         if (r?.error) return toast2(r.error);

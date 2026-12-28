@@ -232,6 +232,49 @@ def release(mbid, toc, get=ip._get):
     return _mb_release(full, len(toc["offsets"]), disc_id(toc))
 
 
+TRACKS_CLOSE = 15           # (how many a search for one track lists)
+
+
+def track_matches(title, artist, secs=None, get=ip._get):
+    """Recordings like these words, closest first: one track looked for by itself, for a mixtape or compilation nobody
+    has listed (28 Dec 2026). By title, artist or both; how long the disc's track is helps put them in order, and never
+    leaves one out (mixtapes fade and cut). Each has "match" (0-100), "secs" (None when MusicBrainz doesn't say) and
+    "album", one it's on."""
+    ws = _words(title)[:12]
+    name = f'(recording:"{" ".join(ws)}"^3 OR {_any_of("recording", title)})' if ws else ""
+    q = " AND ".join(x for x in (name, _any_of("artist", artist)) if x)
+    if not q:
+        raise RipError("Type a title or an artist to search for")
+    if secs:
+        ms = int(secs * 1000)
+        q = f"+({q}) dur:[{max(0, ms - 4000)} TO {ms + 4000}]^2"
+    doc = patient(get, time.monotonic() + PATIENCE)("musicbrainz", f"{ip.MB}/recording", {"query": q, "fmt": "json", "limit": 100})
+    out, seen = [], {}
+    for r in doc.get("recordings") or []:
+        if not MBID.fullmatch(r.get("id") or "") or r.get("video"):
+            continue
+        who, long = ip._mb_credit(r), round(r["length"] / 1000) if isinstance(r.get("length"), (int, float)) and r["length"] > 0 else None
+        bits = ([(0.5, _alike(title, r.get("title")))] if ws else []) + ([(0.35, _alike(artist, who))] if _words(artist) else [])
+        if secs and long:
+            off = abs(long - secs)
+            bits.append((0.15, 1.0 if off <= 4 else 0.6 if off <= 15 else 0.2 if off <= 45 else 0.0))
+        elif secs:
+            bits.append((0.15, 0.3))
+        # (one it's on: an album before a single, before somebody's compilation)
+        rels = sorted(r.get("releases") or [], key=lambda x: (x.get("status") != "Official", bool((x.get("release-group") or {}).get("secondary-types")), (x.get("release-group") or {}).get("primary-type") != "Album"))
+        m = {"id": r["id"], "title": r.get("title") or "", "artist": who, "secs": long, "note": r.get("disambiguation") or "",
+             "year": ip._year(r.get("first-release-date")), "album": rels[0].get("title") or "" if rels else "",
+             "match": round(100 * sum(w * v for w, v in bits) / sum(w for w, _ in bits))}
+        # (MusicBrainz has the same recording many times over: one of each name, artist and length)
+        key = (" ".join(_words(m["title"])), " ".join(_words(who)), " ".join(_words(m["note"])), long and long // 10)
+        if key in seen:
+            continue
+        seen[key] = m
+        out.append(m)
+    out.sort(key=lambda x: (-x["match"], bool(x["note"]), not x["album"]))
+    return out[:TRACKS_CLOSE]
+
+
 # ------------------------------------------------------------------ gnudb (freedb)
 def freedb_id(toc):
     """freedb's disc ID: the tracks' start seconds' digit sums, the disc's length, the number of tracks."""

@@ -147,6 +147,32 @@ r = ripcd.release(REL["id"], TOC, get=search_get)
 check("the one picked: its tracks, asked for by its id", r["id"] == REL["id"] and len(r["tracks"]) > 0 and asked[0][1].endswith("/release/" + REL["id"]), asked)
 check("...anything but a MusicBrainz id refused", raises(lambda: ripcd.release("../artist/x", TOC, get=search_get)) and raises(lambda: ripcd.release(None, TOC, get=search_get)) and len(asked) == 1)
 
+# ---- (28 Dec 2026) one track by itself, for a mixtape
+def rec(n, title, who, ms, **k):
+    return {"id": f"{n:08d}-2222-3333-4444-555555555555", "title": title, "length": ms, "artist-credit": [{"name": who, "artist": {"name": who}}], **k}
+
+
+RECS = [rec(1, "Sandstorm (Live)", "Darude", 400000), rec(2, "Sandstorm", "Darude", 225000, releases=[{"title": "Hits", "status": "Official", "release-group": {"primary-type": "Album", "secondary-types": ["Compilation"]}},
+        {"title": "Before the Storm", "status": "Official", "release-group": {"primary-type": "Album"}}], **{"first-release-date": "2000-01-01"}),
+        rec(3, "Sandstorm", "Darude", 226000), rec(4, "Sandstorm", "Somebody Else", 226000), rec(5, "Sandstorm", "Darude", None), rec(6, "Sandstorm", "Darude", 226000, video=True), {"id": "../x", "title": "Sandstorm"}]
+
+
+def rec_get(pid, url, params=None, **k):
+    asked.append((pid, url, params))
+    return {"recordings": RECS}
+
+
+asked.clear()
+r = ripcd.track_matches("Sandstrom", "Darude", 226.4, get=rec_get)
+check("one track: closest first; the same one again, videos and bad ids left out", [int(x["id"][:8]) for x in r] == [2, 5, 1, 4] and len(asked) == 1 and asked[0][1].endswith("/recording"), [(x["id"][:8], x["match"]) for x in r])
+check("...with an album it's on rather than a compilation, its year and length", (r[0]["album"], r[0]["year"], r[0]["secs"], r[1]["secs"]) == ("Before the Storm", 2000, 225, None), r[0])
+q = asked[0][2]["query"]
+check("...misspellings allowed, the length only a hint", "sandstrom~" in q and q.startswith("+(") and "dur:[222400 TO 230400]^2" in q, q)
+asked.clear()
+ripcd.track_matches("", 'a") OR rid:*', None, get=rec_get)
+check("...the artist alone will do, and typed marks don't reach the search", asked[0][2]["query"] == "artist:(a OR or OR rid)" or '"' not in asked[0][2]["query"], asked)
+check("...nothing typed: refused, nobody asked", raises(lambda: ripcd.track_matches("?", " ", 200, get=rec_get)) and len(asked) == 1)
+
 # ---- MusicBrainz slow or busy (28 Dec 2026): asked again till the time's up, then said in words
 def slow(fails_first, again=True):
     clock, tries = [0.0], []

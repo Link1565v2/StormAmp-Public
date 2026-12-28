@@ -440,6 +440,12 @@ st, d = ask("/api/rip/search", FOLDER, {"artist": "A" * 999, "album": None, "tra
 check("close matches: words cut short, a number of tracks that isn't one left out", st == 200 and d["matches"][0]["match"] == 90 and said == [("A" * 200, "", None)], f"{st} {d} {said}")
 st, d = ask("/api/rip/release", FOLDER, {"id": "abc", "toc": {"first": 1}})
 check("the one picked is given back", st == 200 and d == {"release": {"id": "abc"}} and said[-1] == ("abc", {"first": 1}), f"{st} {d}")
+ripcd.track_matches = lambda t, a, n=None: said.append((t, a, n)) or [{"id": "r", "match": 80}]
+n0 = len(said)
+check("one track, not allowed to rip: 403, nobody asked", ask("/api/rip/tracks", NONE, {"title": "A"})[0] == 403 and len(said) == n0)
+st, d = ask("/api/rip/tracks", FOLDER, {"title": "T" * 999, "artist": None, "secs": 226.4})
+check("one track: words cut short, its length passed on", st == 200 and d == {"matches": [{"id": "r", "match": 80}]} and said[-1] == ("T" * 200, "", 226.4), f"{st} {d}")
+check("...a length that isn't one left out", ask("/api/rip/tracks", FOLDER, {"title": "A", "secs": True})[0] == 200 and said[-1][2] is None and ask("/api/rip/tracks", FOLDER, {"title": "A", "secs": -4})[0] == 200 and said[-1][2] is None)
 
 srv.shutdown()
 print(f"\n{'ALL PASS' if not fails else f'{fails} FAILED'}")
