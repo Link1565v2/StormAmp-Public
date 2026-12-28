@@ -1,7 +1,7 @@
 {
   "name": "stormamp-player",
   "productName": "StormAmp Player",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "description": "StormAmp Player for Linux: your StormAmp music server in a window of its own, with media keys, tray and notifications",
   "main": "src/main.js",
   "desktopName": "stormamp-player.desktop",
