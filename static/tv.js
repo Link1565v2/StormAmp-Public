@@ -850,8 +850,8 @@ function loadHome() {
     // the visualisers as this person has them (their settings, and their accent colour for
     // the ones in it), as on their phone and computer
     if (typeof VizCfg !== "undefined" && r[1].viz) VizCfg.take(r[1].viz);
-    if (window.TvViz) TvViz.accent(r[1].accent);
-    tvAccent(r[1].accent);
+    // (the TVs' own colour, if the person gave them one: Settings › Look › Accent colour › Use It On, auth.py accentApps)
+    tvAccentFrom(r[1]);
     if (tvLid) api("/api/tvlook/set", { id: tvLid }).catch(function () { /* (an older StormAmp: the launch screen stays orange) */ });
     renderHome();
   });
@@ -861,7 +861,16 @@ function loadHome() {
 // Before each shuffled start (unless read in the last maxAge ms), on coming back to the app, and every 5 minutes, so
 // each time round a Repeat queue goes, and the ★, go by them as they are now. waitMs: as last read if no answer by
 // then (and if StormAmp can't be reached at all). Pins and the rest of the home screen: as loadHome left them.
-var prefsAt = 0, prefsGo = null;
+var prefsAt = 0, prefsGo = null, tvAccWas;
+// the colour the TVs take: their own, if the person gave them one (Settings › Look › Accent colour › Use It On:
+// auth.py accentApps), or the one for all their apps. Changed on their phone: here at the next read (28 Dec 2026)
+function tvAccentFrom(p) {
+  var aa = p.accentApps || {}, acc = aa.hasOwnProperty("tv") ? (aa.tv === "own" ? null : aa.tv) : p.accent;
+  if (acc === tvAccWas) return;
+  tvAccWas = acc;
+  if (window.TvViz) TvViz.accent(acc);
+  tvAccent(acc);
+}
 function freshPrefs(maxAge, waitMs) {
   if (!S.me) return Promise.resolve();
   if (maxAge && Date.now() - prefsAt < maxAge) return Promise.resolve();
@@ -869,6 +878,7 @@ function freshPrefs(maxAge, waitMs) {
     prefsGo = null; prefsAt = Date.now();
     var fav = p.favourite || null, was = S.fav;
     S.shuf = p.shuffle || {}; S.fav = fav;
+    tvAccentFrom(p);
     if (String(fav) !== String(was)) renderQuick();
   }, function () { prefsGo = null; });
   if (!waitMs) return prefsGo;

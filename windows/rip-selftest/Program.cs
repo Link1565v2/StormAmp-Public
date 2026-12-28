@@ -355,6 +355,24 @@ sealed class Tests
         st = JsonNode.Parse(rip.StatusJson())!;
         Check(st["ar"]!["state"]!.GetValue<string>() == "off" && ArRow(st, 0) == "(none)", "AccurateRip turned off: not asked", rip.StatusJson());
 
+        // a cover of the person's own, one that's gone, and a release's that can't be fetched
+        string OwnJob(char c, string into) => ArJob(0).Replace("\"album\":{", $"\"album\":{{\"ownCover\":\"{new string(c, 32)}\",");
+        rip.Start(CdRip.Parse(OwnJob('a', into2), into2 + arRuns)); rip.Wait(TimeSpan.FromSeconds(60));
+        st = JsonNode.Parse(rip.StatusJson())!;
+        var mine = Directory.GetFiles(into2 + arRuns, "*.flac", SearchOption.AllDirectories).OrderBy(x => x).ToArray();
+        using (var tf = TagLib.File.Create(mine[0]))
+            Check(mine.Length == 2 && tf.Tag.Pictures.Length == 1 && tf.Tag.Pictures[0].Data.Data.AsSpan().SequenceEqual(FakeServer.Mine)
+                  && File.ReadAllBytes(Path.Combine(Path.GetDirectoryName(mine[0])!, "cover.jpg")).AsSpan().SequenceEqual(FakeServer.Mine) && st["coverMissed"] == null,
+                  "a cover of the person's own: in the files and beside them, not the release's", rip.StatusJson());
+        rip.Start(CdRip.Parse(OwnJob('b', into2), into2 + arRuns)); rip.Wait(TimeSpan.FromSeconds(60));
+        st = JsonNode.Parse(rip.StatusJson())!;
+        Check(st["coverMissed"]?.GetValue<bool>() == true && st["done"]!.GetValue<int>() == 2, "one the server no longer has: ripped, and said", rip.StatusJson());
+        server.CoverFails = true;
+        rip.Start(CdRip.Parse(ArJob(0), into2 + arRuns)); rip.Wait(TimeSpan.FromSeconds(60));
+        st = JsonNode.Parse(rip.StatusJson())!;
+        Check(st["coverMissed"]?.GetValue<bool>() == true && st["done"]!.GetValue<int>() == 2, "a release's cover that can't be fetched: ripped, and said", rip.StatusJson());
+        server.CoverFails = false;
+
         // the same again: what's there is never replaced
         rip.Start(CdRip.Parse(Job("folder", "flac"), into)); rip.Wait(TimeSpan.FromSeconds(60));
         st = JsonNode.Parse(rip.StatusJson())!;
@@ -421,6 +439,8 @@ sealed class Tests
         Check(scan[0]!["disc"]!.GetValue<bool>() && scan[0]!["discid"]!.GetValue<string>() == discid && scan[0]!["toc"]!["offsets"]!.AsArray().Count == 3
               && scan[0]!["tracks"]!.AsArray().Count == 4 && !scan[0]!["tracks"]![3]!["audio"]!.GetValue<bool>(), "scan: the disc's tracks, its data track marked, its disc ID");
         Check(!scan[1]!["disc"]!.GetValue<bool>() && scan[1]!["error"] != null, "scan: an empty drive says so");
+        var bare = CdRip.Scan(["X:"], _ => new EmptyCd())[0]!;
+        Check(!bare["disc"]!.GetValue<bool>() && bare["model"]?.GetValue<string>() == "STORMAMP EMPTY" && bare["ownCover"]!.GetValue<bool>(), "scan: an empty drive still says what it is", bare.ToJsonString());
         var sar = AccurateRip.DiscIds(cd.ReadToc());
         Check(scan[0]!["ar"]?["id1"]?.GetValue<string>() == sar.Hex1 && scan[0]!["ar"]!["tracks"]!.GetValue<int>() == 3 && scan[0]!["model"]?.GetValue<string>() == "STORMAMP FAKE-CD",
               "scan: the disc's AccurateRip IDs and the drive's model", scan[0]!.ToJsonString());
@@ -542,6 +562,15 @@ sealed class FakeCd : ICdReader
     public void Dispose() { }
 }
 
+sealed class EmptyCd : ICdReader
+{
+    public string Model => "STORMAMP EMPTY";
+    public CdToc ReadToc() => throw new IOException("no disc");
+    public void Read(int lba, int count, byte[] buf) => throw new IOException("no disc");
+    public void Eject() { }
+    public void Dispose() { }
+}
+
 sealed class FakeServer : IRipServer
 {
     public static readonly byte[] CoverBytes = [0xFF, 0xD8, 0xFF, 0xE0, 0, 16, (byte)'J', (byte)'F', (byte)'I', (byte)'F', 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0xFF, 0xD9];
@@ -552,7 +581,10 @@ sealed class FakeServer : IRipServer
     public bool ArFails;
     public Task<JsonNode?> AccurateRip(AccurateRip.Ids ids, CancellationToken ct) =>
         ArFails ? throw new HttpRequestException("Couldn't reach AccurateRip") : Task.FromResult(Ar?.DeepClone() ?? JsonNode.Parse("""{"found":false,"responses":[]}"""));
-    public Task<byte[]?> Cover(string release, string group, CancellationToken ct) => Task.FromResult<byte[]?>(CoverBytes);
+    public Task<byte[]?> Cover(string release, string group, CancellationToken ct) => CoverFails ? throw new HttpRequestException("HTTP 503") : Task.FromResult<byte[]?>(CoverBytes);
+    public bool CoverFails;
+    public static readonly byte[] Mine = [.. CoverBytes, 1, 2, 3];
+    public Task<byte[]?> OwnCover(string token, CancellationToken ct) => Task.FromResult(token == new string('a', 32) ? Mine : null);
     public Task<string> ToLibrary(string flac, string query, CancellationToken ct)
     {
         if (Refuse != null) throw new HttpRequestException(Refuse, null, System.Net.HttpStatusCode.Forbidden);

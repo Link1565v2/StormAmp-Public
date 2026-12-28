@@ -186,7 +186,7 @@ _watch_seen = [None, None]
 def watch_release():
     """The published watch app's version, size and SHA-256 (StormAmpWatch.json beside its APK, from
     `gradlew :wear:publishWearApk`), or None (2026-11-13). Watches don't update from here by themselves:
-    Settings › Account › Watch App offers it, with how to put it on the watch."""
+    Settings › Devices › Watch App offers it, with how to put it on the watch."""
     path = os.path.join(APK_DIR, "StormAmpWatch.json")
     try:
         stamp = (os.path.getmtime(path), os.path.getsize(os.path.join(APK_DIR, "StormAmpWatch.apk")))
@@ -598,7 +598,7 @@ def _load_library(force=False, touched=False):
                 json.dump(c, f)
             os.replace(tmp, CACHE)
         # (without the songs the owner deleted here: Plex can list them a while longer, or for good - deleted.py)
-        # (and without the libraries unticked in Settings › Plex › Music Libraries, kept aside in "rest")
+        # (and without the libraries unticked in Settings › Library › Music Libraries, kept aside in "rest")
         off, parts, aside = music_off(px), [], []
         for key, part in _library_parts(c):
             (aside if key in off else parts).append((key, dsongs.hides_from(part) if dsongs else
@@ -639,9 +639,9 @@ def _library_parts(c):
     return out
 
 
-# ---- which of Plex's music libraries StormAmp uses (Settings › Plex › Music Libraries, 24 Dec 2026). All of them unless
+# ---- which of Plex's music libraries StormAmp uses (Settings › Library › Music Libraries, 24 Dec 2026). All of them unless
 # the owner unticks some; the unticked are what's kept, so one made in Plex later is used, as ever.
-NONE_TICKED = "None of the music libraries ticked in Settings › Plex › Music Libraries is on the Plex server now"
+NONE_TICKED = "None of the music libraries ticked in Settings › Library › Music Libraries is on the Plex server now"
 
 
 def music_off(px):
@@ -709,7 +709,7 @@ def sync_library(uid):
 
 
 def music_libraries():
-    """For Settings › Plex › Music Libraries (the owner's): each of Plex's, ticked or not."""
+    """For Settings › Library › Music Libraries (the owner's): each of Plex's, ticked or not."""
     px = owner_plex()
     off, n = music_off(px), _lib.get("songs") or {}
     return {"libraries": [{"key": str(s["key"]), "title": s.get("title") or "", "paths": s.get("paths") or [],
@@ -2303,7 +2303,7 @@ def _mirror_tidal_id(rk, t, slow):
         if not mirror.standin:
             return None, why
     if not svc.signed_in():
-        return None, "Tidal isn't signed in (Settings › Music Services › Tidal)"
+        return None, "Tidal isn't signed in (Settings › Services › Tidal)"
     if not slow:
         return None, None
     td = svc.connect()
@@ -4215,7 +4215,7 @@ def _lib_release_keys():
 
 def _release_sets(uid):
     """[(albums, songs)] of all this person has in Plex: the library's, and each music library's the owner unticked
-    (Settings › Plex › Music Libraries) that's shared with them. Raises ApiError when the library isn't read yet."""
+    (Settings › Library › Music Libraries) that's shared with them. Raises ApiError when the library isn't read yet."""
     out, rest = [_lib_release_keys()], _lib.get("rest")
     if rest:
         try:
@@ -5179,6 +5179,33 @@ RIP_WORK = os.path.join(DATA, "rip-work")
 RIP_COVER_RETRY = 120       # (s: a cover that couldn't be asked for isn't asked for again within this)
 RIP_STALE = 3600            # (s: a rip-work file older than this at start-up is a stopped upload's)
 RIP_LET_GO = 120            # (s: the most a refused track is read off the connection for, so its answer arrives)
+
+
+# (28 Dec 2026) a cover of the person's own, chosen in the panel: kept here (never on disk) for the app to put in the
+# files and for the album's folder; only for the person who sent it
+_rip_own = collections.OrderedDict()        # token -> (uid, bytes, mime)
+_rip_own_lock = threading.Lock()
+RIP_OWN_EACH, RIP_OWN_ALL = 4, 24
+
+
+def rip_own_add(uid, b64):
+    data, mime = ripcd.own_cover(b64)
+    token = secrets.token_hex(16)
+    with _rip_own_lock:
+        _rip_own[token] = (uid, data, mime)
+        mine = [k for k, v in _rip_own.items() if v[0] == uid]
+        for k in mine[:-RIP_OWN_EACH]:
+            del _rip_own[k]
+        while len(_rip_own) > RIP_OWN_ALL:
+            _rip_own.popitem(last=False)
+    return token
+
+
+def rip_own_get(uid, token):
+    """(bytes, mime), or None: gone (the server restarted, or later ones came), or somebody else's."""
+    with _rip_own_lock:
+        got = _rip_own.get(token) if ripcd.OWN_COVER.fullmatch(token or "") else None
+    return got[1:] if got and got[0] == uid else None
 
 
 def rip_cover(release, group):
@@ -9274,7 +9301,7 @@ class Handler(BaseHTTPRequestHandler):
             if self.command != "GET":
                 raise ApiError(405, "Method not allowed")
             uid = tvlooks.owner(urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("id", [""])[0])
-            accent = (prefs.get(uid) or {}).get("accent") if uid and users.name(uid) else None
+            accent = prefs.accent_for(uid, "tv") if uid and users.name(uid) else None   # (the TV's own, if it has one)
             return self._send(200, {"accent": accent}, headers={"Access-Control-Allow-Origin": "*", "Cache-Control": "no-store"})
         if p.startswith("/api/tvsetup/") and p in OPEN_API:
             return self._tv_setup_open(p)
@@ -10420,7 +10447,7 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiError(502, f"Plex: {e}") from None
 
     def _api_foryou_auto(self, p, q, m):
-        # Settings › StormAmp › Year Videos For Everyone (the owner's): the 1 December run, on or off, how it went,
+        # Settings › People › Year Videos For Everyone (the owner's): the 1 December run, on or off, how it went,
         # and Make Everyone's Now (this year's, told as each is ready). Says who only by how many.
         if self.command == "POST":
             b = self._body()
@@ -10840,7 +10867,7 @@ class Handler(BaseHTTPRequestHandler):
         return self._send(200, {"forgot": push.forget(self.uid, device=d if isinstance(d, str) else None)})
 
     def _api_push_setup(self, p, q, m):
-        # Settings › Server › Push Notifications (the owner's, 2026-12-23): the two Firebase files picked in the
+        # Settings › Services › Push Notifications (the owner's, 2026-12-23): the two Firebase files picked in the
         # page instead of copied into private/ (push.py set_app/set_key), a check that Google gives the key a
         # pass, and Turn Off. Only which project each is from comes back, never the key.
         said = ""
@@ -11065,7 +11092,7 @@ class Handler(BaseHTTPRequestHandler):
         return self._send(200, find_duplicates(tracks, b.get("sameSong", True)))
 
     def _api_music_libraries(self, p, q, m):
-        # Settings › Plex › Music Libraries: which of Plex's StormAmp uses (the owner's)
+        # Settings › Library › Music Libraries: which of Plex's StormAmp uses (the owner's)
         try:
             return self._send(200, save_music_libraries(self._body()) if self.command == "POST" else music_libraries())
         except PlexError as e:
@@ -11107,7 +11134,7 @@ class Handler(BaseHTTPRequestHandler):
         return self._send_file(os.path.join(APK_DIR, "StormAmp.apk"), "application/vnd.android.package-archive", {"Cache-Control": "private, no-store", "Content-Disposition": 'attachment; filename="StormAmp.apk"'})
 
     def _api_app_watch(self, p, q, m):
-        # the watch app's newest version (Settings › Account › Watch App): as the Android app's
+        # the watch app's newest version (Settings › Devices › Watch App): as the Android app's
         if not watch_release():
             return self._send(200, {"versionCode": 0})
         apk_allowed(self.uid, self.owner, None, watch_release)
@@ -11476,7 +11503,7 @@ class Handler(BaseHTTPRequestHandler):
     def _api_stormpics_ai(self, p, q, m):
         body = self._body()
         if not ai_helper.status()["strikes"]:
-            raise ApiError(400, "Strike points from the AI helper are switched off: Settings › Server › AI Helper")
+            raise ApiError(400, "Strike points from the AI helper are switched off: Settings › Services › AI Helper")
         path, _ = storm_pics.big_path(str(body.get("id") or ""))
         text = ai_helper.ask(stormpics.AI_PROMPT, stormpics.jpeg_for_ai(path))
         return self._send(200, {"sites": stormpics.ai_sites(text)})
@@ -11913,7 +11940,7 @@ class Handler(BaseHTTPRequestHandler):
         return self._send(200, {"ok": True})
 
     def _api_tidalmirror(self, p, q, m):
-        # (the owner's: Settings › Music Services › Pay Back on Tidal. GET: how it's going; POST {on}, {standin},
+        # (the owner's: Settings › Services › Pay Back on Tidal. GET: how it's going; POST {on}, {standin},
         # {resumeAfter: minutes}, {lastfmUser: name}, {lastfmCheck: true}, {notify}, {resume: true} or {show: true})
         if self.command == "POST":
             b = self._body()
@@ -11974,7 +12001,7 @@ class Handler(BaseHTTPRequestHandler):
             if self.command != "POST":
                 raise ApiError(405, "POST only")
             if not mirror.on:
-                raise ApiError(409, "Pay Back on Tidal is off. Turn it on in StormAmp's Settings › Music Services first.")
+                raise ApiError(409, "Pay Back on Tidal is off. Turn it on in StormAmp's Settings › Services first.")
             if p.endswith("/resume"):
                 was = mirror.resume()
                 if was:
@@ -12364,9 +12391,14 @@ class Handler(BaseHTTPRequestHandler):
             if p == "/api/rip/owned" and post:
                 b = self._body()
                 return self._send(200, {"owned": rip_owned(b.get("artist"), b.get("album"))})
+            if p == "/api/rip/cover" and post:
+                return self._send(200, {"own": rip_own_add(self.uid, self._body().get("data"))})
             if p == "/api/rip/cover" and not post:
-                got = rip_cover(one("release"), one("group"))
+                got = rip_own_get(self.uid, one("own")) if one("own") else rip_cover(one("release"), one("group"))
                 if not got:
+                    kept = _rip_covers.get((one("release"), one("group"))) if not one("own") else None
+                    if kept and kept[1] is not None:        # (not "none": the Cover Art Archive couldn't be asked)
+                        raise ApiError(503, "The Cover Art Archive couldn't be reached")
                     raise ApiError(404, "No cover for that one")
                 return self._send(200, got[0], got[1], headers={"Cache-Control": "private, max-age=86400"})
             if p == "/api/rip/track" and post:
@@ -12388,7 +12420,9 @@ class Handler(BaseHTTPRequestHandler):
                         os.remove(src)
                     except OSError:
                         pass
-                if one("release") or one("group"):
+                if one("own"):
+                    ripcd.keep_cover(os.path.dirname(dest), (rip_own_get(self.uid, one("own")) or (None,))[0])
+                elif one("release") or one("group"):
                     ripcd.keep_cover(os.path.dirname(dest), (rip_cover(one("release"), one("group")) or (None,))[0])
                 if one("scan") == "1":
                     try:

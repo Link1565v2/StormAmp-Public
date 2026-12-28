@@ -1400,6 +1400,10 @@ Library and/or Rip To Folder (`ripcd.py`; checks: `python tests\check_ripcd.py`,
 Each track is also checked with **AccurateRip** (what other people's rips of the same pressing came out as),
 with the drive's read offset put right (from AccurateRip's list of drives, or as set): *Accurate*, *Not
 Accurate* or *Not in AccurateRip*; a match only when shifted offers the drive's right offset.
+A disc found nowhere, or with nobody answering, still rips: with nothing typed it's *Unknown Artist*, *Unknown Album
+(date and time)*. MusicBrainz slow or busy is asked again for up to 75 seconds, then **Try Again** is offered.
+**Choose Picture** uses a cover of the person's own (made a JPEG of at most 1400 pixels in the panel, kept in the
+server's memory for that rip), and every CD drive is listed with its make and what's in it.
 A real CD has not been ripped with it yet.
 A Windows browser signed in to StormAmp offers it once a month; **Settings › Devices › Windows App** any time.
 Details: [windows/README.md](windows/README.md).
@@ -1556,6 +1560,18 @@ Details: [linux/README.md](linux/README.md).
   and the app asks `/api/tvlook` for that person's colour and keeps it: `tvlook.py`); an older TV
   app's stays orange. The Android app's own screens (car, notification)
   keep amber, and the home-screen and launcher icons can't change, so they stay orange.
+  **Per app** (28 Dec 2026): the picker's *Use It On* is *Same On All Apps* (the usual: one colour
+  for all your apps, as before), *Only This App*, or only one other kind of app: the Android app,
+  iPhone and iPad, the Windows app, the Linux app, web browsers, or TVs (which have no picker of
+  their own). An app given its own keeps it when you change the one for all; *Settings › Look ›
+  Apps With Their Own Colour* lists them, each with *Match All Apps* to follow the one for all
+  again (and choosing *Same On All Apps* in this app's picker does that for this app). It's by
+  kind of app, not by device, so a new phone or PC takes its kind's colour straight away and a
+  cleared browser doesn't lose it. Kept in `prefs.json` as `accentApps` (`auth.py`); the page
+  shows its kind's (`static/app.js` `Accent`), reads them again on coming back to the app (at most
+  once a minute), and the TV page at its five-minutely read. Someone's colour from before is
+  simply their colour for all, so nothing changes until they pick otherwise. The watch app
+  stays amber.
 - **Playlists with Edit Mode off** have the basic edits only: **+ Add songs** (beside the Play
   buttons; on a phone, beside Edit playlist) opens the library to add from, with a bar at the
   top saying which playlist: every page works as usual (search, artists, albums, play, ⋮), and

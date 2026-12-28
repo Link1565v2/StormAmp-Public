@@ -958,6 +958,12 @@ button.more:hover { color: var(--text); }
 /* the accent colour: Settings' row, and its picker (accentDialog) */
 .acc-cur { display: inline-flex; align-items: center; gap: 8px; flex: none; }
 .acc-chip { width: 16px; height: 16px; border-radius: 50%; flex: none; background: var(--accent); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .2); }
+.acc-applist { flex: 1 1 100%; list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }   /* (Settings › Look: apps with their own colour) */
+.acc-applist li { display: flex; align-items: center; gap: 8px; }
+.acc-applist li > span:nth-child(2) { flex: 1; min-width: 0; }
+.acc-whererow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.acc-whererow select { flex: 1; min-width: 12em; }
+.acc-wherenote:empty { display: none; }
 .acc-dlg { display: flex; flex-direction: column; gap: 12px; }
 .acc-pvs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .acc-pv { border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; border: 1px solid; min-width: 0; }

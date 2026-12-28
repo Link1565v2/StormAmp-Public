@@ -551,10 +551,15 @@ class Prefs:
     once), or None (the usual order), "plGroupsOff": the sections they've hidden, or None (all
     shown). The sections aren't a fixed list here: a key StormAmp doesn't know yet is kept as
     given, so a section added later can be arranged before this file knows its name. "shuffle": each
-    playlist's Shuffle Settings (static/shuffle.js), by playlist id; changed a playlist at a time."""
+    playlist's Shuffle Settings (static/shuffle.js), by playlist id; changed a playlist at a time.
+    "accentApps": the apps that keep a colour of their own rather than "accent" (28 Dec 2026), by kind
+    (ACCENT_APPS) -> "#rrggbb", or "own" for StormAmp's amber; a kind not in it takes "accent". Changed a
+    kind at a time ({kind: colour, "own", or null to follow "accent" again}), or None for none."""
     PIN = re.compile(r"\d{1,12}|(?:tidal|ytm|spotify):[A-Za-z0-9_-]{1,100}")
     PLEX_ID = re.compile(r"\d{1,12}")
     COLOUR = re.compile(r"#[0-9a-fA-F]{6}")
+    # the kinds of app an accent colour can be set apart for (static/app.js Accent.kind, static/tv.js)
+    ACCENT_APPS = ("android", "iphone", "windows", "linux", "browser", "tv")
     MAX_PINS = 200
     MAX_SHELF = 500             # (My books: Audiobookshelf item ids)
     SHELF_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
@@ -628,9 +633,18 @@ class Prefs:
     def get(self, uid):
         mine = self._prefs.get(uid) or {}
         return {"pins": list(mine.get("pins") or []), "favourite": mine.get("favourite"), "accent": mine.get("accent"),
+                "accentApps": dict(mine.get("accentApps") or {}),
                 "viz": mine.get("viz"), "tabs": mine.get("tabs"), "tabsOff": mine.get("tabsOff"),
                 "plGroups": mine.get("plGroups"), "plGroupsOff": mine.get("plGroupsOff"),
                 "shuffle": dict(mine.get("shuffle") or {})}
+
+    def accent_for(self, uid, kind):
+        """The person's accent colour on that kind of app ("#rrggbb", or None for StormAmp's own)."""
+        mine = self._prefs.get(uid) or {}
+        apps = mine.get("accentApps") or {}
+        if kind in apps:
+            return None if apps[kind] == "own" else apps[kind]
+        return mine.get("accent")
 
     @classmethod
     def _shuf_clean(cls, s):
@@ -728,6 +742,16 @@ class Prefs:
             if c is not None and not (isinstance(c, str) and self.COLOUR.fullmatch(c)):
                 raise ValueError("The accent colour must be like #e5a00d")
             change["accent"] = c.lower() if c else None
+        apps = None
+        if "accentApps" in body:                    # ({kind: colour, "own", or null to follow "accent"}, the rest kept)
+            ab = body["accentApps"]
+            if ab is None:
+                apps = {k: None for k in self.ACCENT_APPS}
+            elif not isinstance(ab, dict) or not all(k in self.ACCENT_APPS for k in ab) or \
+                    not all(v is None or v == "own" or (isinstance(v, str) and self.COLOUR.fullmatch(v)) for v in ab.values()):
+                raise ValueError("An app's accent colour must be like #e5a00d, \"own\" or null, by app: " + ", ".join(self.ACCENT_APPS))
+            else:
+                apps = {k: (v.lower() if v and v != "own" else v) for k, v in ab.items()}
         if "viz" in body:
             v = body["viz"]
             if v is not None and not (self._viz_ok(v) and len(json.dumps(v)) <= self.MAX_VIZ):
@@ -770,9 +794,17 @@ class Prefs:
                     not all(isinstance(k, str) and self.PIN.fullmatch(k) for k in sb):
                 raise ValueError("Shuffle settings are by playlist id")
             shuf = {k: self._shuf_clean(v) for k, v in sb.items()}
-        if change or shuf:
+        if change or shuf or apps is not None:
             with self._lock:
                 mine = self._prefs.setdefault(uid, {})
+                if apps is not None:
+                    cur = dict(mine.get("accentApps") or {})
+                    for k, v in apps.items():
+                        if v is None:
+                            cur.pop(k, None)
+                        else:
+                            cur[k] = v
+                    change["accentApps"] = cur or None
                 if shuf:
                     cur = dict(mine.get("shuffle") or {})
                     for k, v in shuf.items():

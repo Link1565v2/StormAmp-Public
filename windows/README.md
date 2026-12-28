@@ -131,6 +131,12 @@ Activity › Quick Settings › **Rip CD** (18 December 2026), shown only in thi
 lets rip (Settings › People › CDs: **Rip CDs**, then **Rip To Library** and/or **Rip To Folder**; the server checks
 again on every call). Nothing to install on the PC:
 
+- **Drives.** Every CD drive is listed with its maker and model and what's in it (*Audio CD, 12 Tracks*, *Not an
+  Audio CD*, *No Disc*); the one last ripped with is chosen when it has a CD.
+- **Cover.** The release's own (Cover Art Archive), or **Choose Picture**: the panel makes it a JPEG and sends it to
+  the server (`POST /api/rip/cover`, held in memory for the person who sent it, their last four), and the app
+  fetches it for the rip by its token (`ownCover`). It goes in every file and beside them; a cover the folder has
+  already is left. A cover that can't be fetched is said, and the rip goes on without.
 - **Reading.** The drive is read through Windows' own CD-ROM driver (`CdRom.cs`: the table of contents, raw
   audio sectors, eject; no other program). *Careful* (the default) reads each track twice and compares them a
   piece at a time; a piece that differs is read again, after reading far away so the drive's cache can't hand

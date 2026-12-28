@@ -3267,9 +3267,12 @@ $("#npSettings").onclick = $("#btnSettings").onclick = () => playerSettings();
 // colour of your own (a shade square, the hue, or its #hex; on a computer, a colour picked off
 // the screen), starting from the colour you have now. The whole app takes it as you pick, and
 // the preview shows it in the light theme and the dark (each nudged till it stands out); Save
-// keeps it (for you, on every device), Cancel puts back what you had.
+// keeps it (for you, on every device), Cancel puts back what you had. Use It On (28 Dec 2026): Same On All Apps
+// (the usual: all their apps but those with their own), or only one kind of app, this one or another (the
+// TVs have no picker of their own); the colour shown is the one that app has now.
 async function accentDialog() {
-  const own = ACCENTS[0][0];
+  const own = ACCENTS[0][0], here = Accent.kind();
+  let where = Accent.own() ? here : "";                     // ("": all their apps)
   let pick = Accent.get();                                  // (null: StormAmp's own)
   const rgbOf = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255);
   const toHsv = (c) => {
@@ -3288,7 +3291,15 @@ async function accentDialog() {
       <div class="acc-pv-li sel">Selected</div>
       <div class="acc-pv-bar"><i></i></div>
       <div class="acc-pv-ctl"><span class="acc-pv-btn">Play</span><span class="acc-pv-tog"></span><span class="acc-pv-link">Back</span></div></div>`;
+  const ONLY = { android: "Only The Android App", iphone: "Only iPhone And iPad", windows: "Only The Windows App", linux: "Only The Linux App", browser: "Only Web Browsers", tv: "Only TVs" };
+  const EVERY = { android: "The Android app on every phone you sign in on", iphone: "Every iPhone and iPad you sign in on",
+    windows: "The Windows app on every PC you sign in on", linux: "The Linux app on every computer you sign in on", browser: "Every web browser you sign in on" };
+  const whereOpts = [["", "Same On All Apps"], [here, `Only This App (${Accent.name(here)})`],
+    ...Accent.kinds().filter((k) => k !== here).map((k) => [k, ONLY[k] || `Only ${Accent.name(k)}`])];
   const body = await dialog("Accent colour", `<div class="acc-dlg">
+    <div class="acc-whererow"><label for="accWhere">Use It On</label>
+      <select id="accWhere">${whereOpts.map(([k, n]) => `<option value="${k}"${k === where ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></div>
+    <p class="small muted acc-wherenote" id="accWhereNote"></p>
     <div class="acc-pvs">${pv("light")}${pv("dark")}</div>
     <p class="acc-name"><span class="acc-chip"></span><b id="accName"></b></p>
     <div class="acc-sws">${ACCENTS.map(([c, n], i) => `<button type="button" class="acc-sw" data-c="${c}" style="background:${c}" title="${n}${i ? "" : " (StormAmp's own)"}" aria-label="${n}"></button>`).join("")}
@@ -3307,9 +3318,14 @@ async function accentDialog() {
     onOpen: (b) => {
       const sv = b.querySelector(".acc-sv"), dot = sv.firstElementChild, hue = b.querySelector(".acc-hue"), hex = b.querySelector(".acc-hex");
       const mine = b.querySelector(".acc-mine");
+      const note = b.querySelector("#accWhereNote");
       const show = (from) => {
         const c = pick || own, L = Accent.look(pick);
-        Accent.show(pick);
+        Accent.show(!where || where === here ? pick : Accent.forKind(here));   // (another kind's: not on this one)
+        const others = Object.keys(Accent.apps()).filter((k) => k !== here).map(Accent.name);
+        note.textContent = !where ? (others.length ? `Apps with a colour of their own keep it: ${others.join(", ")}.` : "") + (Accent.own() ? " This app takes it again too." : "")
+          : where === here ? `${EVERY[here]}, not your other apps.`
+            : `${Accent.name(where)} only. This app stays as it is.`;
         for (const t of ["light", "dark"]) {
           const x = L[t];
           b.querySelector(`.acc-pv-${t}`).style.cssText = `--pa:${x.accent};--pi:${x.ink};--pso:${x.soft};--psel:${x.sel}`;
@@ -3326,6 +3342,12 @@ async function accentDialog() {
         if (from !== "hex") hex.value = c.slice(1);
       };
       const take = (c) => (pick = c === own ? null : c);
+      b.querySelector("#accWhere").onchange = (ev) => {     // (the colour that one has now)
+        where = ev.target.value;
+        pick = where ? Accent.forKind(where) : Accent.all();
+        [h, s, v] = toHsv(pick || own);
+        show();
+      };
       const setHex = (c, from) => {                        // (a colour: the square and hue follow)
         take(c);
         const [h2, s2, v2] = toHsv(c);
@@ -3373,8 +3395,9 @@ async function accentDialog() {
       show();
     },
   });
-  if (body && pick !== Accent.get()) Accent.set(pick, true).catch((e) => toast(`Your accent colour couldn't be saved: ${e.message}`));
-  else Accent.show(Accent.get());                           // (Cancel, or no change: as it was)
+  const changed = !where ? pick !== Accent.all() || Accent.own() : !(where in Accent.apps()) || pick !== Accent.forKind(where);
+  if (body && changed) Accent.save(pick, where || undefined).catch((e) => toast(`Your accent colour couldn't be saved: ${e.message}`));
+  Accent.show(Accent.get());                                // (Cancel, or no change: as it was)
   setTimeout(playerSettings);                               // (back where it was opened from)
 }
 // Settings › Tabs: the header's mode tabs, moved up and down, and each shown or hidden (those this person has)
@@ -3693,8 +3716,11 @@ async function playerSettings() {
     </div>
     <h4 class="set-h">Look</h4>
     <div class="set-card">
-      ${row("Accent colour", "Yours: on every device you sign in on.",
-        `<button type="button" id="dAccent" class="acc-cur"><span class="acc-chip"></span>${esc(accName(Accent.get()))}</button>`, "div", "color colour theme")}
+      ${row("Accent colour", `Yours: the same on all your apps, unless one has its own.${Accent.own() ? ` This app (${esc(Accent.name(Accent.kind()))}) has its own.` : ""}`,
+        `<button type="button" id="dAccent" class="acc-cur"><span class="acc-chip"></span>${esc(accName(Accent.get()))}</button>`, "div", "color colour theme per app exceptions own")}
+      ${Object.keys(Accent.apps()).length ? `<div class="set-row acc-apps" data-k="color colour per app exceptions own"><span class="set-text"><b>Apps With Their Own Colour</b><small>Each keeps its colour when you change the one for all your apps (${esc(accName(Accent.all()))}).</small></span>
+        <ul class="acc-applist">${Object.keys(Accent.apps()).map((k) => `<li><span class="acc-chip" style="background:${Accent.forKind(k) || ACCENTS[0][0]}"></span><span>${esc(Accent.name(k))}${k === Accent.kind() ? " (this app)" : ""} · ${esc(accName(Accent.forKind(k)))}</span>
+          <button type="button" class="ghost acc-follow" data-k="${k}" title="Use the same colour as all your apps again">Match All Apps</button></li>`).join("")}</ul></div>` : ""}
       ${row("Tabs", "The order of Playlists, Library, Books and the rest in the header, and which of them show. Yours: on every device you sign in on.", `<button type="button" id="dTabs">Change…</button>`)}
       ${row("Playlist Sections", "The order of Pinned, Playlists, Smart, Shared With Me and the rest in your playlist list, and which of them show. Yours: on every device you sign in on.", `<button type="button" id="dPlSec">Change…</button>`, "div", "sections groups arrange reorder hide playlists list headings")}
       ${row("Visualisers", "Colours, motion, shapes, song titles and more. Also: right-click (or long-press) a visualiser.", `<button type="button" id="dViz">Open…</button>`, "div", "visualizer animation waves")}
@@ -3819,6 +3845,11 @@ async function playerSettings() {
         try { await open(); } finally { dlgFrom = null; }
       }); };
       b.querySelector("#dAccent").onclick = sub(accentDialog);
+      for (const el of b.querySelectorAll(".acc-follow")) el.onclick = async () => {   // (that app takes the colour for all again)
+        el.disabled = true;
+        try { await Accent.follow(el.dataset.k); } catch (e) { toast(`That couldn't be saved: ${e.message}`); }
+        playerSettings();
+      };
       b.querySelector("#dEq").onclick = sub(eqDialog);
       b.querySelector("#dTabs").onclick = sub(tabsDialog);
       b.querySelector("#dPlSec").onclick = sub(plSectionsDialog);

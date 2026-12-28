@@ -92,7 +92,7 @@ class Push:
         return bool(self.app_config() and self._account())
 
     # ---------------------------------------------------------------- set-up from the page (2026-12-23)
-    # Settings › Server › Push Notifications: the owner picks the two files there instead of copying them
+    # Settings › Services › Push Notifications: the owner picks the two files there instead of copying them
     # into private/. Nothing secret is ever sent back: only which project each is from.
     def setup_state(self):
         """{"app": project id or None, "appProblem", "key": project id or None, "phones": how many}."""

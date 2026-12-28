@@ -1,5 +1,5 @@
 """Install on Android TV (27 Dec 2026): the server puts the StormAmp Android app on an Android TV box over the
-box's debugging, so nobody needs a computer with adb. It's the owner's (Settings › Account › Android TV App, owner
+box's debugging, so nobody needs a computer with adb. It's the owner's (Settings › Devices › Android TV App, owner
 only), from any page: a browser, the phone app, the Windows or Linux app.
 
 It uses Google's adb (Android's platform tools), which StormAmp can't carry with it (Google's SDK licence doesn't

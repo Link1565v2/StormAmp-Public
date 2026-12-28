@@ -41,6 +41,11 @@ const serverAway = (s) => (s >= 502 && s <= 504) || (s >= 520 && s <= 530);
 // "Amp" (--logo, style.css .brand.logo) take it too, as StormLight's logo takes its menu colour;
 // with none chosen they stay Plex orange. Its style is kept here as well (ppe.accentCss), for
 // boot.js to put up before the loading screen's logo shows.
+// One colour for all their apps ("accent"), unless an app has its own (28 Dec 2026, the user: "per app,
+// either through exceptions or universally"): prefs "accentApps", by the kind of app (kind() below: the
+// Android app, the iPhone and iPad, the Windows app, the Linux app, web browsers; the TVs in tv.js). So a
+// new Windows PC takes the Windows app's colour. "own" there is StormAmp's amber; a kind not there takes
+// "accent". This device shows its kind's (ppe.accent), and keeps both as read (ppe.accentPrefs).
 const Accent = (() => {
   const LIGHT_BG = [246, 246, 244], DARK_BG = [22, 22, 21], WHITE = [255, 255, 255], BLACK = [20, 20, 20];
   const LIGHT_TEXT = [29, 29, 27], DARK_TEXT = [236, 235, 230], LOGO = "#e5a00d";      // (style.css's --text; the logo's orange)
@@ -71,6 +76,16 @@ const Accent = (() => {
   const look = (c) => ((c = ok(c)) ? { light: vars(rgb(c), LIGHT_BG, BLACK, 0.84, 0.88, LIGHT_TEXT), dark: vars(rgb(c), DARK_BG, WHITE, 0.78, 0.8, DARK_TEXT) } : OWN);
   let el = document.getElementById("accentStyle"), saved = null;   // (boot.js's, put up early)
   try { saved = ok(localStorage.getItem("ppe.accent")); } catch {}
+  let all = saved, apps = {};                        // (the server's, as last read)
+  const tidyApps = (m) => Object.fromEntries(Object.entries(m && typeof m === "object" ? m : {})
+    .filter(([k, v]) => KINDS[k] && (v === "own" || ok(v))).map(([k, v]) => [k, v === "own" ? v : ok(v)]));
+  const KINDS = { android: "Android app", iphone: "iPhone and iPad", windows: "Windows app", linux: "Linux app", browser: "Web browsers", tv: "TVs" };
+  try { const k = JSON.parse(localStorage.getItem("ppe.accentPrefs") || "null"); if (k) { all = ok(k.all); apps = tidyApps(k.apps); } } catch {}
+  // the kind of app this page is in (auth.py Prefs.ACCENT_APPS). (Not called as this file loads: pcOS and
+  // addedToHome are further down.)
+  const kind = () => (window.StormAmpApp ? "android" : window.StormAmpPC ? pcOS() || "windows"
+    : /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1) ? "iphone" : "browser");
+  const forKind = (k) => (k in apps ? (apps[k] === "own" ? null : apps[k]) : all);
   // show it (null: StormAmp's own amber)
   function show(c) {
     c = ok(c);
@@ -92,9 +107,46 @@ const Accent = (() => {
     keep();
     if (save) await savePref({ accent: saved });
   }
+  const shown = () => {
+    try { localStorage.setItem("ppe.accentPrefs", JSON.stringify({ all, apps })); } catch {}
+    if (!document.querySelector("#dlg[open] .acc-dlg")) set(forKind(kind()));   // (not over one being tried in Settings)
+    else { saved = forKind(kind()); try { saved ? localStorage.setItem("ppe.accent", saved) : localStorage.removeItem("ppe.accent"); } catch {} }
+  };
+  // the server's prefs (/api/prefs): the colour for all their apps, and the apps with their own
+  function take(p) {
+    if (!p || typeof p !== "object") return;
+    all = ok(p.accent); apps = tidyApps(p.accentApps);
+    shown();
+  }
+  // chosen in Settings: for all their apps (no `only`: and this kind of app follows it again, if it had its
+  // own), or only for that kind of app (`only`: one of KINDS, this one or another)
+  async function save(c, only) {
+    c = ok(c);
+    const k = kind(), body = {};
+    if (only) { apps[only] = c || "own"; body.accentApps = { [only]: c || "own" }; }
+    else { all = c; body.accent = c; if (k in apps) { delete apps[k]; body.accentApps = { [k]: null }; } }
+    shown();
+    const r = await savePref(body);
+    if (r) take(r);
+  }
+  // that kind of app takes the colour for all again
+  async function follow(k) {
+    delete apps[k];
+    shown();
+    const r = await savePref({ accentApps: { [k]: null } });
+    if (r) take(r);
+  }
+  // read again on coming back to the app (changed on another of their devices meanwhile): at most once a minute
+  let readAt = Date.now();
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden || S.offline || !S.user || Date.now() - readAt < 60000) return;
+    readAt = Date.now();
+    api("/api/prefs").then(take, () => {});
+  });
   show(saved);
   keep();
-  return { show, set, look, get: () => saved };
+  return { show, set, take, save, follow, look, get: () => saved, all: () => all, apps: () => ({ ...apps }),
+    kind, kinds: () => Object.keys(KINDS), own: () => kind() in apps, name: (k) => KINDS[k] || k, forKind };
 })();
 
 // ---------------------------------------------------------------- login
@@ -2170,9 +2222,10 @@ const Later = (() => {
   return {
     pref(o) {
       const v = read(), sh = o.shuffle && { ...(v.prefs.shuffle || {}), ...o.shuffle };   // (Shuffle Settings: a playlist at a time, each kept)
+      const aa = o.accentApps && { ...(v.prefs.accentApps || {}), ...o.accentApps };       // (an app's own accent colour: a kind at a time)
       // (playlists named by another server's prefs still waiting: those go, as they'd name the wrong ones now)
       if (v.psrv && v.psrv !== srvNow() && Object.keys(o).some((k) => PL_PREFS.includes(k))) for (const k of PL_PREFS) delete v.prefs[k];
-      Object.assign(v.prefs, o); if (sh) v.prefs.shuffle = sh;
+      Object.assign(v.prefs, o); if (sh) v.prefs.shuffle = sh; if (aa) v.prefs.accentApps = aa;
       if (Object.keys(o).some((k) => PL_PREFS.includes(k))) v.psrv = srvNow();
       return write(v);                               // (false: not kept)
     },
@@ -2184,9 +2237,9 @@ const Later = (() => {
       let ch = false;
       for (const k of Object.keys(o || {})) {
         if (!(k in v.prefs)) continue;
-        if (k === "shuffle" && o.shuffle && v.prefs.shuffle && typeof v.prefs.shuffle === "object") {
-          for (const p of Object.keys(o.shuffle)) delete v.prefs.shuffle[p];
-          if (!Object.keys(v.prefs.shuffle).length) delete v.prefs.shuffle;
+        if ((k === "shuffle" || k === "accentApps") && o[k] && v.prefs[k] && typeof v.prefs[k] === "object") {
+          for (const p of Object.keys(o[k])) delete v.prefs[k][p];
+          if (!Object.keys(v.prefs[k]).length) delete v.prefs[k];
         } else delete v.prefs[k];
         ch = true;
       }
@@ -2323,7 +2376,7 @@ window.ppeShufGet = (pid) => Shuf.get(String(pid)) || null;   // (...and in the 
 async function loadPins() {
   try {
     const p = await api("/api/prefs");
-    keepPins(p.pins || []); keepFav(p.favourite); Accent.set(p.accent); Tabs.set(p.tabs); Tabs.setOff(p.tabsOff);
+    keepPins(p.pins || []); keepFav(p.favourite); Accent.take(p); Tabs.set(p.tabs); Tabs.setOff(p.tabsOff);
     // the playlist list's sections: their order, and the hidden ones. (A StormAmp from before
     // them says nothing about either, rather than null for "as usual": then this device's own
     // are kept, so arranging them still works until the server's restarted.)

@@ -322,6 +322,44 @@ check("start-up sweep: the two old uploads go; a new one, another file, a folder
       n == 2 and work() == ["other.txt", "rip-folder", "rip-new.flac"] and os.path.isfile(beside), f"{n} {work()}")
 os.remove(beside)
 
+# ---- a cover of the person's own (28 Dec 2026): kept for the one who sent it, filed beside their album
+import base64  # noqa: E402
+import urllib.request  # noqa: E402
+PIC = b"\xff\xd8\xff\xe0" + b"own cover" * 9
+J = {"Content-Type": "application/json"}
+
+
+def cover_of(who, q):
+    r = urllib.request.Request(f"http://127.0.0.1:{app.PORT}/api/rip/cover?" + urllib.parse.urlencode(q), headers={"Cookie": f"{C}={tok[who]}"})
+    try:
+        with urllib.request.urlopen(r, timeout=20) as a:
+            return a.status, a.read()
+    except urllib.error.HTTPError as e:
+        return e.code, b""
+
+
+send = json.dumps({"data": base64.b64encode(PIC).decode()}).encode()
+st, d = post("/api/rip/cover", NONE, send, headers=J)
+check("own cover, not allowed to rip: 403", st == 403, f"{st} {d}")
+st, d = post("/api/rip/cover", LIBRARY, json.dumps({"data": "bm9wZQ=="}).encode(), headers=J)
+check("own cover, not a picture: 400", st == 400, f"{st} {d}")
+st, d = post("/api/rip/cover", LIBRARY, send, headers=J)
+own = d.get("own", "") if isinstance(d, dict) else ""
+check("own cover sent: given back to its sender", st == 200 and len(own) == 32 and cover_of(LIBRARY, {"own": own}) == (200, PIC), f"{st} {d}")
+check("...and to nobody else, the owner too; a made-up one is a 404", [cover_of(w, {"own": o})[0] for w, o in ((FOLDER, own), (OWNER, own), (LIBRARY, "0" * 32), (LIBRARY, "../x"))] == [404] * 4)
+st, d = post("/api/rip/track", LIBRARY, FLAC, {"meta": meta(1, "Mine", album="Own Cover"), "folder": "0", "own": own, "release": "11111111-2222-3333-4444-555555555555"})
+f = next((x for x in music() if "Own Cover" in x and x.endswith("cover.jpg")), None)
+check("a track ripped with it: it's the album folder's cover.jpg, not the release's", st == 200 and f and open(os.path.join(MUSIC, f), "rb").read() == PIC, f"{st} {d} {music()}")
+for _ in range(6):
+    post("/api/rip/cover", LIBRARY, send, headers=J)
+check("only each person's last few are kept", sum(v[0] == LIBRARY for v in app._rip_own.values()) == app.RIP_OWN_EACH and cover_of(LIBRARY, {"own": own})[0] == 404)
+app._rip_covers.clear()
+covers.update(answer=None, problem="timed out")
+st1 = cover_of(LIBRARY, {"release": "a"})[0]
+app._rip_covers.clear()
+covers.update(answer=None, problem=None)
+check("a release's cover: 503 when it couldn't be asked for, 404 when there's none", (st1, cover_of(LIBRARY, {"release": "a"})[0]) == (503, 404), st1)
+
 srv.shutdown()
 print(f"\n{'ALL PASS' if not fails else f'{fails} FAILED'}")
 sys.exit(1 if fails else 0)

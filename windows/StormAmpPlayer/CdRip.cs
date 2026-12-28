@@ -9,6 +9,8 @@ public interface IRipServer
 {
     /// <summary>The release's front cover (Cover Art Archive), or null.</summary>
     Task<byte[]?> Cover(string release, string group, CancellationToken ct);
+    /// <summary>The person's own cover picture, by the token the server gave the page for it, or null (gone).</summary>
+    Task<byte[]?> OwnCover(string token, CancellationToken ct);
     /// <summary>A tagged FLAC put into one of Plex's music folders: where it went (from the music folder).</summary>
     Task<string> ToLibrary(string flac, string query, CancellationToken ct);
     /// <summary>A tagged FLAC made into another format by the server, written to <paramref name="to"/>.</summary>
@@ -93,13 +95,14 @@ public sealed class CdRip
         var out_ = new JsonArray();
         foreach (var d in drives)
         {
-            var o = new JsonObject { ["drive"] = d };
+            // (ownCover: this app takes a cover of the person's own - the page only offers one when it does)
+            var o = new JsonObject { ["drive"] = d, ["ownCover"] = true };
             try
             {
                 using var cd = open(d);
+                o["model"] = cd.Model;            // (before the disc: an empty drive says what it is too)
                 var toc = cd.ReadToc();
                 o["disc"] = true;
-                o["model"] = cd.Model;
                 o["tracks"] = new JsonArray([.. toc.Tracks.Select(t => (JsonNode)new JsonObject
                     { ["n"] = t.Number, ["secs"] = Math.Round(t.Sectors / 75.0, 1), ["audio"] = t.Audio })]);
                 if (toc.Audio.Count > 0)
@@ -125,7 +128,7 @@ public sealed class CdRip
     public sealed record Track(int N, string Title, string Artist, string Recording);
     public sealed record Job(string Drive, string Dest, string Folder, int LibFolder, string Format, bool Careful, bool Scan,
         bool Eject, bool AlbumFolders, string AlbumArtist, string Album, int? Year, string Genre, int Disc, int Discs,
-        string Release, string Group, string DiscId, List<Track> Tracks, int Offset = 0, string Model = "", bool Check = true);
+        string Release, string Group, string DiscId, List<Track> Tracks, int Offset = 0, string Model = "", bool Check = true, string OwnCover = "");
 
     /// <summary>The furthest a drive's read offset goes either way (AccurateRip's list has none past about ±2000).</summary>
     public const int MaxOffset = 3000;
@@ -169,7 +172,8 @@ public sealed class CdRip
         return new Job(S(o["drive"], 3), dest, folder, I(o["libFolder"], -1), fmt, B(o["careful"], true), B(o["scan"], true),
             B(o["eject"], false), B(o["albumFolders"], true), artist, album, year, S(a["genre"], 80), disc, Math.Max(disc, discs),
             S(a["release"], 40), S(a["group"], 40), S(a["discid"], 40), [.. tracks.OrderBy(x => x.N)],
-            offset, S(o["model"], 80), B(o["accuraterip"], true));
+            offset, S(o["model"], 80), B(o["accuraterip"], true),
+            S(a["ownCover"], 40) is { Length: 32 } own && own.All(char.IsAsciiHexDigitLower) ? own : "");
     }
 
     /// <summary>The rip begun (in the background): "" or why it can't.</summary>
@@ -223,10 +227,16 @@ public sealed class CdRip
             if (job.DiscId.Length > 0 && toc.Audio.Count > 0 && toc.MusicBrainzId() != job.DiscId)
                 throw new InvalidOperationException("That's a different disc from the one looked up: look it up again");
             byte[]? cover = null;
-            if (job.Release.Length > 0 || job.Group.Length > 0)
+            if (job.OwnCover.Length > 0 || job.Release.Length > 0 || job.Group.Length > 0)
             {
-                try { cover = await _server.Cover(job.Release, job.Group, ct); }
-                catch (Exception e) when (e is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested) { cover = null; }
+                bool missed = false;
+                try
+                {
+                    cover = job.OwnCover.Length > 0 ? await _server.OwnCover(job.OwnCover, ct) : await _server.Cover(job.Release, job.Group, ct);
+                    missed = cover == null && job.OwnCover.Length > 0;
+                }
+                catch (Exception e) when (e is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested) { missed = true; }
+                if (missed) Set(s => s["coverMissed"] = true);      // (said on the page: the files have no cover)
             }
             int totalAudio = toc.Audio.Count;
             JsonArray? arSaid = null;
@@ -299,7 +309,7 @@ public sealed class CdRip
                             ["disc"] = job.Disc, ["discs"] = job.Discs, ["format"] = job.Format,
                         };
                         var q = $"meta={Uri.EscapeDataString(meta.ToJsonString())}&folder={job.LibFolder}&release={Uri.EscapeDataString(job.Release)}"
-                            + $"&group={Uri.EscapeDataString(job.Group)}&scan={(job.Scan ? 1 : 0)}";
+                            + $"&group={Uri.EscapeDataString(job.Group)}&own={job.OwnCover}&scan={(job.Scan ? 1 : 0)}";
                         var put = await _server.ToLibrary(flac, q, ct);
                         Set(s => Row(s, row)["file"] = put);
                     }
@@ -470,6 +480,12 @@ public sealed class RipServer(ServerApi api) : IRipServer
     public async Task<byte[]?> Cover(string release, string group, CancellationToken ct)
     {
         try { return await api.GetBytes($"/api/rip/cover?release={Uri.EscapeDataString(release)}&group={Uri.EscapeDataString(group)}", ct); }
+        catch (HttpRequestException e) when (e.StatusCode == System.Net.HttpStatusCode.NotFound) { return null; }
+    }
+
+    public async Task<byte[]?> OwnCover(string token, CancellationToken ct)
+    {
+        try { return await api.GetBytes("/api/rip/cover?own=" + Uri.EscapeDataString(token), ct); }
         catch (HttpRequestException e) when (e.StatusCode == System.Net.HttpStatusCode.NotFound) { return null; }
     }
 

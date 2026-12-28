@@ -28,6 +28,9 @@
     let stopped = false;
     let drives = [], drive = null, info = null, found = null, pick = null, ed = null, ownedFor = "", owned = false;
     let arDisc = null, offNote = "";
+    let asked = 0;              // (each look-up's number: one that's been left behind changes nothing)
+    let last = null;            // (the search last made, for Try Again; null: the disc itself)
+    let own = null;             // (a cover of the person's own: {token, disc})
     let pref = {};
     try { pref = JSON.parse(localStorage.getItem(PREF) || "{}") || {}; } catch { pref = {}; }
     const keep = () => { try { localStorage.setItem(PREF, JSON.stringify(pref)); } catch { /* (this visit only) */ } };
@@ -47,6 +50,8 @@
 
     // ---- the drives, and the disc in each
     async function scan() {
+      asked++;
+      if (ed && $("#rArtist")) read();
       main.innerHTML = `<p class="muted">Looking for a CD…</p>`;
       let r;
       try { r = await PC.ripScan(); } catch (e) { r = { error: String(e?.message || e) }; }
@@ -55,31 +60,49 @@
       drives = r;
       if (!drives.length) { main.innerHTML = `<p class="muted">This PC has no CD drive.</p>${again()}`; wire(); return; }
       const withDisc = drives.filter((d) => d.toc);
-      drive = withDisc.find((d) => d.drive === pref.drive) || withDisc[0] || null;
-      if (!drive) {
-        main.innerHTML = `<div class="rcard"><p>No audio CD in ${drives.length === 1 ? `drive ${esc(drives[0].drive)}` : "the drives"}. Put one in, then look again.</p>`
-          + `${drives.map((d) => d.error && d.disc ? `<p class="muted small">${esc(d.drive)}: ${esc(d.error)}</p>` : "").join("")}${again()}</div>`;
-        wire();
-        return;
-      }
-      lookup();
+      drive = withDisc.find((d) => d.drive === pref.drive) || withDisc[0] || drives.find((d) => d.drive === pref.drive) || drives[0];
+      if (drive.toc) lookup(); else noDisc();
+    }
+    // ---- every CD drive on this computer, with what it is and what's in it (28 Dec 2026: it was only the ones with
+    // an audio CD, by letter alone)
+    const inside = (d) => d.toc ? `Audio CD, ${d.tracks.filter((t) => t.audio).length} Tracks` : d.disc ? "Not an Audio CD" : "No Disc";
+    const driveWord = (d) => `${d.drive}${d.model ? ` ${d.model}` : ""} · ${inside(d)}`;
+    const drivePick = () => drives.length > 1
+      ? `<select id="rDrive" aria-label="CD drive">${drives.map((d) => `<option value="${esc(d.drive)}"${d === drive ? " selected" : ""}>${esc(driveWord(d))}</option>`).join("")}</select>`
+      : `<span class="muted">${esc(driveWord(drive))}</span>`;
+    function noDisc() {
+      asked++;
+      main.innerHTML = `<div class="rcard rdisc"><div><b>CD Drive</b> ${drivePick()}</div>
+          <span class="sp"></span><button type="button" class="ghost small" data-r="scan">Look Again</button><button type="button" class="ghost small" data-r="eject">Eject</button></div>
+        <div class="rcard"><p>${drive.disc ? `The disc in ${esc(drive.drive)} has no audio tracks to rip.` : `There's no audio CD in ${esc(drive.drive)}. Put one in, then press Look Again.`}</p></div>`;
+      wire();
     }
     const again = () => `<p class="rbtns"><button type="button" class="ghost" data-r="scan">Look Again</button></p>`;
 
     async function lookup(words) {
+      const n = ++asked, d = drive;
+      if (ed && $("#rArtist")) read();
+      // (what's been typed for this disc is kept when nothing's found or nobody answers)
+      const typed = ed && ed.disc_ === d.discid ? ed : null;
+      if (own && own.disc !== d.discid) own = null;
+      last = words || null;
       found = null; pick = null;
       if (!words) { arDisc = null; offNote = ""; accurate(); offset(); }
-      draw(`<p class="muted">Looking the disc up${words ? "" : " on MusicBrainz"}…</p>`);
+      draw(`<div class="rcard"><p class="muted" id="rLooking">Looking the disc up on MusicBrainz…</p>
+        <p class="rbtns"><button type="button" class="ghost" data-r="skip">Type It In Instead</button></p></div>`);
+      setTimeout(() => { if (n === asked && $("#rLooking")) $("#rLooking").textContent = "MusicBrainz is slow to answer: still trying, for up to a minute and a half…"; }, 8000);
       try {
         const [f, i] = await Promise.all([call("/api/rip/lookup", { toc: drive.toc, words: words || null }), info ? Promise.resolve(info) : call("/api/rip")]);
-        info = i; found = f;
+        info = i;
+        if (n !== asked) return;
+        found = f;
       } catch (e) {
-        if (stopped) return;
+        if (stopped || n !== asked) return;
         found = { releases: [], problems: [e.message] };
         if (!info) try { info = await call("/api/rip"); } catch { /* (said below) */ }
       }
-      if (stopped) return;
-      if (found.releases.length) choose(0); else blank();
+      if (stopped || n !== asked) return;
+      if (found.releases.length) choose(0); else if (typed) { ed = typed; draw(); } else blank();
     }
 
     // ---- AccurateRip: is the disc there (asked once a disc), and the drive's read offset (kept by the app, else
@@ -124,7 +147,7 @@
 
     function blank() {
       pick = null;
-      ed = { artist: "", album: "", year: "", genre: "", disc: 1, discs: 1, release: "", group: "",
+      ed = { artist: "", album: "", year: "", genre: "", disc: 1, discs: 1, release: "", group: "", disc_: drive.discid,
              tracks: drive.tracks.filter((t) => t.audio).map((t) => ({ n: t.n, title: `Track ${t.n}`, artist: "", recording: "", on: true, secs: t.secs })) };
       draw();
     }
@@ -134,7 +157,7 @@
       const r = found.releases[i];
       const audio = drive.tracks.filter((t) => t.audio);
       ed = { artist: r.artist, album: r.title, year: r.year || "", genre: r.genre || "", disc: r.disc || 1, discs: r.discs || 1,
-             release: r.source === "musicbrainz" ? r.id : "", group: r.group || "", cover: !!r.cover,
+             release: r.source === "musicbrainz" ? r.id : "", group: r.group || "", cover: !!r.cover, disc_: drive.discid,
              tracks: audio.map((t, k) => {
                const m = r.tracks[k] || {};
                return { n: t.n, title: m.title || `Track ${t.n}`, artist: m.artist && m.artist !== r.artist ? m.artist : "", recording: m.recording || "", on: true, secs: t.secs };
@@ -148,29 +171,32 @@
       const libOk = can.ripLibrary && info?.library && (info.folders || []).length;
       const dest = pref.dest === "folder" && can.ripFolder ? "folder" : libOk ? "library" : can.ripFolder ? "folder" : "library";
       const folder = (() => { try { return JSON.parse(PC.ripFolder()); } catch { return { folder: "" }; } })();
-      const discLine = `${esc(drive.drive)} · ${drive.tracks.filter((t) => t.audio).length} tracks · ${clock(drive.tracks.filter((t) => t.audio).reduce((a, t) => a + t.secs, 0))}`;
-      const otherDrives = drives.filter((d) => d.toc).length > 1
-        ? `<select id="rDrive" aria-label="CD drive">${drives.filter((d) => d.toc).map((d) => `<option value="${esc(d.drive)}"${d === drive ? " selected" : ""}>${esc(d.drive)}</option>`).join("")}</select>` : "";
+      const discLine = clock(drive.tracks.filter((t) => t.audio).reduce((a, t) => a + t.secs, 0));
+      const down = found?.problems?.length && !found.releases.length;      // (not "it isn't there": nobody could say)
       const rels = found?.releases || [];
       const relList = rels.map((r, i) => `<button type="button" class="rrel${i === pick ? " on" : ""}" data-pick="${i}">`
         + `<b>${esc(r.title)}</b><span>${esc(r.artist)}</span><span class="muted small">${esc([r.year, r.country, r.label, r.discs > 1 ? `Disc ${r.disc} of ${r.discs}` : "", r.format, r.source === "gnudb" ? "gnudb" : ""].filter(Boolean).join(" · "))}</span></button>`).join("");
       const how = !found ? "" : found.how === "disc" ? "Found on MusicBrainz by this disc's ID." : found.how === "toc" ? "Found on MusicBrainz by its track lengths (no disc ID there yet): check it's the right one."
         : found.how === "gnudb" ? "Not on MusicBrainz: found on gnudb. Check the names." : found.how === "search" ? "Found by searching MusicBrainz: check it's the right pressing."
-        : "Not found. Search by name, or type it in.";
-      const cover = ed?.release || ed?.group ? `<img class="rcover" alt="" src="/api/rip/cover?release=${encodeURIComponent(ed.release)}&group=${encodeURIComponent(ed.group)}">` : `<span class="rcover none">No cover</span>`;
+        : down ? "Couldn't be looked up just now. Try again in a while, or rip it as it is."
+        : "Not found. Search by name, type it in, or rip it as it is.";
+      const cover = own ? `<img class="rcover" alt="Your cover picture" src="/api/rip/cover?own=${encodeURIComponent(own.token)}">`
+        : ed?.release || ed?.group ? `<img class="rcover" alt="" src="/api/rip/cover?release=${encodeURIComponent(ed.release)}&group=${encodeURIComponent(ed.group)}">` : `<span class="rcover none">No cover</span>`;
       main.innerHTML = `
-        <div class="rcard rdisc"><div><b>Audio CD</b> <span class="muted">${discLine}</span> ${otherDrives}</div>
+        <div class="rcard rdisc"><div><b>CD Drive</b> ${drivePick()} <span class="muted">${discLine}</span></div>
           <span class="sp"></span><button type="button" class="ghost small" data-r="scan">Look Again</button><button type="button" class="ghost small" data-r="eject">Eject</button>
           <p id="rArDisc" class="small muted"></p></div>
         ${note ? note : `
         <div class="rcard"><h2>Which Release</h2><p class="muted small">${esc(how)}${found?.problems?.length ? ` <span class="err">${esc(found.problems.join("; "))}</span>` : ""}</p>
           <div class="rrels">${relList}</div>
           <div class="rsearch"><input id="rSA" placeholder="Artist" value="${esc(pref.sa || ed?.artist || "")}" aria-label="Artist to search for"><input id="rSB" placeholder="Album" value="${esc(pref.sb || "")}" aria-label="Album to search for">
-            <button type="button" class="ghost" data-r="search">Search</button><button type="button" class="ghost" data-r="blank">Type It In</button></div></div>
+            <button type="button" class="ghost" data-r="search">Search</button><button type="button" class="ghost" data-r="blank">Type It In</button>${found?.problems?.length ? `<button type="button" class="ghost" data-r="retry">Try Again</button>` : ""}</div></div>
         <div class="rcard"><h2>Album</h2>
-          <div class="ralbum">${cover}<div class="rfields">
-            <label>Artist<input id="rArtist" value="${esc(ed.artist)}"></label>
-            <label>Album<input id="rAlbum" value="${esc(ed.album)}"></label>
+          <div class="ralbum"><div class="rcov">${cover}
+            ${drive.ownCover ? `<button type="button" class="ghost small" data-r="cover">Choose Picture</button>${own ? `<button type="button" class="ghost small" data-r="nocover">Remove My Picture</button>` : ""}<input type="file" id="rCovFile" accept="image/*" hidden>`
+              : `<span class="muted small">Update the StormAmp app to use your own cover picture.</span>`}</div><div class="rfields">
+            <label>Artist<input id="rArtist" value="${esc(ed.artist)}" placeholder="Unknown Artist"></label>
+            <label>Album<input id="rAlbum" value="${esc(ed.album)}" placeholder="Unknown Album, with the date and time"></label>
             <div class="rrow"><label>Year<input id="rYear" inputmode="numeric" maxlength="4" value="${esc(ed.year)}"></label>
               <label>Genre<input id="rGenre" value="${esc(ed.genre)}"></label>
               <label>Disc<input id="rDisc" inputmode="numeric" value="${ed.disc}"></label><label>Of<input id="rDiscs" inputmode="numeric" value="${ed.discs}"></label></div>
@@ -236,24 +262,50 @@
       read();
       const dest = root.querySelector('input[name="rDest"]:checked')?.value;
       if (!dest) return toast2("Choose where to rip to");
-      if (!ed.artist || !ed.album) return toast2("The album needs its artist and name");
       const tracks = ed.tracks.filter((t) => t.on);
       if (!tracks.length) return toast2("Choose at least one track");
       const off = Number($("#rOff").value.trim() || 0);
       if (!Number.isInteger(off) || Math.abs(off) > 3000) return toast2("The read offset is a whole number from -3000 to +3000");
       drive.off = off;
-      if (tracks.some((t) => !t.title)) return toast2("Each track needs a title");
       pref = { ...pref, drive: drive.drive, dest, lib: dest === "library" ? +$("#rLib").value : pref.lib, format: $("#rFmt").value, careful: $("#rCareful").value === "1",
                eject: $("#rEject").checked, ar: $("#rAR").checked, scan: $("#rScan") ? $("#rScan").checked : pref.scan, albumFolders: $("#rAF") ? $("#rAF").checked : pref.albumFolders };
       keep();
+      const artist = ed.artist || "Unknown Artist";
       const job = { drive: drive.drive, dest, folder: "", libFolder: pref.lib ?? -1, format: pref.format, careful: pref.careful, scan: pref.scan !== false,
                     eject: !!pref.eject, albumFolders: pref.albumFolders !== false, offset: off, model: drive.model || "", accuraterip: pref.ar !== false,
-                    album: { artist: ed.artist, album: ed.album, year: parseInt(ed.year, 10) || null, genre: ed.genre, disc: ed.disc, discs: ed.discs,
-                             release: ed.release, group: ed.group, discid: drive.discid },
-                    tracks: tracks.map((t) => ({ n: t.n, title: t.title, artist: t.artist || ed.artist, recording: t.recording })) };
+                    album: { artist, album: ed.album || unknownAlbum(), year: parseInt(ed.year, 10) || null, genre: ed.genre, disc: ed.disc, discs: ed.discs,
+                             release: ed.release, group: ed.group, discid: drive.discid, ownCover: own?.token || "" },
+                    tracks: tracks.map((t) => ({ n: t.n, title: t.title || `Track ${t.n}`, artist: t.artist || artist, recording: t.recording })) };
       const why = PC.ripStart(JSON.stringify(job));
       if (why) return toast2(why);
       progress(JSON.parse(PC.ripStatus()));
+    }
+
+    // (nothing typed: named by when it was ripped, so two discs nobody knows don't share a folder)
+    function unknownAlbum() {
+      const d = new Date(), z = (x) => String(x).padStart(2, "0");
+      return `Unknown Album (${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}.${z(d.getMinutes())}.${z(d.getSeconds())})`;
+    }
+
+    // ---- a cover of the person's own: made a JPEG of 1400 at most here (any picture the app can show), kept by the
+    // server for this rip, put in every file and beside them
+    async function takeCover(file) {
+      if (!file) return;
+      const disc = drive.discid;
+      try {
+        const bmp = await createImageBitmap(file).catch(() => { throw new Error("That picture can't be opened: choose a JPEG or PNG"); });
+        const k = Math.min(1, 1400 / Math.max(bmp.width, bmp.height));
+        const c = document.createElement("canvas");
+        c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
+        const g = c.getContext("2d");
+        g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);      // (a see-through PNG: on white)
+        g.drawImage(bmp, 0, 0, c.width, c.height);
+        bmp.close?.();
+        const r = await call("/api/rip/cover", { data: c.toDataURL("image/jpeg", 0.9).split(",")[1] });
+        if (stopped || drive?.discid !== disc || !$("#rArtist")) return;
+        own = { token: r.own, disc };
+        read(); draw();
+      } catch (e) { if (!stopped) toast2(e.message); }
     }
 
     function toast2(m) { if (typeof toast === "function") toast(m, 5000); else alert(m); }
@@ -281,6 +333,7 @@
            ${st.model ? `<button type="button" class="ghost small" data-r="useoff" data-off="${ar.suggest}">Use ${signed(ar.suggest)} For This Drive</button>` : ""}</p>` : "";
       main.innerHTML = `<div class="rcard"><h2>${head}</h2>
         <div class="rbar"><i style="width:${Math.min(100, st.pct || 0)}%"></i></div>
+        ${st.coverMissed ? `<p class="small warn">The cover picture couldn't be fetched, so these files have none.</p>` : ""}
         ${arLine ? `<p class="small ${ar.state === "found" && !going ? (ar.matched === ar.checked && ar.checked ? "ok" : "warn") : ar.state === "error" ? "err" : "muted"}">${esc(arLine)}</p>` : ""}${suggest}
         <p class="muted small">${st.dest === "library" ? "Into the library" : `Into ${esc(st.folder || "the folder")}`} · ${esc((info?.formats || []).find((f) => f.key === st.format)?.label || st.format)}</p>
         <table class="rtracks rprog"><tbody>${rows}</tbody></table>
@@ -304,7 +357,8 @@
       root.querySelectorAll("[data-r]").forEach((b) => { b.onclick = () => act(b.dataset.r); });
       root.querySelectorAll("[data-pick]").forEach((b) => { b.onclick = () => choose(+b.dataset.pick); });
       const dr = $("#rDrive");
-      if (dr) dr.onchange = () => { drive = drives.find((d) => d.drive === dr.value); pref.drive = drive.drive; keep(); lookup(); };
+      if (dr) dr.onchange = () => { if ($("#rArtist")) read(); drive = drives.find((d) => d.drive === dr.value); pref.drive = drive.drive; keep(); if (drive.toc) { ed = null; lookup(); } else noDisc(); };
+      const cf = $("#rCovFile"); if (cf) cf.onchange = () => takeCover(cf.files[0]);
       for (const id of ["#rArtist", "#rAlbum"]) { const x = $(id); if (x) x.onchange = () => checkOwned(); }
       root.querySelectorAll('input[name="rDest"]').forEach((x) => { x.onchange = fmtNote; });
       const f = $("#rFmt"); if (f) f.onchange = fmtNote;
@@ -325,6 +379,17 @@
       if (k === "rip") return rip();
       if (k === "all" || k === "none") { root.querySelectorAll("[data-on]").forEach((x) => { x.checked = k === "all"; }); return; }
       if (k === "blank") return blank();
+      if (k === "retry") return lookup(last);
+      if (k === "cover") return $("#rCovFile").click();
+      if (k === "nocover") { own = null; read(); return draw(); }
+      if (k === "skip") {
+        const n = ++asked;
+        if (!info) try { info = await call("/api/rip"); } catch { /* (FLAC alone is offered) */ }
+        if (stopped || n !== asked) return;
+        found = null;
+        if (ed && ed.disc_ === drive.discid) return draw();
+        return blank();
+      }
       if (k === "search") {
         const a = $("#rSA").value.trim(), b = $("#rSB").value.trim();
         if (!b) return toast2("Type the album's name to search for");

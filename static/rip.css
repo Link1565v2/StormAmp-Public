@@ -26,6 +26,8 @@
 .ripv .rsearch input { flex: 1 1 160px; }
 .ripv .ralbum { display: flex; gap: 16px; align-items: flex-start; }
 .ripv .rcover { width: 150px; height: 150px; border-radius: 8px; object-fit: cover; flex: none; background: var(--line); }
+.ripv .rcov { display: flex; flex-direction: column; gap: 6px; width: 150px; flex: none; }
+.ripv .rdisc select { max-width: 100%; }
 .ripv .rcover.none { display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 12px; }
 .ripv .rfields { flex: 1; display: grid; gap: 8px; min-width: 0; }
 .ripv .rfields label, .ripv .ropts label:not(.rchk) { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); }

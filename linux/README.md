@@ -61,9 +61,9 @@ say Ubuntu, Mint, Debian, Arch or Manjaro), or else the AppImage. How to install
   `sudo apt install ~/Downloads/StormAmpPlayer-<version>-x64.deb`.
 - **Arch package** (Arch, Manjaro, EndeavourOS): `sudo pacman -U ~/Downloads/StormAmpPlayer-<version>-x64.pkg.tar.xz`.
 
-The .deb and Arch package install to `/opt/StormAmp Player` and put **StormAmp** in the apps menu. (1.0.1's
-packages made that folder readable by root only, so it won't start for anyone else until a fixed package is out:
-`sudo chmod 755 "/opt/StormAmp Player"` gets round it.)
+The .deb and Arch package install to `/opt/StormAmp Player` and put **StormAmp** in the apps menu. (1.0.1's and
+1.0.2's packages made that folder readable by root only, so the app wouldn't start for anyone else, and couldn't update
+itself. Installing 1.0.3 or later by hand puts it right; so does `sudo chmod -R go+rX "/opt/StormAmp Player"`.)
 
 ## Building it
 
@@ -81,6 +81,15 @@ either on the computer, a throwaway container does it (in `linux/StormAmpPlayer`
 
     docker run --rm -v "$PWD":/src -w /src node:22 bash -c "apt-get update -qq && apt-get install -y -qq libarchive-tools \
       && npm install && npx electron-builder --linux AppImage deb pacman --x64 --arm64 && chown -R $(id -u):$(id -g) dist node_modules package-lock.json"
+
+Build it in a folder on a Linux filesystem (on a Linux server, say: copy `linux/StormAmpPlayer` without `dist` and
+`node_modules` to `/tmp`, and `chmod 755 helper/*/stormamp-helper` after a copy from Windows), not in a Windows or
+network folder: there the folders' modes come out wrong. `build/afterpack.js` makes the unpacked app's modes ordinary
+before packaging, and stops the build if anything is still not readable by everyone; `build/after-install.tpl`
+(electron-builder's own, plus a `chmod`) and `build/after-upgrade-pacman.sh` (the Arch package's `post_upgrade`, which
+electron-builder doesn't give it) put right a folder an older package left root-only, since dpkg and pacman keep a
+folder's old permissions on an upgrade. Check a build with `dpkg-deb -c` / `bsdtar -tvf`: `opt/StormAmp Player/`
+should be `drwxr-xr-x`.
 
 That makes six packages (about 100-135 MB each). electron-builder names the processor each kind's own way (`x86_64`
 AppImage, `amd64` .deb, `aarch64` Arch package); `publish.py` sorts that out. The app tells how it was installed from the

@@ -70,6 +70,8 @@ def fake_get(pid, url, params=None, **k):
 r = ripcd.lookup(TOC, get=fake_get, fetch=lambda u: (_ for _ in ()).throw(AssertionError("gnudb asked")))
 check("by disc ID: asked with the disc ID and the toc", asked and asked[0][1].endswith("/discid/49HHV7Eb8UKF3aQiNmu1GR8vKTY-")
       and asked[0][2]["toc"] == ripcd.toc_param(t), asked)
+check("by disc ID: only details MusicBrainz takes for a disc (media and discids are a 400)",
+      set(asked[0][2]["inc"].split("+")) <= {"recordings", "artist-credits", "release-groups", "labels", "artists"}, asked[0][2])
 rel = r["releases"][0] if r["releases"] else {}
 check("by disc ID: the release, the disc that has that ID picked (disc 2 of 2)", r["how"] == "disc" and rel.get("disc") == 2 and rel.get("discs") == 2, rel)
 check("by disc ID: its tracks, lengths and recordings", [x["title"] for x in rel.get("tracks", [])] == ["Hit the Lights", "The Four Horsemen"]
@@ -123,6 +125,74 @@ asked.clear()
 r = ripcd.lookup(TOC, words={"artist": "Metallica", "album": "Kill Em All"}, get=search_get)
 check("a search by words: asked with the number of tracks; a bad id never asked for", r["how"] == "search" and len(r["releases"]) == 1
       and "tracksmedium:6" in asked[0][2]["query"] and len(asked) == 2, asked)
+
+# ---- MusicBrainz slow or busy (28 Dec 2026): asked again till the time's up, then said in words
+def slow(fails_first, again=True):
+    clock, tries = [0.0], []
+
+    def get(pid, url, params=None, timeout=None, **k):
+        tries.append(timeout)
+        clock[0] += 10
+        if len(tries) <= fails_first:
+            raise ip.LookupError_("busy", again=again)
+        return "got it"
+    ask = ripcd.patient(get, 75, now=lambda: clock[0], sleep=lambda s: clock.__setitem__(0, clock[0] + s))
+    try:
+        return ask("musicbrainz", "u"), tries, clock[0]
+    except ip.LookupError_ as e:
+        return str(e), tries, clock[0]
+
+
+got = slow(3)
+check("busy three times, then answers: found", got[0] == "got it" and len(got[1]) == 4 and got[1][0] == 25, got)
+got = slow(99)
+check("never answers: given up on in good time", got[0] == "busy" and 3 < len(got[1]) < 10 and got[2] <= 85, got)
+got = slow(99, again=False)
+check("a plain no (404): asked once", len(got[1]) == 1, got)
+real_open = ip.urllib.request.urlopen
+
+
+def opens(err):
+    def f(req, timeout=None):
+        raise err
+    return f
+
+
+for err, want, again in [(ip.urllib.error.URLError(TimeoutError("_ssl.c:1015: The handshake operation timed out")), "took too long to answer", True),
+                         (TimeoutError("The read operation timed out"), "took too long to answer", True),
+                         (ip.urllib.error.HTTPError("u", 503, "busy", {}, None), "too busy", True),
+                         (ip.urllib.error.HTTPError("u", 404, "no", {}, None), "HTTP 404", False)]:
+    ip.urllib.request.urlopen = opens(err)
+    try:
+        ip._get("musicbrainz", "https://musicbrainz.org/x")
+        e = None
+    except ip.LookupError_ as ex:
+        e = ex
+    check(f"MusicBrainz {want}: said in words, asked again: {again}", e and want in str(e) and "_ssl" not in str(e) and e.again is again, e)
+ip.urllib.request.urlopen = real_open
+n = []
+
+
+def second_fails(pid, url, params=None, **k):
+    if url.endswith("/release"):
+        return {"releases": [{"id": REL["id"]}, {"id": REL["id"]}]}
+    n.append(1)
+    if len(n) > 1:
+        raise ip.LookupError_("no", again=False)
+    return REL
+
+
+r = ripcd.lookup(TOC, words={"artist": "", "album": "X"}, get=second_fails)
+check("a search whose second release can't be had keeps the first", len(r["releases"]) == 1 and not r["problems"], r)
+
+# ---- a cover of the person's own
+import base64  # noqa: E402
+JPG = b"\xff\xd8\xff\xe0" + b"x" * 50
+check("own cover: a JPEG or PNG taken, by what it is", ripcd.own_cover(base64.b64encode(JPG).decode()) == (JPG, "image/jpeg")
+      and ripcd.own_cover(base64.b64encode(b"\x89PNG\r\n\x1a\nzz").decode())[1] == "image/png")
+check("own cover: anything else, or a broken send, refused", raises(lambda: ripcd.own_cover(base64.b64encode(b"<svg>").decode())) and raises(lambda: ripcd.own_cover("!!"))
+      and raises(lambda: ripcd.own_cover(None)))
+check("own cover: too big refused", raises(lambda: ripcd.own_cover(base64.b64encode(JPG + b"x" * ripcd.OWN_LIMIT).decode())))
 
 # ---- a track's details, and where it goes
 m = lambda **k: json.dumps({"albumArtist": "AC/DC", "album": "Back: In Black?", "year": 1980, "number": 3, "title": "Hells Bells", "format": "flac", **k})

@@ -126,14 +126,38 @@ def _mb_release(r, toc_tracks=None, discid=None):
             "cover": bool((r.get("cover-art-archive") or {}).get("front"))}
 
 
+# (28 Dec 2026) MusicBrainz has spells of taking 10-20 s to connect, or answering 503 to most of what it's asked, while
+# everything else is quick: one 20 s try gave up on a disc it had. So a disc is asked for again until PATIENCE is up.
+PATIENCE = 75               # (s: for a disc, or a search and its releases)
+COVER_PATIENCE = 50         # (s: the app waits 60 for a cover)
+
+
+def patient(get, until, now=time.monotonic, sleep=time.sleep):
+    """get (as ip._get), asked again while the provider's out of reach or busy (LookupError_.again), till until."""
+    def ask(pid, url, params=None, **k):
+        wait = 2
+        while True:
+            try:
+                return get(pid, url, params, timeout=max(5, min(25, until - now())), **k)
+            except ip.LookupError_ as e:
+                if not e.again or now() + wait + 5 > until:
+                    raise
+            sleep(wait)
+            wait = min(wait + 2, 8)
+    return ask
+
+
 INC = "recordings+artist-credits+release-groups+labels+media+discids"
+# (28 Dec 2026: /discid refuses "media" and "discids" - HTTP 400, "not a valid option for the inc parameter" - and gives
+# both without being asked; with them in, no disc was ever found by its ID)
+INC_DISC = "recordings+artist-credits+release-groups+labels"
 
 
 def mb_by_disc(discid, toc, get=ip._get):
     """Releases with this disc ID, else (MusicBrainz's fuzzy lookup) with a table of contents like it."""
     n = len(toc["offsets"])
     try:
-        doc = get("musicbrainz", f"{ip.MB}/discid/{discid}", {"toc": toc_param(toc), "inc": INC, "fmt": "json"})
+        doc = get("musicbrainz", f"{ip.MB}/discid/{discid}", {"toc": toc_param(toc), "inc": INC_DISC, "fmt": "json"})
     except ip.LookupError_ as e:
         if "HTTP 404" in str(e):
             return [], None
@@ -154,7 +178,12 @@ def mb_search(artist, album, tracks, get=ip._get):
     for r in (doc.get("releases") or [])[:4]:
         if not r.get("id") or not MBID.fullmatch(r["id"]):
             continue
-        full = get("musicbrainz", f"{ip.MB}/release/{r['id']}", {"inc": INC, "fmt": "json"})
+        try:
+            full = get("musicbrainz", f"{ip.MB}/release/{r['id']}", {"inc": INC, "fmt": "json"})
+        except ip.LookupError_:
+            if not out:
+                raise
+            break                   # (the ones it did give are worth having)
         out.append(_mb_release(full, tracks))
     return out
 
@@ -238,6 +267,7 @@ def lookup(toc, words=None, get=ip._get, fetch=None):
     Returns {"discid", "freedb", "releases", "how", "problems"}."""
     toc = check_toc(toc)
     did, fid = disc_id(toc), freedb_id(toc)
+    get = patient(get, time.monotonic() + PATIENCE)
     problems, rel, how = [], [], None
     if words and (str(words.get("album") or "").strip()):
         try:
@@ -261,7 +291,8 @@ def cover(release, group=None, fetch=None, problems=None):
     """A release's front cover (500 px), else its release group's: (bytes, mime) or None. problems: a list that's
     given why, when the Cover Art Archive couldn't be asked (out of reach, an error of its own) - so None with
     nothing in it means there is no cover (its 404), and None with something means not known yet (audit 18 Dec:
-    app.rip_cover kept a timeout as "no cover")."""
+    app.rip_cover kept a timeout as "no cover"). Out of reach or busy: asked again till COVER_PATIENCE is up."""
+    until = time.monotonic() + COVER_PATIENCE
     for kind, mid in (("release", release), ("release-group", group)):
         if not mid or not MBID.fullmatch(mid):
             continue
@@ -269,15 +300,21 @@ def cover(release, group=None, fetch=None, problems=None):
         if fetch:
             got = fetch(url)
         else:
-            ip.PACE["coverart"].wait()
-            try:
-                req = urllib.request.Request(url, headers={"User-Agent": ip.AGENT})
-                with urllib.request.urlopen(req, timeout=ip.TIMEOUT) as r:
-                    got = (r.read(12_000_000), r.headers.get_content_type())
-            except (urllib.error.URLError, OSError) as e:
-                got = None
-                if getattr(e, "code", None) != 404 and problems is not None:
-                    problems.append(f"{kind}: {getattr(e, 'code', None) or getattr(e, 'reason', None) or type(e).__name__}")
+            while True:
+                ip.PACE["coverart"].wait()
+                try:
+                    req = urllib.request.Request(url, headers={"User-Agent": ip.AGENT})
+                    with urllib.request.urlopen(req, timeout=max(5, min(25, until - time.monotonic()))) as r:
+                        got = (r.read(12_000_000), r.headers.get_content_type())
+                except (urllib.error.URLError, OSError) as e:
+                    got, code = None, getattr(e, "code", None)
+                    if code != 404:
+                        if (code is None or code in (429, 502, 503, 504)) and time.monotonic() + 7 < until:
+                            time.sleep(2)
+                            continue
+                        if problems is not None:
+                            problems.append(f"{kind}: {code or getattr(e, 'reason', None) or type(e).__name__}")
+                break
         if got and got[0] and got[1] in ("image/jpeg", "image/png"):
             return got
     return None
@@ -509,6 +546,25 @@ def convert(ffmpeg, src, dest, fmt, run=ytdl.run_tree):
             except OSError:
                 pass
     return dest
+
+
+OWN_COVER = re.compile(r"[0-9a-f]{32}")
+OWN_LIMIT = 6 * 1024 * 1024
+
+
+def own_cover(b64):
+    """A cover picture of the person's own (28 Dec 2026), as the panel sends it: (bytes, mime). A JPEG or PNG only."""
+    try:
+        data = base64.b64decode(str(b64 or ""), validate=True)
+    except ValueError:
+        raise RipError("That picture didn't arrive whole: choose it again") from None
+    if len(data) > OWN_LIMIT:
+        raise RipError("That picture is too big", 413)
+    if data[:3] == b"\xff\xd8\xff":
+        return data, "image/jpeg"
+    if data[:8] == b"\x89PNG\r\n\x1a\n":
+        return data, "image/png"
+    raise RipError("The cover has to be a JPEG or PNG picture")
 
 
 def keep_cover(folder, data):

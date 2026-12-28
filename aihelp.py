@@ -1,6 +1,6 @@
 """The AI helper (26 Dec 2026, the user's): an AI the owner links to the server, for jobs a picture needs a look
 at. First use: suggesting Thunderstorm's strike points for a Custom picture (stormpics.py AI_PROMPT). Other uses
-can come later, each with its own switch; it's the owner's only, set up in Settings › Server › AI Helper.
+can come later, each with its own switch; it's the owner's only, set up in Settings › Services › AI Helper.
 
 Providers: OpenAI (ChatGPT), Anthropic (Claude), Google Gemini, with the owner's API key; or Ollama, an AI on a PC
 of their own (its address; no key). The key is kept locked (dpapi.protect: Windows DPAPI, or the server's key
@@ -238,7 +238,7 @@ class AiHelper:
         """Look for the model in use on the service's list, and keep what was found (status()'s "watch")."""
         c = dict(self.cfg)
         if not self.ready():
-            raise AiError(400, "The AI helper isn't set up: Settings › Server › AI Helper")
+            raise AiError(400, "The AI helper isn't set up: Settings › Services › AI Helper")
         pv, now = c["provider"], int(time.time())
         model = c.get("model") or PROVIDERS[pv]["model"]
         old = c.get("watch") or {}
@@ -381,7 +381,7 @@ class AiHelper:
         c = self.cfg
         pv = c.get("provider")
         if not self.ready():
-            raise AiError(400, "The AI helper isn't set up: Settings › Server › AI Helper")
+            raise AiError(400, "The AI helper isn't set up: Settings › Services › AI Helper")
         model = model or c.get("model") or PROVIDERS[pv]["model"]
         b64 = base64.b64encode(jpeg).decode("ascii") if jpeg else None
         try:

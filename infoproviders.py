@@ -78,11 +78,11 @@ IMAGE_URL = re.compile(
 
 
 class LookupError_(Exception):
-    """A provider couldn't be asked, or said no."""
+    """A provider couldn't be asked, or said no. again: it was out of reach or busy, so asking again may work."""
 
-    def __init__(self, msg, status=502):
+    def __init__(self, msg, status=502, again=False):
         super().__init__(msg)
-        self.status = status
+        self.status, self.again = status, again
 
 
 # ---------------------------------------------------------------- asking politely
@@ -108,7 +108,14 @@ PACE = {"musicbrainz": _Pace(1.05), "coverart": _Pace(1.05), "discogs": _Pace(1.
         "lastfm": _Pace(0.35), "theaudiodb": _Pace(0.35), "wikipedia": _Pace(0.35)}
 
 
-def _get(pid, url, params=None, headers=None, name=None):
+def why_not(e):
+    """Why a site couldn't be reached, in words: a timeout's own words are Python's ("_ssl.c:1015: The handshake
+    operation timed out")."""
+    r = getattr(e, "reason", e)
+    return "it took too long to answer" if isinstance(r, TimeoutError) or "timed out" in str(r) else r
+
+
+def _get(pid, url, params=None, headers=None, name=None, timeout=None):
     """A provider's JSON, one request at a time, named as StormAmp."""
     if params:
         url += ("&" if "?" in url else "?") + urllib.parse.urlencode(params)
@@ -118,16 +125,18 @@ def _get(pid, url, params=None, headers=None, name=None):
     req = urllib.request.Request(url, headers={"User-Agent": AGENT, "Accept": "application/json", **(headers or {})})
     who = name or (BY_ID.get(pid) or {}).get("name") or pid
     try:
-        with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+        with urllib.request.urlopen(req, timeout=timeout or TIMEOUT) as r:
             body = r.read(4_000_000)
     except urllib.error.HTTPError as e:
         if e.code in (401, 403):
             raise LookupError_(f"{who} refused the key (check it in Settings › Information Providers)", 400) from None
         if e.code == 429:
-            raise LookupError_(f"{who} is asking us to slow down; try again in a moment") from None
+            raise LookupError_(f"{who} is asking us to slow down; try again in a moment", again=True) from None
+        if e.code in (502, 503, 504):
+            raise LookupError_(f"{who} is too busy to answer just now (HTTP {e.code})", again=True) from None
         raise LookupError_(f"{who}: HTTP {e.code}") from None
     except (urllib.error.URLError, OSError) as e:
-        raise LookupError_(f"Couldn't reach {who} ({getattr(e, 'reason', e)})") from None
+        raise LookupError_(f"Couldn't reach {who} ({why_not(e)})", again=True) from None
     try:
         return json.loads(body)
     except ValueError:

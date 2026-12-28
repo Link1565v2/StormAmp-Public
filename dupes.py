@@ -1,4 +1,4 @@
-"""Duplicate songs in the Plex library (Settings › StormAmp › Duplicate songs): the same song
+"""Duplicate songs in the Plex library (Settings › Library › Duplicate songs): the same song
 there more than once. Read-only: it finds them, and you decide what to do in Plex.
 
 The same song: the same main artist, the same title (ignoring "feat. …", bracketed extras and
