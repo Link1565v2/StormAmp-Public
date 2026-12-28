@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- the adaptive launcher icon's background: the icons' dark square (make_icons.py's BG) -->
+    <color name="ic_launcher_bg">#1C1A16</color>
+</resources>

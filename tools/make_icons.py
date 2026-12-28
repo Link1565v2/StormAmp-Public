@@ -11,7 +11,7 @@ is drawn at that size from its lines.
 Writes static/icons/ (with the header's logo as two stencils, brand-mark.png the radio and letters and
 brand-bolt.png the bolt, which the page colours itself so the ink follows the light or dark theme and the bolt
 the person's accent colour, and the TV's word split the same way: word_stencils), branding/, the
-Android and watch launcher icons, the Linux app's icons, the Samsung TV icon and logo, CleanFrame's stormamp.svg (still the plain S,
+Android and watch launcher icons (the plain picture and the adaptive icon's layers), the Linux app's icons, the Samsung TV icon and logo, CleanFrame's stormamp.svg (still the plain S,
 from logo-mark.svg), and tools/tray/stormamp.ico (StormAmp.exe's tray icon) with the Windows app's app.ico.
 The logo and wordmark are put together from the logo and their STORMAMP lettering, kept as it was drawn in
 tools/lettering-logo.png and tools/lettering-wordmark.png.
@@ -194,6 +194,21 @@ def icon(n, maskable=False, server=False):
     return out
 
 
+def adaptive(n, mono=False):
+    """Android's adaptive launcher icon layers (108 dp, n px): the radio on a clear square, small enough that
+    its rounded corners stay inside the 66 dp circle every launcher shape keeps (circle, squircle, the watch's
+    round face), over the dark background colour (ic_launcher_bg). mono: the same shape all white, the
+    layer Android 13+ tints for themed icons (the bolt keeps the dark edge the S has round it)."""
+    R, r = n * 33 / 108, 110 / VW              # (the safe circle's radius; the radio's corner radius / width)
+    lo, hi = 0.0, 1.0
+    for _ in range(40):                        # the widest radio whose corners' arcs stay in the circle
+        w = (lo + hi) / 2 * n; h = w * VH / VW; c = r * w
+        lo, hi = (w / n, hi) if math.hypot(w / 2 - c, h / 2 - c) + c <= R else (lo, w / n)
+    tw = 2 * math.floor(lo * n / 2); k = tw / VW
+    m = mark(n, n, k, k, (n - tw) / 2, (n - VH * k) / 2)
+    return [WHITE + (p[3],) if p[3] else p for p in m] if mono else m
+
+
 def path(rel):
     p = os.path.join(TO, *rel.split("/"))
     os.makedirs(os.path.dirname(p), exist_ok=True)
@@ -299,6 +314,11 @@ if __name__ == "__main__":
     save("static/icons/icon-512.png", 512, 512, icon(512), "tizen/icon.png", "linux/StormAmpPlayer/build/icon.png",
          "linux/StormAmpPlayer/src/icon.png")
     save("static/icons/maskable-512.png", 512, 512, icon(512, True))
+    # the adaptive launcher icon (mipmap-anydpi-v26/ic_launcher.xml, phone and watch; ic_launcher.png stays for
+    # anything that reads the plain picture): 108 dp at xxxhdpi = 432 px
+    for layer, mono in (("foreground", False), ("monochrome", True)):
+        rel = res.replace("ic_launcher.png", f"ic_launcher_{layer}.png")
+        save("android/app" + rel, 432, 432, adaptive(432, mono), "android/wear" + rel)
     bw, bh = 160, round(160 * VH / VW)                                             # (160 x 107)
     for part, rel in ((INK, "brand-mark"), (S["bolt"], "brand-bolt")):             # white shapes: the page colours them
         c = [round(255 * v) for v in cover(part, bw, bh, bw / VW, bh / VH)]
