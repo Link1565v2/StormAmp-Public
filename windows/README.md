@@ -186,7 +186,11 @@ again on every call). Nothing to install on the PC:
   Artist and Album Folders or straight in; FLAC as it is, other formats made by the server and sent back.
   Opus gets its cover put in here (ffmpeg leaves it out); WAV keeps only basic tags.
 - Before ripping it warns when the library has the album already (the strict match New Releases uses: a
-  deluxe or live edition is its own), and a file already there is never replaced (but for **Rip Bad Tracks Again**, above). One rip at a time; Cancel
+  deluxe or live edition is its own). When any of the tracks are where they'd go already (the same name, in any format:
+  `ripcd.there` for the library, `CdRip.There` for a folder) it asks first: **Replace Files** (each old file goes once
+  the new one's finished, one in another format too; in the library the owner only, as deleting is), or **Save In
+  Another Folder** (`[Year] Album-1`, `-2`...). Otherwise a file already there is never replaced (but for **Rip Bad
+  Tracks Again**, above). One rip at a time; Cancel
   stops after the sector it's on, and what's finished stays. A swapped disc is refused (its disc ID is checked
   against the one looked up). **Eject When Done**, and Eject and Open Folder after.
 

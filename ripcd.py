@@ -499,7 +499,8 @@ def meta_of(raw):
     if not fmt:
         raise RipError("That isn't a format StormAmp rips to")
     out = {"albumArtist": txt("albumArtist"), "album": txt("album"), "year": ytdl.year_of(m.get("year")),
-           "number": num("number"), "title": txt("title"), "disc": num("disc") or 1, "discs": num("discs") or 1, "format": fmt}
+           "number": num("number"), "title": txt("title"), "disc": num("disc") or 1, "discs": num("discs") or 1, "format": fmt,
+           "copy": (num("copy") or 0) if (num("copy") or 0) < 100 else 0}      # (saved again beside an earlier rip: "Album-1")
     if not out["title"] or not out["number"]:
         raise RipError("A track needs its number and title")
     return out
@@ -512,11 +513,32 @@ def place(root, m):
     num = (f"{m['disc']}-" if m["discs"] > 1 else "") + f"{m['number']:02d}. "
     dest = ytdl.place(root, t, FORMATS[m["format"]][1])
     folder, name = os.path.split(dest)
+    if m.get("copy"):
+        folder += f"-{m['copy']}"
     dest = os.path.join(folder, ytdl.safe(num + name, 160))
     base = os.path.normcase(os.path.normpath(root)).rstrip("\\/")
     if not os.path.normcase(os.path.normpath(dest)).startswith(base + os.sep):
         raise RipError("That track's details don't make a place in the music folder")
     return dest
+
+
+EXTS = sorted({v[1] for v in FORMATS.values()})
+
+
+def same_name(dest):
+    """The files there already of this track's name, in any format StormAmp rips to."""
+    stem = os.path.splitext(dest)[0]
+    return [p for p in (f"{stem}.{x}" for x in EXTS) if os.path.isfile(p)]
+
+
+def there(root, metas):
+    """A rip about to be made (each track's meta_of): is it there already? {"there": how many of the tracks are, "of",
+    "where": the album's folder (from the music folder), "copy": the first free number for another folder beside it
+    ("Album-1"), 0 when there's none, "as": that folder's name}. (28 Dec 2026)"""
+    n = sum(1 for m in metas if same_name(place(root, {**m, "copy": 0})))
+    first = os.path.dirname(place(root, {**metas[0], "copy": 0}))
+    copy = next((k for k in range(1, 100) if not os.path.exists(f"{first}-{k}")), 0)
+    return {"there": n, "of": len(metas), "where": os.path.relpath(first, root), "copy": copy, "as": f"{os.path.basename(first)}-{copy}" if copy else ""}
 
 
 def stamp(path):

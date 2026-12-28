@@ -363,6 +363,31 @@ st, d = post("/api/rip/track", LIBRARY, BETTER, {**QA, "replace": put_tok})
 check("with it, the better read takes its place, and a new token comes back", st == 200 and open(there, "rb").read() == BETTER and d.get("put") not in ("", put_tok), f"{st} {d}")
 st, d2 = post("/api/rip/track", LIBRARY, FLAC, {**QA, "replace": put_tok})
 check("the old token is no use once the file's changed", st == 409 and open(there, "rb").read() == BETTER, f"{st} {d2}")
+# (28 Dec) ripped already: asked about, then replaced (the owner only) or saved in another folder
+def ask(who, tracks, folder=0, **album):
+    return post("/api/rip/there", who, json.dumps({"folder": folder, "album": {**json.loads(meta(1, "x", album="Twice")), **album}, "tracks": tracks}).encode())
+T2 = [{"number": 1, "title": "One"}, {"number": 2, "title": "Two"}]
+st, d = ask(LIBRARY, T2)
+check("ripped already? not yet", st == 200 and d["there"] == 0 and d["of"] == 2, f"{st} {d}")
+st, d = post("/api/rip/track", LIBRARY, FLAC, {"meta": meta(1, "One", album="Twice"), "folder": "0"})
+one = os.path.join(MUSIC, d["name"])
+st, d = ask(LIBRARY, T2)
+check("one of two, where, and the next folder's name; not theirs to replace", st == 200 and (d["there"], d["copy"], d["replace"]) == (1, 1, False) and d["as"].endswith("Twice-1") and os.path.join(MUSIC, d["where"]) == os.path.dirname(one), f"{st} {d}")
+st, d = ask(OWNER, T2, format="mp3-320")
+check("in another format it's there all the same, and the owner may replace it", st == 200 and d["there"] == 1 and d["replace"] is True, f"{st} {d}")
+check("ripped already? someone who can't rip into the library isn't told", ask(FOLDER, T2)[0] == 403)
+check("ripped already? nonsense refused", ask(OWNER, [])[0] == 400 and ask(OWNER, [{"number": 1}])[0] == 400 and ask(OWNER, T2, folder=9)[0] == 409)
+QR = {"meta": meta(1, "One", album="Twice"), "folder": "0", "clash": "replace"}
+st, d = post("/api/rip/track", LIBRARY, BETTER, QR)
+check("replacing in the library: only the owner", st == 403 and open(one, "rb").read() == FLAC, f"{st} {d}")
+mp3 = one[:-5] + ".mp3"
+with open(mp3, "wb") as f:
+    f.write(b"old")
+st, d = post("/api/rip/track", OWNER, BETTER, QR)
+check("the owner's replaces the file, and the same track's MP3 goes", st == 200 and open(one, "rb").read() == BETTER and not os.path.exists(mp3) and d["note"] == "", f"{st} {d}")
+st, d = post("/api/rip/track", LIBRARY, FLAC, {"meta": json.dumps({**json.loads(meta(1, "One", album="Twice")), "copy": 1}), "folder": "0"})
+check("another folder: beside it, the first left", st == 200 and os.path.dirname(os.path.join(MUSIC, d["name"])) == os.path.dirname(one) + "-1" and open(one, "rb").read() == BETTER, f"{st} {d}")
+check("and the next is -2", ask(LIBRARY, T2)[1]["copy"] == 2)
 st, d = post("/api/rip/track", LIBRARY, FLAC, {"meta": meta(1, "Mine", album="Own Cover"), "folder": "0", "own": own, "release": "11111111-2222-3333-4444-555555555555"})
 f = next((x for x in music() if "Own Cover" in x and x.endswith("cover.jpg")), None)
 check("a track ripped with it: it's the album folder's cover.jpg, not the release's", st == 200 and f and open(os.path.join(MUSIC, f), "rb").read() == PIC, f"{st} {d} {music()}")

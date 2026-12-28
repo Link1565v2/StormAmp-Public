@@ -362,7 +362,7 @@
       }
       if (stopped || ownedFor !== key || !$("#rOwned")) return;
       $("#rOwned").hidden = !owned;
-      $("#rOwned").textContent = owned ? `Your library has ${b} by ${a} already. Ripping it again adds another copy; a file already there is never replaced.` : "";
+      $("#rOwned").textContent = owned ? `Your library has ${b} by ${a} already. ${canMend ? "If these tracks are there under the same names, you're asked whether to replace them." : "Ripping it again adds another copy; a file already there is never replaced."}` : "";
     }
 
     function read() {
@@ -391,9 +391,47 @@
                     album: { artist, album: ed.album || unknownAlbum(), year: parseInt(ed.year, 10) || null, genre: ed.genre, disc: ed.disc, discs: ed.discs,
                              release: ed.release, group: ed.group, discid: drive.discid, ownCover: own?.token || "" },
                     tracks: tracks.map((t) => ({ n: t.n, title: t.title || `Track ${t.n}`, artist: t.artist || artist, recording: t.recording })) };
-      const why = PC.ripStart(JSON.stringify(job));
-      if (why) return toast2(why);
+      begin(job);
+    }
+
+    // a rip begun; one whose tracks are there already is asked about first (28 Dec 2026): the server looks in the
+    // library, the app in a folder (its status is then "clash"). An older app just leaves files that are there
+    let waiting = null;                 // (the rip being asked about)
+    async function begin(job, clash) {
+      waiting = null;
+      if (canMend && !clash && job.dest === "library") {
+        const b = $('[data-r="rip"]');
+        if (b) b.disabled = true;
+        let had = null;
+        const a = job.album;
+        try {
+          had = await call("/api/rip/there", { folder: job.libFolder, album: { albumArtist: a.artist, album: a.album, year: a.year, disc: +a.disc || 1, discs: Math.max(+a.disc || 1, +a.discs || 1), format: job.format },
+                                               tracks: job.tracks.map((t) => ({ number: t.n, title: t.title })) });
+        } catch { had = null; }         // (couldn't look: a file that's there is left as it is, and said)
+        if (stopped || !$("#rArtist")) return;
+        if (b) b.disabled = false;
+        if (had?.there) return clashed(job, had);
+      }
+      const why = PC.ripStart(JSON.stringify({ ...job, clash: clash?.how || (canMend ? "ask" : ""), copy: clash?.copy || 0 }));
+      if (why) { if (clash) draw(); return toast2(why); }
+      waiting = job;
       progress(JSON.parse(PC.ripStatus()));
+    }
+
+    function clashed(job, st) {
+      waiting = null;
+      const n = st.there, all = n === st.of;
+      main.innerHTML = `<div class="rcard"><h2>Ripped Already</h2>
+        <p>${all ? (n === 1 ? "This track is" : `All ${n} tracks are`) : `${n} of these ${st.of} tracks ${n === 1 ? "is" : "are"}`} there already, in <b>${esc(st.where)}</b>${job.dest === "library" ? " in the library" : ""}.</p>
+        ${st.replace ? `<p class="muted small"><b>Replace Files</b> puts the new files in place of the old ones, each once it's finished. The old ones can't be got back.</p>`
+          : `<p class="muted small">Only the owner can replace files in the library.</p>`}
+        ${st.copy ? `<p class="muted small"><b>Save In Another Folder</b> keeps both: the new files go in <b>${esc(st.as)}</b>, beside the old ones.${job.dest === "library" ? " The album's name is the same, so Plex may show them as one album with each track twice." : ""}</p>` : ""}
+        <p class="rbtns"><button type="button" class="ghost" data-clash="">Cancel</button>${st.replace ? `<button type="button" class="ghost" data-clash="replace">Replace Files</button>` : ""}${st.copy ? `<button type="button" class="primary" data-clash="copy">Save In Another Folder</button>` : ""}</p></div>`;
+      root.querySelectorAll("[data-clash]").forEach((b) => { b.onclick = () => {
+        const how = b.dataset.clash;
+        if (!how) return draw();
+        begin(job, { how, copy: how === "copy" ? st.copy : 0 });
+      }; });
     }
 
     // (nothing typed: named by when it was ripped, so two discs nobody knows don't share a folder)
@@ -430,6 +468,7 @@
     let shown = null;
     function progress(st, past) {
       if (!st || st.state === "idle") return;
+      if (st.state === "clash") { if (waiting) clashed(waiting, st); return; }
       shown = st;
       const going = st.state === "reading";
       const rows = (st.tracks || []).map((t) => `<tr class="rs-${esc(t.state)}"><td>${t.n}</td><td>${esc(t.title)}</td>`
@@ -438,7 +477,7 @@
         + `${going && canMend && t.state === "reading" ? `<br><button type="button" class="ghost small" data-skip="${t.n}">Skip This Track</button>` : ""}</td>`
         + `<td class="small">${t.report ? `<span class="${t.report === "Possible Errors" ? "err" : t.report === "Read Cleanly" ? "ok" : "warn"}">${esc(t.report)}</span>`
           + (t.bad ? ` · ${t.bad} unreadable sector${t.bad === 1 ? "" : "s"} left silent` : "") + (t.unsure ? ` · ${t.unsure} sector${t.unsure === 1 ? "" : "s"} unsure` : "")
-          + (t.crc ? ` <span class="muted">CRC ${esc(t.crc)}</span>` : "") + arWord(t.ar, st) + (t.again ? ` · <span class="muted">${esc(AGAIN_WORD[t.again] || "")}${t.againWhy ? `: ${esc(t.againWhy)}` : ""}</span>` : "") + spotsHtml(t) : t.again && t.state === "skipped" ? `<span class="muted">${esc(AGAIN_WORD[t.again] || "")}${t.againWhy ? `: ${esc(t.againWhy)}` : ""}</span>` : ""}${t.error ? `${t.report ? " · " : ""}<span class="err">${esc(t.error)}</span>` : ""}</td></tr>`).join("");
+          + (t.crc ? ` <span class="muted">CRC ${esc(t.crc)}</span>` : "") + arWord(t.ar, st) + (t.again ? ` · <span class="muted">${esc(AGAIN_WORD[t.again] || "")}${t.againWhy ? `: ${esc(t.againWhy)}` : ""}</span>` : "") + spotsHtml(t) : t.again && t.state === "skipped" ? `<span class="muted">${esc(AGAIN_WORD[t.again] || "")}${t.againWhy ? `: ${esc(t.againWhy)}` : ""}</span>` : ""}${t.note ? ` · <span class="warn">${esc(t.note)}</span>` : ""}${t.error ? `${t.report ? " · " : ""}<span class="err">${esc(t.error)}</span>` : ""}</td></tr>`).join("");
       const head = going ? `Ripping <span class="n">${esc(st.album)}</span> by <span class="n">${esc(st.artist)}</span>`
         : st.state === "done" ? `<span class="n">${esc(st.album)}</span>${st.failed || st.skipped ? [`${st.done} ripped`, st.failed ? `${st.failed} failed` : "", st.skipped ? `${st.skipped} skipped` : ""].filter(Boolean).join(", ") : " ripped"}`
         : st.state === "cancelled" ? `Cancelled${st.done ? `: ${st.done} track${st.done === 1 ? "" : "s"} finished and kept` : ""}`

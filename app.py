@@ -12424,6 +12424,16 @@ class Handler(BaseHTTPRequestHandler):
             if p == "/api/rip/owned" and post:
                 b = self._body()
                 return self._send(200, {"owned": rip_owned(b.get("artist"), b.get("album"))})
+            if p == "/api/rip/there" and post:          # (28 Dec 2026: ripped before? asked about before anything's read)
+                if "rip.library" not in g:
+                    raise ApiError(403, "The owner hasn't let you rip into the library")
+                b = self._body()
+                ts = b.get("tracks")
+                if not isinstance(ts, list) or not 0 < len(ts) < 100 or not all(isinstance(t, dict) for t in ts) or not isinstance(b.get("album"), dict):
+                    raise ApiError(400, "Expected the album and its tracks")
+                root = rip_root(b.get("folder"))
+                got = ripcd.there(root, [ripcd.meta_of(json.dumps({**b["album"], "number": t.get("number"), "title": t.get("title")})) for t in ts])
+                return self._send(200, {**got, "replace": bool(self.owner)})
             if p == "/api/rip/cover" and post:
                 return self._send(200, {"own": rip_own_add(self.uid, self._body().get("data"))})
             if p == "/api/rip/cover" and not post:
@@ -12443,6 +12453,11 @@ class Handler(BaseHTTPRequestHandler):
                     root = rip_root(int(one("folder")) if one("folder").isdigit() else -1)
                     dest = ripcd.place(root, meta)
                     over = rip_put_of(self.uid, one("replace"), dest) if one("replace") else None
+                    old = []
+                    if one("clash") == "replace" and not over:      # (Replace Files: the owner only, as deleting is)
+                        if not self.owner:
+                            raise ripcd.RipError("Only the owner can replace files in the library", 403)
+                        over, old = ripcd.stamp(dest), [f for f in ripcd.same_name(dest) if os.path.normcase(f) != os.path.normcase(dest)]
                 except (ripcd.RipError, ytdl.DownloadError):
                     self._rip_let_go()      # (refused before the track was read: audit 18 Dec)
                     raise
@@ -12454,6 +12469,12 @@ class Handler(BaseHTTPRequestHandler):
                         os.remove(src)
                     except OSError:
                         pass
+                note = ""
+                for f in old:                   # (the same track in another format, once the new one's in its place)
+                    try:
+                        os.remove(f)
+                    except OSError:
+                        note = f"The old {os.path.splitext(f)[1][1:].upper()} file couldn't be removed"
                 if one("own"):
                     ripcd.keep_cover(os.path.dirname(dest), (rip_own_get(self.uid, one("own")) or (None,))[0])
                 elif one("release") or one("group"):
@@ -12463,8 +12484,8 @@ class Handler(BaseHTTPRequestHandler):
                         ytdl_refresh(dest)
                     except (PlexError, ApiError, OSError) as e:
                         print(f"Rip CD: Plex wasn't asked to look ({type(e).__name__})", flush=True)
-                print(f"Rip CD: {user_info(self.uid)['name']} {'read a track again for' if over else 'ripped a track into'} the library ({ripcd.FORMATS[meta['format']][0]})", flush=True)
-                return self._send(200, {"ok": True, "name": os.path.relpath(dest, root), "put": rip_put_add(self.uid, dest)})
+                print(f"Rip CD: {user_info(self.uid)['name']} {'replaced a track in' if over else 'ripped a track into'} the library ({ripcd.FORMATS[meta['format']][0]})", flush=True)
+                return self._send(200, {"ok": True, "name": os.path.relpath(dest, root), "put": rip_put_add(self.uid, dest), "note": note})
             if p == "/api/rip/convert" and post:
                 if "rip.folder" not in g:
                     self._rip_let_go()

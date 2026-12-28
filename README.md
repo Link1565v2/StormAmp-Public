@@ -1395,7 +1395,8 @@ again until two reads agree; or thoroughly, for a damaged disc, up to 40 tries; 
 **into the library** (one of Plex's music folders, as `Album Artist\[Year] Album\NN. Title`, Plex told to look) or
 **into a folder** on that PC of the person's choosing. FLAC, ALAC, MP3 (320 or V0), AAC, Opus or WAV: anything but
 FLAC is made by the server's ffmpeg. It warns when the library has that album already (the strict match New
-Releases uses), and never replaces a file that's there, but for a better read of a track it has just ripped
+Releases uses). Tracks that are there already are asked about: replace them (in the library, the owner only) or save in
+another folder, `Album-1`. Otherwise it never replaces a file, but for a better read of a track it has just ripped
 (**Rip Bad Tracks Again**, for the ones with possible errors). A stuck track can be skipped, and **Past Rips** keeps
 how each rip went, with the times to listen at. Who may: **Settings › People › CDs** — Rip CDs, and Rip To
 Library and/or Rip To Folder (`ripcd.py`; checks: `python tests\check_ripcd.py`, and `windows/rip-selftest`).

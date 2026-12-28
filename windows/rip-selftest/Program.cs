@@ -46,6 +46,7 @@ sealed class Tests
             DamagedDiscs();
             Rips(tmp.FullName);
             BadTracksAgain(tmp.FullName);
+            RippedAlready(tmp.FullName);
             Parsing();
             OverHttp(tmp.FullName);
             Sweeping(tmp.FullName);
@@ -577,6 +578,55 @@ sealed class Tests
         Check(S(1, "state") == "done" && S(1, "again") == "cancelled" && File.ReadAllBytes(F(2)).AsSpan().SequenceEqual(two), "Cancel while reading again: the first file stays", rip.StatusJson());
     }
 
+    // ---- (28 Dec 2026) a CD that's been ripped already: asked about, then replaced or saved beside it
+    void RippedAlready(string tmp)
+    {
+        string into = Path.Combine(tmp, "already");
+        var cd = new FakeCd();
+        var server = new FakeServer();
+        var rip = new CdRip(_ => cd, server, Path.Combine(tmp, "already-work"));
+        string Job(string clash, int copy = 0, string fmt = "flac", bool albums = true, string dest = "folder") => new JsonObject
+        {
+            ["drive"] = "Z:", ["dest"] = dest, ["libFolder"] = 0, ["format"] = fmt, ["mode"] = "fast", ["accuraterip"] = false, ["albumFolders"] = albums, ["clash"] = clash, ["copy"] = copy,
+            ["album"] = new JsonObject { ["artist"] = "The Testers", ["album"] = "Twice", ["year"] = 1999 },
+            ["tracks"] = new JsonArray(new JsonObject { ["n"] = 1, ["title"] = "A" }, new JsonObject { ["n"] = 2, ["title"] = "B" }),
+        }.ToJsonString();
+        JsonNode Go(string job) { rip.Start(CdRip.Parse(job, into)); rip.Wait(TimeSpan.FromSeconds(60)); return JsonNode.Parse(rip.StatusJson())!; }
+        string dir = Path.Combine(into, "The Testers", "[1999] Twice"), a = Path.Combine(dir, "01. A.flac"), b = Path.Combine(dir, "02. B.flac");
+        var st = Go(Job("ask"));
+        Check(st["state"]!.ToString() == "done" && File.Exists(a), "nothing there: ripped without a question", rip.StatusJson());
+        File.WriteAllText(a, "old"); File.Delete(b);
+        int reads = cd.Reads;
+        st = Go(Job("ask"));
+        Check(st["state"]!.ToString() == "clash" && st["there"]!.GetValue<int>() == 1 && st["of"]!.GetValue<int>() == 2 && st["where"]!.ToString() == dir && st["as"]!.ToString() == "[1999] Twice-1"
+              && !rip.Running && cd.Reads == reads && File.ReadAllText(a) == "old", "there already: asked, and nothing read or touched", rip.StatusJson());
+        Check(rip.Again() != "", "and there's no rip of it to read again");
+        st = Go(Job("copy", 1));
+        Check(st["done"]!.GetValue<int>() == 2 && File.Exists(Path.Combine(dir + "-1", "01. A.flac")) && File.ReadAllText(a) == "old", "another folder: \"-1\" beside it, the first left as it was", rip.StatusJson());
+        Check(Go(Job("ask"))["as"]!.ToString() == "[1999] Twice-2", "and the next would be -2");
+        st = Go(Job(""));
+        Check(st["failed"]!.GetValue<int>() == 1 && File.ReadAllText(a) == "old", "not asked (an older page): the file there is left, as before", rip.StatusJson());
+        File.WriteAllText(Path.ChangeExtension(a, ".mp3"), "old mp3"); File.WriteAllText(Path.Combine(dir, "03. C.flac"), "other");
+        st = Go(Job("replace"));
+        Check(st["done"]!.GetValue<int>() == 2 && new FileInfo(a).Length > 1000 && !File.Exists(Path.ChangeExtension(a, ".mp3")) && File.ReadAllText(Path.Combine(dir, "03. C.flac")) == "other",
+              "replaced: the new file in the old one's place, its MP3 gone too, other tracks left", rip.StatusJson());
+        File.WriteAllText(a, "old"); cd.Dead.UnionWith(Enumerable.Range(0, 180)); server.ConvertFails = true;
+        File.WriteAllText(Path.ChangeExtension(a, ".mp3"), "old mp3");
+        st = Go(Job("replace", fmt: "mp3-320"));
+        Check(st["failed"]!.GetValue<int>() == 2 && File.ReadAllText(a) == "old" && File.ReadAllText(Path.ChangeExtension(a, ".mp3")) == "old mp3", "a track that can't be made: its old files stay", rip.StatusJson());
+        cd.Dead.Clear(); server.ConvertFails = false;
+        // straight in the folder: a second copy gets a folder of its own
+        into = Path.Combine(tmp, "already-flat");
+        Go(Job("ask", albums: false));
+        st = Go(Job("ask", albums: false));
+        Check(st["state"]!.ToString() == "clash" && st["as"]!.ToString() == "Twice-1", "straight in the folder: another folder named for the album", rip.StatusJson());
+        Go(Job("copy", 1, albums: false));
+        Check(File.Exists(Path.Combine(into, "Twice-1", "02. B.flac")), "and it's put there");
+        // the library: the answer goes to the server with each track
+        Go(Job("replace", dest: "library")); Go(Job("copy", 3, dest: "library"));
+        Check(server.Library.Count == 4 && server.Library[0].EndsWith("&clash=replace") && !server.Library[2].Contains("clash") && Uri.UnescapeDataString(server.Library[2]).Contains("\"copy\":3"), "library: the server's told which", string.Join("\n", server.Library));
+    }
+
     void Parsing()
     {
         CdMode M(string extra) => CdRip.Parse("""{"drive":"D:","dest":"library","format":"flac",X"album":{"artist":"A","album":"B"},"tracks":[{"n":1,"title":"T"}]}""".Replace("X", extra), null).Mode;
@@ -625,10 +675,10 @@ sealed class Tests
             var flac = Path.Combine(tmp, "post.flac");
             File.WriteAllBytes(flac, [(byte)'f', (byte)'L', (byte)'a', (byte)'C', 1, 2, 3, 4]);
             var real = new RipServer(new ServerApi(() => http.Base, _ => null));
-            string put = "", token = "", why = "";
-            try { (put, token) = real.ToLibrary(flac, "folder=0&scan=1", default).GetAwaiter().GetResult(); }
+            string put = "", token = "", note = "", why = "";
+            try { (put, token, note) = real.ToLibrary(flac, "folder=0&scan=1", default).GetAwaiter().GetResult(); }
             catch (HttpRequestException e) { why = e.Message; }
-            Check(put == "The Testers\\x.flac" && token == "tok", "RipServer.ToLibrary: the track sent gets past the server's guard, and its answer read", why);
+            Check(put == "The Testers\\x.flac" && token == "tok" && note == "n", "RipServer.ToLibrary: the track sent gets past the server's guard, and its answer read", why);
             var to = Path.Combine(tmp, "post.mp3");
             why = "";
             try { real.Convert(flac, "mp3-320", to, default).GetAwaiter().GetResult(); }
@@ -717,21 +767,22 @@ sealed class FakeServer : IRipServer
     public readonly List<byte[]> SentFlac = [];
     public string? Refuse;
     public JsonNode? Ar;
-    public bool ArFails, Old;                  // (Old: a server from before a ripped file could be replaced)
+    public bool ConvertFails, ArFails, Old;                  // (Old: a server from before a ripped file could be replaced)
     public Task<JsonNode?> AccurateRip(AccurateRip.Ids ids, CancellationToken ct) =>
         ArFails ? throw new HttpRequestException("Couldn't reach AccurateRip") : Task.FromResult(Ar?.DeepClone() ?? JsonNode.Parse("""{"found":false,"responses":[]}"""));
     public Task<byte[]?> Cover(string release, string group, CancellationToken ct) => CoverFails ? throw new HttpRequestException("HTTP 503") : Task.FromResult<byte[]?>(CoverBytes);
     public bool CoverFails;
     public static readonly byte[] Mine = [.. CoverBytes, 1, 2, 3];
     public Task<byte[]?> OwnCover(string token, CancellationToken ct) => Task.FromResult(token == new string('a', 32) ? Mine : null);
-    public Task<(string Name, string Put)> ToLibrary(string flac, string query, CancellationToken ct)
+    public Task<(string Name, string Put, string Note)> ToLibrary(string flac, string query, CancellationToken ct)
     {
         if (Refuse != null) throw new HttpRequestException(Refuse, null, System.Net.HttpStatusCode.Forbidden);
         Library.Add(query); SentFlac.Add(File.ReadAllBytes(flac));
-        return Task.FromResult(("The Testers\\x.flac", Old ? "" : $"put{Library.Count}"));
+        return Task.FromResult(("The Testers\\x.flac", Old ? "" : $"put{Library.Count}", ""));
     }
     public Task Convert(string flac, string format, string to, CancellationToken ct)
     {
+        if (ConvertFails) throw new HttpRequestException("no");
         Converted.Add(format);
         File.WriteAllBytes(to, [0x49, 0x44, 0x33, 3, 0, 0, 0, 0, 0, 0]);   // (an empty ID3 tag: the stand-in's "MP3")
         return Task.CompletedTask;
@@ -783,7 +834,7 @@ sealed class FakeHttp : IDisposable
                     string path = c.Request.Url?.AbsolutePath ?? "";
                     lock (Posts) { Posts.Add(c.Request.HttpMethod + " " + path); Got += body.Length; }
                     if (path == "/api/rip/convert") { say = [0x49, 0x44, 0x33, 3, 0, 0, 0, 0, 0, 0]; type = "audio/mpeg"; }
-                    else say = System.Text.Encoding.UTF8.GetBytes("""{"ok": true, "name": "The Testers\\x.flac", "put": "tok"}""");
+                    else say = System.Text.Encoding.UTF8.GetBytes("""{"ok": true, "name": "The Testers\\x.flac", "put": "tok", "note": "n"}""");
                 }
                 c.Response.ContentType = type;
                 c.Response.ContentLength64 = say.Length;

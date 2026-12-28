@@ -13,7 +13,7 @@ public interface IRipServer
     Task<byte[]?> OwnCover(string token, CancellationToken ct);
     /// <summary>A tagged FLAC put into one of Plex's music folders: where it went (from the music folder), and the
     /// server's word for having put it there ("" from an older one), which lets this rip replace it with a better read.</summary>
-    Task<(string Name, string Put)> ToLibrary(string flac, string query, CancellationToken ct);
+    Task<(string Name, string Put, string Note)> ToLibrary(string flac, string query, CancellationToken ct);
     /// <summary>A tagged FLAC made into another format by the server, written to <paramref name="to"/>.</summary>
     Task Convert(string flac, string format, string to, CancellationToken ct);
     /// <summary>The disc's AccurateRip entry (ripcd.accuraterip): {found, responses: [{conf: [n], crc: ["hex"]}]}.</summary>
@@ -28,7 +28,8 @@ public interface IRipServer
 ///            (Album Artist\[Year] Album\NN. Title), Plex told to look as each one is in (if asked);
 ///   folder:  kept in a folder on this PC of the person's choosing, Album Artist\[Year] Album\NN. Title.ext inside it
 ///            (or straight in it); FLAC as it is, any other format made by the server and sent back.
-/// A file already there is never replaced, but for one: a track of the rip just done, read again (Again) with fewer
+/// Tracks there already are asked about first (Replace Files, or another folder: "Album-1"). Otherwise a file already
+/// there is never replaced, but for one: a track of the rip just done, read again (Again) with fewer
 /// errors, when its file is still as that rip left it. One rip at a time; Cancel stops it after the sector it's on, and
 /// what's finished stays; Skip leaves the track it's on and goes on to the next. How each rip went is kept (reports).
 /// </summary>
@@ -138,7 +139,10 @@ public sealed class CdRip
     public sealed record Track(int N, string Title, string Artist, string Recording);
     public sealed record Job(string Drive, string Dest, string Folder, int LibFolder, string Format, CdMode Mode, bool Scan,
         bool Eject, bool AlbumFolders, string AlbumArtist, string Album, int? Year, string Genre, int Disc, int Discs,
-        string Release, string Group, string DiscId, List<Track> Tracks, int Offset = 0, string Model = "", bool Check = true, string OwnCover = "");
+        string Release, string Group, string DiscId, List<Track> Tracks, int Offset = 0, string Model = "", bool Check = true, string OwnCover = "",
+        // (28 Dec 2026, ripped before: Ask - say so first and don't begin; Replace - its files take the old ones' place;
+        // Copy - the album's folder is "Album-1", -2...)
+        bool Ask = false, bool Replace = false, int Copy = 0);
 
     /// <summary>The furthest a drive's read offset goes either way (AccurateRip's list has none past about ±2000).</summary>
     public const int MaxOffset = 3000;
@@ -186,7 +190,8 @@ public sealed class CdRip
             B(o["eject"], false), B(o["albumFolders"], true), artist, album, year, S(a["genre"], 80), disc, Math.Max(disc, discs),
             S(a["release"], 40), S(a["group"], 40), S(a["discid"], 40), [.. tracks.OrderBy(x => x.N)],
             offset, S(o["model"], 80), B(o["accuraterip"], true),
-            S(a["ownCover"], 40) is { Length: 32 } own && own.All(char.IsAsciiHexDigitLower) ? own : "");
+            S(a["ownCover"], 40) is { Length: 32 } own && own.All(char.IsAsciiHexDigitLower) ? own : "",
+            S(o["clash"]) == "ask", S(o["clash"]) == "replace", I(o["copy"], 0) is int cp and >= 1 and <= 99 ? cp : 0);
     }
 
     /// <summary>The rip begun (in the background): "" or why it can't.</summary>
@@ -195,6 +200,12 @@ public sealed class CdRip
         lock (_lock)
         {
             if (_task is { IsCompleted: false }) return "A CD is being ripped already";
+            if (job.Ask && job.Dest == "folder" && There(job) is { } had)
+            {
+                _last = null;
+                _state = had;                       // (nothing begun: the page asks, and starts it again with the answer)
+                goto told;
+            }
             _cts = new CancellationTokenSource();
             _last = job;
             _disc = "";
@@ -211,6 +222,7 @@ public sealed class CdRip
             };
             var ct = _cts.Token;
             _task = Task.Run(() => Run(job, null, ct));
+        told:;
         }
         Tell();
         return "";
@@ -267,9 +279,31 @@ public sealed class CdRip
     void Set(Action<JsonObject> f, bool now = true) { lock (_lock) f(_state); Tell(now); }
     JsonObject Row(JsonObject s, int i) => (JsonObject)((JsonArray)s["tracks"]!)[i]!;
 
-    string AlbumFolder(Job j) => j.AlbumFolders
-        ? Path.Combine(j.Folder, Safe(j.AlbumArtist), (j.Year is int y ? $"[{y}] " : "") + Safe(j.Album))
-        : j.Folder;
+    static string AlbumFolder(Job j)
+    {
+        string copy = j.Copy > 0 ? $"-{j.Copy}" : "";
+        return j.AlbumFolders ? Path.Combine(j.Folder, Safe(j.AlbumArtist), (j.Year is int y ? $"[{y}] " : "") + Safe(j.Album) + copy)
+            : copy.Length > 0 ? Path.Combine(j.Folder, Safe(j.Album) + copy) : j.Folder;      // (straight in the folder: a second copy needs one of its own)
+    }
+
+    /// <summary>A track's file name, without what's after the dot.</summary>
+    static string Named(Job j, Track t) => (j.Discs > 1 ? $"{j.Disc}-" : "") + $"{t.N:00}. " + Safe(t.Title);
+
+    /// <summary>The files in a folder of this track's name, in any format StormAmp rips to.</summary>
+    static List<string> SameName(string dir, string name) => [.. Ext.Values.Distinct().Select(x => Path.Combine(dir, name + "." + x)).Where(File.Exists)];
+
+    /// <summary>A rip to a folder that's there already: {state: "clash", there: how many of its tracks are, of, where: the
+    /// folder, copy: the first free number for another ("Album-1"; 0: none), as: its name}; null when none of it is.</summary>
+    static JsonObject? There(Job j)
+    {
+        var first = j with { Copy = 0 };
+        string dir = AlbumFolder(first);
+        int n = j.Tracks.Count(t => SameName(dir, Named(j, t)).Count > 0);
+        if (n == 0) return null;
+        int copy = Enumerable.Range(1, 99).FirstOrDefault(k => AlbumFolder(first with { Copy = k }) is var d && !Directory.Exists(d) && !File.Exists(d));
+        return new JsonObject { ["state"] = "clash", ["there"] = n, ["of"] = j.Tracks.Count, ["where"] = dir, ["copy"] = copy,
+            ["as"] = copy > 0 ? Path.GetFileName(AlbumFolder(first with { Copy = copy })) : "", ["replace"] = true };
+    }
 
     /// <summary>again: the numbers of the tracks to read again (Again); null for a rip, all of job's.</summary>
     async Task Run(Job job, HashSet<int>? again, CancellationToken ct)
@@ -405,7 +439,7 @@ public sealed class CdRip
                     Tag(flac, job, want, totalAudio, cover);
                     ct.ThrowIfCancellationRequested();
                     Set(s => { Row(s, row)["state"] = "saving"; Row(s, row)["pct"] = 90; });
-                    string name = (job.Discs > 1 ? $"{job.Disc}-" : "") + $"{want.N:00}. " + Safe(want.Title);
+                    string name = Named(job, want);
                     if (job.Dest == "library")
                     {
                         // (audit 18 Dec: "Tell Plex Now" went with the last chosen track alone, so Plex was never told
@@ -415,13 +449,15 @@ public sealed class CdRip
                         var meta = new JsonObject
                         {
                             ["albumArtist"] = job.AlbumArtist, ["album"] = job.Album, ["year"] = job.Year, ["number"] = want.N, ["title"] = want.Title,
-                            ["disc"] = job.Disc, ["discs"] = job.Discs, ["format"] = job.Format,
+                            ["disc"] = job.Disc, ["discs"] = job.Discs, ["format"] = job.Format, ["copy"] = job.Copy,
                         };
                         var q = $"meta={Uri.EscapeDataString(meta.ToJsonString())}&folder={job.LibFolder}&release={Uri.EscapeDataString(job.Release)}"
                             + $"&group={Uri.EscapeDataString(job.Group)}&own={job.OwnCover}&scan={(job.Scan ? 1 : 0)}";
                         if (_made.TryGetValue(want.N, out var there))
                             q += "&replace=" + (there.Put.Length > 0 ? there.Put : throw new IOException("This server can't replace a ripped file: delete it, then rip this track again"));
-                        var (put, token) = await _server.ToLibrary(flac, q, ct);
+                        else if (job.Replace) q += "&clash=replace";
+                        var (put, token, note) = await _server.ToLibrary(flac, q, ct);
+                        if (note.Length > 0) Set(s => Row(s, row)["note"] = note);
                         _made[want.N] = new Made(put, 0, default, token);
                         Set(s => Row(s, row)["file"] = put);
                     }
@@ -433,7 +469,8 @@ public sealed class CdRip
                         // (a track of this rip read again: its own file, and only while it's as the rip left it)
                         bool Mine() => _made.TryGetValue(want.N, out var had) && had.Path == dest && new FileInfo(dest) is { Exists: true } fi
                             && fi.Length == had.Size && fi.LastWriteTimeUtc == had.When;
-                        if (File.Exists(dest) && !Mine())
+                        bool own = _made.ContainsKey(want.N), over = job.Replace && !own;        // (Replace Files: the first time only; after that it's this rip's own)
+                        if (File.Exists(dest) && !over && !Mine())
                             throw new IOException(_made.ContainsKey(want.N) ? "The file has been changed since it was ripped, so it was left as it is" : "A file of that name is there already, so it was left as it is");
                         var part = dest + ".part";
                         // (audit 18 Dec: where the .part is, noted in the work folder while it exists: if the app's
@@ -450,9 +487,15 @@ public sealed class CdRip
                                 await _server.Convert(flac, job.Format, part, ct);
                                 if (job.Format == "opus") AddCover(part, cover);   // (the server's ffmpeg leaves Opus without)
                             }
-                            File.Move(part, dest, overwrite: Mine());
+                            File.Move(part, dest, overwrite: over || Mine());
                             var made = new FileInfo(dest);
                             _made[want.N] = new Made(dest, made.Length, made.LastWriteTimeUtc, "");
+                            // (the same track in another format goes too, once the new one's in its place)
+                            if (over)
+                                foreach (var old in SameName(dir, name).Where(x => !string.Equals(x, dest, StringComparison.OrdinalIgnoreCase)))
+                                    try { File.Delete(old); }
+                                    catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                                    { Set(s => Row(s, row)["note"] = $"The old {Path.GetExtension(old)[1..].ToUpperInvariant()} file couldn't be removed"); }
                         }
                         finally
                         {
@@ -702,10 +745,10 @@ public sealed class RipServer(ServerApi api) : IRipServer
         catch (HttpRequestException e) when (e.StatusCode == System.Net.HttpStatusCode.NotFound) { return null; }
     }
 
-    public async Task<(string Name, string Put)> ToLibrary(string flac, string query, CancellationToken ct)
+    public async Task<(string Name, string Put, string Note)> ToLibrary(string flac, string query, CancellationToken ct)
     {
         var said = await api.PostFile("/api/rip/track?" + query, flac, null, ct);
-        return (said?["name"]?.GetValue<string>() ?? "", said?["put"]?.GetValue<string>() ?? "");
+        return (said?["name"]?.GetValue<string>() ?? "", said?["put"]?.GetValue<string>() ?? "", said?["note"]?.GetValue<string>() ?? "");
     }
 
     public async Task Convert(string flac, string format, string to, CancellationToken ct) =>
