@@ -30,6 +30,7 @@ public sealed class MainForm : Form
     public Discord Discord { get; }
     /// <summary>Rip CD: a disc in this PC's drive, ripped into the library or a folder here (CdRip.cs).</summary>
     public CdRip Rip { get; }
+    public static string RipReports => Path.Combine(Settings.DataDir, "rip-reports");
     /// <summary>Thunderstorm's From My PC pictures: the linked folder (StormPics.cs).</summary>
     public StormPics Storm { get; }
     /// <summary>The window over the whole monitor: F11, the page's Full Screen button, a full-screen visualiser or video.</summary>
@@ -91,7 +92,7 @@ public sealed class MainForm : Form
         // the Discord app on this PC: what the page says is playing goes there while they have it on
         Discord = new Discord(Set, new AlbumArt());
         // Rip CD: the drive read here, the disc's details and other formats from the server (at home from there too)
-        Rip = new CdRip(d => new WinCdReader(d), new RipServer(api), Path.Combine(Settings.DataDir, "rip-work"));
+        Rip = new CdRip(d => new WinCdReader(d), new RipServer(api), Path.Combine(Settings.DataDir, "rip-work"), RipReports);
         Storm = new StormPics(this);
         Rip.Changed += json => Later(() => { if (_ready) _ = _web.ExecuteScriptAsync($"window.ppeRip && ppeRip({json})"); });
         _tray.BalloonTipClicked += (_, _) => ToastClicked();
@@ -418,7 +419,7 @@ public sealed class MainForm : Form
             "appUpdate", "checkUpdate", "updateAskDone", "downloadUpdate", "installUpdate",
             "discord", "discordOn", "discordStatus", "setDiscord", "discordNowPlaying",
             "ytmUploads", "ytmStatus", "ytmSignIn", "ytmSignOut", "ytmUpload", "ytmUploadSongs", "ytmMoveToServer", "ytmSignInForServer", "ytmCancel",
-            "rip", "ripStart", "ripStatus", "ripSetOffset", "ripCancel", "ripEject", "ripFolder", "ripOpenFolder",
+            "rip", "ripStart", "ripStatus", "ripSetOffset", "ripCancel", "ripSkip", "ripAgain", "ripReports", "ripReport", "ripEject", "ripFolder", "ripOpenFolder",
             "stormFolder", "stormPickFolder", "stormUnlink", "stormSavePoints", "stormHostName"];
           const o = {};
           for (const m of M) o[m] = (...a) => h[m](...a);

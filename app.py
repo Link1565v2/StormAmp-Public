@@ -5188,6 +5188,31 @@ _rip_own_lock = threading.Lock()
 RIP_OWN_EACH, RIP_OWN_ALL = 4, 24
 
 
+# (28 Dec 2026) the tracks ripped into the library lately: what was put where, by whom and how it was left. The app is
+# given the token, and may send a better read of that track to take its place: that file only, and only untouched
+_rip_put = collections.OrderedDict()        # token -> (uid, path, ripcd.stamp)
+_rip_put_lock = threading.Lock()
+RIP_PUT_ALL = 500
+
+
+def rip_put_add(uid, dest):
+    token = secrets.token_hex(16)
+    with _rip_put_lock:
+        _rip_put[token] = (uid, dest, ripcd.stamp(dest))
+        while len(_rip_put) > RIP_PUT_ALL:
+            _rip_put.popitem(last=False)
+    return token
+
+
+def rip_put_of(uid, token, dest):
+    """The file as that rip left it, to be replaced; anything that isn't theirs, or isn't that place, is refused."""
+    with _rip_put_lock:
+        got = _rip_put.get(token)
+    if not got or got[0] != uid or got[1] != dest or not got[2]:
+        raise ripcd.RipError("The server can't tell any more that this file is from that rip, so it was left: delete it, then rip the track again", 409)
+    return got[2]
+
+
 def rip_own_add(uid, b64):
     data, mime = ripcd.own_cover(b64)
     token = secrets.token_hex(16)
@@ -12417,12 +12442,13 @@ class Handler(BaseHTTPRequestHandler):
                     meta = ripcd.meta_of(one("meta"))
                     root = rip_root(int(one("folder")) if one("folder").isdigit() else -1)
                     dest = ripcd.place(root, meta)
+                    over = rip_put_of(self.uid, one("replace"), dest) if one("replace") else None
                 except (ripcd.RipError, ytdl.DownloadError):
                     self._rip_let_go()      # (refused before the track was read: audit 18 Dec)
                     raise
                 src = self._rip_body(ripcd.TRACK_LIMIT)
                 try:
-                    ripcd.convert(mvmove.tool("ffmpeg"), src, dest, meta["format"])
+                    ripcd.convert(mvmove.tool("ffmpeg"), src, dest, meta["format"], over=over)
                 finally:
                     try:
                         os.remove(src)
@@ -12437,8 +12463,8 @@ class Handler(BaseHTTPRequestHandler):
                         ytdl_refresh(dest)
                     except (PlexError, ApiError, OSError) as e:
                         print(f"Rip CD: Plex wasn't asked to look ({type(e).__name__})", flush=True)
-                print(f"Rip CD: {user_info(self.uid)['name']} ripped a track into the library ({ripcd.FORMATS[meta['format']][0]})", flush=True)
-                return self._send(200, {"ok": True, "name": os.path.relpath(dest, root)})
+                print(f"Rip CD: {user_info(self.uid)['name']} {'read a track again for' if over else 'ripped a track into'} the library ({ripcd.FORMATS[meta['format']][0]})", flush=True)
+                return self._send(200, {"ok": True, "name": os.path.relpath(dest, root), "put": rip_put_add(self.uid, dest)})
             if p == "/api/rip/convert" and post:
                 if "rip.folder" not in g:
                     self._rip_let_go()

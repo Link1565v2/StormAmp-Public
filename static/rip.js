@@ -10,7 +10,9 @@
   const clock = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
   const PREF = "ppe.rip";
   const signed = (n) => (n > 0 ? `+${n}` : String(n));
-  const STATE_WORD = { waiting: "Waiting", reading: "Reading", encoding: "Making FLAC", saving: "Saving", done: "Done", failed: "Failed", cancelled: "Cancelled" };
+  const STATE_WORD = { waiting: "Waiting", reading: "Reading", encoding: "Making FLAC", saving: "Saving", done: "Done", failed: "Failed", cancelled: "Cancelled", skipped: "Skipped" };
+  // a track read again (CdRip.Again), next to how it stands
+  const AGAIN_WORD = { better: "Read Again: This One's Kept", same: "Read Again: No Better, First Kept", skipped: "Not Read Again: Skipped", cancelled: "Not Read Again: Cancelled", failed: "Couldn't Be Read Again" };
 
   async function call(path, body) {
     const opt = body === undefined ? { cache: "no-store" } : { method: "POST", headers: typeof postHeaders === "function" ? postHeaders() : { "Content-Type": "application/json", "X-PPE": "1" }, body: JSON.stringify(body) };
@@ -43,7 +45,16 @@
     if (!PC?.rip) { main.innerHTML = `<p class="muted">Rip CD works in the StormAmp app for Windows or Linux, on a computer with a CD drive.</p>`; return () => {}; }
     if (!can.rip) { main.innerHTML = `<p class="muted">The owner hasn't let you rip CDs.</p>`; return () => {}; }
 
-    window.ppeRip = (st) => { if (!stopped) progress(st); };
+    // (an app from 28 Dec 2026 on: Thorough reading, Skip This Track, Rip Bad Tracks Again and Past Rips)
+    const canMend = typeof PC.ripAgain === "function";
+    // (the panel's drawn again as the rip goes on, many times a minute: not under a button being pressed, or the press is lost)
+    let held = false, later_ = null;
+    const down = (e) => { held = !!e.target.closest?.("button"); };
+    const up = () => { if (held) setTimeout(() => { held = false; const st = later_; later_ = null; if (st && !stopped) progress(st); }, 0); };
+    root.addEventListener("pointerdown", down);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+    window.ppeRip = (st) => { if (stopped) return; if (held) later_ = st; else progress(st); };
     // (audit 18 Dec: a release with no cover art. This was an inline onerror= on the picture, which the page's
     // Content-Security-Policy (script-src 'self') never runs, so a broken picture showed in place of "No cover")
     main.addEventListener("error", (ev) => {
@@ -51,6 +62,11 @@
       if (!(img instanceof HTMLImageElement) || !img.classList.contains("rcover")) return;
       img.replaceWith(Object.assign(document.createElement("span"), { className: "rcover none", textContent: "No cover" }));
     }, true);
+
+    const MODES = [...(canMend ? [["thorough", "Thorough (For Damaged Discs, Slow)"]] : []), ["careful", "Careful (Reads Twice)"], ["fast", "Fast (Once, Retries Errors)"]];
+    // (kept as "mode" since 28 Dec; before that, careful or not)
+    const modeNow = () => (MODES.some(([k]) => k === pref.mode) ? pref.mode : pref.mode ? "careful" : pref.careful === false ? "fast" : "careful");
+    const pastBtn = () => (canMend ? `<button type="button" class="ghost small" data-r="past">Past Rips</button>` : "");
 
     // ---- the drives, and the disc in each
     async function scan() {
@@ -77,11 +93,11 @@
     function noDisc() {
       asked++;
       main.innerHTML = `<div class="rcard rdisc"><div><b>CD Drive</b> ${drivePick()}</div>
-          <span class="sp"></span><button type="button" class="ghost small" data-r="scan">Look Again</button><button type="button" class="ghost small" data-r="eject">Eject</button></div>
+          <span class="sp"></span>${pastBtn()}<button type="button" class="ghost small" data-r="scan">Look Again</button><button type="button" class="ghost small" data-r="eject">Eject</button></div>
         <div class="rcard"><p>${drive.disc ? `The disc in ${esc(drive.drive)} has no audio tracks to rip.` : `There's no audio CD in ${esc(drive.drive)}. Put one in, then press Look Again.`}</p></div>`;
       wire();
     }
-    const again = () => `<p class="rbtns"><button type="button" class="ghost" data-r="scan">Look Again</button></p>`;
+    const again = () => `<p class="rbtns">${pastBtn()}<button type="button" class="ghost" data-r="scan">Look Again</button></p>`;
 
     // a disc just found in the drive: looked up, unless the person has turned that off
     async function start() {
@@ -279,7 +295,7 @@
         : ed?.release || ed?.group ? `<img class="rcover" alt="" src="/api/rip/cover?release=${encodeURIComponent(ed.release)}&group=${encodeURIComponent(ed.group)}">` : `<span class="rcover none">No cover</span>`;
       main.innerHTML = `
         <div class="rcard rdisc"><div><b>CD Drive</b> ${drivePick()} <span class="muted">${discLine}</span></div>
-          <span class="sp"></span><button type="button" class="ghost small" data-r="scan">Look Again</button><button type="button" class="ghost small" data-r="eject">Eject</button>
+          <span class="sp"></span>${pastBtn()}<button type="button" class="ghost small" data-r="scan">Look Again</button><button type="button" class="ghost small" data-r="eject">Eject</button>
           <p id="rArDisc" class="small muted"></p></div>
         ${note ? note : `
         <div class="rcard"><h2>Which Release</h2><p class="rfound small" id="rHow" role="status">${how}${(outcome === "found" || outcome === "down") && found?.problems?.length ? ` <span class="err">${esc(found.problems.join("; "))}</span>` : ""}</p>
@@ -314,7 +330,7 @@
             <span class="rpath" id="rPath">${esc(folder.folder)}</span><button type="button" class="ghost small" data-r="folder">Change Folder</button>
             <label class="rchk"><input type="checkbox" id="rAF"${pref.albumFolders === false ? "" : " checked"}> Artist and Album Folders</label></div>` : ""}
           <div class="rrow ropts"><label>Format<select id="rFmt">${fmts.map((f) => `<option value="${esc(f.key)}"${(pref.format || "flac") === f.key ? " selected" : ""}>${esc(f.label)}</option>`).join("")}</select></label>
-            <label>Reading<select id="rCareful"><option value="1">Careful (Reads Twice)</option><option value="0"${pref.careful === false ? " selected" : ""}>Fast (Once, Retries Errors)</option></select></label>
+            <label>Reading<select id="rMode">${MODES.map(([k, w]) => `<option value="${k}"${k === modeNow() ? " selected" : ""}>${w}</option>`).join("")}</select></label>
             <label class="rchk"><input type="checkbox" id="rEject"${pref.eject ? " checked" : ""}> Eject When Done</label></div>
           <p class="muted small" id="rFmtNote"></p>
           <div class="rrow ropts"><label>Read Offset<input id="rOff" type="number" min="-3000" max="3000" step="1" inputmode="numeric" value="${drive.off ?? ""}" aria-describedby="rOffNote"></label>
@@ -366,11 +382,11 @@
       const off = Number($("#rOff").value.trim() || 0);
       if (!Number.isInteger(off) || Math.abs(off) > 3000) return toast2("The read offset is a whole number from -3000 to +3000");
       drive.off = off;
-      pref = { ...pref, drive: drive.drive, dest, lib: dest === "library" ? +$("#rLib").value : pref.lib, format: $("#rFmt").value, careful: $("#rCareful").value === "1",
+      pref = { ...pref, drive: drive.drive, dest, lib: dest === "library" ? +$("#rLib").value : pref.lib, format: $("#rFmt").value, mode: $("#rMode").value,
                eject: $("#rEject").checked, ar: $("#rAR").checked, scan: $("#rScan") ? $("#rScan").checked : pref.scan, albumFolders: $("#rAF") ? $("#rAF").checked : pref.albumFolders };
       keep();
       const artist = ed.artist || "Unknown Artist";
-      const job = { drive: drive.drive, dest, folder: "", libFolder: pref.lib ?? -1, format: pref.format, careful: pref.careful, scan: pref.scan !== false,
+      const job = { drive: drive.drive, dest, folder: "", libFolder: pref.lib ?? -1, format: pref.format, mode: pref.mode, careful: pref.mode !== "fast", scan: pref.scan !== false,
                     eject: !!pref.eject, albumFolders: pref.albumFolders !== false, offset: off, model: drive.model || "", accuraterip: pref.ar !== false,
                     album: { artist, album: ed.album || unknownAlbum(), year: parseInt(ed.year, 10) || null, genre: ed.genre, disc: ed.disc, discs: ed.discs,
                              release: ed.release, group: ed.group, discid: drive.discid, ownCover: own?.token || "" },
@@ -410,16 +426,21 @@
     function toast2(m) { if (typeof toast === "function") toast(m, 5000); else alert(m); }
 
     // ---- ripping, and how it went
-    function progress(st) {
+    // past: a rip from before, shown the same way (nothing to press but going back and Copy Report)
+    let shown = null;
+    function progress(st, past) {
       if (!st || st.state === "idle") return;
+      shown = st;
       const going = st.state === "reading";
       const rows = (st.tracks || []).map((t) => `<tr class="rs-${esc(t.state)}"><td>${t.n}</td><td>${esc(t.title)}</td>`
-        + `<td>${esc(STATE_WORD[t.state] || t.state)}${t.state === "reading" || t.state === "encoding" || t.state === "saving" ? ` <span class="muted">${Math.round(t.pct || 0)}%</span>` : ""}</td>`
+        + `<td>${esc(STATE_WORD[t.state] || t.state)}${t.state === "reading" || t.state === "encoding" || t.state === "saving" ? ` <span class="muted">${Math.round(t.pct || 0)}%</span>` : ""}`
+        + `${t.trying && t.state === "reading" ? `<br><span class="small warn">Rereading ${clock(t.trying.at)}, Try ${t.trying.n}</span>` : ""}`
+        + `${going && canMend && t.state === "reading" ? `<br><button type="button" class="ghost small" data-skip="${t.n}">Skip This Track</button>` : ""}</td>`
         + `<td class="small">${t.report ? `<span class="${t.report === "Possible Errors" ? "err" : t.report === "Read Cleanly" ? "ok" : "warn"}">${esc(t.report)}</span>`
           + (t.bad ? ` · ${t.bad} unreadable sector${t.bad === 1 ? "" : "s"} left silent` : "") + (t.unsure ? ` · ${t.unsure} sector${t.unsure === 1 ? "" : "s"} unsure` : "")
-          + (t.crc ? ` <span class="muted">CRC ${esc(t.crc)}</span>` : "") + arWord(t.ar, st) : ""}${t.error ? `${t.report ? " · " : ""}<span class="err">${esc(t.error)}</span>` : ""}</td></tr>`).join("");
+          + (t.crc ? ` <span class="muted">CRC ${esc(t.crc)}</span>` : "") + arWord(t.ar, st) + (t.again ? ` · <span class="muted">${esc(AGAIN_WORD[t.again] || "")}${t.againWhy ? `: ${esc(t.againWhy)}` : ""}</span>` : "") + spotsHtml(t) : t.again && t.state === "skipped" ? `<span class="muted">${esc(AGAIN_WORD[t.again] || "")}${t.againWhy ? `: ${esc(t.againWhy)}` : ""}</span>` : ""}${t.error ? `${t.report ? " · " : ""}<span class="err">${esc(t.error)}</span>` : ""}</td></tr>`).join("");
       const head = going ? `Ripping <span class="n">${esc(st.album)}</span> by <span class="n">${esc(st.artist)}</span>`
-        : st.state === "done" ? `${st.failed ? `${st.done} ripped, ${st.failed} failed` : `<span class="n">${esc(st.album)}</span> ripped`}`
+        : st.state === "done" ? `<span class="n">${esc(st.album)}</span>${st.failed || st.skipped ? [`${st.done} ripped`, st.failed ? `${st.failed} failed` : "", st.skipped ? `${st.skipped} skipped` : ""].filter(Boolean).join(", ") : " ripped"}`
         : st.state === "cancelled" ? `Cancelled${st.done ? `: ${st.done} track${st.done === 1 ? "" : "s"} finished and kept` : ""}`
         : `Couldn't rip it${st.error ? `: ${esc(st.error)}` : ""}`;
       const ar = st.ar || {};
@@ -427,17 +448,60 @@
         : ar.state === "found" ? (going ? `In AccurateRip: each track is checked as it's read (read offset ${signed(st.offset || 0)}).` : `AccurateRip: ${ar.matched} of ${ar.checked} track${ar.checked === 1 ? "" : "s"} accurate (read offset ${signed(st.offset || 0)}).`)
         : ar.state === "absent" ? "Not in AccurateRip, so there's nothing to check the rip against."
         : ar.state === "error" ? `Couldn't check with AccurateRip (${ar.error || "no answer"}).` : "";
-      const suggest = typeof ar.suggest === "number" && !going
+      const n = st.doubtful || 0;
+      const mend = !going && !past && canMend && n
+        ? `<p class="rwarn">${n} track${n === 1 ? "" : "s"} may have errors or ${n === 1 ? "was" : "were"} skipped. Clean the disc if it's marked, put it back in, then read ${n === 1 ? "it" : "them"} again: slower, with up to 40 tries at each bad spot. A better read takes the file's place; otherwise the file stays as it is.
+           <button type="button" class="ghost small" data-r="again">Rip Bad Tracks Again</button></p>` : "";
+      const suggest = typeof ar.suggest === "number" && !going && !past
         ? `<p class="rwarn">These tracks match AccurateRip ${signed(ar.suggest - (st.offset || 0))} samples shifted. If this drive's read offset is really ${signed(ar.suggest)}, set it and rip again for files that match. (Another pressing of the same CD can also cause this.)
            ${st.model ? `<button type="button" class="ghost small" data-r="useoff" data-off="${ar.suggest}">Use ${signed(ar.suggest)} For This Drive</button>` : ""}</p>` : "";
-      main.innerHTML = `<div class="rcard"><h2>${head}</h2>
+      main.innerHTML = `<div class="rcard"><h2>${head}</h2>${past ? `<p class="muted small">Ripped ${esc(st.when || "")}, by ${esc(st.artist || "")}</p>` : ""}
         <div class="rbar"><i style="width:${Math.min(100, st.pct || 0)}%"></i></div>
         ${st.coverMissed ? `<p class="small warn">The cover picture couldn't be fetched, so these files have none.</p>` : ""}
-        ${arLine ? `<p class="small ${ar.state === "found" && !going ? (ar.matched === ar.checked && ar.checked ? "ok" : "warn") : ar.state === "error" ? "err" : "muted"}">${esc(arLine)}</p>` : ""}${suggest}
+        ${arLine ? `<p class="small ${ar.state === "found" && !going ? (ar.matched === ar.checked && ar.checked ? "ok" : "warn") : ar.state === "error" ? "err" : "muted"}">${esc(arLine)}</p>` : ""}${mend}${suggest}
         <p class="muted small">${st.dest === "library" ? "Into the library" : `Into ${esc(st.folder || "the folder")}`} · ${esc((info?.formats || []).find((f) => f.key === st.format)?.label || st.format)}</p>
         <table class="rtracks rprog"><tbody>${rows}</tbody></table>
         <p class="rbtns">${going ? `<button type="button" class="ghost" data-r="cancel">Cancel</button>`
-          : `${st.dest === "folder" && st.done ? `<button type="button" class="ghost" data-r="open">Open Folder</button>` : ""}<button type="button" class="ghost" data-r="eject">Eject</button><button type="button" class="primary" data-r="scan">Rip Another</button>`}</p></div>`;
+          : past ? `<button type="button" class="ghost" data-r="copy">Copy Report</button><button type="button" class="ghost" data-r="past">Past Rips</button><button type="button" class="primary" data-r="scan">Back to Rip CD</button>`
+          : `${st.dest === "folder" && st.done ? `<button type="button" class="ghost" data-r="open">Open Folder</button>` : ""}${canMend ? `<button type="button" class="ghost" data-r="copy">Copy Report</button>${pastBtn().replace(" small", "")}` : ""}<button type="button" class="ghost" data-r="eject">Eject</button><button type="button" class="primary" data-r="scan">Rip Another</button>`}</p></div>`;
+      wire();
+    }
+
+    // where in a track to listen: its spots bad or unsure
+    const span = (x) => (x.to - x.at < 1 ? clock(Math.floor(x.at)) : `${clock(Math.floor(x.at))} to ${clock(Math.ceil(x.to))}`) + (x.bad ? " (silent)" : "");
+    function spotsHtml(t) {
+      if (!t.spots?.length) return "";
+      const more = (t.spotCount || t.spots.length) - 8;
+      return `<br><span class="warn">Listen at ${t.spots.slice(0, 8).map((x) => esc(span(x))).join(", ")}${more > 0 ? ` and ${more} more` : ""}</span>`;
+    }
+
+    // the report as words, for Copy Report
+    function reportText(st) {
+      const ar = (t) => (!t.ar || st.ar?.state !== "found" ? "" : t.ar.state === "match" ? `, AccurateRip: accurate (${t.ar.conf} agree)` : t.ar.state === "shifted" ? `, AccurateRip: accurate only shifted ${signed(t.ar.shift)}` : t.ar.state === "nomatch" ? ", AccurateRip: not accurate" : ", not in AccurateRip");
+      const lines = [`${st.album} by ${st.artist}`, `Ripped ${st.when || ""}${st.model ? ` with ${st.model}` : ""}, read offset ${signed(st.offset || 0)}`, ""];
+      for (const t of st.tracks || []) {
+        lines.push(`${String(t.n).padStart(2, "0")}. ${t.title}: ${[STATE_WORD[t.state] || t.state, t.report, t.bad ? `${t.bad} unreadable` : "", t.unsure ? `${t.unsure} unsure` : ""].filter(Boolean).join(", ")}${t.crc ? `, CRC ${t.crc}` : ""}${ar(t)}${t.error ? ` (${t.error})` : ""}`);
+        if (t.again) lines.push(`    ${AGAIN_WORD[t.again] || ""}${t.againWhy ? `: ${t.againWhy}` : ""}`);
+        for (const x of t.spots || []) lines.push(`    Listen at ${span(x)}`);
+        if (t.spotCount > (t.spots || []).length) lines.push(`    and ${t.spotCount - t.spots.length} more`);
+      }
+      return lines.join("\n");
+    }
+
+    // ---- how the last rips went, kept by the app
+    function past() {
+      asked++; closeAsked++;
+      if (ed && $("#rArtist")) read();
+      shown = null;
+      let all = [];
+      try { all = JSON.parse(PC.ripReports()) || []; } catch { all = []; }
+      main.innerHTML = `<div class="rcard"><h2>Past Rips</h2>
+        ${all.length ? `<table class="rtracks rpast"><thead><tr><th>When</th><th>Album</th><th>How It Went</th></tr></thead><tbody>${all.map((r) => `<tr><td class="muted">${esc(r.when)}</td>`
+          + `<td><button type="button" class="rlink" data-past="${esc(r.id)}">${esc(r.album)}</button> <span class="muted small">${esc(r.artist)}</span></td>`
+          + `<td class="small">${esc([`${r.done || 0} ripped`, r.failed ? `${r.failed} failed` : "", r.skipped ? `${r.skipped} skipped` : "", r.state === "cancelled" ? "cancelled" : ""].filter(Boolean).join(", "))}`
+          + `${r.doubtful ? ` · <span class="err">${r.doubtful} to Check</span>` : ` · <span class="ok">No Errors</span>`}</td></tr>`).join("")}</tbody></table>`
+          : `<p class="muted">None yet. How each rip goes is kept here from now on: the last 30, on this computer.</p>`}
+        <p class="rbtns"><button type="button" class="primary" data-r="scan">Back to Rip CD</button></p></div>`;
       wire();
     }
 
@@ -455,6 +519,15 @@
     function wire() {
       root.querySelectorAll("[data-r]").forEach((b) => { b.onclick = () => act(b.dataset.r); });
       root.querySelectorAll("[data-pick]").forEach((b) => { b.onclick = () => choose(+b.dataset.pick); });
+      root.querySelectorAll("[data-skip]").forEach((b) => { b.onclick = () => { b.disabled = true; PC.ripSkip(+b.dataset.skip); }; });
+      root.querySelectorAll("[data-past]").forEach((b) => { b.onclick = () => {
+        let st = null;
+        // (the rip the app did last: as it was left, so its bad tracks can still be read again)
+        try { st = JSON.parse(PC.ripStatus()); } catch { st = null; }
+        if (st?.tracks && st.id === b.dataset.past) return progress(st);
+        try { st = JSON.parse(PC.ripReport(b.dataset.past)); } catch { st = null; }
+        if (st?.tracks) progress(st, true); else toast2("That report can't be read any more");
+      }; });
       const dr = $("#rDrive");
       if (dr) dr.onchange = () => { if ($("#rArtist")) read(); drive = drives.find((d) => d.drive === dr.value); pref.drive = drive.drive; keep(); if (drive.toc) { ed = null; start(); } else noDisc(); };
       const au = $("#rAuto"); if (au) au.onchange = () => { pref.auto = au.checked; keep(); };
@@ -470,6 +543,17 @@
       if (k === "scan") return scan();
       if (k === "eject") { PC.ripEject(drive?.drive || drives[0]?.drive || ""); main.innerHTML = `<p class="muted">Ejected. Put another CD in, then look again.</p>${again()}`; wire(); return; }
       if (k === "cancel") return PC.ripCancel();
+      if (k === "past") return past();
+      if (k === "again") {
+        const why = PC.ripAgain();
+        if (why) toast2(why);
+        return;
+      }
+      if (k === "copy") {
+        try { await navigator.clipboard.writeText(reportText(shown)); toast2("Report copied"); }
+        catch { toast2("It couldn't be copied"); }
+        return;
+      }
       if (k === "open") return PC.ripOpenFolder();
       if (k === "useoff") {
         const st = JSON.parse(PC.ripStatus() || "{}"), n = +root.querySelector('[data-r="useoff"]')?.dataset.off;
@@ -499,7 +583,12 @@
     try { now = JSON.parse(PC.ripStatus()); } catch { now = null; }
     if (now && now.state === "reading") { call("/api/rip").then((i) => { info = i; }).catch(() => {}); progress(now); } else scan();
 
-    return () => { stopped = true; window.ppeRip = before; };
+    return () => {
+      stopped = true; window.ppeRip = before;
+      root.removeEventListener("pointerdown", down);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+    };
   }
 
   window.StormRip = { mount };

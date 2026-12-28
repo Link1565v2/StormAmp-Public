@@ -138,11 +138,24 @@ again on every call). Nothing to install on the PC:
   fetches it for the rip by its token (`ownCover`). It goes in every file and beside them; a cover the folder has
   already is left. A cover that can't be fetched is said, and the rip goes on without.
 - **Reading.** The drive is read through Windows' own CD-ROM driver (`CdRom.cs`: the table of contents, raw
-  audio sectors, eject; no other program). *Careful* (the default) reads each track twice and compares them a
-  piece at a time; a piece that differs is read again, after reading far away so the drive's cache can't hand
-  the same answer back, until two reads agree. A piece that won't read is tried again, then sector by sector; a
-  sector that never reads is left silent and counted. Each track then says *Read Cleanly*, *Fixed by Reading
-  Again* or *Possible Errors*, with its CRC (as EAC shows it). *Fast* reads once and only retries errors.
+  audio sectors, eject; no other program). *Careful* (the default) reads each track twice and compares them
+  sector by sector (1/75 of a second); a sector that differs, or won't read, is read again up to 8 times, after
+  reading far away so the drive's cache can't hand the same answer back, until two reads agree. *Thorough* (28
+  December 2026, for damaged discs) tries up to 40 times, with the drive asked to slow to 4x (some don't listen),
+  until three agree, or two when no other two do. *Fast* reads once and only retries errors. Each sector is judged by
+  itself, so a scratch doesn't spoil the good audio beside it. One no reads agree on keeps the commonest answer and
+  is counted unsure; one that never reads is left silent and counted. The most spent on a third of a second of audio
+  is about a minute, or four when Thorough. Each track then says *Read Cleanly*, *Fixed by Reading Again* or
+  *Possible Errors*, with its CRC (as EAC shows it) and the times to listen at.
+- **Damaged discs** (28 December 2026). **Skip This Track** leaves the track being read and goes on. **Rip Bad Tracks
+  Again**, after a rip, reads the tracks with possible errors, and any skipped, again thoroughly (`CdRip.Again`; not
+  one AccurateRip has already shown is right). A better read (fewer bad and unsure sectors, or a match in AccurateRip)
+  takes the file's place; otherwise the file stays. Only a file that rip made is ever replaced, only while it's as the
+  rip left it, and only with the same disc in the drive. In the library the server keeps track of that by a token it
+  gave for each track (`app.rip_put_add`, in memory: gone after a restart, when the file is left and why is said). It
+  works until the app is closed or another CD is ripped. The disc isn't ejected while there are tracks to read again.
+- **Past Rips**: how each of the last 30 rips went, track by track, kept in `rip-reports` in the app's data folder;
+  **Copy Report** puts one on the clipboard.
 - **Read offset.** Every make and model of drive reads audio a little early or late (by a set number of
   samples). The panel's **Read Offset** comes from what was last used with that drive (kept by the app, by the
   maker and model Windows gives), else from AccurateRip's list of drives (`ripcd.drive_offset`, the list kept on
@@ -159,7 +172,7 @@ again on every call). Nothing to install on the PC:
   files already made stay as they were read. No AccurateRip results are sent back to AccurateRip.
 - **Looking it up** (the server, `ripcd.py`): MusicBrainz by the disc's ID, then by its table of contents (for a
   pressing nobody has attached the ID to), then gnudb (asked as "stormamp", never with anyone's email: it may
-  refuse), or a search by artist and album with that many tracks. Pick a release, edit the artist, album, year,
+  refuse). Pick a release, edit the artist, album, year,
   genre, disc number and each track's title and artist, untick tracks to leave out. **Skip Lookup** goes straight
   there with nothing filled in; **Find Close Matches** lists releases like the words typed, to choose from; **Clear
   Names** starts over.
@@ -173,13 +186,14 @@ again on every call). Nothing to install on the PC:
   Artist and Album Folders or straight in; FLAC as it is, other formats made by the server and sent back.
   Opus gets its cover put in here (ffmpeg leaves it out); WAV keeps only basic tags.
 - Before ripping it warns when the library has the album already (the strict match New Releases uses: a
-  deluxe or live edition is its own), and a file already there is never replaced. One rip at a time; Cancel
+  deluxe or live edition is its own), and a file already there is never replaced (but for **Rip Bad Tracks Again**, above). One rip at a time; Cancel
   stops after the sector it's on, and what's finished stays. A swapped disc is refused (its disc ID is checked
   against the one looked up). **Eject When Done**, and Eject and Open Folder after.
 
 Checks: `cd rip-selftest && dotnet run -c Release` (a stand-in drive and server: MusicBrainz's example disc ID,
 an Enhanced CD, the FLAC encoder decoded back by ffmpeg sample for sample, careful reading fixing a sector that
-reads wrong once and owning up to one that never reads, whole rips to a folder and the library, Cancel, a
+reads wrong once and owning up to one that never reads, damaged discs read all three ways, a track skipped, bad
+tracks read again (better, no better, the file changed since, another disc), whole rips to a folder and the library, Cancel, a
 swapped disc, files already there, the server refusing) and `python tests\check_ripcd.py` (the lookups against
 canned answers, naming, each format through ffmpeg, the grants). The AccurateRip parts are checked against
 whipper's own test disc (its IDs and entry path, which whipper checked against EAC) and its sample entry, the

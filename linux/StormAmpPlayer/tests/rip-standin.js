@@ -16,6 +16,7 @@ process.stdin.on("data", (d) => {
     const m = JSON.parse(buf.slice(0, i)); buf = buf.slice(i + 1);
     log(m);
     if (m.op === "scan") out({ scan: m.id, json: [{ drive: "sr0", disc: true, model: "ASUS DRW-24F1MT", tracks: [{ n: 1, secs: 200, audio: true }] }] });
+    if (m.op === "again") out({ again: "No track of that rip needs reading again" });
     if (m.op === "start") {
       if (m.job.album.album === "Refuse Me") { out({ started: "A CD is being ripped already", model: "", offset: 0 }); continue; }
       out({ started: "", model: m.job.model, offset: m.job.offset });

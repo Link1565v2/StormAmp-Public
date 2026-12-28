@@ -74,6 +74,9 @@ public interface ICdReader : IDisposable
     /// each). Throws IOException when the drive can't read them.</summary>
     void Read(int lba, int count, byte[] buf);
     void Eject();
+    /// <summary>How fast the disc is turned to read (4: four times playing speed; 0: as fast as it goes). Asked for only:
+    /// a drive may not listen, and nothing depends on it.</summary>
+    void Speed(int times) { }
     /// <summary>The drive's maker and model, as it gives them ("ASUS DRW-24F1MT"): its read offset is by model.</summary>
     string Model => "";
 }
@@ -84,7 +87,7 @@ public sealed class WinCdReader : ICdReader
 {
     const uint GENERIC_READ = 0x80000000, FILE_SHARE_READ = 1, FILE_SHARE_WRITE = 2, OPEN_EXISTING = 3;
     const uint IOCTL_CDROM_READ_TOC = 0x00024000, IOCTL_CDROM_RAW_READ = 0x0002403E, IOCTL_STORAGE_EJECT_MEDIA = 0x002D4808,
-        IOCTL_STORAGE_QUERY_PROPERTY = 0x002D1400;
+        IOCTL_STORAGE_QUERY_PROPERTY = 0x002D1400, IOCTL_CDROM_SET_SPEED = 0x00024060;
     const int CDDA = 2;
 
     [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
@@ -140,6 +143,15 @@ public sealed class WinCdReader : ICdReader
 
     public void Eject() => DeviceIoControl(_h, IOCTL_STORAGE_EJECT_MEDIA, null, 0, null, 0, out _, IntPtr.Zero);
 
+    public void Speed(int times)
+    {
+        // CDROM_SET_SPEED: {request (0), read kB/s, write kB/s (0xFFFF: the fastest), rotation (0: the drive's own)}
+        var q = new byte[12];
+        BitConverter.TryWriteBytes(q.AsSpan(4, 2), times <= 0 ? ushort.MaxValue : (ushort)Math.Min(ushort.MaxValue, times * 177));
+        BitConverter.TryWriteBytes(q.AsSpan(6, 2), ushort.MaxValue);
+        DeviceIoControl(_h, IOCTL_CDROM_SET_SPEED, q, q.Length, null, 0, out _, IntPtr.Zero);
+    }
+
     string? _model;
     /// <summary>The maker and model (STORAGE_DEVICE_DESCRIPTOR's vendor and product), "" when Windows won't say.</summary>
     public string Model => _model ??= ReadModel();
@@ -161,57 +173,77 @@ public sealed class WinCdReader : ICdReader
     public void Dispose() => _h.Dispose();
 }
 
+/// <summary>How hard a track is read (CdRead).</summary>
+public enum CdMode { Fast, Careful, Thorough }
+
 /// <summary>
-/// Reading a track carefully. Fast: once, a piece that won't read tried again (up to Retries times, then sector by
-/// sector, an unreadable sector left silent and counted). Careful (the default): the whole track read a second time
-/// and each piece compared; one that differs is read again (after reading somewhere far off, so the drive's cache
-/// can't give the same answer back) until two reads agree, or Retries run out - then it's counted as unsure.
+/// Reading a track. Fast: once; a sector that won't read is tried again. Careful (the default): the whole track read
+/// twice and compared, sector by sector; one that differs, or wouldn't read, is read again (after reading somewhere far
+/// off, so the drive's cache can't give the same answer back) until two reads agree. Thorough (28 Dec 2026): as Careful,
+/// but up to 40 more tries at a slow speed until three agree. A sector is judged by itself, so a scratch doesn't cost the
+/// good audio beside it; one no reads agreed on is counted unsure (the commonest answer kept), and one that never read
+/// is left silent and counted bad. Each has its place in the track (Report.Spots), to listen to.
 /// </summary>
 public static class CdRead
 {
     public const int Chunk = 26;            // sectors a read (61 kB: under the 64 kB many drives take at once)
-    public const int Retries = 8;
+    public const int Retries = 8, ThoroughRetries = 40;
+    public const int SlowSpeed = 4;         // (times playing speed, for a bad spot read thoroughly)
     public const int Margin = 7;            // sectors read either side of a track for AccurateRip's shifted check
+    // (a drive can take many seconds over one read that fails: the most spent on a piece of 26 sectors, a third of a second of audio)
+    static readonly TimeSpan FirstLook = TimeSpan.FromSeconds(20), CarefulLook = TimeSpan.FromSeconds(60), ThoroughLook = TimeSpan.FromSeconds(240);
+
+    /// <summary>A stretch of a track to listen to: seconds from its start, and how many sectors in it are bad or unsure.</summary>
+    public sealed record Spot(double At, double To, int Bad, int Unsure);
 
     /// <summary>How a track's reading went.</summary>
     public sealed class Report
     {
-        public int Reread;     // pieces read again (they differed, or wouldn't read)
+        public int Reread;     // sectors read again (they differed, or wouldn't read)
         public int Fixed;      // of those, ones that came right
-        public int Unsure;     // sectors no two reads agreed on
+        public int Unsure;     // sectors no reads agreed on
         public int Bad;        // sectors that wouldn't read at all (left silent)
+        public List<Spot> Spots = [];
         public uint Crc;       // CRC32 of the track's audio, as EAC shows it ("Copy CRC")
         public long RawStart;  // where the track's audio begins in the raw read (samples), when one was asked for
         public string Word => Bad > 0 || Unsure > 0 ? "Possible Errors" : Fixed > 0 ? "Fixed by Reading Again" : "Read Cleanly";
     }
 
     /// <summary>The track's audio, written to <paramref name="to"/> (empty, and the track's alone). progress: 0..1.</summary>
-    public static Report Track(ICdReader cd, CdTrack t, int discEnd, bool careful, Stream to, Action<double> progress, CancellationToken ct) =>
-        Track(cd, t, discEnd, careful, 0, to, null, progress, ct);
+    public static Report Track(ICdReader cd, CdTrack t, int discEnd, CdMode mode, Stream to, Action<double> progress, CancellationToken ct) =>
+        Track(cd, t, discEnd, mode, 0, to, null, progress, ct);
 
     /// <summary>
     /// The track's audio with the drive's read offset put right (<paramref name="offset"/> samples: the drive's
     /// correction, as AccurateRip's list gives it; + means the audio is read that much later), written to
     /// <paramref name="to"/>. Past either end of the disc's audio (the lead-in, the lead-out) is silence, as EAC
     /// leaves it: few drives read there. raw, if given: what was read, Margin sectors more each side (for
-    /// AccurateRip.FindShift), its track's start in Report.RawStart.
+    /// AccurateRip.FindShift), its track's start in Report.RawStart. trying: a bad spot being read again (seconds into
+    /// the track, which try; 0 tries: past it).
     /// </summary>
-    public static Report Track(ICdReader cd, CdTrack t, int discEnd, bool careful, int offset, Stream to, Stream? raw,
-        Action<double> progress, CancellationToken ct)
+    public static Report Track(ICdReader cd, CdTrack t, int discEnd, CdMode mode, int offset, Stream to, Stream? raw,
+        Action<double> progress, CancellationToken ct, Action<double, int>? trying = null)
     {
         long samples = (long)t.Sectors * CdToc.SectorSamples;
-        if (offset == 0 && raw == null) return Range(cd, t.Lba, t.Sectors, discEnd, careful, to, progress, ct, samples);
-        long s = (long)t.Lba * CdToc.SectorSamples + offset;
-        int first = (int)Math.Floor(s / (double)CdToc.SectorSamples);
-        int head = (int)(s - (long)first * CdToc.SectorSamples);
+        if (offset == 0 && raw == null)
+        {
+            var whole = Tally(Range(cd, t.Lba, t.Sectors, discEnd, mode, to, progress, ct, (s, k) => trying?.Invoke(s / 75.0, k)), 0, samples);
+            whole.Crc = Crc(to, samples * 4);
+            return whole;
+        }
+        long s0 = (long)t.Lba * CdToc.SectorSamples + offset;
+        int first = (int)Math.Floor(s0 / (double)CdToc.SectorSamples);
+        int head = (int)(s0 - (long)first * CdToc.SectorSamples);
         int m = raw != null ? Margin : 0;
         int sectors = (int)((head + samples + CdToc.SectorSamples - 1) / CdToc.SectorSamples) + 2 * m;
         Stream store = raw ?? new FileStream(Path.GetTempFileName(), FileMode.Create, FileAccess.ReadWrite, FileShare.None, 1 << 16, FileOptions.DeleteOnClose);
         try
         {
             store.SetLength(0);
-            var rep = Range(cd, first - m, sectors, discEnd, careful, store, progress, ct, 0);
-            rep.RawStart = (long)m * CdToc.SectorSamples + head;
+            long start = (long)m * CdToc.SectorSamples + head;
+            var rep = Tally(Range(cd, first - m, sectors, discEnd, mode, store, progress, ct,
+                (s, k) => trying?.Invoke(Math.Clamp((s - m) / 75.0, 0, t.Sectors / 75.0), k)), start, samples);
+            rep.RawStart = start;
             store.Position = rep.RawStart * 4;
             var b = new byte[1 << 16];
             long left = samples * 4;
@@ -228,102 +260,201 @@ public static class CdRead
         finally { if (raw == null) store.Dispose(); }
     }
 
-    /// <summary><paramref name="count"/> sectors from <paramref name="lba0"/> read into <paramref name="to"/>;
-    /// crcSamples: how much of it (from the start) the CRC covers (0: none, the caller works it out).</summary>
-    static Report Range(ICdReader cd, int lba0, int count, int discEnd, bool careful, Stream to, Action<double> progress, CancellationToken ct, long crcSamples)
+    const byte Good = 0, WasFixed = 1, NotSure = 2, Dead = 3;
+
+    /// <summary>What Range said of each sector, as the track's report: only the sectors with some of the track in them
+    /// (from sample <paramref name="start"/>, for <paramref name="samples"/>), not the few read either side.</summary>
+    static Report Tally(byte[] state, long start, long samples)
     {
-        var t = new CdTrack(0, lba0, count, true);
         var rep = new Report();
-        int pieces = (t.Sectors + Chunk - 1) / Chunk;
-        var sums = new ulong[pieces];
-        var buf = new byte[Chunk * CdToc.SectorBytes];
-        double steps = careful ? pieces * 2.0 : pieces;
-        for (int i = 0; i < pieces; i++)
+        const int S = CdToc.SectorSamples;
+        int near = 37;                      // (half a second: closer than that is one spot)
+        int from = -1, to = -1, bad = 0, unsure = 0;
+        void Put()
         {
-            ct.ThrowIfCancellationRequested();
-            int lba = t.Lba + i * Chunk, n = Math.Min(Chunk, t.Lba + t.Sectors - lba);
-            ReadSure(cd, lba, n, buf, rep, discEnd);
-            sums[i] = Sum(buf, n);
-            to.Write(buf, 0, n * CdToc.SectorBytes);
-            progress((i + 1) / steps);
+            if (from < 0) return;
+            double At(long sector) => Math.Round(Math.Clamp((sector * S - start) / 44100.0, 0, samples / 44100.0), 2);
+            rep.Spots.Add(new Spot(At(from), At(to + 1), bad, unsure));
+            from = -1; bad = unsure = 0;
         }
-        if (careful)
+        for (int i = (int)(start / S); i < state.Length && (long)i * S < start + samples; i++)
         {
-            var again = new byte[buf.Length];
-            var quiet = new Report();      // (second reads: a sector that never reads was counted the first time)
-            for (int i = 0; i < pieces; i++)
-            {
-                ct.ThrowIfCancellationRequested();
-                int lba = t.Lba + i * Chunk, n = Math.Min(Chunk, t.Lba + t.Sectors - lba);
-                ReadSure(cd, lba, n, again, quiet, discEnd);
-                if (Sum(again, n) != sums[i])
-                {
-                    // (they differ: read again until two reads agree; the first read wins a tie)
-                    rep.Reread++;
-                    var counts = new Dictionary<ulong, int> { [sums[i]] = 1 };
-                    var datas = new Dictionary<ulong, byte[]>();
-                    void Seen(byte[] d)
-                    {
-                        var s = Sum(d, n);
-                        counts[s] = counts.GetValueOrDefault(s) + 1;
-                        if (s != sums[i] && !datas.ContainsKey(s)) datas[s] = (byte[])d.Clone();
-                    }
-                    Seen(again);
-                    for (int k = 0; k < Retries && !counts.Values.Any(v => v >= 2); k++)
-                    {
-                        ct.ThrowIfCancellationRequested();
-                        FarRead(cd, lba, discEnd, buf);
-                        ReadSure(cd, lba, n, again, quiet, discEnd);
-                        Seen(again);
-                    }
-                    var best = counts.OrderByDescending(x => x.Value).ThenBy(x => x.Key == sums[i] ? 0 : 1).First();
-                    if (best.Value >= 2) rep.Fixed++; else rep.Unsure += n;
-                    if (best.Key != sums[i])
-                    {
-                        long at = to.Position;
-                        to.Position = (long)i * Chunk * CdToc.SectorBytes;
-                        to.Write(datas[best.Key], 0, n * CdToc.SectorBytes);
-                        to.Position = at;
-                        sums[i] = best.Key;
-                    }
-                }
-                progress((pieces + i + 1) / steps);
-            }
+            if (state[i] == Good) continue;
+            rep.Reread++;
+            if (state[i] == WasFixed) { rep.Fixed++; continue; }
+            if (from >= 0 && i - to > near) Put();
+            if (from < 0) from = i;
+            to = i;
+            if (state[i] == Dead) { rep.Bad++; bad++; } else { rep.Unsure++; unsure++; }
         }
-        if (crcSamples > 0) rep.Crc = Crc(to, crcSamples * 4);
+        Put();
         return rep;
     }
 
-    /// <summary>A piece read, tried again when it won't: whole, then sector by sector, an unreadable sector silent.
+    /// <summary><paramref name="count"/> sectors from <paramref name="lba0"/> read into <paramref name="to"/>: how each
+    /// one went (Good, WasFixed, NotSure, Dead).</summary>
+    static byte[] Range(ICdReader cd, int lba0, int count, int discEnd, CdMode mode, Stream to, Action<double> progress, CancellationToken ct, Action<int, int> trying)
+    {
+        var state = new byte[count];
+        var sums = new ulong[count];
+        var read = new bool[count];
+        int pieces = (count + Chunk - 1) / Chunk;
+        byte[] buf = new byte[Chunk * CdToc.SectorBytes], again = new byte[buf.Length];
+        var ok = new bool[Chunk];
+        double steps = mode == CdMode.Fast ? pieces : pieces * 2.0;
+        bool slow = false;
+        int clean = 0;                      // (pieces since the last bad one: the drive's sped up again after a while, not at once)
+        void Mend(int i, int n, List<int> which, byte[]? second)
+        {
+            if (mode == CdMode.Thorough && !slow) { cd.Speed(SlowSpeed); slow = true; }
+            clean = 0;
+            Repair(cd, lba0, i, n, which, buf, second, ok, sums, read, state, discEnd, mode, to, ct, trying);
+        }
+        try
+        {
+            for (int i = 0; i < count; i += Chunk)
+            {
+                ct.ThrowIfCancellationRequested();
+                int n = Math.Min(Chunk, count - i);
+                ReadOnce(cd, lba0 + i, n, buf, ok, discEnd, ct);
+                for (int s = 0; s < n; s++) { read[i + s] = ok[s]; sums[i + s] = Sum(buf, s); }
+                to.Write(buf, 0, n * CdToc.SectorBytes);
+                if (mode == CdMode.Fast)
+                {
+                    var no = Enumerable.Range(0, n).Where(s => !ok[s]).ToList();
+                    if (no.Count > 0) Mend(i, n, no, null);
+                }
+                progress((i / Chunk + 1) / steps);
+            }
+            if (mode != CdMode.Fast)
+                for (int i = 0; i < count; i += Chunk)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    int n = Math.Min(Chunk, count - i);
+                    ReadOnce(cd, lba0 + i, n, again, ok, discEnd, ct);
+                    var differ = Enumerable.Range(0, n).Where(s => !ok[s] || !read[i + s] || Sum(again, s) != sums[i + s]).ToList();
+                    if (differ.Count > 0)
+                    {
+                        long end = to.Position;
+                        to.Position = (long)i * CdToc.SectorBytes;
+                        to.ReadExactly(buf, 0, n * CdToc.SectorBytes);
+                        to.Position = end;
+                        Mend(i, n, differ, again);
+                    }
+                    else if (slow && ++clean >= 40) { cd.Speed(0); slow = false; }
+                    progress((pieces + i / Chunk + 1) / steps);
+                }
+        }
+        finally { if (slow) cd.Speed(0); }
+        return state;
+    }
+
+    /// <summary>One sector's answers so far: what each different one was, and how many reads gave it. A read that failed
+    /// is no answer.</summary>
+    sealed class Votes
+    {
+        readonly List<(ulong sum, byte[] data)> _seen = [];
+        readonly List<int> _count = [];
+        public void Add(byte[] b, int sector)
+        {
+            ulong sum = Sum(b, sector);
+            int i = _seen.FindIndex(x => x.sum == sum);
+            if (i >= 0) { _count[i]++; return; }
+            _seen.Add((sum, b.AsSpan(sector * CdToc.SectorBytes, CdToc.SectorBytes).ToArray()));
+            _count.Add(1);
+        }
+        public int Best => _count.Count == 0 ? 0 : _count.Max();
+        /// <summary>The next commonest answer's reads.</summary>
+        public int Next => _count.Count < 2 ? 0 : _count.OrderDescending().ElementAt(1);
+        /// <summary>The commonest answer (the first of them to come, in a tie); null when no read worked.</summary>
+        public byte[]? Data => _count.Count == 0 ? null : _seen[_count.IndexOf(Best)].data;
+    }
+
+    /// <summary>The sectors <paramref name="which"/> of the piece at <paramref name="i"/> read again until enough reads
+    /// agree on each, the tries run out or it's taken too long; the best answer for each is put in
+    /// <paramref name="to"/>. buf: the piece as first read; second: as read the second time (ok: which of those worked).</summary>
+    static void Repair(ICdReader cd, int lba0, int i, int n, List<int> which, byte[] buf, byte[]? second, bool[] ok, ulong[] sums, bool[] read,
+        byte[] state, int discEnd, CdMode mode, Stream to, CancellationToken ct, Action<int, int> trying)
+    {
+        var votes = which.ToDictionary(s => s, _ => new Votes());
+        foreach (int s in which)
+        {
+            if (read[i + s]) votes[s].Add(buf, s);
+            if (second != null && ok[s]) votes[s].Add(second, s);
+        }
+        int need = mode switch { CdMode.Fast => 1, CdMode.Careful => 2, _ => 3 }, tries = mode == CdMode.Thorough ? ThoroughRetries : Retries;
+        var most = mode == CdMode.Thorough ? ThoroughLook : CarefulLook;
+        var time = System.Diagnostics.Stopwatch.StartNew();
+        byte[] some = new byte[Chunk * CdToc.SectorBytes], one = new byte[CdToc.SectorBytes];
+        for (int k = 0; k < tries && time.Elapsed < most; k++)
+        {
+            var open = which.Where(s => votes[s].Best < need).ToList();
+            if (open.Count == 0) break;
+            trying(i + open[0], k + 1);
+            FarRead(cd, lba0 + i, discEnd, some);
+            // (from the first to the last of them at once; every third time, and when that fails, one at a time)
+            if (k % 3 != 2)
+            {
+                ct.ThrowIfCancellationRequested();
+                int lo = open[0], len = open[^1] - lo + 1;
+                try
+                {
+                    cd.Read(lba0 + i + lo, len, some);
+                    foreach (int s in open) votes[s].Add(some, s - lo);
+                    continue;
+                }
+                catch (IOException) { }
+            }
+            for (int j = 0; j < open.Count && time.Elapsed < most; j++)
+            {
+                ct.ThrowIfCancellationRequested();
+                int s = open[(j + k) % open.Count];      // (a different one first each time, so a dead one doesn't use up the others' time)
+                try { cd.Read(lba0 + i + s, 1, one); votes[s].Add(one, 0); }
+                catch (IOException) { }
+            }
+        }
+        trying(i, 0);
+        long at = to.Position;
+        foreach (int s in which)
+        {
+            var v = votes[s];
+            // (thorough, out of tries: two that agree will do when no other two did)
+            state[i + s] = v.Best == 0 ? Dead : v.Best >= need || (v.Best >= 2 && v.Next <= 1) ? WasFixed : NotSure;
+            to.Position = (long)(i + s) * CdToc.SectorBytes;
+            to.Write(v.Data ?? new byte[CdToc.SectorBytes]);
+        }
+        to.Position = at;
+    }
+
+    /// <summary>A piece read once: whole, or when it won't, sector by sector; ok: which came (the rest are silent).
     /// Sectors before the disc's first or from its audio's end on are silence, not read.</summary>
-    static void ReadSure(ICdReader cd, int lba, int n, byte[] buf, Report rep, int discEnd)
+    static void ReadOnce(ICdReader cd, int lba, int n, byte[] buf, bool[] ok, int discEnd, CancellationToken ct)
     {
         int lo = Math.Max(lba, 0), hi = Math.Min(lba + n, discEnd);
-        if (lo > lba || hi < lba + n)
+        Array.Fill(ok, true);
+        if (lo > lba || hi < lba + n) Array.Clear(buf, 0, n * CdToc.SectorBytes);
+        if (hi <= lo) return;
+        try
         {
-            Array.Clear(buf, 0, n * CdToc.SectorBytes);
-            if (hi <= lo) return;
+            if (lo == lba) { cd.Read(lba, hi - lo, buf); return; }
             var part = new byte[(hi - lo) * CdToc.SectorBytes];
-            ReadSure(cd, lo, hi - lo, part, rep, discEnd);
+            cd.Read(lo, hi - lo, part);
             Buffer.BlockCopy(part, 0, buf, (lo - lba) * CdToc.SectorBytes, part.Length);
             return;
         }
-        for (int k = 0; k <= Retries; k++)
-        {
-            try { cd.Read(lba, n, buf); return; }
-            catch (IOException) { if (k == 0) rep.Reread++; }
-        }
+        catch (IOException) { }
         var one = new byte[CdToc.SectorBytes];
-        for (int s = 0; s < n; s++)
+        var time = System.Diagnostics.Stopwatch.StartNew();
+        for (int x = lo; x < hi; x++)
         {
-            bool ok = false;
-            for (int k = 0; k <= Retries && !ok; k++)
-            {
-                try { cd.Read(lba + s, 1, one); ok = true; }
-                catch (IOException) { FarRead(cd, lba + s, discEnd, new byte[Chunk * CdToc.SectorBytes]); }
-            }
-            if (!ok) { Array.Clear(one); rep.Bad++; }
-            Buffer.BlockCopy(one, 0, buf, s * CdToc.SectorBytes, CdToc.SectorBytes);
+            ct.ThrowIfCancellationRequested();
+            int s = x - lba;
+            ok[s] = false;
+            if (time.Elapsed < FirstLook)          // (one not come to is Repair's to try)
+                try { cd.Read(x, 1, one); ok[s] = true; }
+                catch (IOException) { }
+            if (ok[s]) Buffer.BlockCopy(one, 0, buf, s * CdToc.SectorBytes, CdToc.SectorBytes);
+            else Array.Clear(buf, s * CdToc.SectorBytes, CdToc.SectorBytes);
         }
     }
 
@@ -334,10 +465,11 @@ public static class CdRead
         try { cd.Read(far, Math.Min(Chunk, Math.Max(1, discEnd - far)), buf); } catch (IOException) { }
     }
 
-    static ulong Sum(byte[] b, int sectors)
+    /// <summary>Sector number <paramref name="sector"/> of a buffer, summed.</summary>
+    static ulong Sum(byte[] b, int sector)
     {
         // (64 bits of SHA-256: two different reads never sum the same by chance)
-        return BitConverter.ToUInt64(SHA256.HashData(b.AsSpan(0, sectors * CdToc.SectorBytes)), 0);
+        return BitConverter.ToUInt64(SHA256.HashData(b.AsSpan(sector * CdToc.SectorBytes, CdToc.SectorBytes)), 0);
     }
 
     static readonly uint[] CrcTable = MakeCrc();

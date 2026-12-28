@@ -76,6 +76,20 @@ module.exports = async function rip(check, tmp) {
     assert.strictEqual(sent.folder, "/home/x/Music/StormAmp Rips");
     assert.strictEqual(set.RipOffsets["ASUS DRW-24F1MT"], 12, "the offset ripped with kept for the drive");
     assert.ok(saved >= 1);
+    // (28 Dec) the track being read skipped, by its number only; bad tracks read again; how rips went, from the helper's files
+    r.skip(NaN); r.skip(0); r.skip(2);
+    assert.strictEqual(r.again(), "");
+    await until(() => refused.length === 1, 5000, "the helper's no");
+    assert.match(refused.pop(), /needs reading again/);
+    assert.strictEqual(JSON.parse(r.status()).state, "done", "how the rip went still shown");
+    assert.deepStrictEqual(lines().filter((m) => m.op === "skip").map((m) => m.track), [2]);
+    assert.strictEqual(r.reports(), "[]");
+    fs.mkdirSync(path.join(dir, "rip-reports"));
+    for (const [n, a] of [["20261228-101010", "One"], ["20261228-111111", "Two"]]) fs.writeFileSync(path.join(dir, "rip-reports", `rip-${n}.json`), JSON.stringify({ id: n, album: a, done: 3, tracks: [] }));
+    fs.writeFileSync(path.join(dir, "rip-reports", "rip-20261228-121212.json"), "{half");
+    assert.deepStrictEqual(JSON.parse(r.reports()).map((x) => x.album), ["Two", "One"]);
+    assert.strictEqual(JSON.parse(r.report("20261228-101010")).album, "One");
+    assert.strictEqual(r.report("../../standin"), "");
     // a refusal from the helper: back to idle, and said
     assert.strictEqual(r.start(JSON.stringify({ ...good(), album: { artist: "A", album: "Refuse Me" } })), "");
     await until(() => refused.length === 1, 5000, "the refusal");
@@ -99,7 +113,7 @@ module.exports = async function rip(check, tmp) {
     const without = makeBridge(fake(false)), withIt = makeBridge(fake(true));
     assert.deepStrictEqual(Object.keys(without.sync).filter((k) => k.startsWith("rip")), []);
     assert.ok(!("ripScan" in without.later) && !("ripPickFolder" in without.later));
-    for (const k of ["rip", "ripStart", "ripStatus", "ripSetOffset", "ripCancel", "ripEject", "ripFolder", "ripOpenFolder"]) assert.ok(k in withIt.sync, k);
+    for (const k of ["rip", "ripStart", "ripStatus", "ripSetOffset", "ripCancel", "ripSkip", "ripAgain", "ripReports", "ripReport", "ripEject", "ripFolder", "ripOpenFolder"]) assert.ok(k in withIt.sync, k);
     assert.ok("ripScan" in withIt.later && "ripPickFolder" in withIt.later);
   });
 

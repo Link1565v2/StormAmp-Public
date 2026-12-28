@@ -519,10 +519,26 @@ def place(root, m):
     return dest
 
 
-def convert(ffmpeg, src, dest, fmt, run=ytdl.run_tree):
+def stamp(path):
+    """A file as it is now, to tell later whether it's been changed: (size, when written), or None when it isn't there."""
+    try:
+        s = os.stat(path)
+        return s.st_size, s.st_mtime_ns
+    except OSError:
+        return None
+
+
+CHANGED = "The file has been changed since it was ripped, so it was left as it is"
+
+
+def convert(ffmpeg, src, dest, fmt, run=ytdl.run_tree, over=None):
     """The tagged FLAC src made into fmt at dest (a ".part" first, never over a file there), its tags and cover
-    carried. FLAC is put there as it is."""
-    if os.path.exists(dest):
+    carried. FLAC is put there as it is. over: the file there is this rip's own, a better read of the track taking its
+    place - its stamp() as the rip left it; changed since, it's left (28 Dec 2026)."""
+    if over and os.path.exists(dest):
+        if stamp(dest) != over:
+            raise RipError(CHANGED, 409)
+    elif os.path.exists(dest):
         raise RipError("A file of that name is there already, so it was left as it is", 409)
     os.makedirs(os.path.dirname(dest), exist_ok=True)
     # (audit 18 Dec: a ".part" of this upload's own. Two sends of one track at once - two people ripping the same CD,
@@ -567,10 +583,17 @@ def convert(ffmpeg, src, dest, fmt, run=ytdl.run_tree):
             if r.returncode != 0 or not os.path.isfile(part):
                 raise RipError("ffmpeg couldn't make it: " + ((r.stderr or "").strip().splitlines() or ["no reason given"])[-1][:300], 500)
         try:
-            ytdl._put(part, dest)
+            if over and os.path.exists(dest):
+                if stamp(dest) != over:         # (looked at again: making it took a while)
+                    raise RipError(CHANGED, 409)
+                os.replace(part, dest)
+            else:
+                ytdl._put(part, dest)
         except FileExistsError:
             raise RipError("A file of that name is there already, so it was left as it is", 409) from None
         except PermissionError:
+            if over:
+                raise RipError("The file is in use just now, so it was left as it is: try again in a moment", 409) from None
             if os.path.exists(dest):        # (Windows, the other send's rename going on in the same moment)
                 raise RipError("A file of that name is there already, so it was left as it is", 409) from None
             raise

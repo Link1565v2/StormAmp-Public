@@ -14,7 +14,7 @@ public sealed unsafe class LinuxCdReader : ICdReader
 {
     const int O_RDONLY = 0, O_NONBLOCK = 0x800;     // (the same on x64 and arm64)
     const ulong CDROMREADTOCHDR = 0x5305, CDROMREADTOCENTRY = 0x5306, CDROMEJECT = 0x5309, CDROMREADAUDIO = 0x530e,
-        CDROM_LOCKDOOR = 0x5329;
+        CDROM_LOCKDOOR = 0x5329, CDROM_SELECT_SPEED = 0x5322;
     const byte CDROM_LBA = 0x01, CDROM_LEADOUT = 0xAA;
     const int MaxFrames = 75;                       // (the kernel's most a CDROMREADAUDIO: CD_FRAMES)
 
@@ -114,6 +114,8 @@ public sealed unsafe class LinuxCdReader : ICdReader
         ioctl(_fd, CDROM_LOCKDOOR, 0);              // (a door locked by something else, unlocked first)
         ioctl(_fd, CDROMEJECT, 0);
     }
+
+    public void Speed(int times) => ioctl(_fd, CDROM_SELECT_SPEED, (nint)Math.Max(0, times));     // (0: as fast as it goes)
 
     string? _model;
     /// <summary>The maker and model, as the kernel has them in /sys ("ASUS DRW-24F1MT"); "" if it doesn't say.</summary>

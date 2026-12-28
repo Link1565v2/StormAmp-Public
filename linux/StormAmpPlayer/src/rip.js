@@ -3,11 +3,14 @@
 // tags), in the helper's "rip" job (helper.js; linux/helper/Rip.cs) with a Linux CD reader of its own. Started the
 // first time the page asks (Rip CD is rare). The page sees the Windows calls (bridge.js rip*); the folder and each
 // drive's read offset are kept in this app's settings, as on Windows.
+const fs = require("fs");
+const path = require("path");
 const { HelperJob } = require("./helper");
 
 const FORMATS = ["flac", "alac", "mp3-320", "mp3-v0", "aac-256", "opus-192", "wav"];
 const MAX_OFFSET = 3000;
 const IDLE = JSON.stringify({ state: "idle" });
+const REPORT = /^rip-(\d{8}-\d{6})\.json$/, MAX_REPORTS = 30;
 
 /** The page's request checked as CdRip.Parse checks it, so ripStart can say why not at once (the helper checks again):
  *  "" or why not. */
@@ -57,10 +60,45 @@ class Rip extends HelperJob {
       const w = this.scans.get(m.scan);
       if (w) { this.scans.delete(m.scan); w(m.json); }
     }
+    if (typeof m.again === "string" && m.again) this.emit("refused", m.again);
     if (typeof m.started === "string") {
       if (m.started === "") this.setOffset(String(m.model || ""), Number(m.offset) || 0);   // (kept for this drive)
       else { this._status(IDLE); this.emit("refused", m.started); }
     }
+  }
+
+  /** The track being read left out, by its number (a late press never skips the next one). */
+  skip(track) { if (this.child && Number.isInteger(track) && track > 0) this.send({ op: "skip", track }); }
+
+  /** The rip just done, its doubtful tracks read again thoroughly: "" or why not (the helper's own no comes as "refused"). */
+  again() {
+    if (this.running) return "A CD is being ripped already";
+    if (!this.child) return "There's no rip to read again: rip the CD first";
+    this.send({ op: "again" });
+    return "";
+  }
+
+  // ---- how the last rips went: files the helper keeps (CdRip.KeepReport), read here as the page asks at once
+  get reportsDir() { return path.join(this.o.dataDir, "rip-reports"); }
+  /** [{id, when, album, artist, state, done, failed, skipped, doubtful}], newest first (CdRip.Reports). */
+  reports() {
+    let names = [];
+    try { names = fs.readdirSync(this.reportsDir).filter((n) => REPORT.test(n)).sort().reverse().slice(0, MAX_REPORTS); } catch { }
+    const all = [];
+    for (const n of names) {
+      try {
+        const s = JSON.parse(fs.readFileSync(path.join(this.reportsDir, n), "utf8"));
+        const o = { id: REPORT.exec(n)[1] };
+        for (const k of ["when", "album", "artist", "state", "done", "failed", "skipped", "doubtful"]) o[k] = s[k] ?? null;
+        all.push(o);
+      } catch { /* (one that can't be read is left out) */ }
+    }
+    return JSON.stringify(all);
+  }
+  /** One of them, whole ("" when there isn't one of that id). */
+  report(id) {
+    if (!REPORT.test(`rip-${id}.json`)) return "";
+    try { return fs.readFileSync(path.join(this.reportsDir, `rip-${id}.json`), "utf8"); } catch { return ""; }
   }
 
   stopped() {

@@ -10,9 +10,10 @@ namespace StormAmp.Helper;
 ///
 /// In:  {"op":"scan","id":n}                       the drives and the disc in each
 ///      {"op":"start","job":{..},"folder":".."}    a rip (the page's JSON, CdRip.Parse), the app's Rip To Folder folder
-///      {"op":"cancel"}  {"op":"eject","drive":"sr0"}
+///      {"op":"cancel"}  {"op":"skip","track":n}  {"op":"again"}  {"op":"eject","drive":"sr0"}
 /// Out: {"scan":n,"json":[..]}                     CdRip.Scan's answer (or {"error"})
 ///      {"started":"","model":"..","offset":n}     a rip begun ("" ) or why not
+///      {"again":""}                               doubtful tracks being read again ("") or why not
 ///      {"status":{...}}                           how the rip's going (the page's ppeRip)
 /// </summary>
 static class RipJob
@@ -20,7 +21,7 @@ static class RipJob
     public static async Task Run(string data)
     {
         var api = new ServerApi(() => Program.Base, _ => Program.Cookie);
-        var rip = new CdRip(d => new LinuxCdReader(d), new RipServer(api), Path.Combine(data, "rip-work"));
+        var rip = new CdRip(d => new LinuxCdReader(d), new RipServer(api), Path.Combine(data, "rip-work"), Path.Combine(data, "rip-reports"));
         rip.Changed += json => Program.Send(new JsonObject { ["status"] = JsonNode.Parse(json) });
         Program.Send(new JsonObject { ["status"] = JsonNode.Parse(rip.StatusJson()) });
         await Program.Lines(m =>
@@ -49,6 +50,8 @@ static class RipJob
                     Program.Send(new JsonObject { ["started"] = why, ["model"] = job?.Model ?? "", ["offset"] = job?.Offset ?? 0 });
                     break;
                 case "cancel": rip.Cancel(); break;
+                case "skip": rip.Skip(m["track"]?.GetValue<int>() ?? 0); break;
+                case "again": Program.Send(new JsonObject { ["again"] = rip.Again() }); break;
                 case "eject":
                     var drive = m["drive"]?.GetValue<string>() ?? "";
                     if (rip.Running || !LinuxCdReader.IsName(drive)) break;

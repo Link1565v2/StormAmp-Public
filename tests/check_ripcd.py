@@ -252,6 +252,21 @@ else:
                       ok and (cover or fmt not in ("alac", "mp3-320", "aac-256", "flac")), (streams, tg))
             except ripcd.RipError as e:
                 check(f"{fmt}: made by ffmpeg", False, str(e))
+        # (28 Dec) a better read of a track taking its own file's place: only that file, only as the rip left it
+        own, new = os.path.join(tmp, "out", "own.flac"), os.path.join(tmp, "new.flac")
+        ripcd.convert(ff, src, own, "flac")
+        left = ripcd.stamp(own)
+        with open(src, "rb") as f, open(new, "wb") as g:
+            g.write(f.read() + b"NEW")
+        ripcd.convert(ff, new, own, "flac", over=left)
+        check("a better read replaces the rip's own file", open(own, "rb").read().endswith(b"NEW"))
+        with open(own, "ab") as f:
+            f.write(b"mine")
+        check("one changed since is left", raises(lambda: ripcd.convert(ff, src, own, "flac", over=left)) and open(own, "rb").read().endswith(b"mine"))
+        check("no .part left by either", not [n for n in os.listdir(os.path.join(tmp, "out")) if n.endswith(".part")])
+        os.remove(own)
+        ripcd.convert(ff, src, own, "flac", over=left)
+        check("one deleted since is simply made", os.path.exists(own))
         e = raises(lambda: ripcd.convert(ff, src, os.path.join(tmp, "out", "flac.flac"), "flac"))
         check("a file already there is never replaced (409)", e and "there already" in str(e), e)
         check("nothing half-made left behind", not [f for f in os.listdir(os.path.join(tmp, "out")) if f.endswith(".part")])

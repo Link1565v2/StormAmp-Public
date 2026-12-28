@@ -209,6 +209,13 @@ public class Bridge
         _f.Set.Save();
     }
     public void ripCancel() => _f.Rip.Cancel();
+    /// <summary>(28 Dec) The track being read left out, by its number: a late press never skips the next one.</summary>
+    public void ripSkip(int track) => _f.Rip.Skip(track);
+    /// <summary>The rip just done, its doubtful tracks read again thoroughly: "" or why not.</summary>
+    public string ripAgain() => _f.Rip.Again();
+    /// <summary>How the last rips went (CdRip.Reports), and one of them whole.</summary>
+    public string ripReports() => CdRip.Reports(MainForm.RipReports);
+    public string ripReport(string id) => CdRip.ReportOf(MainForm.RipReports, id ?? "");
     /// <summary>The disc out (not while it's being ripped).</summary>
     public void ripEject(string drive)
     {

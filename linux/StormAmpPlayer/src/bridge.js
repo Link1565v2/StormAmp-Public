@@ -89,6 +89,10 @@ function makeBridge(a) {
     ripStatus: () => a.rip.status(),
     ripSetOffset: (model, offset) => { a.rip.setOffset(String(model || ""), Number(offset)); },
     ripCancel: () => { a.rip.cancel(); },
+    ripSkip: (track) => { a.rip.skip(Number(track)); },
+    ripAgain: () => a.rip.again(),
+    ripReports: () => a.rip.reports(),
+    ripReport: (id) => a.rip.report(String(id || "")),
     ripEject: (drive) => { a.rip.eject(String(drive || "")); },
     /** {folder, isDefault}: where Rip To Folder puts things. */
     ripFolder: () => JSON.stringify({ folder: set.rips, isDefault: !(set.RipFolder && set.RipFolder.trim()) }),

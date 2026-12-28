@@ -1391,11 +1391,13 @@ version of it, and each person runs it on their own PC for their own Discord.
 **Rip CD** (Activity › Quick Settings, in this app only, since 18 December 2026) rips an audio CD in the PC's
 drive: looked up on MusicBrainz by its disc ID (then by its track lengths, then gnudb; or skipped), the
 release picked and its names edited, then each track read carefully (twice, compared, a piece that differs read
-again until two reads agree; or once, for speed), made into FLAC on the PC and tagged with the cover, and saved
+again until two reads agree; or thoroughly, for a damaged disc, up to 40 tries; or once, for speed), made into FLAC on the PC and tagged with the cover, and saved
 **into the library** (one of Plex's music folders, as `Album Artist\[Year] Album\NN. Title`, Plex told to look) or
 **into a folder** on that PC of the person's choosing. FLAC, ALAC, MP3 (320 or V0), AAC, Opus or WAV: anything but
 FLAC is made by the server's ffmpeg. It warns when the library has that album already (the strict match New
-Releases uses), and never replaces a file that's there. Who may: **Settings › People › CDs** — Rip CDs, and Rip To
+Releases uses), and never replaces a file that's there, but for a better read of a track it has just ripped
+(**Rip Bad Tracks Again**, for the ones with possible errors). A stuck track can be skipped, and **Past Rips** keeps
+how each rip went, with the times to listen at. Who may: **Settings › People › CDs** — Rip CDs, and Rip To
 Library and/or Rip To Folder (`ripcd.py`; checks: `python tests\check_ripcd.py`, and `windows/rip-selftest`).
 Each track is also checked with **AccurateRip** (what other people's rips of the same pressing came out as),
 with the drive's read offset put right (from AccurateRip's list of drives, or as set): *Accurate*, *Not

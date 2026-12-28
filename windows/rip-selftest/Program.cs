@@ -43,7 +43,9 @@ sealed class Tests
             FlacRoundTrip(tmp.FullName);
             CarefulReading();
             AccurateRipChecks();
+            DamagedDiscs();
             Rips(tmp.FullName);
+            BadTracksAgain(tmp.FullName);
             Parsing();
             OverHttp(tmp.FullName);
             Sweeping(tmp.FullName);
@@ -166,26 +168,26 @@ sealed class Tests
         var t = cd.ReadToc().Tracks[0];
         cd.WrongOnce.Add(t.Lba + 40);           // reads wrong the first time only
         var ms = new MemoryStream();
-        var rep = CdRead.Track(cd, t, cd.ReadToc().AudioLeadOut, careful: true, ms, _ => { }, default);
+        var rep = CdRead.Track(cd, t, cd.ReadToc().AudioLeadOut, CdMode.Careful, ms, _ => { }, default);
         Check(rep.Fixed >= 1 && rep.Unsure == 0 && rep.Bad == 0 && rep.Word == "Fixed by Reading Again", "careful: a sector that read wrong once is put right", $"{rep.Word} fixed={rep.Fixed}");
         Check(ms.ToArray().AsSpan().SequenceEqual(cd.TrackAudio(t)), "careful: what's kept is the disc's audio");
         var cd2 = new FakeCd();
         var t2 = cd2.ReadToc().Tracks[1];
         cd2.Dead.Add(t2.Lba + 10);
         var ms2 = new MemoryStream();
-        var rep2 = CdRead.Track(cd2, t2, cd2.ReadToc().AudioLeadOut, careful: true, ms2, _ => { }, default);
+        var rep2 = CdRead.Track(cd2, t2, cd2.ReadToc().AudioLeadOut, CdMode.Careful, ms2, _ => { }, default);
         Check(rep2.Bad == 1 && rep2.Word == "Possible Errors", "careful: a sector that never reads is counted, not hidden", $"{rep2.Word} bad={rep2.Bad}");
         var want = cd2.TrackAudio(t2);
         Array.Clear(want, 10 * CdToc.SectorBytes, CdToc.SectorBytes);
         Check(ms2.ToArray().AsSpan().SequenceEqual(want), "careful: it's left silent, the rest as it is");
         var cd3 = new FakeCd();
         var ms3 = new MemoryStream();
-        var rep3 = CdRead.Track(cd3, cd3.ReadToc().Tracks[0], cd3.ReadToc().AudioLeadOut, careful: false, ms3, _ => { }, default);
+        var rep3 = CdRead.Track(cd3, cd3.ReadToc().Tracks[0], cd3.ReadToc().AudioLeadOut, CdMode.Fast, ms3, _ => { }, default);
         Check(rep3.Word == "Read Cleanly" && cd3.Reads > 0 && ms3.ToArray().AsSpan().SequenceEqual(cd3.TrackAudio(cd3.ReadToc().Tracks[0])), "fast: a clean track read once");
         var cd4 = new FakeCd();
         cd4.Flaky.Add(cd4.ReadToc().Tracks[0].Lba + 3);     // won't read the first two tries
         var ms4 = new MemoryStream();
-        var rep4 = CdRead.Track(cd4, cd4.ReadToc().Tracks[0], cd4.ReadToc().AudioLeadOut, careful: false, ms4, _ => { }, default);
+        var rep4 = CdRead.Track(cd4, cd4.ReadToc().Tracks[0], cd4.ReadToc().AudioLeadOut, CdMode.Fast, ms4, _ => { }, default);
         Check(rep4.Bad == 0 && ms4.ToArray().AsSpan().SequenceEqual(cd4.TrackAudio(cd4.ReadToc().Tracks[0])), "fast: a piece that won't read at first is tried again");
     }
 
@@ -249,11 +251,11 @@ sealed class Tests
         var toc = cd.ReadToc();
         var t2 = toc.Tracks[1];
         var ms = new MemoryStream(); var rawS = new MemoryStream();
-        var rep = CdRead.Track(cd, t2, toc.AudioLeadOut, careful: true, 48, ms, rawS, _ => { }, default);
+        var rep = CdRead.Track(cd, t2, toc.AudioLeadOut, CdMode.Careful, 48, ms, rawS, _ => { }, default);
         Check(ms.ToArray().AsSpan().SequenceEqual(cd.TrackAudio(t2)), "offset +48 put right: the track's own audio, sample for sample");
         Check(rep.Word == "Read Cleanly" && rep.RawStart == CdRead.Margin * 588 + 48, "and the raw read keeps margins either side", rep.RawStart);
         var ms0 = new MemoryStream(); var raw0 = new MemoryStream();
-        var rep0 = CdRead.Track(cd, t2, toc.AudioLeadOut, careful: false, 0, ms0, raw0, _ => { }, default);
+        var rep0 = CdRead.Track(cd, t2, toc.AudioLeadOut, CdMode.Fast, 0, ms0, raw0, _ => { }, default);
         var (true1, _) = Naive(Words(cd.TrackAudio(t2)), 2, 3);
         var sh = AccurateRip.FindShift(raw0, rep0.RawStart, (long)t2.Sectors * 588, 2, 3, new HashSet<uint> { true1 });
         Check(sh.Count == 1 && sh[0] == 48, "read with no offset set: AccurateRip's match is found 48 samples on", string.Join(",", sh));
@@ -261,10 +263,10 @@ sealed class Tests
         var cdn = new FakeCd { DriveOffset = -30 };
         var t3 = toc.Tracks[2];
         var msn = new MemoryStream();
-        CdRead.Track(cdn, t3, toc.AudioLeadOut, careful: false, -30, msn, null, _ => { }, default);
+        CdRead.Track(cdn, t3, toc.AudioLeadOut, CdMode.Fast, -30, msn, null, _ => { }, default);
         Check(msn.ToArray().AsSpan().SequenceEqual(cdn.TrackAudio(t3)), "offset -30 put right too");
         var msl = new MemoryStream();
-        CdRead.Track(cd, t3, toc.AudioLeadOut, careful: true, 48, msl, new MemoryStream(), _ => { }, default);
+        CdRead.Track(cd, t3, toc.AudioLeadOut, CdMode.Careful, 48, msl, new MemoryStream(), _ => { }, default);
         var tw = cd.TrackAudio(t3);
         Check(msl.ToArray().AsSpan(0, tw.Length - 48 * 4).SequenceEqual(tw.AsSpan(0, tw.Length - 48 * 4)) && msl.ToArray().AsSpan(tw.Length - 48 * 4).IndexOfAnyExcept((byte)0) < 0,
               "the last track: its last 48 samples (past the disc's audio) silent, as EAC leaves them");
@@ -446,8 +448,140 @@ sealed class Tests
               "scan: the disc's AccurateRip IDs and the drive's model", scan[0]!.ToJsonString());
     }
 
+    // ---- (28 Dec 2026) damaged discs: sectors judged one by one, Thorough, and where to listen
+    void DamagedDiscs()
+    {
+        (CdRead.Report, byte[], FakeCd) Read(CdMode mode, int track, Action<FakeCd, CdTrack> harm)
+        {
+            var cd = new FakeCd();
+            var t = cd.ReadToc().Tracks[track - 1];
+            harm(cd, t);
+            var ms = new MemoryStream();
+            var rep = CdRead.Track(cd, t, cd.ReadToc().AudioLeadOut, mode, 0, ms, new MemoryStream(), _ => { }, default);
+            return (rep, ms.ToArray(), cd);
+        }
+        List<int> Wrong(byte[] got, FakeCd cd, int track)
+        {
+            var want = cd.TrackAudio(cd.ReadToc().Tracks[track - 1]);
+            return [.. Enumerable.Range(0, want.Length / CdToc.SectorBytes).Where(s => !got.AsSpan(s * CdToc.SectorBytes, CdToc.SectorBytes).SequenceEqual(want.AsSpan(s * CdToc.SectorBytes, CdToc.SectorBytes)))];
+        }
+        foreach (var mode in new[] { CdMode.Fast, CdMode.Careful, CdMode.Thorough })
+        {
+            var (r, got, cd) = Read(mode, 1, (d, t) => { d.Dead.Add(80); if (mode != CdMode.Fast) { d.WrongOnce.Add(79); d.WrongOnce.Add(82); } });
+            Check(r.Bad == 1 && r.Unsure == 0 && Wrong(got, cd, 1) is [80], $"{mode}: one dead sector costs only itself, the ones beside it put right", $"bad={r.Bad} unsure={r.Unsure} wrong={string.Join(",", Wrong(got, cd, 1))}");
+            Check(r.Spots is [{ Bad: 1, Unsure: 0 } s] && Math.Abs(s.At - 80 / 75.0) < 0.02 && Math.Abs(s.To - 81 / 75.0) < 0.02, $"{mode}: and where it is in the track is said", string.Join("; ", r.Spots));
+        }
+        var (c, cgot, ccd) = Read(CdMode.Careful, 2, (d, t) => d.Seldom[t.Lba + 60] = 6);
+        Check(c.Unsure == 1 && c.Bad == 0 && c.Word == "Possible Errors" && Wrong(cgot, ccd, 2) is [60] && ccd.Speeds.Count == 0, "careful: a sector right only one read in six is owned up to", $"{c.Word} unsure={c.Unsure}");
+        var (h, hgot, hcd) = Read(CdMode.Thorough, 2, (d, t) => d.Seldom[t.Lba + 60] = 6);
+        Check(h.Unsure == 0 && h.Bad == 0 && h.Fixed == 1 && h.Word == "Fixed by Reading Again" && Wrong(hgot, hcd, 2).Count == 0, "thorough: the same sector is got right", $"{h.Word} unsure={h.Unsure} fixed={h.Fixed}");
+        Check(hcd.Speeds is [CdRead.SlowSpeed, .., 0], "thorough: the drive slowed for it, and set back after", string.Join(",", hcd.Speeds));
+        var (n, ngot, ncd) = Read(CdMode.Thorough, 2, (d, t) => d.Seldom[t.Lba + 60] = 1000);
+        Check(n.Unsure == 1 && n.Spots.Count == 1, "thorough: one that's never the same twice is still owned up to", $"unsure={n.Unsure}");
+        var (far, _, _) = Read(CdMode.Careful, 1, (d, t) => { d.Dead.Add(20); d.Dead.Add(22); d.Dead.Add(150); });
+        Check(far.Bad == 3 && far.Spots is [{ Bad: 2 }, { Bad: 1 }], "bad sectors close together are one spot, far apart two", string.Join("; ", far.Spots));
+        var (edge, _, _) = Read(CdMode.Careful, 2, (d, t) => d.Dead.Add(t.Lba - 3));
+        Check(edge.Bad == 0 && edge.Word == "Read Cleanly", "a bad sector outside the track (read for AccurateRip's sake) isn't counted against it", edge.Word);
+    }
+
+    // ---- (28 Dec 2026) Skip This Track, Rip Bad Tracks Again and Past Rips
+    void BadTracksAgain(string tmp)
+    {
+        string into = Path.Combine(tmp, "again"), reports = Path.Combine(tmp, "reports");
+        string Job(string dest, bool eject = false) => new JsonObject
+        {
+            ["drive"] = "Z:", ["dest"] = dest, ["libFolder"] = 0, ["format"] = "flac", ["mode"] = "careful", ["eject"] = eject, ["accuraterip"] = false,
+            ["album"] = new JsonObject { ["artist"] = "The Testers", ["album"] = "Scratched" },
+            ["tracks"] = new JsonArray([.. new[] { 1, 2, 3 }.Select(i => (JsonNode)new JsonObject { ["n"] = i, ["title"] = $"T{i}" })]),
+        }.ToJsonString();
+        FakeCd cd = new();
+        var server = new FakeServer();
+        CdRip rip = new(_ => cd, server, Path.Combine(tmp, "again-work"), reports);
+        JsonNode St() => JsonNode.Parse(rip.StatusJson())!;
+        string S(int i, string k) => St()["tracks"]![i]![k]?.ToString() ?? "";
+        void Go(string why) { Check(why == "", "it starts", why); Check(rip.Wait(TimeSpan.FromSeconds(60)), "and ends"); }
+        string F(int i) => Path.Combine(into, "The Testers", "Scratched", $"{i:00}. T{i}.flac");
+        bool Right(int i) => DecodeOrSkip(F(i), $"track {i} is the disc's audio") is not { } b || b.AsSpan().SequenceEqual(cd.TrackAudio(cd.ReadToc().Tracks[i - 1]));
+
+        Check(rip.Again() != "", "nothing ripped yet: nothing to read again");
+        // track 2 has a sector careful can't get but thorough can; track 3 one that never reads
+        cd.Seldom[180 + 60] = 6; cd.Dead.Add(330 + 30);
+        Go(rip.Start(CdRip.Parse(Job("folder"), into)));
+        Check(St()["done"]!.GetValue<int>() == 3 && St()["doubtful"]!.GetValue<int>() == 2, "a scratched disc: all ripped, two to check", rip.StatusJson());
+        byte[] one = File.ReadAllBytes(F(1)), three = File.ReadAllBytes(F(3));
+        var oneWhen = File.GetLastWriteTimeUtc(F(1));
+        Go(rip.Again());
+        Check(S(1, "again") == "better" && S(1, "unsure") == "0" && Right(2), "again: track 2 comes right, and its file is the better one", rip.StatusJson());
+        Check(S(2, "again") == "same" && S(2, "bad") == "1" && File.ReadAllBytes(F(3)).AsSpan().SequenceEqual(three), "again: track 3 is no better, so its first file stays");
+        Check(S(0, "again") == "" && File.GetLastWriteTimeUtc(F(1)) == oneWhen && St()["doubtful"]!.GetValue<int>() == 1, "again: track 1 was fine, and isn't touched");
+        Check(!Directory.EnumerateFiles(into, "*.part", SearchOption.AllDirectories).Any(), "again: nothing half-made left");
+
+        // changed since (tagged by hand, say): never replaced
+        cd.Dead.Clear();
+        File.WriteAllBytes(F(3), [.. three, 0]);
+        Go(rip.Again());
+        Check(S(2, "again") == "failed" && S(2, "againWhy").Contains("changed since") && new FileInfo(F(3)).Length == three.Length + 1, "again: a file changed since the rip is left", rip.StatusJson());
+        // deleted since: simply made again
+        File.Delete(F(3));
+        cd.Leads = 21000;
+        Go(rip.Again());
+        Check(St()["state"]!.ToString() == "failed" && St()["error"]!.ToString().Contains("different disc") && !File.Exists(F(3)) && S(2, "state") == "done", "again: another disc in the drive is refused", rip.StatusJson());
+        cd.Leads = 20000;
+        Go(rip.Again());
+        Check(S(2, "again") == "better" && Right(3) && St()["doubtful"]!.GetValue<int>() == 0 && St()["error"] == null, "again: with its own disc back, it's made", rip.StatusJson());
+        Check(rip.Again() != "", "nothing left to read again: says so");
+
+        // the report: one for that rip, brought up to date
+        var all = JsonNode.Parse(CdRip.Reports(reports))!.AsArray();
+        Check(all.Count == 1 && all[0]!["album"]!.ToString() == "Scratched" && all[0]!["doubtful"]!.GetValue<int>() == 0, "one report of it, as it now stands", all.ToJsonString());
+        Check(JsonNode.Parse(CdRip.ReportOf(reports, all[0]!["id"]!.ToString()))!["tracks"]!.AsArray().Count == 3 && CdRip.ReportOf(reports, "..\\x") == "" && CdRip.ReportOf(reports, "20200101-000000") == "",
+              "opened by its id, and nothing else is");
+        for (int i = 0; i < 40; i++) File.WriteAllText(Path.Combine(reports, $"rip-20200101-0000{i:00}.json"), "{}");
+
+        // skipped while stuck, the rest ripped; then read again when the disc's been cleaned
+        cd = new FakeCd { Slow = 40, SlowFrom = 180, SlowTo = 330 };
+        into = Path.Combine(tmp, "again2");
+        Check(rip.Start(CdRip.Parse(Job("folder"), into)) == "", "a rip with a stuck track starts");
+        var until = DateTime.UtcNow.AddSeconds(30);
+        while (S(1, "state") != "reading" && DateTime.UtcNow < until) { rip.Skip(2); Thread.Sleep(2); }     // (too early: it isn't being read yet)
+        rip.Skip(1); rip.Skip(3);
+        Thread.Sleep(60);
+        Check(S(1, "state") == "reading", "a press meant for another track does nothing");
+        rip.Skip(2);
+        rip.Wait(TimeSpan.FromSeconds(60));
+        Check(S(0, "state") == "done" && S(1, "state") == "skipped" && S(2, "state") == "done" && St()["state"]!.ToString() == "done" && !File.Exists(F(2)), "Skip This Track: that one left out, the rest ripped", rip.StatusJson());
+        Check(Directory.GetFiles(reports, "rip-*.json").Length == 30, "the last 30 reports are kept", Directory.GetFiles(reports, "rip-*.json").Length);
+        cd.Slow = 0;
+        Go(rip.Again());
+        Check(S(1, "state") == "done" && Right(2), "and a skipped track can be ripped after all", rip.StatusJson());
+
+        // into the library: the server's told which of its files the better read replaces
+        cd = new FakeCd(); cd.Seldom[180 + 60] = 6;
+        Go(rip.Start(CdRip.Parse(Job("library"), null)));
+        Go(rip.Again());
+        Check(server.Library.Count == 4 && server.Library[3].EndsWith("&replace=put2") && !server.Library[1].Contains("replace="), "library: the better read sent to replace that rip's own file", string.Join("\n", server.Library));
+        cd = new FakeCd(); cd.Seldom[180 + 60] = 6; server.Old = true; server.Library.Clear();
+        Go(rip.Start(CdRip.Parse(Job("library"), null)));
+        Go(rip.Again());
+        Check(server.Library.Count == 3 && S(1, "again") == "failed" && S(1, "state") == "done", "library: an older server isn't sent one, and why is said", rip.StatusJson());
+
+        // cancelled part way through reading again: what was there stands
+        cd = new FakeCd(); cd.Seldom[180 + 60] = 6; into = Path.Combine(tmp, "again3");
+        Go(rip.Start(CdRip.Parse(Job("folder"), into)));
+        var two = File.ReadAllBytes(F(2));
+        cd.Slow = 40;
+        Check(rip.Again() == "", "read again, to be cancelled");
+        until = DateTime.UtcNow.AddSeconds(30);
+        while (S(1, "state") != "reading" && DateTime.UtcNow < until) Thread.Sleep(5);
+        rip.Cancel(); rip.Wait(TimeSpan.FromSeconds(30));
+        Check(S(1, "state") == "done" && S(1, "again") == "cancelled" && File.ReadAllBytes(F(2)).AsSpan().SequenceEqual(two), "Cancel while reading again: the first file stays", rip.StatusJson());
+    }
+
     void Parsing()
     {
+        CdMode M(string extra) => CdRip.Parse("""{"drive":"D:","dest":"library","format":"flac",X"album":{"artist":"A","album":"B"},"tracks":[{"n":1,"title":"T"}]}""".Replace("X", extra), null).Mode;
+        Check(M("\"mode\":\"thorough\",") == CdMode.Thorough && M("\"mode\":\"fast\",") == CdMode.Fast && M("\"careful\":false,") == CdMode.Fast && M("") == CdMode.Careful,
+              "how to read: the new setting, or an older page's");
         // (audit 18 Dec: the folder is the app's own, here C:\Rips, as Bridge.ripStart gives Settings' one)
         string Err(string json) { try { CdRip.Parse(json, "C:\\Rips"); return ""; } catch (ArgumentException e) { return e.Message; } }
         var ok = """{"drive":"D:","dest":"folder","folder":"C:\\Rips","format":"flac","album":{"artist":"A","album":"B"},"tracks":[{"n":1,"title":"T"}]}""";
@@ -491,10 +625,10 @@ sealed class Tests
             var flac = Path.Combine(tmp, "post.flac");
             File.WriteAllBytes(flac, [(byte)'f', (byte)'L', (byte)'a', (byte)'C', 1, 2, 3, 4]);
             var real = new RipServer(new ServerApi(() => http.Base, _ => null));
-            string put = "", why = "";
-            try { put = real.ToLibrary(flac, "folder=0&scan=1", default).GetAwaiter().GetResult(); }
+            string put = "", token = "", why = "";
+            try { (put, token) = real.ToLibrary(flac, "folder=0&scan=1", default).GetAwaiter().GetResult(); }
             catch (HttpRequestException e) { why = e.Message; }
-            Check(put == "The Testers\\x.flac", "RipServer.ToLibrary: the track sent gets past the server's guard, and its answer read", why);
+            Check(put == "The Testers\\x.flac" && token == "tok", "RipServer.ToLibrary: the track sent gets past the server's guard, and its answer read", why);
             var to = Path.Combine(tmp, "post.mp3");
             why = "";
             try { real.Convert(flac, "mp3-320", to, default).GetAwaiter().GetResult(); }
@@ -526,10 +660,14 @@ sealed class FakeCd : ICdReader
 {
     public readonly HashSet<int> WrongOnce = [], Dead = [], Flaky = [];
     readonly Dictionary<int, int> _tries = [];
+    public readonly Dictionary<int, int> Seldom = [];     // (a sector right only every so many reads, different rubbish the rest)
+    public readonly List<int> Speeds = [];
+    public int SlowFrom, SlowTo, Leads = 20000;           // (Slow only there, when SlowTo is given; Leads: another disc)
+    readonly Random _rnd = new(7);
+    public void Speed(int times) => Speeds.Add(times);
     public int Reads, Slow, DriveOffset;      // (DriveOffset: what the drive's correction would be: it reads that many samples early)
     public string Model => "STORMAMP FAKE-CD";
-    readonly CdToc _toc = CdToc.Of(1, 4, [(0, true), (180, true), (330, true), (11900 + 450, false)], 20000);
-    public CdToc ReadToc() => _toc;
+    public CdToc ReadToc() => CdToc.Of(1, 4, [(0, true), (180, true), (330, true), (11900 + 450 + Leads - 20000, false)], Leads);
     public static void Fill(int lba, byte[] b, int at, int early = 0)
     {
         for (int i = 0; i < CdToc.SectorBytes; i += 4)
@@ -547,7 +685,7 @@ sealed class FakeCd : ICdReader
     }
     public void Read(int lba, int count, byte[] buf)
     {
-        if (Slow > 0) Thread.Sleep(Slow);
+        if (Slow > 0 && (SlowTo == 0 || (lba >= SlowFrom && lba < SlowTo))) Thread.Sleep(Slow);
         Reads++;
         for (int s = 0; s < count; s++)
         {
@@ -555,6 +693,7 @@ sealed class FakeCd : ICdReader
             int n = _tries[x] = _tries.GetValueOrDefault(x) + 1;
             if (Dead.Contains(x) || (Flaky.Contains(x) && n <= 2)) throw new IOException($"sector {x} won't read");
             Fill(x, buf, s * CdToc.SectorBytes, DriveOffset);
+            if (Seldom.TryGetValue(x, out int every) && n % every != 0) _rnd.NextBytes(buf.AsSpan(s * CdToc.SectorBytes + 40, 60));
             if (WrongOnce.Contains(x) && n == 1) buf[s * CdToc.SectorBytes + 100] ^= 0x5A;
         }
     }
@@ -578,18 +717,18 @@ sealed class FakeServer : IRipServer
     public readonly List<byte[]> SentFlac = [];
     public string? Refuse;
     public JsonNode? Ar;
-    public bool ArFails;
+    public bool ArFails, Old;                  // (Old: a server from before a ripped file could be replaced)
     public Task<JsonNode?> AccurateRip(AccurateRip.Ids ids, CancellationToken ct) =>
         ArFails ? throw new HttpRequestException("Couldn't reach AccurateRip") : Task.FromResult(Ar?.DeepClone() ?? JsonNode.Parse("""{"found":false,"responses":[]}"""));
     public Task<byte[]?> Cover(string release, string group, CancellationToken ct) => CoverFails ? throw new HttpRequestException("HTTP 503") : Task.FromResult<byte[]?>(CoverBytes);
     public bool CoverFails;
     public static readonly byte[] Mine = [.. CoverBytes, 1, 2, 3];
     public Task<byte[]?> OwnCover(string token, CancellationToken ct) => Task.FromResult(token == new string('a', 32) ? Mine : null);
-    public Task<string> ToLibrary(string flac, string query, CancellationToken ct)
+    public Task<(string Name, string Put)> ToLibrary(string flac, string query, CancellationToken ct)
     {
         if (Refuse != null) throw new HttpRequestException(Refuse, null, System.Net.HttpStatusCode.Forbidden);
         Library.Add(query); SentFlac.Add(File.ReadAllBytes(flac));
-        return Task.FromResult("The Testers\\x.flac");
+        return Task.FromResult(("The Testers\\x.flac", Old ? "" : $"put{Library.Count}"));
     }
     public Task Convert(string flac, string format, string to, CancellationToken ct)
     {
@@ -644,7 +783,7 @@ sealed class FakeHttp : IDisposable
                     string path = c.Request.Url?.AbsolutePath ?? "";
                     lock (Posts) { Posts.Add(c.Request.HttpMethod + " " + path); Got += body.Length; }
                     if (path == "/api/rip/convert") { say = [0x49, 0x44, 0x33, 3, 0, 0, 0, 0, 0, 0]; type = "audio/mpeg"; }
-                    else say = System.Text.Encoding.UTF8.GetBytes("""{"ok": true, "name": "The Testers\\x.flac"}""");
+                    else say = System.Text.Encoding.UTF8.GetBytes("""{"ok": true, "name": "The Testers\\x.flac", "put": "tok"}""");
                 }
                 c.Response.ContentType = type;
                 c.Response.ContentLength64 = say.Length;

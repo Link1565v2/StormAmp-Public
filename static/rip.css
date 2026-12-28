@@ -53,6 +53,9 @@
 .ripv .rtracks td input:not([type]) { width: 100%; box-sizing: border-box; }
 .ripv .rprog td:first-child { width: 2em; color: var(--muted); }
 .ripv .rs-done td:nth-child(3) { color: var(--good, #3c9); }
+.ripv .rs-skipped td:nth-child(3) { color: var(--warn); }
+.ripv .rprog td:nth-child(3) button { margin: 4px 0; }
+.ripv .rpast td:first-child { width: auto; white-space: nowrap; }
 .ripv .rs-failed td:nth-child(3) { color: var(--bad); }
 .ripv .rradio label:first-child { display: inline-flex; align-items: center; gap: 6px; }
 .ripv .rradio { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 0; }
@@ -66,4 +69,10 @@
   .ripv .ralbum { flex-direction: column; }
   .ripv .rtracks th:nth-child(4), .ripv .rtracks td:nth-child(4) { display: none; }
   .ripv .rclose .rtracks th:nth-child(4), .ripv .rclose .rtracks td:nth-child(4) { display: table-cell; }
+}
+/* a narrow window: how each track went on a line of its own under it (the times to listen at are there) */
+@media (max-width: 760px) {
+  .ripv .rprog tr { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; }
+  .ripv .rprog td:nth-child(4) { display: block; grid-column: 2 / -1; border-top: 0; padding-top: 0; }
+  .ripv .rprog td:nth-child(4):empty { display: none; }
 }

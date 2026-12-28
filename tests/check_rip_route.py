@@ -347,6 +347,22 @@ st, d = post("/api/rip/cover", LIBRARY, send, headers=J)
 own = d.get("own", "") if isinstance(d, dict) else ""
 check("own cover sent: given back to its sender", st == 200 and len(own) == 32 and cover_of(LIBRARY, {"own": own}) == (200, PIC), f"{st} {d}")
 check("...and to nobody else, the owner too; a made-up one is a 404", [cover_of(w, {"own": o})[0] for w, o in ((FOLDER, own), (OWNER, own), (LIBRARY, "0" * 32), (LIBRARY, "../x"))] == [404] * 4)
+# (28 Dec) Rip Bad Tracks Again: a track filed gives a token, which lets that person replace that file and no other
+QA = {"meta": meta(1, "Scratched", album="Again"), "folder": "0"}
+st, d = post("/api/rip/track", LIBRARY, FLAC, QA)
+put_tok, there = d.get("put", ""), os.path.join(MUSIC, d.get("name", ""))
+BETTER = FLAC + b"better"
+check("a filed track's answer has the token to replace it by", st == 200 and len(put_tok) == 32, f"{st} {d}")
+st, d = post("/api/rip/track", LIBRARY, BETTER, QA)
+check("without it, the file there is left", st == 409 and open(there, "rb").read() == FLAC, f"{st} {d}")
+st, d = post("/api/rip/track", OWNER, BETTER, {**QA, "replace": put_tok})
+check("someone else's token is refused, the owner's request too", st == 409 and open(there, "rb").read() == FLAC, f"{st} {d}")
+st, d = post("/api/rip/track", LIBRARY, BETTER, {"meta": meta(2, "Other", album="Again"), "folder": "0", "replace": put_tok})
+check("the token is for that place only", st == 409, f"{st} {d}")
+st, d = post("/api/rip/track", LIBRARY, BETTER, {**QA, "replace": put_tok})
+check("with it, the better read takes its place, and a new token comes back", st == 200 and open(there, "rb").read() == BETTER and d.get("put") not in ("", put_tok), f"{st} {d}")
+st, d2 = post("/api/rip/track", LIBRARY, FLAC, {**QA, "replace": put_tok})
+check("the old token is no use once the file's changed", st == 409 and open(there, "rb").read() == BETTER, f"{st} {d2}")
 st, d = post("/api/rip/track", LIBRARY, FLAC, {"meta": meta(1, "Mine", album="Own Cover"), "folder": "0", "own": own, "release": "11111111-2222-3333-4444-555555555555"})
 f = next((x for x in music() if "Own Cover" in x and x.endswith("cover.jpg")), None)
 check("a track ripped with it: it's the album folder's cover.jpg, not the release's", st == 200 and f and open(os.path.join(MUSIC, f), "rb").read() == PIC, f"{st} {d} {music()}")
