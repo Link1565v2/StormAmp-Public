@@ -154,6 +154,12 @@ again on every call). Nothing to install on the PC:
   rip left it, and only with the same disc in the drive. In the library the server keeps track of that by a token it
   gave for each track (`app.rip_put_add`, in memory: gone after a restart, when the file is left and why is said). It
   works until the app is closed or another CD is ripped. The disc isn't ejected while there are tracks to read again.
+- **Ripped Already** (28 December 2026). Each disc ripped is remembered by its MusicBrainz disc ID (worked out from its
+  table of contents, so any audio CD has one), with where its files went and the names used; it's known again only while
+  a file of it is still there under the name it was given. Folder rips: `rip-discs` in the app's data folder
+  (`CdRip.Remember`, `CdRip.Ripped`, given with the drives by `Scan`), this computer's only. Library rips: the server's
+  `rip-discs.json` (`ripcd.remember`, from the ID tagged in each FLAC the app sends, so older apps' count too; asked
+  by `/api/rip/ripped`, for those who may rip into the library). Files moved or renamed since aren't found.
 - **Past Rips**: how each of the last 30 rips went, track by track, kept in `rip-reports` in the app's data folder;
   **Copy Report** puts one on the clipboard.
 - **Read offset.** Every make and model of drive reads audio a little early or late (by a set number of

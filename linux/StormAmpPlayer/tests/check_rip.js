@@ -58,6 +58,7 @@ module.exports = async function rip(check, tmp) {
     const drives = await r.scan();
     assert.ok(r.child, "started by the first call");
     assert.deepStrictEqual(drives.map((d) => [d.drive, d.offset]), [["sr0", 6]]);
+    assert.strictEqual(drives[0].ripped[0].folder, "/x", "where the disc was ripped before goes on to the page");
     assert.ok(lines().some((m) => m.set && m.set.cookie === "ppe=one" && m.set.base === "http://10.0.0.5:8775"));
     // refused at once, never sent
     assert.match(r.start("{"), /what to rip/);

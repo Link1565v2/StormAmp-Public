@@ -179,7 +179,7 @@ public class Bridge
         string json;
         try
         {
-            var found = CdRip.Scan(WinCdReader.Drives(), d => new WinCdReader(d));
+            var found = CdRip.Scan(WinCdReader.Drives(), d => new WinCdReader(d), MainForm.RipDiscs);
             foreach (var d in found)
                 if (d?["model"]?.GetValue<string>() is { Length: > 0 } m && _f.Set.RipOffsets.TryGetValue(m, out int off)) d["offset"] = off;
             json = found.ToJsonString();

@@ -21,7 +21,7 @@ static class RipJob
     public static async Task Run(string data)
     {
         var api = new ServerApi(() => Program.Base, _ => Program.Cookie);
-        var rip = new CdRip(d => new LinuxCdReader(d), new RipServer(api), Path.Combine(data, "rip-work"), Path.Combine(data, "rip-reports"));
+        var rip = new CdRip(d => new LinuxCdReader(d), new RipServer(api), Path.Combine(data, "rip-work"), Path.Combine(data, "rip-reports"), Path.Combine(data, "rip-discs"));
         rip.Changed += json => Program.Send(new JsonObject { ["status"] = JsonNode.Parse(json) });
         Program.Send(new JsonObject { ["status"] = JsonNode.Parse(rip.StatusJson()) });
         await Program.Lines(m =>
@@ -33,7 +33,7 @@ static class RipJob
                     _ = Task.Run(() =>
                     {
                         JsonNode answer;
-                        try { answer = CdRip.Scan(LinuxCdReader.Drives(), d => new LinuxCdReader(d)); }
+                        try { answer = CdRip.Scan(LinuxCdReader.Drives(), d => new LinuxCdReader(d), Path.Combine(data, "rip-discs")); }
                         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { answer = new JsonObject { ["error"] = e.Message }; }
                         Program.Send(new JsonObject { ["scan"] = id, ["json"] = answer });
                     });

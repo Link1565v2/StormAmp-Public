@@ -377,6 +377,34 @@ st, d = ask(OWNER, T2, format="mp3-320")
 check("in another format it's there all the same, and the owner may replace it", st == 200 and d["there"] == 1 and d["replace"] is True, f"{st} {d}")
 check("ripped already? someone who can't rip into the library isn't told", ask(FOLDER, T2)[0] == 403)
 check("ripped already? nonsense refused", ask(OWNER, [])[0] == 400 and ask(OWNER, [{"number": 1}])[0] == 400 and ask(OWNER, T2, folder=9)[0] == 409)
+# (28 Dec) ...and the disc itself known again, by the ID the app tags its FLAC with, whatever it's called
+def tagged(**tags):
+    vc = lambda s: len(s).to_bytes(4, "little") + s
+    body = vc(b"test") + len(tags).to_bytes(4, "little") + b"".join(vc(f"{k.upper()}={v}".encode()) for k, v in tags.items())
+    return b"fLaC" + b"\x00\x00\x00\x22" + b"\0" * 34 + b"\x84" + len(body).to_bytes(3, "big") + body + FLAC[4:]
+def places(who, disc="Disc.One-"):
+    r = urllib.request.Request(f"http://127.0.0.1:{app.PORT}/api/rip/ripped?" + urllib.parse.urlencode({"discid": disc}), headers={"Cookie": f"{C}={tok[who]}"})
+    try:
+        with urllib.request.urlopen(r, timeout=20) as a:
+            return a.status, json.loads(a.read())
+    except urllib.error.HTTPError as e:
+        return e.code, {}
+check("a disc not ripped before: nowhere", places(LIBRARY) == (200, {"places": []}), places(LIBRARY))
+KN = tagged(musicbrainz_discid="Disc.One-", artist="A Guest", genre="Techno", musicbrainz_trackid="rec")
+st, d = post("/api/rip/track", LIBRARY, KN, {"meta": meta(1, "Song \u00e9", album="Known"), "folder": "0"})
+known1 = os.path.join(MUSIC, d.get("name", ""))
+st, d = places(LIBRARY)
+pl = d["places"][0] if st == 200 and d["places"] else {}
+check("ripped: known by its disc, with where, its names and tracks", pl.get("dest") == "library" and os.path.join(MUSIC, pl["folder"]) == os.path.dirname(known1) and pl["album"]["album"] == "Known" and pl["album"]["genre"] == "Techno"
+      and pl["tracks"] == [{"n": 1, "title": "Song \u00e9", "artist": "A Guest", "recording": "rec", "there": True}], f"{st} {d}")
+check("...where the folder is, as Rip To's list says it (only the owner sees its whole path)", pl.get("name") != MUSIC and MUSIC not in pl.get("folder", MUSIC) and places(OWNER)[1]["places"][0]["name"] == MUSIC, pl)
+check("...to anyone who may rip into the library, and nobody else", places(FOLDER)[0] == 403 and places(NONE)[0] == 403)
+post("/api/rip/track", LIBRARY, KN, {"meta": meta(2, "Two", album="Known"), "folder": "0"})
+os.remove(known1)
+check("a file gone: that track isn't there, the other is", [t["there"] for t in places(LIBRARY)[1]["places"][0]["tracks"]] == [False, True])
+check("another disc isn't taken for it", places(LIBRARY, "Disc.Two-")[1] == {"places": []} and places(LIBRARY, "")[1] == {"places": []})
+os.remove(os.path.join(os.path.dirname(known1), next(n for n in os.listdir(os.path.dirname(known1)) if n.endswith(".flac"))))
+check("all of it gone: not ripped any more", places(LIBRARY)[1] == {"places": []})
 QR = {"meta": meta(1, "One", album="Twice"), "folder": "0", "clash": "replace"}
 st, d = post("/api/rip/track", LIBRARY, BETTER, QR)
 check("replacing in the library: only the owner", st == 403 and open(one, "rb").read() == FLAC, f"{st} {d}")

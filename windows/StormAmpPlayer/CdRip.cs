@@ -44,7 +44,7 @@ public sealed class CdRip
     readonly Func<string, ICdReader> _open;
     readonly IRipServer _server;
     readonly string _work;
-    readonly string? _reports;
+    readonly string? _reports, _discs;
     readonly object _lock = new();
     CancellationTokenSource? _cts, _skip;       // (_skip: the track being read, alone)
     int _reading;                               // (its number; 0: none that can be skipped)
@@ -59,10 +59,11 @@ public sealed class CdRip
     /// <summary>Something's changed: the status (StatusJson), for the page.</summary>
     public event Action<string>? Changed;
 
-    /// <summary>reports: the folder how each rip went is kept in (null: not kept).</summary>
-    public CdRip(Func<string, ICdReader> open, IRipServer server, string workFolder, string? reports = null)
+    /// <summary>reports: the folder how each rip went is kept in; discs: the one the discs ripped to a folder are
+    /// remembered in (null: not kept).</summary>
+    public CdRip(Func<string, ICdReader> open, IRipServer server, string workFolder, string? reports = null, string? discs = null)
     {
-        _open = open; _server = server; _work = workFolder; _reports = reports;
+        _open = open; _server = server; _work = workFolder; _reports = reports; _discs = discs;
         Sweep(workFolder);
     }
 
@@ -100,8 +101,9 @@ public sealed class CdRip
     public string StatusJson() { lock (_lock) return _state.ToJsonString(); }
 
     /// <summary>The CD drives and what's in each: [{drive, disc, error, tracks: [{n, secs, audio}], toc: {first, last,
-    /// leadout, offsets}, discid}]. Reading a table of contents spins the disc up: it can take a few seconds.</summary>
-    public static JsonArray Scan(IEnumerable<string> drives, Func<string, ICdReader> open)
+    /// leadout, offsets}, discid, ripped}]. Reading a table of contents spins the disc up: it can take a few seconds.
+    /// discs: where the discs ripped before are remembered, for "ripped" (Ripped).</summary>
+    public static JsonArray Scan(IEnumerable<string> drives, Func<string, ICdReader> open, string? discs = null)
     {
         var out_ = new JsonArray();
         foreach (var d in drives)
@@ -121,6 +123,7 @@ public sealed class CdRip
                     var (first, last, lead, offs) = toc.MbToc();
                     o["toc"] = new JsonObject { ["first"] = first, ["last"] = last, ["leadout"] = lead, ["offsets"] = new JsonArray([.. offs.Select(x => (JsonNode)x)]) };
                     o["discid"] = toc.MusicBrainzId();
+                    if (discs != null) o["ripped"] = Ripped(discs, toc.MusicBrainzId());
                     var ar = StormAmpPlayer.AccurateRip.DiscIds(toc);
                     o["ar"] = new JsonObject { ["tracks"] = ar.Tracks, ["id1"] = ar.Hex1, ["id2"] = ar.Hex2, ["cddb"] = ar.HexCddb };
                 }
@@ -490,6 +493,7 @@ public sealed class CdRip
                             File.Move(part, dest, overwrite: over || Mine());
                             var made = new FileInfo(dest);
                             _made[want.N] = new Made(dest, made.Length, made.LastWriteTimeUtc, "");
+                            Remember(job, want, disc, dest);
                             // (the same track in another format goes too, once the new one's in its place)
                             if (over)
                                 foreach (var old in SameName(dir, name).Where(x => !string.Equals(x, dest, StringComparison.OrdinalIgnoreCase)))
@@ -628,6 +632,82 @@ public sealed class CdRip
         if (id == null || !ReportId.IsMatch(id)) return "";
         try { return File.ReadAllText(Path.Combine(folder, $"rip-{id}.json")); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return ""; }
+    }
+
+    // ---- the discs ripped to a folder before (28 Dec 2026), by each one's own ID, whatever it was called: known again
+    // for as long as the files are there. A file each, {discid, places: [..]} newest first (the library's are the
+    // server's to remember: ripcd.remember)
+    const int MaxPlaces = 10;
+    static readonly object DiscsLock = new();
+
+    static string DiscFile(string folder, string disc) =>
+        Path.Combine(folder, "disc-" + Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(System.Text.Encoding.UTF8.GetBytes(disc))).ToLowerInvariant() + ".json");
+
+    static List<JsonObject> Places(string folder, string disc)
+    {
+        try
+        {
+            var f = DiscFile(folder, disc);
+            if (File.Exists(f) && JsonNode.Parse(File.ReadAllText(f)) is JsonObject o && o["places"] is JsonArray a)
+                return [.. a.OfType<JsonObject>().Select(x => (JsonObject)x.DeepClone())];
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { }
+        return [];
+    }
+
+    void Remember(Job j, Track t, string disc, string file)
+    {
+        if (_discs == null || disc.Length == 0) return;
+        try
+        {
+            lock (DiscsLock)
+            {
+                var places = Places(_discs, disc);
+                string dir = Path.GetDirectoryName(file)!;
+                // (straight in the folder, several albums share it: one place an album)
+                var same = places.FirstOrDefault(p => p["folder"]?.ToString() == dir && (j.AlbumFolders || p["album"]?["album"]?.ToString() == j.Album));
+                var tracks = same?["tracks"]?.DeepClone() as JsonObject ?? new JsonObject();
+                tracks[t.N.ToString()] = new JsonObject { ["title"] = t.Title, ["artist"] = t.Artist == j.AlbumArtist ? "" : t.Artist, ["recording"] = t.Recording, ["file"] = Path.GetFileName(file) };
+                if (same != null) places.Remove(same);
+                places.Insert(0, new JsonObject
+                {
+                    ["folder"] = dir, ["when"] = DateTime.Now.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture), ["format"] = j.Format, ["ownCover"] = j.OwnCover.Length > 0,
+                    ["album"] = new JsonObject { ["artist"] = j.AlbumArtist, ["album"] = j.Album, ["year"] = j.Year, ["genre"] = j.Genre, ["disc"] = j.Disc, ["discs"] = j.Discs, ["release"] = j.Release, ["group"] = j.Group },
+                    ["tracks"] = tracks,
+                });
+                Directory.CreateDirectory(_discs);
+                var to = DiscFile(_discs, disc);
+                File.WriteAllText(to + ".tmp", new JsonObject { ["discid"] = disc, ["places"] = new JsonArray([.. places.Take(MaxPlaces)]) }.ToJsonString());
+                File.Move(to + ".tmp", to, overwrite: true);
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }      // (the track's saved: only the remembering was missed)
+    }
+
+    /// <summary>Where a disc's been ripped to on this computer, newest first: only the places with a track of it still
+    /// there. [{dest: "folder", folder, when, format, ownCover, album, tracks: [{n, title, artist, recording, there}]}]</summary>
+    public static JsonArray Ripped(string folder, string disc)
+    {
+        var all = new JsonArray();
+        List<JsonObject> places;
+        lock (DiscsLock) places = Places(folder, disc);
+        foreach (var p in places)
+        {
+            if (p["folder"]?.ToString() is not { Length: > 0 } dir || p["tracks"] is not JsonObject had || !Directory.Exists(dir)) continue;
+            var tracks = new JsonArray();
+            bool any = false;
+            foreach (var (n, t) in had.Where(x => int.TryParse(x.Key, out _)).OrderBy(x => int.Parse(x.Key)))
+            {
+                bool there = t?["file"]?.ToString() is { Length: > 0 } f && File.Exists(Path.Combine(dir, f));
+                any |= there;
+                tracks.Add(new JsonObject { ["n"] = int.Parse(n), ["title"] = t?["title"]?.ToString() ?? "", ["artist"] = t?["artist"]?.ToString() ?? "", ["recording"] = t?["recording"]?.ToString() ?? "", ["there"] = there });
+            }
+            if (!any) continue;
+            var o = (JsonObject)p.DeepClone();
+            o["dest"] = "folder"; o["tracks"] = tracks;
+            all.Add(o);
+        }
+        return all;
     }
 
     /// <summary>How a track stands against AccurateRip: {state: match (conf: how many agree, v: 1 or 2) | shifted

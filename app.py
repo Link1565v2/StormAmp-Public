@@ -5174,6 +5174,7 @@ def ytdl_refresh(path):
 # the app made) put into one of Plex's music folders or made into another format for a folder on their PC
 _rip_covers = collections.OrderedDict()     # (release, group) -> ((bytes, mime) or None, good until or None): the last few
 RIP_WORK = os.path.join(DATA, "rip-work")
+RIP_DISCS = os.path.join(DATA, "rip-discs.json")       # (the discs ripped into the library before: ripcd.remember)
 
 
 RIP_COVER_RETRY = 120       # (s: a cover that couldn't be asked for isn't asked for again within this)
@@ -12434,6 +12435,11 @@ class Handler(BaseHTTPRequestHandler):
                 root = rip_root(b.get("folder"))
                 got = ripcd.there(root, [ripcd.meta_of(json.dumps({**b["album"], "number": t.get("number"), "title": t.get("title")})) for t in ts])
                 return self._send(200, {**got, "replace": bool(self.owner)})
+            if p == "/api/rip/ripped" and not post:     # (...and by the disc itself, as it's put in: whatever it was called)
+                if "rip.library" not in g:
+                    raise ApiError(403, "The owner hasn't let you rip into the library")
+                fs = music_folders()
+                return self._send(200, {"places": ripcd.ripped(RIP_DISCS, one("discid")[:40], [{**f, "path": fs[f["id"]]["path"]} for f in rip_folders(self.owner)])})
             if p == "/api/rip/cover" and post:
                 return self._send(200, {"own": rip_own_add(self.uid, self._body().get("data"))})
             if p == "/api/rip/cover" and not post:
@@ -12463,6 +12469,7 @@ class Handler(BaseHTTPRequestHandler):
                     raise
                 src = self._rip_body(ripcd.TRACK_LIMIT)
                 try:
+                    tags = ripcd.flac_tags(src)
                     ripcd.convert(mvmove.tool("ffmpeg"), src, dest, meta["format"], over=over)
                 finally:
                     try:
@@ -12475,6 +12482,10 @@ class Handler(BaseHTTPRequestHandler):
                         os.remove(f)
                     except OSError:
                         note = f"The old {os.path.splitext(f)[1][1:].upper()} file couldn't be removed"
+                try:
+                    ripcd.remember(RIP_DISCS, tags, meta, root, dest, own=bool(one("own")))
+                except OSError as e:            # (the track's in; only the remembering was missed)
+                    print(f"Rip CD: the disc couldn't be remembered ({type(e).__name__})", flush=True)
                 if one("own"):
                     ripcd.keep_cover(os.path.dirname(dest), (rip_own_get(self.uid, one("own")) or (None,))[0])
                 elif one("release") or one("group"):

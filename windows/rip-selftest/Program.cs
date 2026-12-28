@@ -47,6 +47,7 @@ sealed class Tests
             Rips(tmp.FullName);
             BadTracksAgain(tmp.FullName);
             RippedAlready(tmp.FullName);
+            Remembered(tmp.FullName);
             Parsing();
             OverHttp(tmp.FullName);
             Sweeping(tmp.FullName);
@@ -625,6 +626,47 @@ sealed class Tests
         // the library: the answer goes to the server with each track
         Go(Job("replace", dest: "library")); Go(Job("copy", 3, dest: "library"));
         Check(server.Library.Count == 4 && server.Library[0].EndsWith("&clash=replace") && !server.Library[2].Contains("clash") && Uri.UnescapeDataString(server.Library[2]).Contains("\"copy\":3"), "library: the server's told which", string.Join("\n", server.Library));
+    }
+
+    // ---- (28 Dec 2026) a disc ripped before is known again when it's put in, by the disc, while its files are there
+    void Remembered(string tmp)
+    {
+        string into = Path.Combine(tmp, "known"), discs = Path.Combine(tmp, "known-discs");
+        var cd = new FakeCd();
+        string Job(string album, bool albums = true, string fmt = "flac", int[]? ns = null, string dest = "folder") => new JsonObject
+        {
+            ["drive"] = "Z:", ["dest"] = dest, ["libFolder"] = 0, ["format"] = fmt, ["mode"] = "fast", ["accuraterip"] = false, ["albumFolders"] = albums,
+            ["album"] = new JsonObject { ["artist"] = "Unknown Artist", ["album"] = album, ["year"] = 1999, ["genre"] = "Techno", ["disc"] = 2, ["discs"] = 2, ["discid"] = cd.ReadToc().MusicBrainzId() },
+            ["tracks"] = new JsonArray([.. (ns ?? [1, 2]).Select(n => (JsonNode)new JsonObject { ["n"] = n, ["title"] = $"Song {n}", ["artist"] = n == 2 ? "A Guest" : "Unknown Artist" })]),
+        }.ToJsonString();
+        // (a CdRip of its own each time: the app closed and opened again)
+        void Go(string job) { var rip = new CdRip(_ => cd, new FakeServer(), Path.Combine(tmp, "known-work"), null, discs); rip.Start(CdRip.Parse(job, into)); rip.Wait(TimeSpan.FromSeconds(60)); }
+        JsonArray Known() => (JsonArray)CdRip.Scan(["Z:"], _ => cd, discs)[0]!["ripped"]!;
+        Check(Known().Count == 0 && CdRip.Scan(["Z:"], _ => cd)[0]!["ripped"] == null, "a disc not ripped before isn't known");
+        Go(Job("Mine"));
+        var k = Known();
+        string dir = Path.Combine(into, "Unknown Artist", "[1999] Mine");
+        Check(k.Count == 1 && k[0]!["folder"]!.ToString() == dir && k[0]!["dest"]!.ToString() == "folder" && k[0]!["album"]!["album"]!.ToString() == "Mine" && k[0]!["album"]!["disc"]!.GetValue<int>() == 2
+              && k[0]!["album"]!["genre"]!.ToString() == "Techno" && k[0]!["tracks"]!.AsArray().Count == 2 && k[0]!["tracks"]![1]!["title"]!.ToString() == "Song 2" && k[0]!["tracks"]![1]!["artist"]!.ToString() == "A Guest"
+              && k[0]!["tracks"]![0]!["artist"]!.ToString() == "" && k[0]!["tracks"]!.AsArray().All(t => t!["there"]!.GetValue<bool>()), "ripped, the app closed and opened: known, with where, its names and its tracks", k.ToJsonString());
+        // (the server knows the disc by the tag of this very name: ripcd.remember)
+        Check(System.Text.Encoding.Latin1.GetString(File.ReadAllBytes(Path.Combine(dir, "2-01. Song 1.flac"))).Contains("MUSICBRAINZ_DISCID=" + cd.ReadToc().MusicBrainzId()), "and the file's tagged with the disc's ID");
+        Go(Job("Mine", ns: [3]));
+        Check(Known() is { Count: 1 } m && m[0]!["tracks"]!.AsArray().Count == 3, "the rest of it ripped later: one place, all its tracks");
+        File.Delete(Path.Combine(dir, "2-02. Song 2.flac"));
+        Check(Known()[0]!["tracks"]!.AsArray().Select(t => t!["there"]!.GetValue<bool>()).SequenceEqual([true, false, true]), "a file deleted: that track isn't there");
+        cd.Leads = 20300;
+        Check(Known().Count == 0, "another disc isn't taken for it");
+        cd.Leads = 20000;
+        Go(Job("Flat One", albums: false)); Go(Job("Flat Two", albums: false, ns: [3]));
+        k = Known();
+        Check(k.Count == 3 && k[0]!["album"]!["album"]!.ToString() == "Flat Two" && k[1]!["album"]!["album"]!.ToString() == "Flat One" && k[1]!["tracks"]!.AsArray().Count == 2, "other places are kept apart, newest first, albums straight in the folder too", k.ToJsonString());
+        Go(Job("In The Library", dest: "library"));
+        Check(Known().Count == 3, "the library's rips are the server's to remember");
+        Directory.Delete(into, true);
+        Check(Known().Count == 0, "all its files gone: not ripped any more");
+        foreach (var f in Directory.GetFiles(discs)) File.WriteAllText(f, "{");
+        Check(Known().Count == 0, "a spoilt record is no record, not an error");
     }
 
     void Parsing()

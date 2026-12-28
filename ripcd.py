@@ -33,6 +33,7 @@ import os
 import re
 import secrets
 import subprocess
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -539,6 +540,95 @@ def there(root, metas):
     first = os.path.dirname(place(root, {**metas[0], "copy": 0}))
     copy = next((k for k in range(1, 100) if not os.path.exists(f"{first}-{k}")), 0)
     return {"there": n, "of": len(metas), "where": os.path.relpath(first, root), "copy": copy, "as": f"{os.path.basename(first)}-{copy}" if copy else ""}
+
+
+# ---- the discs ripped into the library before (28 Dec 2026): by each one's own ID, whatever it was called, for as long
+# as the files are there. The ID is in the FLAC the app sends (MUSICBRAINZ_DISCID), so an older app's rips count too
+_discs_lock = threading.Lock()
+DISC_PLACES = 10            # (the most places kept for one disc, newest first)
+
+
+def flac_tags(path):
+    """A FLAC's tags, {name in small letters: its first value}; {} when it has none or they can't be read."""
+    try:
+        with open(path, "rb") as f:
+            if f.read(4) != b"fLaC":
+                return {}
+            while True:
+                h = f.read(4)
+                if len(h) < 4:
+                    return {}
+                n = int.from_bytes(h[1:], "big")
+                if h[0] & 127 == 4:
+                    b = f.read(n)
+                    break
+                if h[0] & 128:
+                    return {}
+                f.seek(n, 1)
+    except OSError:
+        return {}
+    num = lambda i: int.from_bytes(b[i:i + 4], "little")
+    out, i = {}, 4 + num(0)
+    count, i = num(i), i + 4
+    for _ in range(count):
+        if i + 4 > len(b):
+            break
+        k, eq, v = b[i + 4:i + 4 + num(i)].decode("utf-8", "replace").partition("=")
+        i += 4 + num(i)
+        if eq:
+            out.setdefault(k.lower(), v)
+    return out
+
+
+def _discs(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def remember(path, tags, meta, root, dest, own=False):
+    """A track put at dest (in the music folder root), kept with the disc it came from. tags: the FLAC's as the app
+    sent it; meta: meta_of. A disc with no ID isn't kept. own: its cover was the person's own picture."""
+    disc = (tags.get("musicbrainz_discid") or "").strip()[:40]
+    if not disc:
+        return False
+    folder = os.path.relpath(os.path.dirname(dest), root)
+    artist = tags.get("artist") or ""
+    now = {"root": root, "folder": folder, "when": time.strftime("%Y-%m-%d %H:%M"), "format": meta["format"], "ownCover": bool(own),
+           "album": {"artist": meta["albumArtist"], "album": meta["album"], "year": meta["year"], "genre": tags.get("genre") or "", "disc": meta["disc"], "discs": meta["discs"],
+                     "release": tags.get("musicbrainz_albumid") or "", "group": tags.get("musicbrainz_releasegroupid") or ""}}
+    with _discs_lock:
+        all_ = _discs(path)
+        places = [p for p in all_.get(disc) or [] if isinstance(p, dict)]
+        same = next((p for p in places if (p.get("root"), p.get("folder")) == (root, folder)), None)
+        tracks = {**((same or {}).get("tracks") or {}),
+                  str(meta["number"]): {"title": meta["title"], "artist": "" if artist == meta["albumArtist"] else artist, "recording": tags.get("musicbrainz_trackid") or "", "file": os.path.basename(dest)}}
+        all_[disc] = [{**now, "tracks": tracks}, *(p for p in places if p is not same)][:DISC_PLACES]
+        with open(path + ".tmp", "w", encoding="utf-8") as f:
+            json.dump(all_, f, ensure_ascii=False)
+        os.replace(path + ".tmp", path)
+    return True
+
+
+def ripped(path, disc, folders):
+    """Where a disc's been ripped to in the library, newest first: only the places with a track of it still there.
+    folders: rip_folders' [{"id", "name"}] each with its "path". [{"dest": "library", "name", "folder", "when", "format",
+    "ownCover", "album", "tracks": [{"n", "title", "artist", "recording", "there"}]}]"""
+    with _discs_lock:
+        places = _discs(path).get(disc) or []
+    out = []
+    for p in places:
+        f = next((f for f in folders if f["path"] == p.get("root")), None)
+        if not f:
+            continue
+        tracks = [{"n": int(n), "title": t["title"], "artist": t["artist"], "recording": t["recording"], "there": os.path.isfile(os.path.join(p["root"], p["folder"], t["file"]))}
+                  for n, t in p["tracks"].items()]
+        if any(t["there"] for t in tracks):
+            out.append({"dest": "library", "name": f["name"], **{k: p[k] for k in ("folder", "when", "format", "ownCover", "album")}, "tracks": sorted(tracks, key=lambda t: t["n"])})
+    return out
 
 
 def stamp(path):

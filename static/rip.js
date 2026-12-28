@@ -37,6 +37,9 @@
     let close = null, closeAsked = 0;
     let sought = null;          // (what's typed in the search boxes: {a, b}, kept when the page is drawn again)
     let own = null;             // (a cover of the person's own: {token, disc})
+    // (28 Dec 2026) where this disc's been ripped to before, newest first, with its files still there: this computer's
+    // folders from the app (CdRip.Ripped, 1.0.38), the library's from the server (ripcd.ripped). [] when it hasn't been
+    let known = [];
     let pref = {};
     try { pref = JSON.parse(localStorage.getItem(PREF) || "{}") || {}; } catch { pref = {}; }
     const keep = () => { try { localStorage.setItem(PREF, JSON.stringify(pref)); } catch { /* (this visit only) */ } };
@@ -107,8 +110,38 @@
       if (own && own.disc !== d.discid) own = null;
       arDisc = null; offNote = "";
       accurate(); offset();
+      known = [];
+      const n = ++asked;
+      main.innerHTML = `<p class="muted">Checking whether you've ripped this CD before…</p>`;
+      const got = Array.isArray(d.ripped) ? d.ripped : [];
+      const lib = can.ripLibrary && d.discid ? await call(`/api/rip/ripped?discid=${encodeURIComponent(d.discid)}`).then((r) => r.places || [], () => []) : [];
+      if (stopped || n !== asked) return;
+      known = [...got, ...lib].sort((a, b) => (a.when < b.when ? 1 : a.when > b.when ? -1 : 0));
+      if (known.length) {
+        // (its names as they were last time, so nothing's looked up or typed again; ones being typed now are kept)
+        if (!(ed && ed.disc_ === d.discid && !ed.ripped)) same(known[0]);
+        return leave("before");
+      }
       if (pref.auto !== false) return lookup();
       return leave("off");
+    }
+
+    // a disc ripped before: the page as it was then. All its tracks there: all ticked (Rip CD then asks what to do
+    // with the old files); only some: just the ones that aren't
+    function same(k) {
+      const a = k.album || {}, was = new Map(k.tracks.map((t) => [t.n, t]));
+      const audio = drive.tracks.filter((t) => t.audio), all = audio.every((t) => was.get(t.n)?.there);
+      ed = { artist: a.artist || "", album: a.album || "", year: a.year || "", genre: a.genre || "", disc: a.disc || 1, discs: a.discs || 1, release: a.release || "", group: a.group || "", disc_: drive.discid,
+             tracks: audio.map((t) => { const w = was.get(t.n) || {}; return { n: t.n, title: w.title || `Track ${t.n}`, artist: w.artist || "", recording: w.recording || "", on: all || !w.there, secs: t.secs }; }) };
+    }
+    function knownHtml() {
+      if (!known.length) return "";
+      const total = drive.tracks.filter((t) => t.audio).length, here = (k) => k.tracks.filter((t) => t.there).length;
+      const rows = known.slice(0, 4).map((k) => `<li><b>${esc(k.album?.album)}</b> by ${esc(k.album?.artist)}: ${here(k) === total ? (total === 1 ? "its track" : `all ${total} tracks`) : `${here(k)} of ${total} tracks`}, ${esc((info?.formats || []).find((f) => f.key === k.format)?.label || k.format)}, ${esc(k.when)}`
+        + `<br><span class="muted small">${k.dest === "library" ? `In the library, ${esc(k.name)}: ` : ""}${esc(k.folder)}</span></li>`).join("");
+      const part = here(known[0]) < total;
+      return `<div class="rcard rknown"><h2>Ripped Already</h2><ul>${rows}</ul>${known.length > 4 ? `<p class="muted small">And ${known.length - 4} more.</p>` : ""}
+        <p class="muted small">${part ? "Only the tracks that aren't there yet are ticked." : "Press Rip CD to rip it again: if it's going to the same place under the same names, you're asked whether to replace the files or keep both."}${known[0].ownCover ? " It had a cover picture of your own: choose it again if you rip it again." : ""}</p></div>`;
     }
 
     // no look-up, or one left behind (Skip Lookup): straight to the names, those typed or found already kept
@@ -289,6 +322,7 @@
         : outcome === "none" ? badge("warn", "Not Found") + ` <span class="muted">MusicBrainz and gnudb don't have this disc. Search for close matches, type the names in, or rip it as it is.</span>`
         : outcome === "down" ? badge("err", "Couldn't Look It Up") + ` <span class="muted">Search again in a while, or rip it as it is.</span>`
         : outcome === "skipped" ? badge("muted", "Lookup Skipped") + ` <span class="muted">Type the names in, or rip it as it is.</span>`
+        : outcome === "before" ? badge("ok", "Names From Last Time") + ` <span class="muted">As they were when you ripped it. Look it up if you'd like others.</span>`
         : badge("muted", "Not Looked Up") + ` <span class="muted">Look it up, type the names in, or rip it as it is.</span>`;
       const few = ed?.has != null && ed.has !== ed.tracks.length ? `<p class="rwarn">That release's disc has ${ed.has} track${ed.has === 1 ? "" : "s"} and yours has ${ed.tracks.length}: check it's the right one.</p>` : "";
       const cover = own ? `<img class="rcover" alt="Your cover picture" src="/api/rip/cover?own=${encodeURIComponent(own.token)}">`
@@ -297,10 +331,10 @@
         <div class="rcard rdisc"><div><b>CD Drive</b> ${drivePick()} <span class="muted">${discLine}</span></div>
           <span class="sp"></span>${pastBtn()}<button type="button" class="ghost small" data-r="scan">Look Again</button><button type="button" class="ghost small" data-r="eject">Eject</button>
           <p id="rArDisc" class="small muted"></p></div>
-        ${note ? note : `
+        ${knownHtml()}${note ? note : `
         <div class="rcard"><h2>Which Release</h2><p class="rfound small" id="rHow" role="status">${how}${(outcome === "found" || outcome === "down") && found?.problems?.length ? ` <span class="err">${esc(found.problems.join("; "))}</span>` : ""}</p>
           <div class="rrels">${relList}</div>
-          <div class="rlook"><button type="button" class="ghost" data-r="retry">${outcome === "off" || outcome === "skipped" ? "Look It Up" : "Search Again"}</button><button type="button" class="ghost" data-r="blank">Clear Names</button>
+          <div class="rlook"><button type="button" class="ghost" data-r="retry">${outcome === "off" || outcome === "skipped" || outcome === "before" ? "Look It Up" : "Search Again"}</button><button type="button" class="ghost" data-r="blank">Clear Names</button>
             <label class="rchk"><input type="checkbox" id="rAuto"${pref.auto === false ? "" : " checked"}> Look Discs Up Automatically</label></div>
           <h3>Search for Close Matches</h3>
           <div class="rsearch"><input id="rSA" placeholder="Artist" value="${esc(sought?.a ?? ed.artist)}" aria-label="Artist to search for"><input id="rSB" placeholder="Album" value="${esc(sought?.b ?? ed.album)}" aria-label="Album to search for">
@@ -320,7 +354,7 @@
           <table class="rtracks"><thead><tr><th></th><th>#</th><th>Title</th><th>Artist (if not the album's)</th><th>Length</th></tr></thead><tbody>
           ${ed.tracks.map((t, k) => `<tr><td><input type="checkbox" data-on="${k}"${t.on ? " checked" : ""} aria-label="Rip track ${t.n}"></td><td>${t.n}</td>`
             + `<td><input data-title="${k}" value="${esc(t.title)}" aria-label="Track ${t.n} title"></td><td><input data-artist="${k}" value="${esc(t.artist)}" placeholder="${esc(ed.artist)}" aria-label="Track ${t.n} artist"></td>`
-            + `<td class="muted">${clock(t.secs)}</td></tr>`).join("")}
+            + `<td class="muted">${clock(t.secs)}${known[0]?.tracks.some((w) => w.n === t.n && w.there) ? ` <span class="ok small">Ripped</span>` : ""}</td></tr>`).join("")}
           </tbody></table></div>
         <div class="rcard"><h2>Rip To</h2>
           ${can.ripLibrary ? `<div class="rradio"><label><input type="radio" name="rDest" value="library"${dest === "library" ? " checked" : ""}${libOk ? "" : " disabled"}> <b>Library</b></label>
@@ -355,7 +389,7 @@
     async function checkOwned() {
       const a = ($("#rArtist")?.value || "").trim(), b = ($("#rAlbum")?.value || "").trim(), key = a + "\n" + b;
       const box = $("#rOwned");
-      if (!box || !a || !b) { if (box) box.hidden = true; return; }
+      if (!box || !a || !b || known.some((k) => k.dest === "library")) { if (box) box.hidden = true; return; }
       if (key !== ownedFor) {
         ownedFor = key; owned = false;
         try { owned = (await call("/api/rip/owned", { artist: a, album: b })).owned; } catch { owned = false; }
@@ -471,6 +505,7 @@
       if (st.state === "clash") { if (waiting) clashed(waiting, st); return; }
       shown = st;
       const going = st.state === "reading";
+      if (!going && !past && ed && st.done) ed.ripped = true;      // (this disc in again: as it was ripped, not as it was typed)
       const rows = (st.tracks || []).map((t) => `<tr class="rs-${esc(t.state)}"><td>${t.n}</td><td>${esc(t.title)}</td>`
         + `<td>${esc(STATE_WORD[t.state] || t.state)}${t.state === "reading" || t.state === "encoding" || t.state === "saving" ? ` <span class="muted">${Math.round(t.pct || 0)}%</span>` : ""}`
         + `${t.trying && t.state === "reading" ? `<br><span class="small warn">Rereading ${clock(t.trying.at)}, Try ${t.trying.n}</span>` : ""}`
