@@ -56,9 +56,10 @@ class Rip extends HelperJob {
 
   line(m) {
     if (m.status && typeof m.status === "object") this._status(JSON.stringify(m.status));
-    if (Number.isInteger(m.scan)) {
-      const w = this.scans.get(m.scan);
-      if (w) { this.scans.delete(m.scan); w(m.json); }
+    const asked = Number.isInteger(m.scan) ? m.scan : m.clip;
+    if (Number.isInteger(asked)) {
+      const w = this.scans.get(asked);
+      if (w) { this.scans.delete(asked); w(m.json); }
     }
     if (typeof m.again === "string" && m.again) this.emit("refused", m.again);
     if (typeof m.started === "string") {
@@ -131,6 +132,17 @@ class Rip extends HelperJob {
         }
         ok(json);
       });
+    });
+  }
+
+  /** A few seconds of a track, to be named by its sound (CdRip.Clip): a promise of {audio: base64 WAV} or {error}. */
+  clip(drive, track, percent, disc) {
+    const id = ++this.scanId;
+    try { this.op("clip", { id, drive: String(drive || ""), track: track | 0, percent: percent | 0, disc: String(disc || "") }); }
+    catch (e) { return Promise.resolve({ error: e.message }); }
+    return new Promise((ok) => {
+      const t = setTimeout(() => { if (this.scans.delete(id)) ok({ error: "The CD drive didn't answer" }); }, 60e3);
+      this.scans.set(id, (json) => { clearTimeout(t); ok(json || { error: "The CD drive didn't answer" }); });
     });
   }
 

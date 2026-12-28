@@ -109,7 +109,7 @@
     async function start() {
       const d = drive;
       found = null; pick = null; outcome = "";
-      close = null; closeAsked++; sought = null; trk = null; trkAsked++;
+      close = null; closeAsked++; sought = null; trk = null; trkAsked++; ear = null;
       if (own && own.disc !== d.discid) own = null;
       arDisc = null; offNote = "";
       accurate(); offset();
@@ -222,17 +222,18 @@
     // ---- one track by itself: a line under it with what to search for and what's like it; one picked names that track
     // alone. Filled in by itself too, so what's typed elsewhere stays
     const plain = (s) => (/^(unknown artist|various( artists)?|va|track \d+)?$/i.test(String(s || "").trim()) ? "" : String(s).trim());
-    function openTrack(n) {
+    function openTrack(n, given) {
       trkAsked++;
       const was = trk?.n;
       root.querySelector(".rtrk")?.remove();
       trk = null;
-      if (was === n) return;                    // (pressed again: put away)
+      if (was === n && !given) return;          // (pressed again: put away)
       const k = ed.tracks.findIndex((t) => t.n === n), row = $(`[data-find="${n}"]`)?.closest("tr");
       if (k < 0 || !row) return;
-      trk = { n, title: plain($(`[data-title="${k}"]`).value), artist: plain($(`[data-artist="${k}"]`).value) || plain($("#rArtist").value), state: "", list: [] };
+      trk = { n, title: plain($(`[data-title="${k}"]`).value), artist: plain($(`[data-artist="${k}"]`).value) || plain($("#rArtist").value), state: "", list: [], ...given };
       row.insertAdjacentHTML("afterend", trkRow());
       fillTrack();
+      if (given) return;
       if (trk.title) searchTrack(); else $("#rTT").focus();
     }
     const trkRow = () => `<tr class="rtrk"><td colspan="6"><div class="rsearch"><input id="rTT" placeholder="Title" value="${esc(trk.title)}" aria-label="Title to search for, track ${trk.n}"><input id="rTA" placeholder="Artist" value="${esc(trk.artist)}" aria-label="Artist to search for, track ${trk.n}">
@@ -241,7 +242,7 @@
       const t = trk;
       if (!t.title && !t.artist) return toast2("Type a title or an artist to search for");
       const n = ++trkAsked, secs = ed.tracks.find((x) => x.n === t.n)?.secs;
-      Object.assign(t, { state: "asking", list: [], error: "", slow: false, said: [t.title, t.artist].filter(Boolean).join(" · ") });
+      Object.assign(t, { state: "asking", heard: false, list: [], error: "", slow: false, said: [t.title, t.artist].filter(Boolean).join(" · ") });
       fillTrack();
       setTimeout(() => { if (n === trkAsked && t.state === "asking") { t.slow = true; fillTrack(); } }, 8000);
       try {
@@ -262,9 +263,10 @@
       const line = t.state === "asking" ? `<b>Searching…</b> <span class="muted">${t.slow ? "MusicBrainz is slow to answer: still trying." : `Asking MusicBrainz for ${esc(t.said)}.`}</span>`
         : t.state === "none" ? `${badge("warn", "No Matches")} <span class="muted">Nothing like ${esc(t.said)} on MusicBrainz. Try fewer words, or only the title.</span>`
         : t.state === "down" ? `${badge("err", "Couldn't Search")} <span class="err">${esc(t.error)}</span>`
+        : t.heard && t.state === "found" ? `${badge("ok", "Heard")} <span class="muted">Shazam says it's this. Choose it to use its title and artist.</span>`
         : t.state === "found" ? `${badge("ok", `Found ${n} Match${n === 1 ? "" : "es"}`)} <span class="muted">Closest first. This track is ${clock(secs)}. Choose one to use its title and artist.</span>`
-        : `<span class="muted">Type the title, the artist or both. MusicBrainz goes by names, so it can't tell what a track is from its sound.</span>`;
-      const rows = t.list.map((m, i) => `<tr><td class="${m.match >= 90 ? "ok" : m.match >= 70 ? "warn" : "muted"}">${m.match}%</td>`
+        : `<span class="muted">Type the title, the artist or both. MusicBrainz goes by names, so it can't tell what a track is from its sound${canListen ? ": Listen can" : ""}.</span>`;
+      const rows = t.list.map((m, i) => `<tr><td class="${m.match >= 90 ? "ok" : m.match >= 70 ? "warn" : "muted"}">${t.heard ? "Heard" : `${m.match}%`}</td>`
         + `<td><button type="button" class="rlink" data-take="${i}">${esc(m.title)}</button>${m.note ? ` <span class="muted small">${esc(m.note)}</span>` : ""}</td><td>${esc(m.artist)}</td>`
         + `<td class="${m.secs && Math.abs(m.secs - secs) <= 4 ? "ok" : "muted"}">${m.secs ? clock(m.secs) : ""}</td><td>${esc([m.album, m.year].filter(Boolean).join(", "))}</td></tr>`).join("");
       x.innerHTML = `<p class="rfound small" role="status">${line}</p>`
@@ -273,14 +275,94 @@
     }
     function takeTrack(m) {
       const k = ed.tracks.findIndex((t) => t.n === trk.n), n = trk.n;
+      setTrack(k, m, trk.heard ? "Heard" : "Found");
+      openTrack(n);                             // (put away)
+      $(`[data-find="${n}"]`)?.focus();
+    }
+    // ---- Listen (28 Dec 2026): a track named by its sound. The app reads 12 seconds of it, the server has Shazam name
+    // it (as Identify Song does). One track, or all with no name yet, one after another and not too fast: Shazam turns
+    // StormAmp away when it's asked too often. A track that has a name is offered the one heard, never given it
+    const canListen = typeof PC.ripClip === "function";
+    const GAP = 10500;                          // (ms between asks: the server allows 6 a minute)
+    let ear = null, lastAsk = 0;                // {n: the one being heard, all, left, named, missed: [n], disc, why, over}
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const unnamed = () => ed.tracks.filter((t, k) => !plain($(`[data-title="${k}"]`)?.value ?? t.title)).map((t) => t.n);
+    const hearing = (e) => !stopped && ear === e && !e.over && drive?.discid === e.disc && !!$("#rArtist");
+    async function hear(e, n) {
+      let silent = false;
+      for (const at of [35, 65]) {              // (a quiet or talked-over part: another is tried, once)
+        const c = await Promise.race([PC.ripClip(drive.drive, n, at, e.disc), wait(70000).then(() => ({ error: "The CD drive didn't answer" }))]);
+        if (!hearing(e)) return null;
+        if (!c?.audio) throw new Error(c?.error || "The disc can't be read");
+        for (let k = 0; ; k++) {
+          const gap = lastAsk + (e.all || k ? GAP : 0) - Date.now();
+          if (gap > 0) await wait(gap);
+          if (!hearing(e)) return null;
+          lastAsk = Date.now();
+          try {
+            const r = await call("/api/rip/name", { audio: c.audio });
+            if (r.match) return r.match;
+            silent = r.silent;
+            break;
+          } catch (x) {
+            if (x.status === 404) x.message = "The StormAmp server needs a restart for this";
+            if (x.status !== 429 || !e.all || k > 5) { x.stop = true; throw x; }
+          }
+        }
+        if (!hearing(e)) return null;
+      }
+      return { none: true, silent };
+    }
+    async function listen(list, all) {
+      if (ear && !ear.over) return;
+      const e = ear = { all, left: list.length, of: list.length, named: 0, missed: [], disc: drive.discid, why: "", n: 0 };
+      if (trk) openTrack(trk.n);
+      for (const n of list) {
+        const k = ed.tracks.findIndex((t) => t.n === n);
+        if (all && !unnamed().includes(n)) { e.left--; continue; }      // (named by hand meanwhile)
+        e.n = n; fillEar();
+        try {
+          const m = await hear(e, n);
+          if (!hearing(e)) break;
+          if (m.none) { e.missed.push(n); if (!all) e.why = m.silent ? "That part of the track is silent." : ""; }
+          else if (!plain($(`[data-title="${k}"]`).value)) { setTrack(k, m, "Heard"); e.named++; }
+          else if (all) { /* (typed while it was heard: theirs) */ }
+          else { e.over = true; ear = null; fillEar(); return offer(n, m); }
+        } catch (x) {
+          if (!hearing(e)) break;
+          e.why = `${x.message}.`.replace(/([.!?])\.$/, "$1");
+          if (x.stop || !all) break;
+          e.missed.push(n);
+        }
+        e.left--;
+      }
+      e.over = true; e.n = 0;
+      if (!stopped && ear === e && $("#rArtist")) fillEar();
+    }
+    // (a track with a name already: what was heard is a match to choose, under it)
+    function offer(n, m) {
+      openTrack(n, { state: "found", heard: true, list: [{ ...m, id: "", match: 100, note: "" }] });
+    }
+    function setTrack(k, m, word) {
       read();
       const t = ed.tracks[k];
-      t.title = m.title; t.recording = m.id; t.found = true;
-      t.artist = m.artist === ed.artist ? "" : m.artist;
+      t.title = m.title; t.recording = m.id || ""; t.found = word;
+      t.artist = !m.artist || m.artist === ed.artist ? "" : m.artist;
       $(`[data-title="${k}"]`).value = t.title; $(`[data-artist="${k}"]`).value = t.artist;
-      openTrack(n);                             // (put away)
-      const b = $(`[data-find="${n}"]`);
-      if (b) { b.insertAdjacentHTML("beforebegin", b.previousElementSibling ? "" : `<span class="ok small">Found</span> `); b.focus(); }
+      const x = $(`[data-mark="${t.n}"]`);
+      if (x) x.textContent = word;
+    }
+    function fillEar() {
+      const busy = !!ear && !ear.over;
+      root.querySelectorAll("[data-hear]").forEach((b) => { const on = busy && ear.n === +b.dataset.hear; b.disabled = busy; b.textContent = on ? "Listening…" : "Listen"; });
+      const all = $('[data-r="hearall"]'), x = $("#rEar");
+      if (all) all.textContent = busy ? "Stop Listening" : "Listen To All";
+      if (!x) return;
+      const e = ear, nums = (l) => l.map((n) => `Track ${n}`).join(", ");
+      x.hidden = !e;
+      if (!e) return;
+      x.innerHTML = busy ? `<b>Listening to Track ${e.n}…</b> <span class="muted">${e.all ? `${e.of - e.left + 1} of ${e.of}, ${e.named} named so far. About 10 to 30 seconds each, so Shazam isn't asked too often.` : "A few seconds of it are read, then named by Shazam."}</span>`
+        : `${e.named ? badge("ok", `Named ${e.named} Track${e.named === 1 ? "" : "s"}`) : ""} ${e.missed.length ? `${badge("warn", "Couldn't Name")} <span class="muted">${nums(e.missed)}. Songs mixed into each other, sped up or slowed down often can't be. Find looks by name instead.</span>` : ""} ${e.why ? `<span class="err">${esc(e.why)}</span>` : ""}`;
     }
     const badge = (kind, word) => `<b class="${kind}">${esc(word)}</b>`;
     function closeHtml() {
@@ -417,14 +499,15 @@
               <label>Genre<input id="rGenre" value="${esc(ed.genre)}"></label>
               <label>Disc<input id="rDisc" inputmode="numeric" value="${ed.disc}"></label><label>Of<input id="rDiscs" inputmode="numeric" value="${ed.discs}"></label></div>
             <p id="rOwned" class="rwarn" hidden></p></div></div></div>
-        <div class="rcard"><h2>Tracks <span class="sp"></span><button type="button" class="ghost small" data-r="all">All</button><button type="button" class="ghost small" data-r="none">None</button></h2>
+        <div class="rcard"><h2>Tracks <span class="sp"></span>${canListen ? `<button type="button" class="ghost small" data-r="hearall">Listen To All</button>` : ""}<button type="button" class="ghost small" data-r="all">All</button><button type="button" class="ghost small" data-r="none">None</button></h2>
+          <p class="rfound small" id="rEar" role="status" hidden></p>
           <table class="rtracks"><thead><tr><th></th><th>#</th><th>Title</th><th>Artist (if not the album's)</th><th>Length</th><th></th></tr></thead><tbody>
           ${ed.tracks.map((t, k) => `<tr><td><input type="checkbox" data-on="${k}"${t.on ? " checked" : ""} aria-label="Rip track ${t.n}"></td><td>${t.n}</td>`
             + `<td><input data-title="${k}" value="${esc(t.title)}" aria-label="Track ${t.n} title"></td><td><input data-artist="${k}" value="${esc(t.artist)}" placeholder="${esc(ed.artist)}" aria-label="Track ${t.n} artist"></td>`
             + `<td class="muted">${clock(t.secs)}${known[0]?.tracks.some((w) => w.n === t.n && w.there) ? ` <span class="ok small">Ripped</span>` : ""}</td>`
-            + `<td class="rfind">${t.found ? `<span class="ok small">Found</span> ` : ""}<button type="button" class="ghost small" data-find="${t.n}" aria-label="Find track ${t.n} on MusicBrainz">Find</button></td></tr>${trk?.n === t.n ? trkRow() : ""}`).join("")}
+            + `<td class="rfind"><span class="ok small" data-mark="${t.n}">${esc(t.found || "")}</span> ${canListen ? `<button type="button" class="ghost small" data-hear="${t.n}" aria-label="Name track ${t.n} by its sound">Listen</button> ` : ""}<button type="button" class="ghost small" data-find="${t.n}" aria-label="Find track ${t.n} on MusicBrainz">Find</button></td></tr>${trk?.n === t.n ? trkRow() : ""}`).join("")}
           </tbody></table>
-          <p class="muted small">A mixtape or compilation nobody has listed? <b>Find</b> looks for one track by itself on MusicBrainz.</p></div>
+          <p class="muted small">A mixtape or compilation nobody has listed? <b>Find</b> looks for one track by itself on MusicBrainz.${canListen ? ` <b>Listen</b> names it by its sound: a few seconds are read from the disc, and a fingerprint of them (not the sound) goes to Shazam. <b>Listen To All</b> does every track with no name yet.` : ""}</p></div>
         <div class="rcard"><h2>Rip To</h2>
           ${can.ripLibrary ? `<div class="rradio"><label><input type="radio" name="rDest" value="library"${dest === "library" ? " checked" : ""}${libOk ? "" : " disabled"}> <b>Library</b></label>
             ${libOk ? `<select id="rLib" aria-label="Music folder">${info.folders.map((f) => `<option value="${f.id}"${+pref.lib === f.id ? " selected" : ""}>${esc(f.name)}</option>`).join("")}</select>
@@ -443,6 +526,7 @@
       wire();
       fillAr();
       if (trk) fillTrack();
+      fillEar();
       if (!note) { fmtNote(); checkOwned(); fillOff(); }
     }
 
@@ -678,6 +762,7 @@
       root.querySelectorAll("[data-close]").forEach((b) => { b.onclick = () => openClose(b.dataset.close); });
       for (const id of ["#rSA", "#rSB"]) { const x = $(id); if (x) x.oninput = () => { sought = { a: $("#rSA").value, b: $("#rSB").value }; }; if (x) x.onkeydown = (ev) => { if (ev.key === "Enter") { ev.preventDefault(); searchClose(); } }; }
       root.querySelectorAll("[data-find]").forEach((b) => { b.onclick = () => openTrack(+b.dataset.find); });
+      root.querySelectorAll("[data-hear]").forEach((b) => { b.onclick = () => listen([+b.dataset.hear], false); });
       root.querySelectorAll("[data-take]").forEach((b) => { b.onclick = () => takeTrack(trk.list[+b.dataset.take]); });
       for (const id of ["#rTT", "#rTA"]) { const x = $(id); if (x) { x.oninput = () => { trk.title = $("#rTT").value.trim(); trk.artist = $("#rTA").value.trim(); }; x.onkeydown = (ev) => { if (ev.key === "Enter") { ev.preventDefault(); searchTrack(); } }; } }
       const cf = $("#rCovFile"); if (cf) cf.onchange = () => takeCover(cf.files[0]);
@@ -718,6 +803,11 @@
       if (k === "skip") return leave("skipped");
       if (k === "search") return searchClose();
       if (k === "stopclose") return stopClose();
+      if (k === "hearall") {
+        if (ear && !ear.over) { ear.over = true; ear.n = 0; return fillEar(); }
+        const l = unnamed();
+        return l.length ? listen(l, true) : toast2("Every track has a name already. Listen beside one names just that track");
+      }
       if (k === "findtrack") return searchTrack();
       if (k === "closetrack") return openTrack(trk.n);
       if (k === "folder") {

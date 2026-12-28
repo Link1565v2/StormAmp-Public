@@ -138,13 +138,15 @@ function makeBridge(a) {
     chooseDownloadFolder: () => a.chooseDownloadFolder(),
     /** The CD drives and the disc in each (an array, or {error}). */
     ripScan: () => a.rip.scan(),
+    /** A few seconds of a track, to be named by its sound: {audio} or {error}. */
+    ripClip: (drive, track, percent, disc) => a.rip.clip(drive, Number(track), Number(percent), disc),
     /** Another folder for Rip To Folder: {ok, folder} or {cancelled} or {error}. */
     ripPickFolder: () => a.pickRipFolder(),
   };
   // (the page offers Rip CD wherever StormAmpPC.rip exists, whatever it says: so without the helper, no rip calls at all)
   if (!a.rip.available) {
     for (const k of Object.keys(sync)) if (k === "rip" || k.startsWith("rip")) delete sync[k];
-    delete later.ripScan; delete later.ripPickFolder;
+    delete later.ripScan; delete later.ripClip; delete later.ripPickFolder;
   }
   // (likewise the Samsung TV app installer: tvSign missing is the page's "not here")
   if (!(a.tvsign && a.tvsign.available)) { delete sync.tvSign; delete sync.tvState; delete sync.tvCall; }

@@ -60,6 +60,9 @@ module.exports = async function rip(check, tmp) {
     assert.deepStrictEqual(drives.map((d) => [d.drive, d.offset]), [["sr0", 6]]);
     assert.strictEqual(drives[0].ripped[0].folder, "/x", "where the disc was ripped before goes on to the page");
     assert.ok(lines().some((m) => m.set && m.set.cookie === "ppe=one" && m.set.base === "http://10.0.0.5:8775"));
+    // (28 Dec) a few seconds of a track, to be named by its sound: two asked for at once each get their own
+    const clips = await Promise.all([r.clip("sr0", 3, 35, "disc"), r.clip("sr0", 4, 65, "disc")]);
+    assert.deepStrictEqual(clips.map((c) => c.audio), ["UklGRg==sr03at35", "UklGRg==sr04at65"]);
     // refused at once, never sent
     assert.match(r.start("{"), /what to rip/);
     assert.match(r.start(JSON.stringify({ ...good(), format: "mp4" })), /isn't a format/);
@@ -115,7 +118,7 @@ module.exports = async function rip(check, tmp) {
     assert.deepStrictEqual(Object.keys(without.sync).filter((k) => k.startsWith("rip")), []);
     assert.ok(!("ripScan" in without.later) && !("ripPickFolder" in without.later));
     for (const k of ["rip", "ripStart", "ripStatus", "ripSetOffset", "ripCancel", "ripSkip", "ripAgain", "ripReports", "ripReport", "ripEject", "ripFolder", "ripOpenFolder"]) assert.ok(k in withIt.sync, k);
-    assert.ok("ripScan" in withIt.later && "ripPickFolder" in withIt.later);
+    assert.ok("ripScan" in withIt.later && "ripClip" in withIt.later && !("ripClip" in without.later) && "ripPickFolder" in withIt.later);
   });
 
   const exe = helperPath("", false);

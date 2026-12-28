@@ -222,6 +222,9 @@ public class Bridge
         if (_f.Rip.Running) return;
         Task.Run(() => { try { using var cd = new WinCdReader(drive); cd.Eject(); } catch (Exception e) when (e is IOException or ArgumentException) { } });
     }
+    /// <summary>(28 Dec) A few seconds of a track, to be named by its sound (CdRip.Clip), answered by ppePcDone: {audio} or {error}.</summary>
+    public void ripClip(int id, string drive, int track, int percent, string disc) =>
+        Task.Run(() => _f.Tell("ppePcDone", id, _f.Rip.Clip(drive ?? "", track, percent, disc ?? "").ToJsonString()));
     /// <summary>{folder, isDefault}: where Rip To Folder puts things.</summary>
     public string ripFolder() => new JsonObject { ["folder"] = _f.Set.Rips, ["isDefault"] = string.IsNullOrWhiteSpace(_f.Set.RipFolder) }.ToJsonString();
     /// <summary>Another folder for Rip To Folder (Windows' folder picker): {ok, folder} or {cancelled}.</summary>

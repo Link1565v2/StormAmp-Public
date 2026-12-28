@@ -279,7 +279,7 @@ app.recog_history = recog.History(os.path.join(TMP, "server.json"))
 
 class Req:
     for _n in ("_recog_mine", "_recog_entry", "_api_recognise_get", "_api_recognise_on", "_api_recognise_forget",
-               "_api_recognise"):
+               "_api_recognise", "_recog_name"):
         locals()[_n] = getattr(app.Handler, _n)
 
     def __init__(self, uid="plex:9", owner=False, scope=None, body=None):

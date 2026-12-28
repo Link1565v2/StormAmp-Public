@@ -426,9 +426,9 @@ public sealed class MainForm : Form
           for (const m of M) o[m] = (...a) => h[m](...a);
           let seq = 0; const wait = new Map();
           window.ppePcDone = (id, d) => { const w = wait.get(id); if (w) { wait.delete(id); w(d); } };
-          const later = (m) => () => new Promise((res) => { const id = ++seq; wait.set(id, res); h[m](id); });
-          o.chooseDownloadFolder = later("chooseDownloadFolder");
-          o.ripScan = later("ripScan"); o.ripPickFolder = later("ripPickFolder");
+          const later = (m) => (...a) => new Promise((res) => { const id = ++seq; wait.set(id, res); h[m](id, ...a); });
+          o.chooseDownloadFolder = () => later("chooseDownloadFolder")();
+          o.ripScan = () => later("ripScan")(); o.ripPickFolder = () => later("ripPickFolder")(); o.ripClip = later("ripClip");
           o.fileUrl = (rk) => "/__pc/dl/" + encodeURIComponent(rk);
           Object.freeze(o);
           Object.defineProperty(window, "StormAmpPC", { value: o, enumerable: false });

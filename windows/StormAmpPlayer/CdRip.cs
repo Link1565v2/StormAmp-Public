@@ -634,6 +634,51 @@ public sealed class CdRip
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return ""; }
     }
 
+    /// <summary>The most of a track heard to name it (Clip): what Identify Song sends of a microphone.</summary>
+    const int ClipSecs = 12;
+    readonly object _clipping = new();
+
+    /// <summary>A few seconds of a track, <paramref name="percent"/> of the way in, for the page to have named by its sound
+    /// (28 Dec 2026: mixtapes): {audio: a WAV as base64, mono} or {error}. One quick read, not a rip's care. disc: the disc
+    /// ID the page is showing, so another one put in since isn't named for it.</summary>
+    public JsonObject Clip(string drive, int track, int percent, string disc)
+    {
+        static JsonObject No(string why) => new() { ["error"] = why };
+        if (Running) return No("A CD is being ripped");
+        lock (_clipping)
+            try
+            {
+                using var cd = _open(drive);
+                var toc = cd.ReadToc();
+                if (disc.Length > 0 && (toc.Audio.Count == 0 || toc.MusicBrainzId() != disc)) return No("That's a different disc now: press Look Again");
+                if (toc.Tracks.FirstOrDefault(x => x.Number == track) is not { Audio: true } t) return No("There's no audio track of that number on the disc");
+                int want = Math.Min(ClipSecs * 75, t.Sectors), from = t.Lba + (int)((long)(t.Sectors - want) * Math.Clamp(percent, 0, 100) / 100);
+                var pcm = new byte[want * CdToc.SectorBytes / 2];
+                var piece = new byte[26 * CdToc.SectorBytes];
+                int missed = 0;
+                for (int at = 0; at < want; at += 26)
+                {
+                    int k = Math.Min(26, want - at);
+                    if (Running) return No("A CD is being ripped");
+                    try { cd.Read(from + at, k, piece); }
+                    catch (IOException) { if ((missed += k) > want / 2) return No("That part of the disc can't be read"); continue; }      // (left silent)
+                    for (int i = 0, o = at * CdToc.SectorBytes / 2; i < k * CdToc.SectorBytes; i += 4, o += 2)
+                    {
+                        int m = ((short)(piece[i] | piece[i + 1] << 8) + (short)(piece[i + 2] | piece[i + 3] << 8)) / 2;
+                        pcm[o] = (byte)m; pcm[o + 1] = (byte)(m >> 8);
+                    }
+                }
+                using var wav = new MemoryStream();
+                using (var w = new BinaryWriter(wav))
+                {
+                    w.Write("RIFF"u8); w.Write(36 + pcm.Length); w.Write("WAVEfmt "u8); w.Write(16); w.Write((short)1); w.Write((short)1);
+                    w.Write(44100); w.Write(88200); w.Write((short)2); w.Write((short)16); w.Write("data"u8); w.Write(pcm.Length); w.Write(pcm);
+                }
+                return new JsonObject { ["audio"] = Convert.ToBase64String(wav.ToArray()) };
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { return No("The disc can't be read: " + e.Message); }
+    }
+
     // ---- the discs ripped to a folder before (28 Dec 2026), by each one's own ID, whatever it was called: known again
     // for as long as the files are there. A file each, {discid, places: [..]} newest first (the library's are the
     // server's to remember: ripcd.remember)

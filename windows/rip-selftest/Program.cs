@@ -48,6 +48,7 @@ sealed class Tests
             BadTracksAgain(tmp.FullName);
             RippedAlready(tmp.FullName);
             Remembered(tmp.FullName);
+            Clips(tmp.FullName);
             Parsing();
             OverHttp(tmp.FullName);
             Sweeping(tmp.FullName);
@@ -667,6 +668,40 @@ sealed class Tests
         Check(Known().Count == 0, "all its files gone: not ripped any more");
         foreach (var f in Directory.GetFiles(discs)) File.WriteAllText(f, "{");
         Check(Known().Count == 0, "a spoilt record is no record, not an error");
+    }
+
+    // ---- (28 Dec 2026) a few seconds of a track, for naming it by its sound
+    void Clips(string tmp)
+    {
+        var cd = new FakeCd { Leads = 40000 };                 // (its third track is minutes long; the first two a few seconds)
+        var rip = new CdRip(_ => cd, new FakeServer(), Path.Combine(tmp, "clip-work"));
+        string id = cd.ReadToc().MusicBrainzId();
+        var t3 = cd.ReadToc().Tracks[2];
+        byte[] Wav(JsonObject o) => Convert.FromBase64String(o["audio"]!.ToString());
+        var c = Wav(rip.Clip("Z:", 3, 50, id));
+        Check(c.Length == 44 + 12 * 44100 * 2 && BitConverter.ToInt32(c, 4) == c.Length - 8 && BitConverter.ToInt32(c, 40) == c.Length - 44, "clip: 12 seconds, mono, a whole WAV", c.Length);
+        var all = cd.TrackAudio(t3);
+        int from = (t3.Sectors - 900) / 2 * CdToc.SectorSamples;
+        bool same = true;
+        for (int i = 0; i < 900 * CdToc.SectorSamples && same; i += 97)
+            same = BitConverter.ToInt16(c, 44 + i * 2) == (BitConverter.ToInt16(all, (from + i) * 4) + BitConverter.ToInt16(all, (from + i) * 4 + 2)) / 2;
+        Check(same, "...from the part of the track asked for, its two sides together");
+        var f = Path.Combine(tmp, "clip.wav"); File.WriteAllBytes(f, c);
+        var back = DecodeOrSkip(f, "the clip");
+        Check(back == null || back.AsSpan().SequenceEqual(c.AsSpan(44)), "...and ffmpeg (the server's) reads it");
+        Check(Wav(rip.Clip("Z:", 1, 90, id)).Length == 44 + 180 * CdToc.SectorBytes / 2 && rip.Clip("Z:", 3, 999, id)["audio"] != null, "clip: a track shorter than that, all of it; never past a track's end");
+        Check(rip.Clip("Z:", 4, 0, id)["error"] != null && rip.Clip("Z:", 9, 0, id)["error"] != null && rip.Clip("Z:", 3, 0, "another disc")["error"]!.ToString().Contains("different disc"), "clip: a data track, no such track or another disc: said, not named");
+        int a = t3.Lba;
+        cd.Dead.UnionWith(Enumerable.Range(a, 30));
+        Check(rip.Clip("Z:", 3, 0, id)["audio"] != null, "clip: a scratch in it doesn't stop it");
+        cd.Dead.UnionWith(Enumerable.Range(a, 900));
+        Check(rip.Clip("Z:", 3, 0, id)["error"] != null, "clip: a part that can't be read at all is said");
+        cd.Dead.Clear(); cd.Slow = 20;
+        rip.Start(CdRip.Parse("""{"drive":"Z:","dest":"library","libFolder":0,"format":"flac","mode":"fast","accuraterip":false,"album":{"artist":"A","album":"B"},"tracks":[{"n":1,"title":"T"}]}""", null));
+        Check(rip.Clip("Z:", 3, 0, id)["error"]!.ToString().Contains("being ripped"), "clip: not while a CD's being ripped");
+        rip.Cancel(); rip.Wait(TimeSpan.FromSeconds(30));
+        var gone = new CdRip(_ => throw new IOException("no drive"), new FakeServer(), Path.Combine(tmp, "clip-work2"));
+        Check(gone.Clip("Z:", 1, 0, "")["error"] != null, "clip: no disc is said");
     }
 
     void Parsing()

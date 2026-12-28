@@ -82,3 +82,4 @@
 .ripv .rfind { white-space: nowrap; text-align: right; }
 .ripv .rtrk > td { max-width: 0; border-top: 0; padding: 4px 6px 14px; }
 .ripv .rtrk .rfound { margin: 8px 0; }
+@media (max-width: 640px) { .ripv .rfind { white-space: normal; } .ripv .rfind button { margin: 2px 0; } .ripv .rcard h2 { flex-wrap: wrap; } }

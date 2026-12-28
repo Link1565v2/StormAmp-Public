@@ -10351,6 +10351,14 @@ class Handler(BaseHTTPRequestHandler):
         self._recog_mine()
         if not recog_history.is_on(self.uid):
             raise ApiError(403, "Turn on Identify Song first")
+        found, silent = self._recog_name()
+        if not found:
+            return self._send(200, {"match": None, "silent": silent})
+        e = recog_history.add(self.uid, found)
+        return self._send(200, {"match": self._recog_entry(e, _lib["lib"]), "silent": False})
+
+    def _recog_name(self):
+        """The request's {"audio": base64}, named: recog.name_it's answer. Identify Song's, and Rip CD's Listen's."""
         ok, why = recog.available()
         if not ok:
             raise ApiError(503, why)
@@ -10371,10 +10379,7 @@ class Handler(BaseHTTPRequestHandler):
         finally:
             _recog_at_once.release()
             data = None
-        if not found:
-            return self._send(200, {"match": None, "silent": silent})
-        e = recog_history.add(self.uid, found)
-        return self._send(200, {"match": self._recog_entry(e, _lib["lib"]), "silent": False})
+        return found, silent
 
     def _api_foryou(self, p, q, m):
         # Library › Made for You: this person's mixes (today's), and the years they can look back on
@@ -12422,6 +12427,9 @@ class Handler(BaseHTTPRequestHandler):
                 n = b.get("secs")
                 n = float(n) if isinstance(n, (int, float)) and not isinstance(n, bool) and 0 < n < 6000 else None
                 return self._send(200, {"matches": ripcd.track_matches(str(b.get("title") or "")[:200], str(b.get("artist") or "")[:200], n)})
+            if p == "/api/rip/name" and post:           # (...or by its sound: a few seconds of it, as Identify Song's)
+                found, silent = self._recog_name()
+                return self._send(200, {"match": {k: found[k] for k in ("title", "artist", "album", "year")} if found else None, "silent": silent})
             if p == "/api/rip/accuraterip" and not post:
                 n = one("tracks")
                 return self._send(200, rip_accuraterip(int(n) if n.isdigit() and len(n) < 3 else -1, one("id1"), one("id2"), one("cddb")))

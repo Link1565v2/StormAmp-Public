@@ -12,6 +12,7 @@ namespace StormAmp.Helper;
 ///      {"op":"start","job":{..},"folder":".."}    a rip (the page's JSON, CdRip.Parse), the app's Rip To Folder folder
 ///      {"op":"cancel"}  {"op":"skip","track":n}  {"op":"again"}  {"op":"eject","drive":"sr0"}
 /// Out: {"scan":n,"json":[..]}                     CdRip.Scan's answer (or {"error"})
+///      {"clip":n,"json":{..}}                     CdRip.Clip's answer ({"op":"clip","id":n,"drive","track","percent","disc"})
 ///      {"started":"","model":"..","offset":n}     a rip begun ("" ) or why not
 ///      {"again":""}                               doubtful tracks being read again ("") or why not
 ///      {"status":{...}}                           how the rip's going (the page's ppeRip)
@@ -37,6 +38,12 @@ static class RipJob
                         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { answer = new JsonObject { ["error"] = e.Message }; }
                         Program.Send(new JsonObject { ["scan"] = id, ["json"] = answer });
                     });
+                    break;
+                case "clip":
+                    int cid = m["id"]?.GetValue<int>() ?? 0, ct = m["track"]?.GetValue<int>() ?? 0, cp = m["percent"]?.GetValue<int>() ?? 0;
+                    string cdrive = m["drive"]?.GetValue<string>() ?? "", cdisc = m["disc"]?.GetValue<string>() ?? "";
+                    _ = Task.Run(() => Program.Send(new JsonObject { ["clip"] = cid, ["json"] = LinuxCdReader.IsName(cdrive) ? rip.Clip(cdrive, ct, cp, cdisc)
+                        : new JsonObject { ["error"] = "That isn't one of this computer's CD drives" } }));
                     break;
                 case "start":
                     string why;
