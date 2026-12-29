@@ -4311,7 +4311,9 @@ The owner can download music videos from Tidal with Tidarr too:
 - Each .nfo has the title and artist, plus the album and year of the library's song the video
   is of. That's the artist's song with that title from its first release (`mv_song_info`).
   **Services › Tidarr › Music Videos…** lists the videos in the music videos folder that have
-  no .nfo, plus any .nfo StormAmp wrote without an album, and **Write them** writes those. The
+  no .nfo, plus any .nfo StormAmp wrote without an album, and **Write them** writes those. Under it each one is
+  listed by name (artist, title and file), in **No .nfo File** and **An .nfo With No Album**, with its own
+  **Write** for just that one (`POST /api/tidarr/videos/nfo` with `paths`). The
   title comes from the file name without the artist and the "(Official Video)"-type words, or
   the library's own title when the song is found. Plex itself doesn't read .nfo files; they're
   for other apps (Kodi, Jellyfin and the like) and for keeping the folder tidy.

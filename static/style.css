@@ -2100,6 +2100,12 @@ body.pip-art #npArt { position: fixed; inset: 0; z-index: 60; width: 100vw; heig
 .mvd-e { font-size: 10px; border: 1px solid currentColor; border-radius: 3px; padding: 0 3px; opacity: .7; }
 .mvd-tag { font-size: 12px; padding: 1px 6px; border-radius: 999px; background: rgba(127,127,127,.18); }
 .mvd-tag.good { background: color-mix(in srgb, var(--accent) 25%, transparent); }
+.mvd-nfo { margin: 6px 0; }
+.mvd-nfo summary { cursor: pointer; }
+.mvd-nfo-list { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: 40vh; overflow: auto; }
+.mvd-nfo-list li { display: flex; align-items: center; gap: 10px; padding: 4px 8px; border-radius: 8px; }
+.mvd-nfo-list li:hover { background: var(--hover, rgba(255,255,255,.05)); }
+.mvd-nfo-list .mvd-nfo-one { flex: none; }
 .mvd-moved { margin: 0; padding-left: 18px; }
 @media (max-width: 560px) { .mvd-pic { width: 72px; } }
 /* YouTube Music's music videos (ytvideo.js, 16 Dec 2026): a wide picture in the search's Videos, the list's count bar */

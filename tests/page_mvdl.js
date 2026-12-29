@@ -27,7 +27,13 @@ function boxes(html) {
 function elem() {
   const kids = {};
   return { innerHTML: "", disabled: false, isConnected: true, kids,
-    querySelector(q) { return kids[q] || (kids[q] = elem()); } };
+    querySelector(q) { return kids[q] || (kids[q] = elem()); },
+    // (the .nfo list's own Write buttons, as drawn: kept so a check can press one)
+    querySelectorAll(q) {
+      if (q !== ".mvd-nfo-one") return [];
+      return (this.ones = [...String(this.innerHTML).matchAll(/<button[^>]*class="[^"]*mvd-nfo-one[^"]*"[^>]*data-i="(\d+)"[^>]*>/g)]
+        .map((m) => ({ dataset: { i: m[1] }, disabled: false })));
+    } };
 }
 
 function load({ can = true, offline = false, server = {} } = {}) {
@@ -209,6 +215,25 @@ const vid = (id, x = {}) => ({ id, title: "Video " + id, duration: 200000, year:
     await nfo.querySelector("#mvdNfoGo").onclick({ currentTarget: {} });
     ok(E.toasts.some((t) => t === "Wrote 2 .nfo files (1 without an album: no song of theirs in your library by that title)"),
       "Write Them: says how many were written, and how many had no album");
+  }
+  {
+    const wanted = [{ path: "M:\\MV\\A\\A - One.mp4", artist: "A", title: "One", redo: false },
+      { path: "M:\\MV\\B\\B - <Two>.mkv", artist: "B", title: "<Two>", redo: false },
+      { path: "M:\\MV\\C\\C - Three.mp4", artist: "C", title: "Three", redo: true }];
+    const E = load({ server: { "/api/tidarr/videos/status": status(), "/api/tidarr/videos/nfo": (b) => (b ? { written: [{ album: "A" }], failed: [] } : { wanted }) } });
+    E.cancel = true;
+    let nfo;
+    E.act = async (d, b) => { await new Promise((r) => setImmediate(r)); nfo = b.querySelector("#mvdNfo"); };
+    await E.M.settings();
+    const h = nfo.innerHTML;
+    ok(/No \.nfo File \(2\)/.test(h) && /An \.nfo With No Album \(1\)/.test(h) && h.indexOf("A \u2013 One") < h.indexOf("An .nfo With No Album")
+      && h.indexOf("C \u2013 Three") > h.indexOf("An .nfo With No Album"),
+      ".nfo list: the videos named, the missing ones and the ones without an album each in a list of their own");
+    ok(h.includes("B - &lt;Two&gt;.mkv") && h.includes("B \u2013 &lt;Two&gt;") && !h.includes("<Two>"), ".nfo list: each one's file name shown, and names escaped");
+    const two = nfo.ones.find((x) => x.dataset.i === "1");
+    await two.onclick();
+    ok(JSON.stringify(E.calls.filter(([p, b]) => p === "/api/tidarr/videos/nfo" && b).map(([, b]) => b)) === JSON.stringify([{ paths: ["M:\\MV\\B\\B - <Two>.mkv"] }]),
+      ".nfo list: a row's Write writes just that video");
   }
   {
     const E = load({ server: { "/api/tidarr/videos/status": err("StormAmp is restarting") } });

@@ -97,20 +97,32 @@ const MVDL = (() => {
   async function nfoSection(el) {
     let d;
     try { d = await api("/api/tidarr/videos/nfo"); } catch (e) { el.innerHTML = `<p class="muted small">${esc(e.message)}</p>`; return; }
+    d.wanted.forEach((x, i) => { x.i = i; });
     const missing = d.wanted.filter((x) => !x.redo).length, redo = d.wanted.length - missing;
     if (!d.wanted.length) { el.innerHTML = `<p class="muted small">Every music video has its .nfo file.</p>`; return; }
     el.innerHTML = `<h3>.nfo files</h3><p class="small">${missing ? `${plural(missing, "music video")} ${missing === 1 ? "has" : "have"} no .nfo file` : ""}${missing && redo ? ", and " : ""}${redo ? `${plural(redo, ".nfo file")} StormAmp wrote ${redo === 1 ? "has" : "have"} no album` : ""}.
       Each gets its title and artist, and the album and year of your library's song it's of (its first release).</p>
-      <p><button type="button" class="ghost" id="mvdNfoGo">Write ${d.wanted.length === 1 ? "It" : `Them (${d.wanted.length})`}</button></p>`;
-    el.querySelector("#mvdNfoGo").onclick = async (ev) => {
-      ev.currentTarget.disabled = true;
+      <p><button type="button" class="ghost" id="mvdNfoGo">Write ${d.wanted.length === 1 ? "It" : `Them (${d.wanted.length})`}</button></p>
+      ${nfoList(d.wanted.filter((x) => !x.redo), "No .nfo File")}${nfoList(d.wanted.filter((x) => x.redo), "An .nfo With No Album")}`;
+    const write = async (btn, paths) => {
+      btn.disabled = true;
       try {
-        const r = await api("/api/tidarr/videos/nfo", {});
+        const r = await api("/api/tidarr/videos/nfo", paths ? { paths } : {});
         const plain = r.written.filter((x) => !x.album).length;
         toast(`Wrote ${plural(r.written.length, ".nfo file")}${plain ? ` (${plain} without an album: no song of theirs in your library by that title)` : ""}${r.failed.length ? `; ${r.failed.length} couldn't be written: ${r.failed[0].error}` : ""}`, 8000);
       } catch (e) { toast(e.message, 8000); }
       nfoSection(el);
     };
+    el.querySelector("#mvdNfoGo").onclick = (ev) => write(ev.currentTarget, null);
+    el.querySelectorAll(".mvd-nfo-one").forEach((b) => { b.onclick = () => write(b, [d.wanted[+b.dataset.i].path]); });
+  }
+  // the videos themselves, one list per kind (its row's Write does just that one): artist – title, and the file
+  function nfoList(rows, head) {
+    if (!rows.length) return "";
+    return `<details class="mvd-nfo"${rows.length <= 12 ? " open" : ""}><summary class="small">${esc(head)} (${rows.length})</summary>
+      <ul class="mvd-nfo-list small">${rows.map((x) => `<li><span class="mvd-main"><span class="mvd-t">${esc(x.artist)} – ${esc(x.title)}</span>
+        <span class="muted">${esc(String(x.path).split(/[\\/]/).pop())}</span></span>
+        <button type="button" class="ghost mvd-nfo-one" data-i="${x.i}">Write</button></li>`).join("")}</ul></details>`;
   }
   async function settings() {
     let st;
