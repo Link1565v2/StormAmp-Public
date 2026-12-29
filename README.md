@@ -1410,8 +1410,9 @@ Accurate* or *Not in AccurateRip*; a match only when shifted offers the drive's 
 A disc found nowhere, or with nobody answering, still rips: with nothing typed it's *Unknown Artist*, *Unknown Album
 (date and time)*. MusicBrainz slow or busy is asked again for up to 75 seconds; **Skip Lookup** doesn't wait, and
 **Look Discs Up Automatically** unticked never asks. For a mixtape or compilation nobody has listed, **Find** beside a
-track looks for that track alone (by title and/or artist, its length helping put the matches in order), and **Listen** names it by its sound: the app reads 12 seconds of it and
-the server has Shazam name that, as Identify Song does (**Listen To All**: every track with no name yet). How it went is said (*Found 3 Releases*, *Not Found*, *Lookup
+track works out what it is from its sound, with nothing to type: the app reads 12 seconds of it and the server has
+Shazam name that, as Identify Song does (**Find All**: every track with no name yet). When its sound can't be named,
+the track can be searched for by title and/or artist instead, its length helping put the matches in order. How it went is said (*Found 3 Releases*, *Not Found*, *Lookup
 Skipped*, *Couldn't Look It Up*), with **Search Again**. **Find Close Matches** lists up to 25 MusicBrainz releases
 like the artist and/or album typed, misspellings allowed, with how close each is (its names and number of tracks);
 the one chosen fills the names in (`POST /api/rip/search`, `/api/rip/release`).

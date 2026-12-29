@@ -160,13 +160,14 @@ again on every call). Nothing to install on the PC:
   (`CdRip.Remember`, `CdRip.Ripped`, given with the drives by `Scan`), this computer's only. Library rips: the server's
   `rip-discs.json` (`ripcd.remember`, from the ID tagged in each FLAC the app sends, so older apps' count too; asked
   by `/api/rip/ripped`, for those who may rip into the library). Files moved or renamed since aren't found.
-- **Find**, beside each track (28 December 2026): that track alone looked for among MusicBrainz's recordings
+- **Find**, beside each track: named by its sound first (below), with a search by name under it for when that can't
+  tell (28 December 2026): that track alone looked for among MusicBrainz's recordings
   (`ripcd.track_matches`, `/api/rip/tracks`), for a mixtape. Closest by title and artist, then length (a hint only:
   mixtapes fade and cut); the one chosen gives the track its title, artist and MusicBrainz recording ID.
-- **Listen**, beside each track, and **Listen To All** (28 December 2026): 12 seconds of the track read once
+- **Find** and **Find All** by sound (28 December 2026; called Listen until the 29th): 12 seconds of the track read once
   (`CdRip.Clip`, mono WAV, a third of the way in; two thirds if that part isn't known), handed to the page, which sends it
   to `/api/rip/name` (`recognise.py`, held in memory only; not put in the Identify Song list). It shares Identify Song's
-  limit (6 a minute, 60 an hour each), so Listen To All leaves 10 seconds between asks. A track with a name already is
+  limit (6 a minute, 60 an hour each), so Find All leaves 10 seconds between asks. A track with a name already is
   offered what was heard. Not while a CD is being ripped.
 - **Past Rips**: how each of the last 30 rips went, track by track, kept in `rip-reports` in the app's data folder;
   **Copy Report** puts one on the clipboard.

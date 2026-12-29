@@ -7,6 +7,7 @@ page is reloaded. StormAmp's history before 13 November 2026 isn't recorded here
 
 ## 29 December 2026
 
+- **Rip CD's Find works out what a track is by itself:** press **Find** beside a track and it's analysed straight away: 12 seconds are read from the disc and named by their sound, with nothing to type. The separate Listen button is gone, and **Listen To All** is now **Find All**. The search by title or artist is still there under the track, for when its sound can't be named. A name you've typed is never replaced: what was found is offered under it. An older app says it needs updating, with **Update App** there.
 - **Your Year Is Ready shows up once, in December only:** the box telling you your year in music is ready now comes once a year per person, not on every new phone, browser or sign-in: once it's been shown on any of your devices, it's done for the year, whether you press Take a Look or Later. It only appears in December, by the server's date, so it won't turn up in January or February. Your year is still in Library › Made for You whenever you want it. Needs a server restart.
 
 ## 28 December 2026
