@@ -5730,20 +5730,26 @@ function brSearch(d, q) {
     (typeof ytmFindSlot === "function" ? ytmFindSlot(q) : "");   // (YouTube Music's: ytmfind.js)
 }
 
+// the top of an artist's page, one for the library's, Tidal's (tidal.js) and YouTube Music's (ytmfind.js): the picture
+// with the name beside it (sub: the service's badge, the listeners), then the buttons across the page, all one size
+// (30 Dec 2026, the owner's ask: the picture had a column to itself with the buttons squeezed in beside it).
+// play: the library's Play row, above the others. style.css .ar-head
+const arHead = (pic, name, sub, acts, play = "") => `<div class="br-head ar-head"><div class="ar-in">${pic}<div class="meta"><strong>${esc(name)}</strong>${sub}</div>` +
+  (play || acts ? `<div class="ar-btns">${play}${acts ? `<div class="ar-acts">${acts}</div>` : ""}</div>` : "") + `</div></div>`;
 function brArtist(d) {
   const player = !S.pickFor && playerBrowse();
-  return `<div class="br-head${player ? " al-head" : ""}">${art(d.artist.thumb, "round big")}<div class="meta"><div class="title-row"><strong>${esc(d.artist.title)}</strong>` +
-    `<span class="t-icons">${plexLink(plexWebUrl(d.artist.key))}</span>` +
-    // (Follow, beside their name: filled in by tidal.js tdrLibArtist, or ytmfind.js for someone with YouTube Music
-    // but not Tidal. 2026-12-15, the user: it was on On Tidal's heading, under all their albums)
-    (player ? `<span class="fol-slot" data-fol-slot></span>` : "") + `</div>` +
+  return arHead(art(d.artist.thumb, "round big"), d.artist.title, "",
     // (Add to Playlist, 2026-12-08: their own releases' songs, each once, as Play does - artistTracks)
-    (S.pickFor ? "" : `<div class="pv-links small">${player ? `<button class="link-btn" data-addartist title="All their songs (their own releases, not Appears On), each once">${ICON.plAdd}${addPlLabel()}</button>` : ""}` +
-      (S.offline ? "" : `${window.EditInfo?.button("Change this artist's name, biography, genres or picture in Plex", "Edit Artist") || ""}<button class="link-btn" data-sharelink>Share…</button>`) + `</div>`) + `</div>` +
+    (player ? `<button class="link-btn" data-addartist title="All their songs (their own releases, not Appears On), each once">${ICON.plAdd}${addPlLabel().replace("Add to", "Add To")}</button>` : "") +
+    // (Follow: filled in by tidal.js tdrLibArtist, or ytmfind.js for someone with YouTube Music but not Tidal.
+    // 2026-12-15, the user: it was on On Tidal's heading, under all their albums)
+    (player ? `<span class="fol-slot" data-fol-slot></span>` : "") +
+    (S.pickFor || S.offline ? "" : `${window.EditInfo?.button("Change this artist's name, biography, genres or picture in Plex", "Edit Artist") || ""}<button class="link-btn" data-sharelink>Share…</button>`) +
+    // (Plex's own site: named in full, as Tidal's and YouTube Music's artist pages have an Open In Plex that comes here)
+    plexLink(plexWebUrl(d.artist.key)).replace("⇱ Plex", "Open In Plex Web ↗"),
     (player ? `<div class="row pv-actions"><button class="primary" data-playartist>▶ Play</button><button data-shuffleartist>Shuffle</button>` +
       `<button class="ghost" data-radioartist title="Songs by this artist and ones like them">Radio</button>` +
-      `<button class="ghost" data-queueartist title="Play next, or add to the end of the queue"><span class="hide-m">Add to Queue…</span><span class="show-m">Queue…</span></button></div>` : "") +
-    `</div>` +
+      `<button class="ghost" data-queueartist title="Play next, or add to the end of the queue"><span class="hide-m">Add to Queue…</span><span class="show-m">Queue…</span></button></div>` : "")) +
     (d.sections.some((s) => mvAlbums(s.albums).length) || !mvBr() ? "" : mvNone) +
     d.sections.map((s) => ({ ...s, albums: mvAlbums(s.albums) })).filter((s) => s.albums.length).map((s) => `<h4 class="br-sec">${esc(s.name)} <span class="muted small">${s.albums.length}</span></h4>` +
       s.albums.map((a) => albumRow(a, `${s.name === "Appears On" ? esc(a.artist) + " · " : ""}${a.year ?? ""}${a.year ? " · " : ""}${plural(a.tracks, "track")}`)).join("")).join("");

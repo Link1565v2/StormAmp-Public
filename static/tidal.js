@@ -2437,17 +2437,16 @@ function tdrArtistPage(d) {
   const groups = [["Albums", (a) => a.type === "ALBUM" || !a.type], ["EPs & Singles", (a) => a.type === "EP" || a.type === "SINGLE"],
     ["Other", (a) => a.type && !["ALBUM", "EP", "SINGLE"].includes(a.type)]].map(([n, f]) => [n, (a) => !a.atmos && f(a)]);
   const [top, topAtmos] = tdrSplitAtmos(d.top);
-  let h = `<div class="br-head">${tdrArt(d.image, "round big")}<div class="meta">` +
-    `<div class="title-row"><strong>${esc(d.name)}</strong><span class="t-icons">${tdrBadge(!!d.inLibrary)}</span></div>` +
-    `<div class="pv-links small">${tdrArtistCanAddPl() && d.albums?.length ? `<button class="link-btn" data-tdr-artpl="${esc(d.id)}" data-name="${esc(d.name)}" ` +
-      `title="Their songs, from the releases you choose: the ones you haven't got are downloaded with Tidarr first">${ICON.plAdd}Add to Playlist…</button>` : ""}` +
-    `${tdrListen("artist", d.id, "Open on Tidal ↗")}${svcFindBtn("ytm", d.name)}</div>` +
-    // (Download All Videos: as their library page's, ytvideo.js YTV.pageBtn, 30 Dec 2026. Open In Plex: a button in this
-    // row, first, when the library has an artist of that name (app.py's "inLibrary", search's matching); it was a small
-    // "✓ Open In Library" link beside Open on Tidal that went unnoticed, 30 Dec 2026)
-    ((mb, vb) => mb || S.can?.tidal && "following" in d || adlCan() || vb ? `<div class="row">${mb}${S.can?.tidal && "following" in d ? folBtn(d.id, d.name, d.following) : ""}${adlBtn(d.id, d.name)}${vb}</div>` : "")(
-      tdrMine("artist", d.inLibrary, d.libTitle || d.name, { cls: "ghost small", text: "Open In Plex", title: "They're in your Plex library: open their page there" }),
-      typeof YTV !== "undefined" && !S.pickFor ? YTV.pageBtn({ name: d.name, tidal: d.id, lib: /^\d+$/.test(String(d.inLibrary || "")) ? d.inLibrary : "", libTitle: d.libTitle }) : "") + `</div></div>`;
+  // (Open In Plex: first, when the library has an artist of that name (app.py's "inLibrary", search's matching); it was
+  // a small "✓ Open In Library" link beside Open on Tidal that went unnoticed, 30 Dec 2026. Download All Videos: as
+  // their library page's, ytvideo.js YTV.pageBtn)
+  let h = arHead(tdrArt(d.image, "round big"), d.name, `<div>${tdrBadge(!!d.inLibrary)}</div>`,
+    tdrMine("artist", d.inLibrary, d.libTitle || d.name, { cls: "ghost small", text: "Open In Plex", title: "They're in your Plex library: open their page there" }) +
+    `${tdrArtistCanAddPl() && d.albums?.length ? `<button class="link-btn" data-tdr-artpl="${esc(d.id)}" data-name="${esc(d.name)}" ` +
+      `title="Their songs, from the releases you choose: the ones you haven't got are downloaded with Tidarr first">${ICON.plAdd}Add To Playlist…</button>` : ""}` +
+    (S.can?.tidal && "following" in d ? folBtn(d.id, d.name, d.following) : "") + adlBtn(d.id, d.name) +
+    (typeof YTV !== "undefined" && !S.pickFor ? YTV.pageBtn({ name: d.name, tidal: d.id, lib: /^\d+$/.test(String(d.inLibrary || "")) ? d.inLibrary : "", libTitle: d.libTitle }) : "") +
+    tdrListen("artist", d.id, "Open On Tidal ↗") + svcFindBtn("ytm", d.name));
   const topRow = (t) => tdrTrackRow(t, songLinks({ ...t, artist: "" }, { tidal: true }).replace(/^ · /, ""), null, false);
   if (top.length) h += `<h4 class="br-sec">Popular on Tidal</h4><ul class="results">` + top.map(topRow).join("") + `</ul>`;
   for (const [name, test] of groups) {

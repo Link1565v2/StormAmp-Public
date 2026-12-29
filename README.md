@@ -1681,6 +1681,9 @@ Details: [linux/README.md](linux/README.md).
   which kinds of release first (Albums, EPs & Singles, Other Releases; Dolby Atmos editions left out), and a library
   artist's **On YouTube Music** one adds what it shows there; the songs you haven't got are downloaded first and go
   in in order, as with an album (Tidal songs in your playlists, below).
+  The top of an artist's page is the same for the library's, Tidal's and YouTube Music's (30 Dec 2026, `app.js` `arHead`):
+  the picture beside the name, then the buttons, all one size, two to a row on a phone. **Open In Plex Web ↗** on the
+  library's opens Plex's own site; **Open In Plex** on the other two opens the artist's page in the library here.
   An artist's page has a search box under its header (2026-12-27, `artistfind.js`): **Search only** that artist. In the
   library it finds their albums and songs, and songs on others' albums that credit them (`browse.py` `within`,
   `GET /api/browse/artist/<ratingKey>/find?q=`), then more of theirs from On Tidal and On YouTube Music (one that's folded
@@ -3951,8 +3954,8 @@ four at a time, so the first look at a big artist takes a few seconds); a single
 answer for is kept.
 
 ### Following artists: their new releases on Tidal and YouTube Music
-Anyone allowed to search Tidal can **☆ Follow** an artist: on their page in the library (beside
-their name at the top, since 2026-12-15; it was on On Tidal's heading) or on Tidal's page for them, or
+Anyone allowed to search Tidal can **☆ Follow** an artist: on their page in the library (with the
+buttons at the top, since 2026-12-15; it was on On Tidal's heading) or on Tidal's page for them, or
 with **Follow Artist** / **Unfollow Artist** in a song's, album's or artist's ⋮ menu anywhere (since 2026-12-16;
 the main artist: a song's album artist, Tidal's first named; `tidal.js` `folItem`). StormAmp (`follows.py`, its `watch` thread) asks the
 owner's Tidal about every followed artist every 6 hours, a few seconds apart, while Tidal's
@@ -4121,7 +4124,7 @@ the boxes and the address and key stay as typed. Give Tidarr its own Plex settin
   the page. Tidal's own pages don't repeat it on every row - their header and trail already say it.
 - **Open In Library** takes you from Tidal's copy to your own: on a Tidal album's page (beside ▶ Play,
   and by **Open on Tidal ↗**), and on the rows of albums and artists you have. A Tidal artist's own page has
-  it as an **Open In Plex** button, first in the row with Follow (30 Dec 2026; it was a small link before).
+  it as an **Open In Plex** button, first of the buttons under the name (30 Dec 2026; it was a small link before).
   A song you have has its ✓ as the button (its ⋮ has **Open In Your Library** too), which opens
   your copy's album with the song in view. Where only some of an album's songs are yours, the album
   has no copy of its own to open, so the header says "You have N of these (each ✓ opens yours)"
@@ -4740,8 +4743,8 @@ minutes is answered from memory.
 
 **An artist's own page there** (2026-12-27): the search lists YouTube Music's **artists** too, and tapping one, an
 artist's name on a song or **Go to** in a ⋮ opens their page, like Tidal's: their popular songs (10, then *more*), albums,
-EPs & singles and videos, with **Add to Playlist…**, **Open in YouTube Music ↗**, **Find On Tidal**, **Follow**, and
-an **Open In Plex** button (first in the row with Follow) when they're in your Plex library. It's read by the artist's own id (`ytmfind.Finder.profile`,
+EPs & singles and videos, with **Add To Playlist…**, **Open In YouTube Music ↗**, **Find On Tidal**, **Follow**, and
+an **Open In Plex** button (the first button) when they're in your Plex library. It's read by the artist's own id (`ytmfind.Finder.profile`,
 `GET /api/ytmfind/channel/<id>`), so two artists of one name each have their own; their monthly listeners help tell which
 is which. Following from it follows that one. A library artist's On YouTube Music has **YouTube Music Page ›** once
 StormAmp knows which one is theirs, and a followed artist only on YouTube Music opens it from Following.
