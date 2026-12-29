@@ -239,7 +239,9 @@ against a throwaway folder. It never touches `python\`,
 `ffmpeg\`, `StormAmp.exe`, the data folder or `private\`, and it says when a change needs a real build and
 install instead (the tray app, the bundled runtimes, or the apps the server hands out). `-DryRun` says what it
 would copy; `-NoRestart` leaves the server running. On this PC a `post-commit` hook runs it after every commit,
-so the installed server is always the latest commit.
+so the installed server is always the latest commit. The same hook also brings the owner's Linux test server
+(Docker) onto that commit in the background: it sends only the files that differ, rebuilds the container and
+checks every file again, so the Windows and Linux servers never drift apart.
 
 What the deploy doesn't do is watch between commits: if something else writes those files (on this PC, **Roll
 Back** does — it mirrors the whole kept folder back, the server's own files included), they stay that way until
