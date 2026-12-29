@@ -122,6 +122,16 @@ SAMPLES = [  # (method, path with its query, owner only?): one or more for every
     ("POST", "/api/stormpics/rtc/host", False), ("POST", "/api/stormpics/rtc/bye", False), ("POST", "/api/stormpics/rtc/send", False),
     ("GET", "/api/aihelper", O), ("POST", "/api/aihelper", O), ("POST", "/api/aihelper/test", O), ("POST", "/api/aihelper/forget", O),
     ("POST", "/api/aihelper/models", O), ("POST", "/api/aihelper/check", O), ("POST", "/api/aihelper/switch", O), ("POST", "/api/aihelper/seen", O),
+    # (Install on Android TV, 27 Dec 2026: tvinstall.py; tests/check_tvinstall.py has what each does)
+    ("GET", "/api/tvinstall", O),
+    *[("POST", "/api/tvinstall/" + a, O) for a in ("find", "pair", "install", "adb", "adbpath", "adbremove")],
+    # (the Samsung TV app, 27 Dec 2026: samsungtv.py, tvrelay.py. The state, Update and Check aren't flagged because a
+    # "tvapps" key's person needn't be the owner, but signed in they're the owner's only: INNER, below. tvapp/ is for
+    # people with the "tvapp" grant, checked inside: (b2), below)
+    ("GET", "/api/samsungtv", False), ("POST", "/api/samsungtv/update", False), ("POST", "/api/samsungtv/check", False),
+    *[("POST", "/api/samsungtv/" + a, O) for a in ("find", "findstop", "tizen", "tizenremove", "tizenpath", "certs", "profile",
+                                                   "forgetprofile", "addtv", "edittv", "removetv", "auto")],
+    ("GET", "/api/tvapp/launcher", False), ("GET", "/api/tvapp/relay/next", False), ("POST", "/api/tvapp/relay/state", False),
 ]
 REMOTE = [("POST", "/api/remote/state"), ("GET", "/api/remote/continue"), ("POST", "/api/remote/continue"),
           ("POST", "/api/remote/continue/forget"), ("POST", "/api/remote/bye"), ("GET", "/api/remote/wait"),
@@ -144,13 +154,15 @@ _read = {("GET", "/api/remote/devices"), ("GET", "/api/remote/queue"), ("GET", "
 _control = _read | {("POST", "/api/remote/command")}
 KEY_PATHS = {"read": _read, "control": _control,
              "play": _control | {("GET", "/api/remote/playlists"), ("GET", "/api/remote/playlist"),
-                                 ("GET", "/api/remote/find"), ("POST", "/api/remote/play")}}
+                                 ("GET", "/api/remote/find"), ("POST", "/api/remote/play")},
+             # (27 Dec 2026: the Samsung TV app's state, Update and Check, and none of the players' routes)
+             "tvapps": {("GET", "/api/samsungtv"), ("POST", "/api/samsungtv/update"), ("POST", "/api/samsungtv/check")}}
 
 # ---------------------------------------------------------------- the tables are as written here
 check("OPEN_API is exactly the list here", app.OPEN_API == OPEN_API, sorted(app.OPEN_API ^ OPEN_API))
 check("PARTY_OPEN is exactly the list here", app.PARTY_OPEN == PARTY_OPEN, sorted(app.PARTY_OPEN ^ PARTY_OPEN))
 check("PARTY_GUEST is exactly the list here", app.PARTY_GUEST == PARTY_GUEST, sorted(app.PARTY_GUEST ^ PARTY_GUEST))
-check("API_KEY_PATHS has the three scopes", set(app.API_KEY_PATHS) == set(KEY_PATHS) == set(auth_mod.API_SCOPES))
+check("API_KEY_PATHS has the scopes here, and no others", set(app.API_KEY_PATHS) == set(KEY_PATHS) == set(auth_mod.API_SCOPES))
 for sc in KEY_PATHS:
     check(f"API_KEY_PATHS[{sc!r}] is exactly the list here", app.API_KEY_PATHS.get(sc) == KEY_PATHS[sc],
           sorted((app.API_KEY_PATHS.get(sc) or set()) ^ KEY_PATHS[sc]))
@@ -403,6 +415,8 @@ INNER = [  # (method, path, body)
     ("POST", "/api/ytm/client", None), ("POST", "/api/ytm/window/start", None), ("POST", "/api/ytm/window/signout", None),
     # (YouTube Music downloads' set-up: never /install here, which would reach GitHub if it weren't refused)
     ("GET", "/api/ytdl", None), ("POST", "/api/ytdl/settings", {"format": "flac"}), ("POST", "/api/ytdl/update", None),
+    # (the Samsung TV app's page on this server: not theirs even with the "tvapp" grant, which is for their own computer's)
+    ("GET", "/api/samsungtv", None), ("POST", "/api/samsungtv/update", None), ("POST", "/api/samsungtv/check", None),
 ]
 
 
@@ -412,10 +426,20 @@ def inner_refused(label):
 
 
 inner_refused("nothing allowed")
+# (the TV app's files and the relay to someone's own computer: only with the "tvapp" grant; and a "tvapps" key is no way
+# round it, for someone allowed API keys but not that)
+TVAPP = [("GET", "/api/tvapp/launcher"), ("GET", "/api/tvapp/relay/next"), ("POST", "/api/tvapp/relay/state")]
+bad = [(m, p, st, e) for m, p in TVAPP for st, e, _ in [call(m, p, cookie=friend)] if st != 403]
+check("(b2) without the tvapp grant: a 403 from the TV app's files and its relay", not bad, bad)
+app.auth.save_setting("grants", {FRIEND: ["apikeys"]})
+k = app.auth.new_api_key(FRIEND, "test friend tvapps", "tvapps")
+bad = [(m, p, st, e) for m, p in sorted(KEY_PATHS["tvapps"]) for st, e, _ in [call(m, p, key=k, ppe=False)] if st != 403]
+check("(b2) ...and from everything a tvapps key of theirs asks", not bad, bad)
 app.auth.save_setting("grants", {FRIEND: list(app.GRANTS)})
 inner_refused("everything allowed")
 # (and those grants do let them past the same handlers' doors, so the 403s above are the owner checks, not the grants)
-let = [("GET", "/api/tidarr/search?q=ab"), ("GET", "/api/books"), ("POST", "/api/ytdl/states"), ("GET", "/api/rip")]   # (not /api/ytmfind: that would ask YouTube Music)
+let = [("GET", "/api/tidarr/search?q=ab"), ("GET", "/api/books"), ("POST", "/api/ytdl/states"), ("GET", "/api/rip"),
+       ("GET", "/api/tvapp/launcher"), ("POST", "/api/tvapp/relay/state")]   # (not /api/ytmfind: that would ask YouTube Music)
 bad = [(m, p, st, e) for m, p in let for st, e, _ in [call(m, p, cookie=friend)] if st == 403 or st >= 500]
 check("(b2) ...while the parts those grants are for aren't refused (nor fall over)", not bad, bad)
 app.auth.save_setting("grants", None)

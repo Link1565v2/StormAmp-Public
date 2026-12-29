@@ -1,7 +1,7 @@
 // Library › Made for You (static/foryou.js; audit 2026-11-27, M24), with the real code cut out of the file and run
 // against stand-ins (a fake library page, a fake server, a fake localStorage): what's asked for, the first-time wait,
 // the pages' rules (this year "So Far", months still to come, artists that can't be opened), what Play and Shuffle
-// play, and December's "Your Year Is Ready" (once). Run by tests/check_pages.py.
+// play, and December's "Your Year Is Ready" (when the server says). Run by tests/check_pages.py.
 "use strict";
 const fs = require("fs");
 const path = require("path");
@@ -24,7 +24,7 @@ const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&":
 const plural = (n, w) => `${n} ${n === 1 ? w : w + "s"}`;
 function storage(init = {}) {
   const m = new Map(Object.entries(init));
-  return { m, getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => { m.set(k, String(v)); } };
+  return { m, getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => { m.set(k, String(v)); }, removeItem: (k) => { m.delete(k); } };
 }
 const err = (status, message = "nope") => Object.assign(new Error(message), { status });
 
@@ -34,14 +34,14 @@ function fy({ ls = storage(), date = null, S = {} } = {}) {
   const env = {
     S: { pickFor: null, offline: false, app: "play", br: { seq: 1, stack: [{ view: "foryou" }] }, ...S },
     localStorage: ls, Date: FakeDate,
-    asked: [], answers: {}, fail: null, timers: [], played: [], went: [], rendered: 0, shuffle: null, dialogs: [], dialogAnswer: true, shown: [],
+    asked: [], bodies: [], answers: {}, fail: null, timers: [], played: [], went: [], rendered: 0, shuffle: null, dialogs: [], dialogAnswer: true, shown: [],
     playerBrowse: () => true, thumbUrl: (t, s) => `/thumb?${t}&${s}`, esc, plural, fmtLong: (s) => `${s}s`, fmtDur: (s) => `${s}s`,
     addPlLabel: () => "Add to Playlist", playBtn: (rk) => `<button class="play" data-play="${rk}"></button>`, moreBtn: (rk) => `<button class="more" data-more="${rk}"></button>`,
     art: () => "<img>", isTouch: () => false, mvTag: () => "",
     // (Only Songs With Videos, app.js: env.only, the songs with one while it's ticked)
     only: null, mvBr: () => !!env.only, mvHas: (t) => env.only.includes(t.ratingKey), mvCut: (l) => (env.only ? l.filter((t) => env.only.includes(t.ratingKey)) : l),
     mvNone: "<p>None</p>", mvOnlyPlayed() { env.video = true; }, toast(m) { env.toasted = m; },
-    async api(p) { env.asked.push(p); if (env.fail) throw env.fail; return env.answers[p.split("?")[0]] || {}; },
+    async api(p, body) { env.asked.push(p); env.bodies.push(body); if (env.fail) throw env.fail; return env.answers[p.split("?")[0]] || {}; },
     setTimeout(f, ms) { env.timers.push([f, ms]); return 1; },
     renderBrowse(x) { env.rendered++; }, brGo(l) { env.went.push(l); },
     setShuffle(x) { env.shuffle = x; }, playQueue(list, i, name, o) { env.played.push({ list, i, name, o }); },
@@ -183,29 +183,43 @@ const yearData = (o = {}) => ({ year: 2026, soFar: true, years: [2026, 2025], pl
 
   console.log("December: Your Year Is Ready");
   {
-    const F = fy({ date: "2026-12-03T10:00:00" });
-    F.answers["/api/foryou/year"] = yearData({ topArtists: [{ title: "<AC/DC>" }] });
+    // (whether to say it is the server's to decide since 29 Dec 2026, December and once a person: app.py fy_year_notice,
+    // tests/check_year_notice.py. Here: the page asks once, by a POST, and does as it's told, whatever this device's
+    // clock or its own memory says)
+    const TOLD = "/api/foryou/yeartold";
+    const yes = (o = {}) => ({ show: true, year: 2026, plays: 120, minutes: 3000, topArtist: "<AC/DC>", ...o });
+    const F = fy({ date: "2026-12-03T10:00:00", ls: storage({ "ppe.fyYearTold": "2026" }) });
+    F.answers[TOLD] = yes();
     await F.december();
-    ok(F.asked[0] === "/api/foryou/year?y=2026" && F.dialogs.length === 1 && F.dialogs[0][1].includes("&lt;AC/DC&gt; most of all"), "in December: their year, and its top artist (as text)");
-    ok(F.localStorage.getItem("ppe.fyYearTold") === "2026" && F.shown[0].key === 2026, "said once (kept), and Take a Look opens it");
-    const again = fy({ date: "2026-12-20T10:00:00", ls: F.localStorage });
-    await again.december();
-    ok(again.asked.length === 0, "not said again that year");
-    const nov = fy({ date: "2026-11-30T10:00:00" });
-    await nov.december();
-    ok(nov.asked.length === 0, "not before December");
-    const none = fy({ date: "2026-12-03T10:00:00" });
-    none.answers["/api/foryou/year"] = yearData({ plays: 0 });
-    await none.december();
-    ok(none.dialogs.length === 0 && none.localStorage.getItem("ppe.fyYearTold") === null, "no plays this year: nothing said (and asked again another day)");
-    const off = fy({ date: "2026-12-03T10:00:00", S: { offline: true } });
+    ok(F.asked.join(" ") === TOLD && F.bodies[0] !== undefined, "the server's asked, once, by a POST (it counts as told)");
+    ok(F.dialogs.length === 1 && F.dialogs[0][1].includes("Your 2026 in music: 120 plays") && F.dialogs[0][1].includes("&lt;AC/DC&gt; most of all"), "told to: their year, and its top artist (as text)");
+    ok(F.shown.length === 1 && F.shown[0].view === "fyyear" && F.shown[0].key === 2026, "Take a Look opens it");
+    ok(F.localStorage.getItem("ppe.fyYearTold") === null, "what this device kept before the server did is cleared, and didn't stop it");
+    const no = fy({ date: "2026-12-20T10:00:00" });
+    no.answers[TOLD] = { show: false };
+    await no.december();
+    ok(no.asked.length === 1 && no.dialogs.length === 0 && no.shown.length === 0, "told not to (said already, not December, or no plays): nothing said, even in December by this device");
+    const clock = fy({ date: "2027-02-10T10:00:00" });
+    clock.answers[TOLD] = yes();
+    await clock.december();
+    ok(clock.dialogs.length === 1 && clock.shown[0].key === 2026, "this device's clock wrong: the server's year, not the device's");
+    const bare = fy();
+    bare.answers[TOLD] = yes({ topArtist: null });
+    await bare.december();
+    ok(bare.dialogs.length === 1 && !/most of all|null|undefined/.test(bare.dialogs[0][1]), "no top artist: left out");
+    const broke = fy();
+    broke.fail = err(500);
+    await broke.december();
+    ok(broke.dialogs.length === 0, "the server not answering: nothing said, no error");
+    const off = fy({ S: { offline: true } }), edit = fy({ S: { app: "edit" } });
     await off.december();
-    ok(off.asked.length === 0, "offline: not asked");
-    const later = fy({ date: "2026-12-03T10:00:00" });
-    later.answers["/api/foryou/year"] = yearData();
+    await edit.december();
+    ok(off.asked.length === 0 && edit.asked.length === 0, "offline, or not in the player: not asked, so not counted as told");
+    const later = fy();
+    later.answers[TOLD] = yes();
     later.dialogAnswer = false;
     await later.december();
-    ok(later.shown.length === 0 && later.localStorage.getItem("ppe.fyYearTold") === "2026", "Later: not opened, and not said again");
+    ok(later.dialogs.length === 1 && later.shown.length === 0, "Later: not opened");
   }
 
   console.log(fails ? `\n${fails} failed` : "\nall good");
