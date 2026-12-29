@@ -97,6 +97,8 @@ SAMPLES = [  # (method, path with its query, owner only?): one or more for every
     ("GET", "/api/ytmfind?q=ab", False), ("GET", "/api/ytdl", False), ("POST", "/api/drops/seen", False),
     # (music videos from YouTube Music, 16 Dec 2026: ytvideo.py)
     ("POST", "/api/ytdl/videos", False), ("GET", "/api/ytmfind/videos/name?n=ab", False), ("GET", "/api/ytmfind/videos/artist/1", False),
+    # (Download All Videos on an artist's own YouTube Music page, 30 Dec 2026)
+    ("GET", "/api/ytmfind/videos/channel/UC" + "a" * 22 + "?n=ab", False),
     # (Pay Back on Tidal, 5 Dec 2026: tidalmirror.py; the helper's and the tray's own are MIRROR_API, below)
     ("GET", "/api/tidalmirror", O), ("POST", "/api/tidalmirror", O),
     # (added 7-11 Dec without samples; audit 2026-12-11: poster artists, Identify Song, the year video, Settings › Genres)

@@ -4851,6 +4851,13 @@ library instead, as Tidal's do (above), and "you have it" looks there.
   yt-dlp, from one **Download**. A library song's ⋮ then has one **Find Music Video…** for both. The server gives
   each video the same key for the same song and version (`ytvideo.match_key`; a Tidal video off a live album
   counts as live). With only one of the two allowed, it's that one's list as before.
+- **From their Tidal or YouTube Music page too** (30 Dec 2026): an artist's own Tidal page and YouTube Music page
+  have **Download All Videos…** beside Follow. If the artist is in your Plex library, it's exactly the list their
+  library page gives (by the library's artist); that page's **✓ Open In Library** then opens their Plex page (it
+  shows only when the library has an artist of that name, as the search marks them). If they aren't in the library:
+  from Tidal's page, Tidal's videos of that very Tidal artist and YouTube Music's by name; from YouTube Music's page,
+  that very channel's (`/api/ytmfind/videos/channel/<id>`), and not Tidal's, which would mean guessing at a Tidal
+  artist by name. Tidal's by its id is `/api/tidarr/videos/tidal/<id>` (Tidal download permission).
 - **Which artist, and which videos:** where Tidal or YouTube Music has several artists with exactly the name,
   the one whose albums and songs share the most titles with the library's is used; if none shares any, none is
   guessed at and the list says so. From YouTube Music, a video credited to the artist is kept only if it is an

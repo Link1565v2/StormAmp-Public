@@ -5,6 +5,10 @@ the [StormAmp guide](README.md). "Needs a server restart" means it works once th
 been restarted (the tray icon's menu › Restart server); page changes show once the app or
 page is reloaded. StormAmp's history before 13 November 2026 isn't recorded here.
 
+## 30 December 2026
+
+- **Download All Videos on Tidal and YouTube Music artist pages:** an artist's page from Tidal or YouTube Music now has the same **Download All Videos…** button as their page in your library, so you can see every music video of theirs, tick what you want and download it without going to the Plex page first. If they're in your library it's the very same list; if not, it's Tidal's and YouTube Music's videos of that artist. To jump to their Plex page, use **✓ Open In Library** on the same page: it's there whenever your library has them. Needs a server restart.
+
 ## 29 December 2026
 
 - **See which music videos have no .nfo file:** Services › Tidarr › Music Videos… now lists them by name under the .nfo files count (artist, title and the file), with the ones whose .nfo has no album in a list of their own. Each has its own **Write** button, so you can write just that one; **Write Them** still does them all.

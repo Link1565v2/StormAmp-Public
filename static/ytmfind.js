@@ -260,7 +260,9 @@
       `<div class="pv-links small">${addOn ? `<button class="link-btn" data-ytm-artistpl="${esc(d.id)}" title="Their songs, from the releases you choose: the ones you haven't got are downloaded with yt-dlp first">${ICON.plAdd}Add to Playlist…</button>` : ""}` +
       `<a class="find-link" href="${esc(ytmArtistUrl(d.id))}" target="_blank" rel="noopener">Open in YouTube Music ↗</a>${svcFindBtn("tidal", d.name)}` +
       mineBtn(d, "link-btn", "✓ Open In Library") + `</div>` +
-      (typeof folNameBtn === "function" && !S.offline ? `<div class="row">${folNameBtn(d.name, d.id)}</div>` : "") + `</div></div>`;
+      // (Download All Videos: as their library page's, ytvideo.js YTV.pageBtn, 30 Dec 2026)
+      ((fb, vb) => fb || vb ? `<div class="row">${fb}${vb}</div>` : "")(typeof folNameBtn === "function" && !S.offline ? folNameBtn(d.name, d.id) : "",
+        typeof YTV !== "undefined" && !S.pickFor ? YTV.pageBtn({ name: d.name, ytm: d.id, lib: /^\d+$/.test(String(d.inLibrary || "")) ? d.inLibrary : "", libTitle: d.libTitle }) : "") + `</div></div>`;
     const [songs, moreSongs] = more("songs", d.songs, AP_SONGS);
     if (songs.length) h += `<h4 class="br-sec">Popular on YouTube Music <span class="muted small">${d.songs.length}</span></h4><ul class="results">${songs.map((t) => songRow(t)).join("")}</ul>${moreSongs}`;
     for (const [n, all] of apGroups(d)) {

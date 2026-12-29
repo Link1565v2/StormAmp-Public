@@ -182,6 +182,39 @@ const YTV = (() => {
     choose(`All Videos of ${who}`, (vids.length ? `Tidal has ${plural(r.tv.length, "video")} of ${esc(who)}, YouTube Music ${r.yv.length}. ${tickedSay(vids)}` : `Neither Tidal nor YouTube Music has a video of ${esc(who)}.`)
       + (e.length ? `<br><span class="bad">${e.join("<br>")}</span>` : ""), { videos: vids }, `All videos · ${who}`, who);
   }
+  // ---- Download All Videos on an artist's own Tidal or YouTube Music page (30 Dec 2026, the owner's ask). One the
+  // library has: the very same list as their library page (forArtistAll, by the library's artist). One it hasn't:
+  // Tidal's by their Tidal id (Tidal's page), and YouTube Music's by their page's id (YouTube Music's page) or else by
+  // name (Tidal's page: as "All Videos of" does). Nothing is had of an artist the library hasn't got.
+  const pageCan = (o) => (/^\d+$/.test(String(o.lib || "")) ? on() || tOn() : on() || (tOn() && !!o.tidal));
+  const pageBtn = (o) => pageCan(o) ? `<button type="button" class="ghost small ytv-pagebtn" data-ytv-page data-name="${esc(o.name || "")}"` +
+    ` data-lib="${esc(o.lib || "")}" data-lib-title="${esc(o.libTitle || "")}" data-tidal="${esc(o.tidal || "")}" data-ytm="${esc(o.ytm || "")}"` +
+    ` title="Every music video ${o.tidal && tOn() && on() ? "Tidal and YouTube Music have" : o.tidal && tOn() && !on() ? "Tidal has" : "YouTube Music lists"} of theirs, into your music videos: you see the list first">Download All Videos…</button>` : "";
+  async function forPage(o) {
+    if (/^\d+$/.test(String(o.lib || ""))) return forArtistAll(o.lib, o.libTitle || o.name);
+    const name = o.name || "";
+    const tUrl = tOn() && /^\d+$/.test(String(o.tidal || "")) ? `/api/tidarr/videos/tidal/${encodeURIComponent(o.tidal)}` : null;
+    const yUrl = !on() || !name ? null : o.ytm ? `/api/ytmfind/videos/channel/${encodeURIComponent(o.ytm)}?n=${encodeURIComponent(name)}`
+      : `/api/ytmfind/videos/name?n=${encodeURIComponent(name)}`;
+    if (!tUrl && !yUrl) return;
+    const where = [tUrl && "Tidal", yUrl && "YouTube Music"].filter(Boolean);
+    toast(`Looking on ${where.join(" and ")} for ${name || "their"} videos…`, 30000);
+    const r = await asked(tUrl, yUrl);
+    $("#toast").hidden = true;
+    const vids = merge(r.tv, r.yv), e = errs(r);
+    const counts = [tUrl && `Tidal ${r.tv.length}`, yUrl && `YouTube Music ${r.yv.length}`].filter(Boolean).join(", ");
+    choose(`All Videos of ${name}`, (vids.length ? `${plural(vids.length, "video")} of ${esc(name)} (${counts}). ${tickedSay(vids)}`
+      : `${where.length > 1 ? "Neither Tidal nor YouTube Music has" : `${where[0]} has no`} music video of ${esc(name)}.`)
+      + (e.length ? `<br><span class="bad">${e.join("<br>")}</span>` : ""), { videos: vids, mvPlace: r.t?.mvPlace || r.y?.mvPlace }, `All videos · ${name}`, name);
+  }
+  document.addEventListener("click", (ev) => {
+    const b = ev.target.closest?.("[data-ytv-page]");
+    if (!b) return;
+    ev.preventDefault(); ev.stopPropagation();
+    const d = b.dataset;
+    forPage({ name: d.name, lib: d.lib, libTitle: d.libTitle, tidal: d.tidal, ytm: d.ytm });
+  }, true);         // (first: before the page's own handlers, which know nothing of it)
+
   async function forSongAll(t) {
     if (!both()) return on() ? forSong(t) : tOn() ? MVDL.forTrack(t) : null;
     toast(`Looking on Tidal and YouTube Music for “${t.title}”…`, 30000);
@@ -197,5 +230,5 @@ const YTV = (() => {
   // (mvdl.js's own then stands aside: MVDL.menuItem checks YTV.both)
   const menuItem = (t) => on() && t && !isTidal(t) && !isBook(t) && /^\d+$/.test(String(t.ratingKey || "")) &&
     (both() ? ["Find Music Video…", () => forSongAll(t)] : ["Find Music Video on YouTube Music…", () => forSong(t)]);
-  return { on, both, choose, download, forArtistKey, forArtistAll, forName, forSong, forSongAll, menuItem, merge, ST };
+  return { on, both, choose, download, forArtistKey, forArtistAll, forName, forSong, forSongAll, menuItem, merge, ST, pageBtn, forPage };
 })();

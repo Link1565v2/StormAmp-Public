@@ -151,6 +151,17 @@ check([v["id"] for v in d1["videos"]] == ids, "artist videos: only one called th
 check(ytmfind._title_keys("Rocket - Wild Heart (Official Video)", "Rocket") >= {"wildheart"} and
       ytmfind.song_key("Wild Heart (Live) feat. X") == "wildheart", "title keys: the song side of 'Artist - Song', brackets and featured artists off")
 
+# (their YouTube Music page, 30 Dec 2026: the artist is known by their page's id, so no search for the name, and a
+# channel that isn't the first one of that name is the one asked)
+api3 = RocketApi()
+d3 = ytmfind.Finder(api3).artist_videos("Rocket", [], channel="UC" + "2" * 22)
+check([v["id"] for v in d3["videos"]] == ["rocketRight"] and not any(c[0] == "search" for c in api3.calls)
+      and ("artist", "UC" + "1" * 22) not in api3.calls and not d3["note"],
+      "artist videos by their page's id: that very channel's, with no search for the name")
+d4 = ytmfind.Finder(RocketApi()).artist_videos("Rocket", [], channel="not a channel")
+check("2 artists called Rocket" not in (d4["note"] or "") and [v["id"] for v in d4["videos"]][:1] == ["wrongRkt000"],
+      "artist videos: a bad page id is ignored (the name's search, as before)")
+
 api2 = FakeApi(channel=False)
 d2 = ytmfind.Finder(api2).artist_videos("Band")
 check([v["id"] for v in d2["videos"]] == ["srchVID0001"] and d2["videos"][0]["artists"] == ["Band"],

@@ -2443,7 +2443,9 @@ function tdrArtistPage(d) {
       `title="Their songs, from the releases you choose: the ones you haven't got are downloaded with Tidarr first">${ICON.plAdd}Add to Playlist…</button>` : ""}` +
     `${tdrListen("artist", d.id, "Open on Tidal ↗")}${svcFindBtn("ytm", d.name)}` +
     tdrMine("artist", d.inLibrary, d.libTitle || d.name, { cls: "link-btn", text: "✓ Open In Library", title: "You have them: open their page in your library" }) + `</div>` +
-    (S.can?.tidal && "following" in d || adlCan() ? `<div class="row">${S.can?.tidal && "following" in d ? folBtn(d.id, d.name, d.following) : ""}${adlBtn(d.id, d.name)}</div>` : "") + `</div></div>`;
+    // (Download All Videos: as their library page's, ytvideo.js YTV.pageBtn, 30 Dec 2026)
+    ((vb) => S.can?.tidal && "following" in d || adlCan() || vb ? `<div class="row">${S.can?.tidal && "following" in d ? folBtn(d.id, d.name, d.following) : ""}${adlBtn(d.id, d.name)}${vb}</div>` : "")(
+      typeof YTV !== "undefined" && !S.pickFor ? YTV.pageBtn({ name: d.name, tidal: d.id, lib: /^\d+$/.test(String(d.inLibrary || "")) ? d.inLibrary : "", libTitle: d.libTitle }) : "") + `</div></div>`;
   const topRow = (t) => tdrTrackRow(t, songLinks({ ...t, artist: "" }, { tidal: true }).replace(/^ · /, ""), null, false);
   if (top.length) h += `<h4 class="br-sec">Popular on Tidal</h4><ul class="results">` + top.map(topRow).join("") + `</ul>`;
   for (const [name, test] of groups) {

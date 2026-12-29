@@ -5045,6 +5045,20 @@ def tidal_videos_artist(px, artist_rk):
             "videos": _tidal_video_marks(vids, name, have, artist_songs(artist_rk, name)), "mvPlace": mv_place()}
 
 
+def tidal_videos_tidal(aid):
+    """A Tidal artist's videos by their Tidal id: Download All Videos on their Tidal page, for an artist the library
+    hasn't got (one it has goes by the library's artist, tidal_videos_artist, as their library page does). 30 Dec 2026.
+    Nothing of theirs is had, so what's marked is only what's already on its way."""
+    a = _td_kept_or(("artist", aid), 6 * 3600, lambda: _tidal_ask("artist", "artist", aid))
+    if not a:
+        _td_kept.pop(("artist", aid), None)
+        raise ApiError(404, "Tidal hasn't got that artist")
+    name = a.get("name") or ""
+    vids = _tidal_ask("videos", "artist_videos", aid) or []
+    return {"artist": {"id": aid, "name": name, "library": None}, "videos": _tidal_video_marks(vids, name, [], []),
+            "mvPlace": mv_place()}
+
+
 def tidal_videos_track(px, rk):
     """A library song's videos on Tidal (Tidal's search for it: the ones of this song by
     this artist): {"track": {...}, "videos": [...], "have": n}."""
@@ -5387,11 +5401,11 @@ def ytm_lib_artist(rk, name):
     return _ytm_find.artist_page(name, albums + songs, albums)
 
 
-def ytv_artist(name, library=None, artist_rk=None):
+def ytv_artist(name, library=None, artist_rk=None, channel=None):
     """Every music video YouTube Music lists for an artist, marked: {"artist": {"name", "library"}, "videos", "problem"}.
     A library artist's songs and albums tell YouTube Music's artists of the same name apart (ytmfind.artist_videos)."""
     rk = artist_rk or (_artist_rk(name) if library else None)
-    d = _ytm_find.artist_videos(name, sum(_lib_titles(rk, name), []) if rk else [])
+    d = _ytm_find.artist_videos(name, sum(_lib_titles(rk, name), []) if rk else [], channel=channel)
     out = {"artist": {"name": d["name"], "library": library}, **ytv_marked(d["videos"])}
     if d.get("note"):
         out["problem"] = "; ".join(x for x in (out.get("problem"), d["note"]) if x)
@@ -12275,6 +12289,13 @@ class Handler(BaseHTTPRequestHandler):
                 if not art:
                     raise ApiError(404, "That artist isn't in the library")
                 return self._send(200, ytv_artist(art["title"], art["title"], mv.group(1)))
+            # (their YouTube Music page, 30 Dec 2026: that very artist's, known by their page's id)
+            mch = re.fullmatch(r"/api/ytmfind/videos/channel/(UC[A-Za-z0-9_-]{22})", p)
+            if mch and self.command == "GET":
+                name = q.get("n", [""])[0].strip() or (_ytm_find.profile(mch.group(1)) or {}).get("name") or ""
+                if not name:
+                    raise ApiError(400, "Expected the artist's name")
+                return self._send(200, ytv_artist(name, None, None, mch.group(1)))
             if p == "/api/ytmfind/videos/name" and self.command == "GET":
                 name = q.get("n", [""])[0].strip()
                 if not name:
@@ -12578,7 +12599,7 @@ class Handler(BaseHTTPRequestHandler):
         # (who may: the owner, or as allowed in Settings › People; setting up and the
         # music video folder's upkeep are the owner's)
         need = ("tidal.download" if p in ("/api/tidarr/download", "/api/tidarr/match", "/api/tidarr/artistdl") or p.startswith("/api/tidarr/videos/artist/")
-                or p.startswith("/api/tidarr/videos/track/") or p == "/api/tidarr/states"
+                or p.startswith("/api/tidarr/videos/track/") or p.startswith("/api/tidarr/videos/tidal/") or p == "/api/tidarr/states"
                 else "tidal.search" if p == "/api/tidarr/search"
                 else "tidal.play" if p.startswith("/api/tidarr/play/")
                 else "tidal.search" if p in ("/api/tidarr/artist", "/api/tidarr/album", "/api/tidarr/artistfind") or p.startswith("/api/tidarr/libartist/")
@@ -12645,6 +12666,9 @@ class Handler(BaseHTTPRequestHandler):
         if vm and not post:
             fn = tidal_videos_artist if vm.group(1) == "artist" else tidal_videos_track
             return self._send(200, fn(self.px, vm.group(2)))
+        vt = re.fullmatch(r"/api/tidarr/videos/tidal/(\d{1,15})", p)
+        if vt and not post:                 # (a Tidal artist the library hasn't got: their own page's Download All Videos)
+            return self._send(200, tidal_videos_tidal(vt.group(1)))
         if p == "/api/tidarr/videos/status" and not post:
             return self._send(200, mv_status())
         if p == "/api/tidarr/videos/scan" and post:

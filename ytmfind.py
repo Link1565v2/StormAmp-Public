@@ -191,7 +191,7 @@ class Finder:
             return {"songs": songs[:12], "albums": albums[:6], "videos": vids[:8], "artists": arts[:6]}
         return self._ask("search", q.lower(), go)
 
-    def artist_videos(self, name, known=()):
+    def artist_videos(self, name, known=(), channel=None):
         """Every music video YouTube Music lists for an artist (their channel's Videos, all of it): {"name", "videos",
         "note"}. 16 Dec 2026 (Download All Videos: ytvideo.py); made strict the same day, after "Rocket" brought 50
         videos that weren't theirs:
@@ -201,16 +201,20 @@ class Finder:
         - Which videos: ones naming the artist among their artists (exactly), and also either YouTube Music's own
           official music video, or naming the artist in the title, or of one of their songs (theirs on YouTube
           Music or in the library). One in their channel's list naming no artist counts as naming them.
-        Failing a channel of theirs, a search for their videos, kept the same way."""
+        Failing a channel of theirs, a search for their videos, kept the same way.
+        channel: their page's id, when it's known which artist (their YouTube Music page, 30 Dec 2026): that one's,
+        with no search for the name."""
         name = str(name or "").strip()[:200]
+        channel = channel if CHANNEL_ID.fullmatch(str(channel or "")) else None
         want = artist_key(name)
         if not want:
             return {"name": name, "videos": [], "note": None}
         knownk = {k for k in (song_key(t) for t in known or ()) if k}
 
         def go(api):
-            cands = [r for r in api.search(name, filter="artists", limit=10) or []
-                     if artist_key(r.get("artist") or r.get("title")) == want and CHANNEL_ID.fullmatch(str(r.get("browseId") or ""))][:4]
+            cands = [{"browseId": channel, "artist": name}] if channel else [
+                r for r in api.search(name, filter="artists", limit=10) or []
+                if artist_key(r.get("artist") or r.get("title")) == want and CHANNEL_ID.fullmatch(str(r.get("browseId") or ""))][:4]
             picked, own, note = None, set(), None
             scored = []
             for c in cands:
@@ -255,7 +259,7 @@ class Finder:
                 seen.add(vid)
                 out.append(video(r))
             return {"name": found, "videos": out, "note": note}
-        return self._ask("artistvideos", (want, tuple(sorted(knownk))[:400]), go)
+        return self._ask("artistvideos", (want, tuple(sorted(knownk))[:400]) + ((channel,) if channel else ()), go)
 
     def song_videos(self, artist, title):
         """YouTube Music's videos of one song by an artist (a search for both, kept to that artist's): the caller
