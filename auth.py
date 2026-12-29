@@ -630,6 +630,17 @@ class Prefs:
             _write(self.path, self._prefs)
         return list(cur)
 
+    def year_told(self, uid, y):
+        """December's "Your Year Is Ready" (29 Dec 2026): True the first time it's asked for year y, and from then
+        on False for that person, whatever device or sign-in asks ("yearTold": the last year told)."""
+        with self._lock:
+            mine = self._prefs.setdefault(uid, {})
+            if mine.get("yearTold") == y:
+                return False
+            mine["yearTold"] = y
+            _write(self.path, self._prefs)
+        return True
+
     def get(self, uid):
         mine = self._prefs.get(uid) or {}
         return {"pins": list(mine.get("pins") or []), "favourite": mine.get("favourite"), "accent": mine.get("accent"),

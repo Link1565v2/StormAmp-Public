@@ -4731,6 +4731,22 @@ def fy_year_for(uid, y):
     return d
 
 
+def fy_year_notice(uid, now=None):
+    """December's "Your Year Is Ready" (static/foryou.js; 29 Dec 2026, the owner: not on every new device or sign-in,
+    and only in December): by the server's date, December only; once a year per person, kept in prefs.json, and
+    counted as told as soon as it's shown (not only once answered), so no other device asks again. {"show": False}
+    otherwise, or when they've no plays this year (not counted then: they may have some later in the month)."""
+    now = now or datetime.now()
+    if now.month != 12:
+        return {"show": False}
+    d = fy_year_for(uid, now.year)
+    if not d.get("plays") or not prefs.year_told(uid, now.year):
+        return {"show": False}
+    top = (d.get("topArtists") or [None])[0]
+    return {"show": True, "year": now.year, "plays": d["plays"], "minutes": d.get("minutes") or 0,
+            "topArtist": top.get("title") if isinstance(top, dict) else None}
+
+
 def yv_auto_on():
     return auth.settings.get("yearVideosAuto") is not False
 
@@ -10410,6 +10426,11 @@ class Handler(BaseHTTPRequestHandler):
     def _fy_year(self, y):
         return fy_year_for(self.uid, y)
 
+    def _api_foryou_yeartold(self, p, q, m):
+        # December's "Your Year Is Ready", asked for once a page: {"show": true, ...} only the first time this year,
+        # for this person (fy_year_notice)
+        return self._send(200, fy_year_notice(self.uid))
+
     def _api_foryou_video(self, p, q, m):
         # the year as a video (yearvideo.py): POST {y} makes one if they haven't one (POST {y, again: true}: a new one,
         # Make a New One), GET ?y= says how it's going. One made is kept, and shown, until they ask for a new one;
@@ -13528,6 +13549,7 @@ API_ROUTES = [
     ("GET", "/api/foryou", "_api_foryou"),
     ("GET", "/api/foryou/mix", "_api_foryou_mix"),
     ("GET", "/api/foryou/year", "_api_foryou_year"),
+    ("POST", "/api/foryou/yeartold", "_api_foryou_yeartold"),
     (None, "/api/foryou/video", "_api_foryou_video"),
     ("GET", "/api/foryou/video/file", "_api_foryou_video_file"),
     ("GET", "/api/genres", "_api_genres", True),

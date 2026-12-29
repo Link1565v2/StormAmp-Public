@@ -438,18 +438,17 @@ $("#brBody").addEventListener("click", (ev) => {
   if (mb) { stop(); return trackMenu(mb, list.find((x) => String(x.ratingKey) === mb.dataset.more)); }
 }, true);
 
-// December: once, "Your Year Is Ready" (from the first look at the app that month)
+// December: once a year per person, "Your Year Is Ready". The server says whether (app.py fy_year_notice, 29 Dec
+// 2026): December by its own date, never again for that person once shown on any device or sign-in.
 setTimeout(async () => {
-  const now = new Date(), y = now.getFullYear(), key = "ppe.fyYearTold";
-  if (now.getMonth() !== 11 || S.offline || S.app !== "play") return;
-  try { if (localStorage.getItem(key) === String(y)) return; } catch { return; }
+  if (S.offline || S.app !== "play") return;
+  try { localStorage.removeItem("ppe.fyYearTold"); } catch {}      // (kept on each device until 29 Dec 2026)
   let d;
-  try { d = await api(`/api/foryou/year?y=${y}`); } catch { return; }
-  if (!d.plays) return;
-  try { localStorage.setItem(key, String(y)); } catch {}
-  const top = d.topArtists[0];
+  try { d = await api("/api/foryou/yeartold", {}); } catch { return; }
+  if (!d.show) return;
+  const y = d.year;
   const ok = await dialog("Your Year Is Ready", `<p>Your ${y} in music: ${fyNum(d.plays)} plays, ${fyNum(d.minutes)} minutes` +
-    `${top ? `, and ${esc(top.title)} most of all` : ""}. Your top songs and artists, month by month, are in Library › Made for You.</p>`,
+    `${d.topArtist ? `, and ${esc(d.topArtist)} most of all` : ""}. Your top songs and artists, month by month, are in Library › Made for You.</p>`,
     { ok: "Take a Look", cancel: "Later" });
   if (!ok) return;
   showInLibrary({ view: "fyyear", key: y, label: `${y}` });

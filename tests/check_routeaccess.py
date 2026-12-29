@@ -65,6 +65,7 @@ SAMPLES = [  # (method, path with its query, owner only?): one or more for every
     ("GET", "/api/link-place", False), ("POST", "/api/link-preview", False), ("POST", "/api/radio", False),
     ("GET", "/api/recent", O), ("GET", "/api/foryou", False), ("GET", "/api/foryou/mix", False),
     ("GET", "/api/foryou/year", False), ("GET", "/api/tidal-link", False), ("POST", "/api/shares", False),
+    ("POST", "/api/foryou/yeartold", False),   # (December's "Your Year Is Ready", once a person: 29 Dec 2026)
     ("POST", "/api/shares/leave", False), ("GET", "/api/search", False), ("POST", "/api/duplicates", False),
     ("GET", "/api/folders", O), ("POST", "/api/folders", O), ("GET", "/api/musiclibraries", O), ("POST", "/api/musiclibraries", O), ("GET", "/api/netfolder", O), ("POST", "/api/netfolder", O), ("GET", "/api/playlist-backups", O),
     ("POST", "/api/playlist-backups", O), ("POST", "/api/playlist-backups/run", O), ("GET", "/api/backups", False),

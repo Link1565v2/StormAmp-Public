@@ -5,6 +5,10 @@ the [StormAmp guide](README.md). "Needs a server restart" means it works once th
 been restarted (the tray icon's menu › Restart server); page changes show once the app or
 page is reloaded. StormAmp's history before 13 November 2026 isn't recorded here.
 
+## 29 December 2026
+
+- **Your Year Is Ready shows up once, in December only:** the box telling you your year in music is ready now comes once a year per person, not on every new phone, browser or sign-in: once it's been shown on any of your devices, it's done for the year, whether you press Take a Look or Later. It only appears in December, by the server's date, so it won't turn up in January or February. Your year is still in Library › Made for You whenever you want it. Needs a server restart.
+
 ## 28 December 2026
 
 - **CleanFrame's StormAmp mark is the speaker:** in place of the plain S, the logo's speaker in white with the S and bolt cut out, like CleanFrame's other marks. Copy `tizen/cleanframe/` to the machine CleanFrame is built on, run `add-stormamp-icon.py` there again (it swaps the old S out), then package and install CleanFrame as usual.

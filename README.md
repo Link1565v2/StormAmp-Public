@@ -2725,6 +2725,13 @@ From each person's own plays in Plex and Plex's "similar" lists (`foryou.py`; no
   **Make Them On 1 December** (setting `yearVideosAuto`, on unless switched off), how it went (by numbers only), and
   **Make Everyone's Now** (this year's, each told as it's ready). `GET`/`POST /api/foryou/auto`, the owner's.
   Test: `tests/check_yearvideo_auto.py`.
+- **Your Year Is Ready** (`static/foryou.js`, a few seconds after the page opens): a box with the year's plays, minutes and
+  top artist, and **Take a Look** to open it in Made for You. Shown once a year per person, in December only, by the
+  server's date (`fy_year_notice`, `POST /api/foryou/yeartold`): the first device to ask is told, and that counts as told
+  for that person (kept as `yearTold` in `prefs.json`), whether or not they answer it, so a new device, a fresh sign-in
+  or a cleared browser doesn't bring it back. Someone with no plays that year isn't told (or counted), so it can come
+  later in the month. From 1 January it isn't shown; Made for You keeps every year all year. Until 29 Dec 2026 it was
+  remembered on each device instead. Test: `tests/check_year_notice.py`.
 - **Start Radio** (a song's ⋮, an artist's page): that song or artist, then more like it.
 - **Keep Playing** (Settings, on to begin with): with Repeat off, once the list you started is nearly all
   played, more like the last songs fill Up Next up to Queue Size, so the music doesn't stop. The Android app
@@ -5143,6 +5150,8 @@ Added since the list below was written (all offline, stand-ins only):
   stand-in Tidal: the StormAmp and Tidal links, link pages and their previews.
 - `python tests\check_foryou.py <StormAmp folder>`: offline. Radio, mixes and the year in review from a
   made-up library and play history.
+- `python -I tests\check_year_notice.py`: offline. December's Your Year Is Ready with faked dates: December only,
+  once per person across two signed-in devices, kept through a restart.
 - `python tests\check_apikeys.py`: offline. API keys through a test copy on port 8768: shown once, only
   their hash kept, each kind reaching only what it should, revoked and locked keys refused.
 - `python tests\check_keyplay.py`: offline. Finding a playlist or song by name for a play key.
