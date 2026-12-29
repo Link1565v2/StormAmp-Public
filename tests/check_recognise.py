@@ -132,8 +132,39 @@ try:
     recog.ask_shazam(b"x")
     check("too many tries: said as that", False)
 except recog.RecogniseError as e:
-    check("too many tries: said as that, not just 'try again'", e.status == 502 and "too many tries" in str(e), str(e))
+    check("too many tries: said as that, not just 'try again'", e.status == 429 and e.wait == 30 and "too many tries" in str(e), str(e))
+    check("...and Shazam left alone for that long", 28 < recog.PACE.left() <= 30, recog.PACE.left())
 recog._shazam = _real_shazam
+recog.PACE = recog.Pace()
+
+# ---- (29 Dec 2026) no more than 3 asks a minute, everyone's together: Shazam answers no more
+now = [1000.0]
+pace = recog.Pace(clock=lambda: now[0])
+for _ in range(3):
+    pace.take()
+    now[0] += 5
+refused("the fourth ask in a minute isn't made", pace.take, 429)
+check("...with how long to wait", 46 < pace.left() <= 47, pace.left())
+now[0] += 47.1
+pace.take()
+check("a minute after the first: asked again, and then only as the next grows old", 0 < pace.left() <= 5, pace.left())
+pace.refused()
+check("Shazam refusing all the same: a longer wait", 29 < pace.left() <= 30)
+
+
+# ---- a CD's track: a song sped up is named, as not sure
+def cd(answer):
+    n = []
+    r = recog.name_cd(clip(TONE, "webm", "libopus", secs=12), FF, ask=lambda wav: (n.append(1), answer)[1])
+    return r, len(n)
+def match(t, fr):
+    return {**ANSWER, "matches": [{**ANSWER["matches"][0], "timeskew": t, "frequencyskew": fr}]}
+(r, silent), n = cd(match(0.0001, 0.0))
+check("name_cd: a sure answer", r["sure"] is True and r["title"] == f["title"] and not silent and n == 1, r)
+(r, silent), n = cd(match(0.0368, 0.037))
+check("name_cd: 3.7% faster: named, not sure, asked once", r["sure"] is False and r["speed"] == 3.7 and n == 1, r)
+check("name_cd: no match, and silence", cd({"matches": []})[0] == (None, False) and recog.name_cd(clip(SILENT, "webm", "libopus"), FF, ask=boom) == (None, True))
+
 
 # ---- a doubtful answer is asked about again (10 Dec: right answers a little skewed were turned away)
 def skewed(skew, key="123"):

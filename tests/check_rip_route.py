@@ -449,16 +449,20 @@ check("...a length that isn't one left out", ask("/api/rip/tracks", FOLDER, {"ti
 # ---- (28 Dec 2026) Listen: a track named by its sound, as Identify Song's
 heard = []
 app.recog.available = lambda: (True, "")
-app.recog.name_it = lambda data, ffmpeg, ask=None: heard.append(data) or ({"title": "Insomnia", "artist": "Faithless", "album": "Reverence", "year": 1996, "art": "https://x", "isrc": "I", "shazam": "s"} if data == b"tune" else None, data == b"hush")
+app.recog.name_cd = lambda data, ffmpeg, ask=None: heard.append(data) or ({"title": "Insomnia", "artist": "Faithless", "album": "Reverence", "year": 1996, "art": "https://x", "isrc": "I", "shazam": "s", "sure": False, "speed": 3.7} if data == b"tune" else None, data == b"hush")
 clip = lambda b: {"audio": base64.b64encode(b).decode()}
 check("Listen, not allowed to rip: 403, nothing heard", ask("/api/rip/name", NONE, clip(b"tune"))[0] == 403 and not heard)
 st, d = ask("/api/rip/name", FOLDER, clip(b"tune"))
-check("Listen: named, without turning Identify Song on", st == 200 and d == {"match": {"title": "Insomnia", "artist": "Faithless", "album": "Reverence", "year": 1996}, "silent": False}, f"{st} {d}")
+check("Listen: named, without turning Identify Song on", st == 200 and d == {"match": {"title": "Insomnia", "artist": "Faithless", "album": "Reverence", "year": 1996, "sure": False, "speed": 3.7}, "silent": False}, f"{st} {d}")
 check("...and not put in their Identify Song list", app.recog_history.list(FOLDER) == [])
 check("Listen: silence said", ask("/api/rip/name", FOLDER, clip(b"hush"))[1] == {"match": None, "silent": True})
 check("Listen: something that isn't a recording refused", ask("/api/rip/name", FOLDER, {"audio": "!!"})[0] == 400)
-got = [ask("/api/rip/name", FOLDER, clip(b"x"))[0] for _ in range(6)]
-check("Listen: no faster than Identify Song allows (6 a minute): then 429", got[0] == 200 and got[-1] == 429, got)
+for _ in range(3):
+    app.recog.PACE.take()
+n = len(heard)
+st, d = ask("/api/rip/name", FOLDER, clip(b"tune"))
+check("Listen: Shazam asked enough this minute: 429, with how long to wait, nothing heard", st == 429 and 55 < d["wait"] <= 63 and len(heard) == n, f"{st} {d}")
+app.recog.PACE = app.recog.Pace()
 check("Identify Song itself still wants turning on first", ask("/api/recognise", LIBRARY, clip(b"tune"))[0] == 403)
 
 srv.shutdown()

@@ -47,9 +47,54 @@ HALF_S = 6
 
 
 class RecogniseError(Exception):
-    def __init__(self, status, msg):
+    def __init__(self, status, msg, wait=0):
+        """wait: seconds until Shazam can be asked again, when that's what's wrong."""
         super().__init__(msg)
-        self.status = status
+        self.status, self.wait = status, wait
+
+
+class Pace:
+    """How often Shazam is asked, by everyone here together: it counts by address. Measured 29 Dec 2026, one song asked
+    about over and over: every 12 s, the first 3 were answered, the next 2 refused, then one answered as the first was a
+    minute old; every 21 s, all were. So MOST in SECS seconds, and the next is refused here, with how long to wait,
+    rather than there (a refusal there may well make the wait longer)."""
+    MOST, SECS, HELD = 3, 62, 30
+
+    def __init__(self, clock=time.monotonic):
+        self._clock, self._lock, self._asks, self._held = clock, threading.Lock(), [], 0.0
+
+    def _left(self, now):
+        self._asks = [t for t in self._asks if t > now - self.SECS]
+        full = self._asks[-self.MOST] + self.SECS - now if len(self._asks) >= self.MOST else 0
+        return max(0, full, self._held - now)
+
+    def left(self):
+        """Seconds until Shazam can be asked (0: now)."""
+        with self._lock:
+            return self._left(self._clock())
+
+    def take(self):
+        """An ask about to be made, counted; RecogniseError(429, wait) when it's too soon."""
+        with self._lock:
+            now = self._clock()
+            left = self._left(now)
+            if left <= 0:
+                self._asks.append(now)
+                return
+        raise too_soon(left)
+
+    def refused(self):
+        """Shazam said "too many requests" all the same: left alone for a while."""
+        with self._lock:
+            self._held = self._clock() + self.HELD
+
+
+def too_soon(left):
+    n = int(left) + 1
+    return RecogniseError(429, f"Shazam only names about {Pace.MOST} songs a minute for StormAmp. Try again in {n} second{'' if n == 1 else 's'}", n)
+
+
+PACE = Pace()
 
 
 def available():
@@ -106,7 +151,8 @@ async def _shazam(wav, wait=ASK_WAIT):
     from shazamio import Shazam
     from shazamio.client import HTTPClient
     # (shazamio's own would try 20 times over a minute or more: someone's waiting with their phone held up)
-    client = HTTPClient(retry_options=ExponentialRetry(attempts=3, max_timeout=4, statuses={500, 502, 503, 504, 429}))
+    client = HTTPClient(retry_options=ExponentialRetry(attempts=3, max_timeout=4, statuses={500, 502, 503, 504}))
+    # (not 429: asked again within seconds, "too many requests" was only said again, 29 Dec)
     try:
         async with Shazam(endpoint_country="AU", http_client=client) as sh:
             return await asyncio.wait_for(sh.recognize(wav), wait)     # (the skew is judged in sure())
@@ -115,7 +161,9 @@ async def _shazam(wav, wait=ASK_WAIT):
 
 
 def ask_shazam(wav, wait=ASK_WAIT):
-    """Shazam's answer for the sound, or RecogniseError(502) when it couldn't be asked (504: not within `wait` s)."""
+    """Shazam's answer for the sound, or RecogniseError(502) when it couldn't be asked (504: not within `wait` s;
+    429: too many asks, here or there, with how long to wait)."""
+    PACE.take()
     try:
         return asyncio.run(_shazam(wav, wait))
     except (asyncio.TimeoutError, TimeoutError):
@@ -124,8 +172,9 @@ def ask_shazam(wav, wait=ASK_WAIT):
         print(f"Song recognition: Shazam couldn't be asked: {type(e).__name__}: {str(e)[:200]}", flush=True)
         # (10 Dec: "Try again in a minute" didn't say Shazam was turning StormAmp away, so it wasn't noticed)
         if type(e).__name__ == "RateLimited" or getattr(e, "status", None) == 429:
-            raise RecogniseError(502, "Shazam is turning StormAmp away for a moment: too many tries in a short time. "
-                                      "Wait a minute or two, then try again") from None
+            PACE.refused()
+            raise RecogniseError(429, "Shazam is turning StormAmp away for a moment: too many tries in a short time. "
+                                      f"Try again in {Pace.HELD} seconds", Pace.HELD) from None
         raise RecogniseError(502, "Shazam couldn't be asked just now. Try again in a minute") from None
 
 
@@ -178,6 +227,21 @@ def name_it(data, ffmpeg, ask=None):
     if quiet(wav):
         return None, True
     return parse(sure(wav, ask or ask_shazam)), False
+
+
+def name_cd(data, ffmpeg, ask=None):
+    """A few seconds of a CD's track, named: (parse()'s dict or None, silent), the dict with "sure" and "speed" as well.
+    Asked once. A mixtape's songs are often sped up or slowed down, which sure() turns away as too skewed (29 Dec: the
+    owner's first two were, by 3.7%): here it's given as not sure, with how much faster (+) or slower (-) in percent it
+    plays than the record, to be checked against another part of the track, or by the person."""
+    wav = to_wav(data, ffmpeg)
+    if quiet(wav):
+        return None, True
+    answer = _ask(ask or ask_shazam, wav, time.monotonic() + ASK_WAIT)
+    found, skew = parse(answer), _skew(answer)
+    if not found or skew is None:
+        return None, False
+    return {**found, "sure": skew <= MAX_SKEW, "speed": round(float(answer["matches"][0]["frequencyskew"]) * 100, 1)}, False
 
 
 def _skew(answer):

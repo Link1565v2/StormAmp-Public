@@ -1411,7 +1411,9 @@ A disc found nowhere, or with nobody answering, still rips: with nothing typed i
 (date and time)*. MusicBrainz slow or busy is asked again for up to 75 seconds; **Skip Lookup** doesn't wait, and
 **Look Discs Up Automatically** unticked never asks. For a mixtape or compilation nobody has listed, **Find** beside a
 track works out what it is from its sound, with nothing to type: the app reads 12 seconds of it and the server has
-Shazam name that, as Identify Song does (**Find All**: every track with no name yet). When its sound can't be named,
+Shazam name that, as Identify Song does (**Find All**: every track with no name yet). Shazam answers about 3 asks a minute, so it waits its turn and carries
+on by itself. A song that plays faster or slower than the record is used when two parts of the track agree, else
+offered to check. When its sound can't be named,
 the track can be searched for by title and/or artist instead, its length helping put the matches in order. How it went is said (*Found 3 Releases*, *Not Found*, *Lookup
 Skipped*, *Couldn't Look It Up*), with **Search Again**. **Find Close Matches** lists up to 25 MusicBrainz releases
 like the artist and/or album typed, misspellings allowed, with how close each is (its names and number of tracks);

@@ -18,7 +18,7 @@
     const opt = body === undefined ? { cache: "no-store" } : { method: "POST", headers: typeof postHeaders === "function" ? postHeaders() : { "Content-Type": "application/json", "X-PPE": "1" }, body: JSON.stringify(body) };
     const r = await fetch(path, { credentials: "same-origin", ...opt });
     const d = await r.json().catch(() => ({}));
-    if (!r.ok) { const e = new Error(d.error || `HTTP ${r.status}`); e.status = r.status; throw e; }
+    if (!r.ok) { const e = new Error(d.error || `HTTP ${r.status}`); e.status = r.status; e.wait = d.wait || 0; throw e; }
     return d;
   }
 
@@ -261,12 +261,12 @@
       const x = $("#rTrk"), t = trk;
       if (!x || !t) return;
       const secs = ed.tracks.find((y) => y.n === t.n)?.secs || 0, n = t.list.length;
-      const line = t.state === "hearing" ? `<b>Analysing Track ${t.n}…</b> <span class="muted">A few seconds are read from the disc, then named by their sound.</span>`
-        : t.state === "unheard" ? `${badge(t.failed ? "err" : "warn", t.failed ? "Couldn't Analyse It" : "Couldn't Tell From Its Sound")} <span class="${t.failed ? "err" : "muted"}">${esc(t.error || "Songs mixed into each other, sped up or slowed down often can't be named.")}</span> <button type="button" class="ghost small" data-r="hearagain">Try Again</button> <span class="muted">Or, if you know some of its name, search for that.</span>`
+      const line = t.state === "hearing" ? `<b>Analysing Track ${t.n}…</b> <span class="muted">${ear?.hold ? `Shazam names about 3 songs a minute: asking again in ${ear.hold} s.` : "A few seconds are read from the disc, then named by their sound."}</span>`
+        : t.state === "unheard" ? `${badge(t.failed ? "err" : "warn", t.failed ? "Couldn't Analyse It" : "Couldn't Tell From Its Sound")} <span class="${t.failed ? "err" : "muted"}">${esc(t.error || "Songs mixed into each other often can't be named.")}</span> <button type="button" class="ghost small" data-r="hearagain">Try Again</button> <span class="muted">Or, if you know some of its name, search for that.</span>`
         : t.state === "asking" ? `<b>Searching…</b> <span class="muted">${t.slow ? "MusicBrainz is slow to answer: still trying." : `Asking MusicBrainz for ${esc(t.said)}.`}</span>`
         : t.state === "none" ? `${badge("warn", "No Matches")} <span class="muted">Nothing like ${esc(t.said)} on MusicBrainz. Try fewer words, or only the title.</span>`
         : t.state === "down" ? `${badge("err", "Couldn't Search")} <span class="err">${esc(t.error)}</span>`
-        : t.heard && t.state === "found" ? `${badge("ok", "Heard")} <span class="muted">This is what the track sounds like. Choose it to use its title and artist.</span>`
+        : t.heard && t.state === "found" ? `${badge("ok", "Heard")} <span class="muted">${t.list[0].sure === false ? `Shazam is less sure of this one.${speed(t.list[0]) ? ` ${speed(t.list[0])}, as songs on mixtapes often do.` : ""}` : "This is what the track sounds like."} Choose it to use its title and artist.</span>`
         : t.state === "found" ? `${badge("ok", `Found ${n} Match${n === 1 ? "" : "es"}`)} <span class="muted">Closest first. This track is ${clock(secs)}. Choose one to use its title and artist.</span>`
         : `<span class="muted">This version of the StormAmp app can't analyse a track's sound: the Windows app needs to be 1.0.39 or later, the Linux app 1.0.7. Until then, search by name.</span>${typeof PC.checkUpdate === "function" ? ` <button type="button" class="ghost small" data-r="appupdate">Update App</button>` : ""}`;
       const rows = t.list.map((m, i) => `<tr><td class="${m.match >= 90 ? "ok" : m.match >= 70 ? "warn" : "muted"}">${t.heard ? "Heard" : `${m.match}%`}</td>`
@@ -284,38 +284,42 @@
     }
     // ---- Find, by its sound (28 Dec 2026; 29 Dec, the owner: "if I knew what to search for, I wouldn't need to search":
     // Find itself does this first, there's no separate Listen). The app reads 12 seconds of it, the server has Shazam name
-    // it (as Identify Song does). One track, or all with no name yet, one after another and not too fast: Shazam turns
-    // StormAmp away when it's asked too often. A track that has a name is offered the one heard, never given it
+    // it (as Identify Song does). One track, or all with no name yet, one after another. Shazam answers about 3 asks a
+    // minute (measured 29 Dec): the server says how long to wait, and the same few seconds are asked about again then.
+    // An answer Shazam is less sure of (sped up or slowed down, as mixtapes are) is only used by itself when another
+    // part of the track is the same song at the same speed; else it's offered. So is one for a track that has a name
     const canListen = typeof PC.ripClip === "function";
-    const GAP = 10500;                          // (ms between asks: the server allows 6 a minute)
-    let ear = null, lastAsk = 0;                // {n: the one being heard, all, left, named, missed: [n], disc, why, over}
+    let ear = null;                             // {n: the one being heard, all, left, named, missed: [n], maybe: [{n, m}], disc, why, over, hold: seconds until Shazam can be asked}
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const unnamed = () => ed.tracks.filter((t, k) => !plain($(`[data-title="${k}"]`)?.value ?? t.title)).map((t) => t.n);
     const hearing = (e) => !stopped && ear === e && !e.over && drive?.discid === e.disc && !!$("#rArtist");
     async function hear(e, n) {
-      let silent = false;
+      let silent = false, maybe = null;
+      const show = () => (e.all ? fillEar() : fillTrack());
       for (const at of [35, 65]) {              // (a quiet or talked-over part: another is tried, once)
         const c = await Promise.race([PC.ripClip(drive.drive, n, at, e.disc), wait(70000).then(() => ({ error: "The CD drive didn't answer" }))]);
         if (!hearing(e)) return null;
         if (!c?.audio) throw new Error(c?.error || "The disc can't be read");
         for (let k = 0; ; k++) {
-          const gap = lastAsk + (e.all || k ? GAP : 0) - Date.now();
-          if (gap > 0) await wait(gap);
-          if (!hearing(e)) return null;
-          lastAsk = Date.now();
+          for (; e.hold > 0; e.hold--) { show(); await wait(1000); if (!hearing(e)) return null; }
+          show();
           try {
-            const r = await call("/api/rip/name", { audio: c.audio });
-            if (r.match) return r.match;
+            const r = await call("/api/rip/name", { audio: c.audio }), m = r.match;
+            if (!hearing(e)) return null;
+            if (m && (m.sure !== false || maybe && maybe.title === m.title && maybe.artist === m.artist && Math.abs(maybe.speed - m.speed) < 0.5)) return { ...m, sure: true };
+            if (m && !maybe) maybe = m;
+            if (m && !e.all) return m;          // (one track: offered at once)
             silent = r.silent;
             break;
           } catch (x) {
             if (x.status === 404) x.message = "The StormAmp server needs a restart for this";
-            if (x.status !== 429 || !e.all || k > 5) { x.stop = true; throw x; }
+            if (!x.wait || k > 9) { x.stop = true; throw x; }
+            e.hold = x.wait;
           }
         }
         if (!hearing(e)) return null;
       }
-      return { none: true, silent };
+      return maybe || { none: true, silent };
     }
     // (one track: how it goes is said under it, with the search by name there for when its sound doesn't tell)
     async function analyse(t) {
@@ -329,7 +333,7 @@
         e.over = true;
         const k = ed.tracks.findIndex((x) => x.n === t.n);
         if (m.none) Object.assign(t, { state: "unheard", error: m.silent ? "The parts of it that were read are silent." : "" });
-        else if (plain($(`[data-title="${k}"]`).value) || t.title !== typed) Object.assign(t, { state: "found", heard: true, list: [{ ...m, id: "", match: 100, note: "" }] });
+        else if (m.sure === false || plain($(`[data-title="${k}"]`).value) || t.title !== typed) Object.assign(t, { state: "found", heard: true, list: [{ ...m, id: "", match: 100, note: "" }] });
         else { setTrack(k, m, "Found"); openTrack(t.n); return $(`[data-find="${t.n}"]`)?.focus(); }
       } catch (x) {
         if (!mine()) return;
@@ -341,7 +345,7 @@
     async function listen(list) {
       if (ear?.all && !ear.over) return;
       if (trk) openTrack(trk.n);
-      const e = ear = { all: true, left: list.length, of: list.length, named: 0, missed: [], disc: drive.discid, why: "", n: 0 };
+      const e = ear = { all: true, left: list.length, of: list.length, named: 0, missed: [], maybe: [], disc: drive.discid, why: "", n: 0 };
       for (const n of list) {
         const k = ed.tracks.findIndex((t) => t.n === n);
         if (!unnamed().includes(n)) { e.left--; continue; }      // (named by hand meanwhile)
@@ -350,6 +354,7 @@
           const m = await hear(e, n);
           if (!hearing(e)) break;
           if (m.none) e.missed.push(n);
+          else if (m.sure === false) e.maybe.push({ n, m });
           else if (!plain($(`[data-title="${k}"]`).value)) { setTrack(k, m, "Found"); e.named++; }
         } catch (x) {
           if (!hearing(e)) break;
@@ -380,9 +385,17 @@
       const e = ear?.all ? ear : null, nums = (l) => l.map((n) => `Track ${n}`).join(", ");
       x.hidden = !e;
       if (!e) return;
-      x.innerHTML = busy ? `<b>Analysing Track ${e.n}…</b> <span class="muted">${e.of - e.left + 1} of ${e.of}, ${e.named} named so far. About 10 to 30 seconds each, so Shazam isn't asked too often.</span>`
-        : `${e.named ? badge("ok", `Named ${e.named} Track${e.named === 1 ? "" : "s"}`) : ""} ${e.missed.length ? `${badge("warn", "Couldn't Name")} <span class="muted">${nums(e.missed)}. Songs mixed into each other, sped up or slowed down often can't be. Find beside one tries it again, or searches by name.</span>` : ""} ${e.why ? `<span class="err">${esc(e.why)}</span>` : ""}`;
+      x.innerHTML = busy ? `<b>Analysing Track ${e.n}…</b> <span class="muted">${e.of - e.left + 1} of ${e.of}, ${e.named} named so far. ${e.hold ? `Shazam's next turn is in ${e.hold} s: it names about 3 a minute. ` : ""}About ${mins(e.left / 3)} to ${mins(e.left * 2 / 3)} min left.</span>`
+        : `${e.named ? badge("ok", `Named ${e.named} Track${e.named === 1 ? "" : "s"}`) : ""} ${e.missed.length ? `${badge("warn", "Couldn't Name")} <span class="muted">${nums(e.missed)}. Songs mixed into each other often can't be. Find beside one tries it again, or searches by name.</span>` : ""} ${e.why ? `<span class="err">${esc(e.why)}</span>` : ""}${e.maybe.length ? `<br>${badge("warn", "Check These")} <span class="muted">Shazam is less sure of them.</span>${e.maybe.length > 1 ? ` <button type="button" class="ghost small" data-maybe="all">Use All</button>` : ""}${e.maybe.map((x, i) => `<br>Track ${x.n}: <b>${esc(x.m.title)}</b>, ${esc(x.m.artist)} <span class="muted">${esc(speed(x.m))}</span> <button type="button" class="ghost small" data-maybe="${i}">Use</button>`).join("")}` : ""}`;
+      x.querySelectorAll("[data-maybe]").forEach((b) => { b.onclick = () => {
+        const all = b.dataset.maybe === "all", use = all ? e.maybe : [e.maybe[+b.dataset.maybe]];
+        for (const { n, m } of use) { const k = ed.tracks.findIndex((t) => t.n === n); if (!all || unnamed().includes(n)) setTrack(k, m, "Found"); }
+        e.maybe = e.maybe.filter((y) => !use.includes(y)); e.named += use.length;
+        fillEar();
+      }; });
     }
+    const mins = (m) => Math.max(1, Math.round(m));
+    const speed = (m) => (Math.abs(m.speed || 0) >= 0.3 ? `Plays ${Math.abs(m.speed)}% ${m.speed > 0 ? "faster" : "slower"} than the record` : "");
     const badge = (kind, word) => `<b class="${kind}">${esc(word)}</b>`;
     function closeHtml() {
       const c = close;
