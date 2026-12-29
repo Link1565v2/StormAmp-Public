@@ -37,6 +37,7 @@ function recent({ ls = storage(), S = {}, now = new Date(2026, 10, 27, 9, 0), Ed
     art: (th) => `<img data-art="${th || ""}">`, window: { EditInfo },
     brGo: (x) => env.went.push(x), renderBrowse: () => { env.rendered++; },
     showInfo: showInfo === null ? undefined : showInfo || ((k) => env.info.push(k)), mvTag: () => "",
+    mvBr: () => !!env.only, mvHas: (t) => env.only.includes(t.ratingKey), MVS: { albums: new Set(["al1"]) },   // (Only Songs With Videos, app.js)
     toast: (m) => env.toasts.push(m),
     $: (s) => ({ addEventListener: (n, f) => { if (s === "#brBody" && n === "click") env.listener = f; } }),
     Date: clock(now),

@@ -3263,6 +3263,7 @@ function pvRows(find = true) {
   const v = S.pv;
   let rows = v.tracks.map((t, i) => ({ t, n: i + 1 }));
   const m = find ? TF.matcher($("#pvFilter").value) : null;
+  if (mvOnly()) rows = rows.filter((r) => mvHas(r.t));     // (Only Songs With Videos: what plays too, unlike Find)
   if (m) rows = rows.filter((r) => m.hay(TF.hayOf(r.t, [r.t.title, r.t.artist, r.t.album])));
   if (v.sort) { const f = pvSorters[v.sort] || sorters[v.sort]; rows = rows.slice().sort((a, b) => f(a.t, b.t)); }
   if (v.desc) rows = rows.slice().reverse();
@@ -3292,12 +3293,13 @@ const openYtm = (id) => window.open(SVC.ytm.track(id), "_blank", "noopener");
 const pvTag = (t) => (S.pv?.kind === "ext" && isTidal(pvSong(t)) ? `<span class="src-tag tidal" title="Plays from Tidal">Tidal</span>` : "");
 function renderPv() {
   const v = S.pv; if (!v) return;
-  const rows = (v.rows = pvRows());
+  const rows = (v.rows = pvRows()), mvs = mvOnly() ? v.tracks.filter(mvHas) : null;
+  mvOnlyShow();
   const total = v.tracks.reduce((a, t) => a + (t.duration || 0), 0);
   $("#pvTitle").textContent = v.title;
   $("#pvMeta").textContent = `${v.shared ? `Shared by ${v.shared.from} · ` : ""}${v.kind === "album" ? "Album · " : v.smart ? "Smart playlist · " : v.kind === "ext" ? (v.copyOf ? `${SVC[v.svc].name} copy · ` : `On ${SVC[v.svc].name} · `) : ""}${plural(v.tracks.length, "track")} · ${fmtLong(total)}` +
     (S.offline ? ` · offline, ${v.tracks.filter(playable).length} downloaded` : "") +
-    (v.kind === "ext" ? ` · ${v.tracks.filter(playable).length.toLocaleString()} in your library` : "");
+    (v.kind === "ext" ? ` · ${v.tracks.filter(playable).length.toLocaleString()} in your library` : "") + (mvs ? ` · ${mvs.length.toLocaleString()} with videos` : "");
   const poster = v.art || posterSrc({ id: v.pid, thumb: v.thumb }, 240);
   if (poster) { $("#pvArt").src = poster; $("#pvArt").style.visibility = "visible"; }
   else setArt($("#pvArt"), v.tracks.find((t) => t.albumKey), 240);   // no poster (or offline): the first cover
@@ -3320,7 +3322,7 @@ function renderPv() {
   $("#pvEdit").title = v.smart ? "Edit Mode (a smart playlist can't be changed)" : v.readOnly ? "Edit Mode (it's shared with you to listen to)" : "Edit Mode: reorder, find duplicates and more";
   $("#pvEdit").setAttribute("aria-label", "Edit Mode");
   $("#pvAdd").hidden = $("#pvAddM").hidden = !pvEditable();   // (on a phone: by Edit playlist, as the buttons are full)
-  $("#pvPlay").disabled = $("#pvShuffle").disabled = $("#pvQueue").disabled = !v.tracks.some(pvPlayable);  // whole playlist, found or not
+  $("#pvPlay").disabled = $("#pvShuffle").disabled = $("#pvQueue").disabled = !(mvs || v.tracks).some(pvPlayable);  // whole playlist, found or not
   $("#pvDir").textContent = v.desc ? "↑ Reversed" : "↓ Reverse";
   $("#pvDir").classList.toggle("on", v.desc);
   renderPvDownload();
@@ -3343,7 +3345,7 @@ function renderPv() {
     `<td class="c-title">${mvTag(r.t)}${pvTag(r.t)}${goLink("track", r.t.title)}${Offline.has(r.t.ratingKey) ? `<span class="dl-mark" title="Downloaded">↓</span>` : ""}</td>` +
     `<td class="c-artist">${goLink("artist", r.t.artist)}<span class="m-album"> · ${goLink("album", r.t.album)}</span></td><td class="c-album">${goLink("album", r.t.album)}</td>` +
     `<td class="c-plays">${r.t.plays || ""}</td><td class="c-dur">${fmtDur(r.t.duration)}</td><td class="c-more">${moreBtn(r.t.ratingKey)}</td></tr>`).join("") ||
-    `<tr><td></td><td></td><td colspan="6" class="muted">${v.tracks.length ? "Nothing matches." : "This playlist is empty."}</td></tr>`;
+    `<tr><td></td><td></td><td colspan="6" class="muted">${mvs && !mvs.length && v.tracks.length ? "None of these songs has a music video." : v.tracks.length ? "Nothing matches." : "This playlist is empty."}</td></tr>`;
   markPlaying();
 }
 // Tidal songs added to this playlist that aren't in the library yet (2026-11-28, tidalwait.py): Tidarr is
@@ -3424,10 +3426,12 @@ function pvPlayFrom(k, shuffle, other) {
   };
   if (shuffle && k == null) {                     // (Shuffle: in the playlist's own order, then its Shuffle Settings)
     const inOrder = rows.slice().sort((a, b) => a.n - b.n).map(song);
-    return playPlaylistShuffled(pvShufId(), inOrder, S.pv.title);
+    playPlaylistShuffled(pvShufId(), inOrder, S.pv.title);
+    return mvOnlyPlayed();
   }
   if (shuffle != null) { setShuffle(shuffle); if (shuffle) i = Math.floor(Math.random() * rows.length); }
   playQueue(rows.map(song), i, S.pv.title, { song: k != null && shuffle == null, shuf: pvShufId() });
+  mvOnlyPlayed();
 }
 $("#pvPlay").onclick = () => pvPlayFrom(null, false);
 $("#pvShuffle").onclick = () => pvPlayFrom(null, true);
@@ -3996,6 +4000,10 @@ const atmosTag = (t, after = false) => !t?.atmos ? "" : t.atmos === "stereo"
 // one, and are never asked about; a Tidal or YouTube Music row goes by the library copy it found (t.lib).
 const MVS = { set: null, told: null, asked: false, timer: 0 };
 try { const a = JSON.parse(localStorage.getItem("ppe.mvSongs") || "null"); if (Array.isArray(a)) MVS.set = new Set(a.map(String)); } catch {}
+try {
+  const w = JSON.parse(localStorage.getItem("ppe.mvWhere") || "null");
+  for (const k of ["albums", "artists"]) if (Array.isArray(w?.[k])) MVS[k] = new Set(w[k].map(String));
+} catch {}
 const MV_TV_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="7" width="19" height="13" rx="2.5"/><path d="M8 2.5l4 4.5 4-4.5"/></svg>`;
 const MV_TV_SAYS = "Has A Music Video";
 function mvRk(t) {
@@ -4034,9 +4042,54 @@ async function mvSongsLoad() {
   if (!d || !Array.isArray(d.songs)) { MVS.asked = false; return; }   // (asked again with the next status)
   if (!d.ready) MVS.asked = false;                                     // (still being made: what there is so far)
   if (!d.ready && MVS.set) return;                                     // (keeps what this device had till it's done)
+  const was = mvSig();
   MVS.set = new Set(d.songs.map(String));
-  try { localStorage.setItem("ppe.mvSongs", JSON.stringify(d.songs)); } catch {}
+  MVS.albums = Array.isArray(d.albums) ? new Set(d.albums.map(String)) : null;
+  MVS.artists = Array.isArray(d.artists) ? new Set(d.artists.map(String)) : null;
+  try {
+    localStorage.setItem("ppe.mvSongs", JSON.stringify(d.songs));
+    localStorage.setItem("ppe.mvWhere", JSON.stringify({ albums: d.albums || null, artists: d.artists || null }));
+  } catch {}
   mvPaint();
+  mvOnlyShow();
+  if (S.mvOnly && was !== mvSig()) mvOnlyRedraw();
+}
+// ---- Only Songs With Videos (30 Dec 2026, the owner's ask: "all music lists in the plex library - search results,
+// playlists, artists, albums - have a tick box to show only songs with videos, and when you press play it only plays
+// those, same with the add to playlist button"). One tick for all of them (#brMvOnly over the library's pages,
+// #pvMvOnly on a playlist's), so it stays on from an artist to their album; until it's unticked or the app is opened
+// again, never kept (the library would look half gone next time). While it's on, whatever acts on a list acts on what's
+// shown: Play, Shuffle, Queue, Add to Playlist. Playing from one turns Now Playing's video on (mvOnlyPlayed). A
+// download is still the whole album or playlist: it's kept in step with it. The library's search and an artist's own
+// are cut down by the server ("mv=1"), before its limits.
+const MV_ONLY_VIEWS = new Set(["artists", "artist", "album", "fymix", "fyyear", "rdList"]);
+const mvSig = () => JSON.stringify([MVS.set, MVS.albums, MVS.artists].map((s) => (s ? [...s] : null)));
+const mvOnly = () => !!(S.mvOnly && MVS.set?.size);
+const mvHas = (t) => !!MVS.set?.has(mvRk(t));
+const mvBr = () => mvOnly() && !S.offline && MV_ONLY_VIEWS.has(S.br.stack[S.br.stack.length - 1].view);   // (on, for the library page showing)
+const mvCut = (ts) => (mvBr() ? ts.filter(mvHas) : ts);
+const mvAlbums = (as) => (mvBr() && MVS.albums ? as.filter((a) => MVS.albums.has(String(a.key))) : as);
+const mvNone = `<p class="muted">None of these songs has a music video.</p>`;
+function mvOnlyShow() {
+  const some = !!MVS.set?.size, view = S.br.stack[S.br.stack.length - 1].view;
+  $("#brMvOnly").hidden = !some || S.offline || !MV_ONLY_VIEWS.has(view);
+  $("#pvMvOnly").hidden = !some;
+  for (const b of document.querySelectorAll(".mv-only input")) b.checked = mvOnly();
+}
+function mvOnlyRedraw() {
+  for (const k of [...S.br.cache.keys()]) if (/[?&]mv=1/.test(k)) S.br.cache.delete(k);
+  if (S.pv) pvKeepScroll();
+  if (!$("#tabBrowse").hidden) renderBrowse($("#brBody").scrollTop);
+}
+document.addEventListener("change", (ev) => {
+  if (!ev.target.closest?.(".mv-only")) return;
+  S.mvOnly = ev.target.checked;
+  mvOnlyShow();
+  mvOnlyRedraw();
+});
+// a list was played with it on: their videos, in Now Playing (as its film button turns them on)
+function mvOnlyPlayed() {
+  if (mvOnly() && !S.offline && typeof MV !== "undefined" && !remoteOn()) MV.setOn(true);
 }
 // link(kind, text): `text` as a link to the song's "track" (on its album), "album" or
 // "artist" page (plain text where there's none)
@@ -4161,7 +4214,7 @@ async function artistTracks(key) {
   // (the same song on two albums, a deluxe edition say, once: the same title and length within 3 s; a live
   // version or another mix of that title, its own length, kept)
   const seen = new Map(), name = (t) => (t.title || "").toLowerCase().replace(/\s+/g, " ").trim();
-  return { title: d.artist.title, tracks: each.flat().filter((t) => {
+  return { title: d.artist.title, tracks: mvCut(each.flat()).filter((t) => {
     const n = name(t), ds = seen.get(n) || [], dur = t.duration || 0;
     if (ds.some((x) => Math.abs(x - dur) <= 3000)) return false;
     seen.set(n, ds.concat([dur])); return true;
@@ -4171,13 +4224,14 @@ async function artistTracks(key) {
 async function playLib(kind, key, shuffle) {
   let title, tracks;
   try {
-    if (kind === "al") { const d = await brGet(`/api/browse/album/${key}`); title = d.album.title; tracks = d.tracks; }
+    if (kind === "al") { const d = await brGet(`/api/browse/album/${key}`); title = d.album.title; tracks = mvCut(d.tracks); }
     else ({ title, tracks } = await artistTracks(key));
   } catch (e) { return toast(e.message, 6000); }
   tracks = tracks.filter(playable);
   if (!tracks.length) return toast(`“${title}” has nothing to play`);
   setShuffle(shuffle);
   playQueue(tracks, shuffle ? Math.floor(Math.random() * tracks.length) : 0, title);
+  if (mvBr()) mvOnlyPlayed();
 }
 // an artist row's ⋮ (the library's lists, in Player mode)
 function artistMenu(btn, key, name) {
@@ -4193,7 +4247,7 @@ function artistMenu(btn, key, name) {
 }
 // an album row's ⋮ (the library's lists, in Player mode)
 function albumMenu(btn, key, title = "", by = null) {
-  const tracks = async () => { try { return (await brGet(`/api/browse/album/${key}`)).tracks; } catch (e) { toast(e.message, 6000); return null; } };
+  const tracks = async () => { try { return mvCut((await brGet(`/api/browse/album/${key}`)).tracks); } catch (e) { toast(e.message, 6000); return null; } };
   popMenu(btn, [
     ["Go to Album Page", () => brGo({ view: "album", key, label: title })],
     [S.alOpen.has(String(key)) ? "Hide Songs" : "Show Songs Here", () => alToggle(key)],
@@ -5326,6 +5380,7 @@ async function renderBrowse1(scroll) {
   const cur = S.br.stack[S.br.stack.length - 1];
   const seq = (S.br.seq = (S.br.seq || 0) + 1);
   const q = $("#brFilter").value.trim();
+  mvOnlyShow();
   const rootLabel = q.length >= 2 ? `Search “${q}”` : "Artists";
   // (a page of Tidal's is marked in the crumbs too, so it's plain where you are: tidal.js tdrBadge)
   const crumbMark = (l) => (String(l.view || "").startsWith("tdr") && typeof tdrBadge === "function" ? tdrBadge()
@@ -5352,7 +5407,7 @@ async function renderBrowse1(scroll) {
   }
   try {
     if (phone) html = await lmRender(cur);
-    else if (cur.view === "artists") html = q.length >= 2 ? brSearch(await brGet("/api/browse/search?q=" + encodeURIComponent(q)), q)
+    else if (cur.view === "artists") html = q.length >= 2 ? brSearch(await brGet("/api/browse/search?q=" + encodeURIComponent(q) + (mvBr() ? "&mv=1" : "")), q)
       : (typeof rdRow === "function" ? rdRow() : "") + folRow() + fyRow() + (typeof lmRow === "function" ? lmRow() : "") + brArtists(await brGet("/api/browse/artists"));   // (Recently Downloaded, the owner's: recent.js; Following: tidal.js; Made for You: foryou.js; On This Phone: local.js)
     else if (cur.view === "artist") html = brArtist(await brGet(`/api/browse/artist/${cur.key}`));
     else if (cur.view === "following") html = folPage(await api("/api/follow"));   // (tidal.js)
@@ -5471,7 +5526,7 @@ const alSongs = (key) => {
   const wrap = (inner) => `<ul class="results al-inal" data-al-inalbum="${esc(key)}">${inner}</ul>`;
   if (d && !Array.isArray(d.tracks)) { S.br.cache.delete(`/api/browse/album/${key}`); return wrap(`<li class="muted small">Couldn't get its songs. Tap the album to try again.</li>`); }
   if (!d) { setTimeout(() => alLoad(key), 0); return wrap(`<li class="muted small">Getting its songs…</li>`); }
-  return wrap(d.tracks.map((t) => alTrkRow(t, d.album)).join(""));
+  return wrap(mvCut(d.tracks).map((t) => alTrkRow(t, d.album)).join("") || `<li class="muted small">None of these songs has a music video.</li>`);
 };
 const alLoading = new Set();
 async function alLoad(key) {
@@ -5503,6 +5558,7 @@ const trackAction = (t, i, inList) => playerBrowse() ? moreBtn(t.ratingKey)
 const albumDl = (key) => { const d = S.br.cache.get(`/api/browse/album/${key}`); return d && dlState("al-" + key, d.tracks); };
 
 function brArtists(list) {
+  if (mvBr() && MVS.artists) list = list.filter((a) => MVS.artists.has(String(a.key)));
   S.br.artists = list;
   return list.map(artistRow).join("");
 }
@@ -5668,6 +5724,7 @@ function brSearch(d, q) {
     d.albums.map((a) => albumRow(a, `${esc(a.artist)}${a.year ? " · " + a.year : ""} · ${plural(a.tracks, "track")}`)).join("");
   if (nt) h += `<h4 class="br-sec">Songs${more(d.tracks.length, nt)}</h4><ul class="results">` +
     d.tracks.map((t, i) => brSongRow(t, i, have)).join("") + `</ul>`;
+  if (mvBr()) return h || `<p class="muted">No song with a music video matches “${esc(q)}”.</p>`;   // (the library's only: none of the services', the books or the phone's)
   return (h || `<p class="muted">Nothing in your ${bkFindOn() ? "music " : ""}library matches “${esc(q)}”.</p>`) +
     (typeof lmFindSlot === "function" ? lmFindSlot(q) : "") + bkFindSlot(q) + tdrFindSlot(q) +
     (typeof ytmFindSlot === "function" ? ytmFindSlot(q) : "");   // (YouTube Music's: ytmfind.js)
@@ -5687,7 +5744,8 @@ function brArtist(d) {
       `<button class="ghost" data-radioartist title="Songs by this artist and ones like them">Radio</button>` +
       `<button class="ghost" data-queueartist title="Play next, or add to the end of the queue"><span class="hide-m">Add to Queue…</span><span class="show-m">Queue…</span></button></div>` : "") +
     `</div>` +
-    d.sections.map((s) => `<h4 class="br-sec">${esc(s.name)} <span class="muted small">${s.albums.length}</span></h4>` +
+    (d.sections.some((s) => mvAlbums(s.albums).length) || !mvBr() ? "" : mvNone) +
+    d.sections.map((s) => ({ ...s, albums: mvAlbums(s.albums) })).filter((s) => s.albums.length).map((s) => `<h4 class="br-sec">${esc(s.name)} <span class="muted small">${s.albums.length}</span></h4>` +
       s.albums.map((a) => albumRow(a, `${s.name === "Appears On" ? esc(a.artist) + " · " : ""}${a.year ?? ""}${a.year ? " · " : ""}${plural(a.tracks, "track")}`)).join("")).join("");
 }
 
@@ -5700,7 +5758,8 @@ const alTrkRow = (t, a) => `<li class="al-trk" data-play-row="${esc(t.ratingKey)
 const libAddPlBtn = (rk) => (S.offline ? "" : `<button class="ghost small" data-lib-addpl="${esc(rk)}" aria-label="Add to Playlist" ` +
   `title="Add it to a playlist">${ICON.plAdd}<span class="hide-m"> Playlist</span></button>`);
 function brAlbum(d) {
-  const a = d.album;
+  const a = d.album, whole = d.tracks;             // (whole: its download's, whatever is shown)
+  d = { ...d, tracks: mvCut(whole) };
   const have = new Set(S.ed && !S.pickFor ? S.ed.rows.map((r) => r.t.ratingKey) : []);
   const missing = d.tracks.filter((t) => !have.has(t.ratingKey)).length;
   const discs = new Set(d.tracks.map((t) => t.disc || 1)).size > 1;
@@ -5715,9 +5774,9 @@ function brAlbum(d) {
     `${S.offline || S.pickFor || !S.can?.tidal ? "" : `<button class="link-btn" data-tdr-find="${esc(a.artist.split(",")[0] + " " + a.title)}" title="Search Tidal for this album">Find On Tidal</button>`}</div>` + `</div>` +
     (S.pickFor ? "" : `<div class="row pv-actions">` + (player ? `<button class="primary" data-playall>▶ Play</button><button data-shuffleall>Shuffle</button>` +
       `<button class="ghost" data-queueall title="Play next, or add to the end of the queue"><span class="hide-m">Add to Queue…</span><span class="show-m">Queue…</span></button>` +
-      (dlState("al-" + a.key, d.tracks).off ? "" : `<button class="ghost${Offline.progress("al-" + a.key) != null ? " dl-going" : ""}" data-dlalbum style="--dl:${Offline.progress("al-" + a.key) ?? 0}">${esc(dlState("al-" + a.key, d.tracks).label)}</button>`) :
+      (dlState("al-" + a.key, whole).off ? "" : `<button class="ghost${Offline.progress("al-" + a.key) != null ? " dl-going" : ""}" data-dlalbum style="--dl:${Offline.progress("al-" + a.key) ?? 0}">${esc(dlState("al-" + a.key, whole).label)}</button>`) :
       !S.ed ? `<button class="primary" data-addall>Add Album to…</button>` :
-      `<button class="primary" data-addall ${missing ? "" : "disabled"}>${missing ? (missing === a.tracks ? "Add All" : `Add ${missing} not in list`) : "All in List"}</button>`) + `</div>`) +
+      `<button class="primary" data-addall ${missing ? "" : "disabled"}>${missing ? (missing === d.tracks.length ? "Add All" : `Add ${missing} not in list`) : "All in List"}</button>`) + `</div>`) +
     `</div><ul class="results${player ? " al-list" : ""}">` +
     d.tracks.map((t, i) => {
       const disc = discs && t.disc !== lastDisc ? `<li class="br-disc">Disc ${t.disc || 1}</li>` : "";
@@ -5727,7 +5786,7 @@ function brAlbum(d) {
       return disc + `<li><span class="br-n">${t.track ?? ""}</span><div class="meta"><div>${mvTag(t)}${atmosTag(t)}${esc(t.title)}</div>` +
         `${t.artist !== a.artist ? `<div class="muted small">${songLinks(t, { album: false })}</div>` : ""}</div>` +
         `<span class="muted small">${fmtDur(t.duration)}</span>${playBtn(t.ratingKey)}${trackAction(t, i, inList)}</li>`;
-    }).join("") + `</ul>` +
+    }).join("") + `</ul>` + (d.tracks.length ? "" : mvNone) +
     (player ? `<div class="foot muted al-foot"><span class="hide-m">Double-click a track to play from there · ⋮ for play next, queue and more</span><span class="show-m">Tap a track to play from there</span></div>` : "");
 }
 
@@ -5908,12 +5967,14 @@ $("#brBody").onclick = async (ev) => {
   // (a song of an album opened under its row: that album's, alSongs)
   const inAl = ev.target.closest("[data-al-inalbum]")?.dataset.alInalbum;
   const album = inAl ? S.br.cache.get(`/api/browse/album/${inAl}`) : cur.view === "album" ? S.br.cache.get(`/api/browse/album/${cur.key}`) : null;
-  const list = album ? album.tracks : S.br.found?.tracks || [];
+  const list = album ? mvCut(album.tracks) : S.br.found?.tracks || [];   // (Only Songs With Videos: what's shown)
   // (an album's row: a tap on a phone plays from it, as a playlist's does)
   const pb = ev.target.closest(".play") || (isTouch() && !ev.target.closest("button, a") && ev.target.closest(".al-trk")?.querySelector(".play"));
   if (pb) {
     const i = list.findIndex((t) => String(t.ratingKey) === pb.dataset.play);
-    return void (album ? playQueue(list, i, album.album.title, { song: true }) : playQueue([list[i]], 0, "Search", { song: true }));
+    // (Only Songs With Videos: a found song plays on through the others found, not on to songs without one)
+    album ? playQueue(list, i, album.album.title, { song: true }) : mvBr() ? playQueue(list, i, "Search", { song: true }) : playQueue([list[i]], 0, "Search", { song: true });
+    return void (mvBr() && mvOnlyPlayed());
   }
   const arm = ev.target.closest("[data-armore]");
   if (arm) return artistMenu(arm, arm.dataset.armore, arm.closest("[data-artist]")?.dataset.label || "");
@@ -5926,7 +5987,7 @@ $("#brBody").onclick = async (ev) => {
   }
   const alp = ev.target.closest("[data-alb-addpl]");   // (an album's row: albumRow)
   if (alp) {
-    try { const t = (await brGet(`/api/browse/album/${alp.dataset.albAddpl}`)).tracks; if (t?.length) addToPlaylist(t); } catch (e) { toast(e.message, 6000); }
+    try { const t = mvCut((await brGet(`/api/browse/album/${alp.dataset.albAddpl}`)).tracks); if (t?.length) addToPlaylist(t); } catch (e) { toast(e.message, 6000); }
     return;
   }
   const mb = ev.target.closest(".more");
@@ -5934,15 +5995,17 @@ $("#brBody").onclick = async (ev) => {
   const lap = ev.target.closest("[data-lib-addpl]");   // (an album's song: libAddPlBtn)
   if (lap) { const t = list.find((x) => String(x.ratingKey) === lap.dataset.libAddpl); return void (t && addToPlaylist([t])); }
   const qa = ev.target.closest("[data-queueall]");
-  if (qa) return queueMenu(qa, album.tracks, [partyAlbumItem(album.album.title, () => album.tracks), albumDlItem(album.album.key), !S.offline && ["Get Info", () => showInfo(album.album.key)]]);
+  if (qa) return !list.length ? toast("None of these songs has a music video") : queueMenu(qa, list, [partyAlbumItem(album.album.title, () => list), albumDlItem(album.album.key), !S.offline && ["Get Info", () => showInfo(album.album.key)]]);
   if (ev.target.closest("[data-albuminfo]")) return showInfo(album.album.key);
   if (ev.target.closest("[data-delalbum]") && cur.view === "album") return window.LibDel?.askAlbum(cur.key);
   // Edit Info (the owner only: editinfo.js, and the server refuses it to anyone else)
   if (ev.target.closest("[data-editinfo]") && (cur.view === "album" || cur.view === "artist")) return window.EditInfo?.open(cur.key);
   if (ev.target.closest("[data-playall], [data-shuffleall]")) {
     const sh = !!ev.target.closest("[data-shuffleall]");
+    if (!list.length) return toast("None of these songs has a music video");
     setShuffle(sh);
-    return playQueue(album.tracks, sh ? Math.floor(Math.random() * album.tracks.length) : 0, album.album.title);
+    playQueue(list, sh ? Math.floor(Math.random() * list.length) : 0, album.album.title);
+    return void (mvBr() && mvOnlyPlayed());
   }
   if (ev.target.closest("[data-dlalbum]")) {
     const a = album.album;
@@ -5950,9 +6013,9 @@ $("#brBody").onclick = async (ev) => {
   }
   const tb = ev.target.closest("button[data-t]");
   if (tb) { await pickOrAdd([list[+tb.dataset.t]]); return renderBrowse(); }
-  if (ev.target.closest("button[data-addall]")) { await pickOrAdd(album.tracks); return renderBrowse(); }
+  if (ev.target.closest("button[data-addall]")) { if (!list.length) return toast("None of these songs has a music video"); await pickOrAdd(list); return renderBrowse(); }
   const ab = ev.target.closest("button[data-addalbum]");
-  if (ab) { pickOrAdd((await brGet(`/api/browse/album/${ab.dataset.addalbum}`)).tracks); return; }
+  if (ab) { pickOrAdd(mvCut((await brGet(`/api/browse/album/${ab.dataset.addalbum}`)).tracks)); return; }
   const pl = ev.target.closest("[data-openpl]");
   if (pl) { if (!(await confirmLeave())) return; return openView(pl.dataset.openpl); }
   const r = ev.target.closest("[data-artist], [data-album]"); if (!r) return;

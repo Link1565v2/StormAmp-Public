@@ -80,7 +80,9 @@ function rdPage(d) {
     return head + `<p class="muted">Nothing downloaded with StormAmp in that time. Music copied into the library by hand, or ` +
       `downloaded in Tidarr itself, isn't listed here.</p>`;
   }
-  return head + `<ul class="rd-list">${d.items.map(rdItem).join("")}</ul>`;
+  // (Only Songs With Videos, app.js: the songs, and the albums with one on them)
+  const items = !mvBr() ? d.items : d.items.filter((it) => it.kind === "album" ? it.albumKey && MVS.albums?.has(String(it.albumKey)) : mvHas({ ratingKey: it.key }));
+  return head + (items.length ? `<ul class="rd-list">${items.map(rdItem).join("")}</ul>` : `<p class="muted">Nothing downloaded in that time has a music video.</p>`);
 }
 
 // clicks on these pages (before app.js's own for the library, which knows nothing of them)

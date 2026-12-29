@@ -8507,6 +8507,20 @@ def mv_songs_now():
     return {"songs": mv_songs.songs(), "ready": mv_songs.at > 0}
 
 
+def mv_songs_where():
+    """{"albums": [...], "artists": [...]}: the library's albums with a song that has a music video, and those albums'
+    artists (their keys as the library's pages have them), for Only Songs With Videos (30 Dec 2026)."""
+    if _lib["lib"] is None:
+        return {}
+    albums, artists = browser()._with_songs(set(mv_songs.songs()))
+    return {"albums": sorted(map(str, albums)), "artists": sorted(map(str, artists))}
+
+
+def _mv_only(q):
+    """A library search's "mv=1" (Only Songs With Videos): the songs to keep it to, or None for all."""
+    return set(mv_songs_now()["songs"]) if q.get("mv", [""])[0] == "1" else None
+
+
 VIDEOS_ALL_PAGE, VIDEOS_ALL_MAX = 1000, 2000
 
 
@@ -11382,7 +11396,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _api_browse_search(self, p, q, m):
         # (audit 2026-12-11: a huge query stopped here, before textsearch, which caps its words itself)
-        res = browser().search(q.get("q", [""])[0][:500])
+        res = browser().search(q.get("q", [""])[0][:500], only=_mv_only(q))
         res["tracks"] = [public_track(t, self.owner) for t in res["tracks"]]
         return self._send(200, res)
 
@@ -11396,7 +11410,7 @@ class Handler(BaseHTTPRequestHandler):
         return self._send(200, res)
 
     def _api_browse_within(self, p, q, m):         # (an artist's page: only their music searched, browse.within)
-        res = browser().within(m.group(1), q.get("q", [""])[0][:200])
+        res = browser().within(m.group(1), q.get("q", [""])[0][:200], only=_mv_only(q))
         if res is None:
             raise ApiError(404, "No such artist (try Refresh library)")
         res["tracks"] = [public_track(t, self.owner) for t in res["tracks"]]
@@ -11733,7 +11747,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _api_video_songs(self, p, q, m):
         # which of the library's songs have a music video (mv_songs_now): the TV icon in the lists, asked once a page
-        return self._send(200, mv_songs_now(), headers={"Cache-Control": "private, no-cache"})
+        return self._send(200, {**mv_songs_now(), **mv_songs_where()}, headers={"Cache-Control": "private, no-cache"})
 
     def _api_videos_all(self, p, q, m):
         # every music video at once, from what's kept (all_videos): StormLight's list to pick from

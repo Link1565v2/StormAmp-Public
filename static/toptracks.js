@@ -33,8 +33,11 @@
     return h;
   };
 
+  const kept = (items) => (mvBr() ? items.filter(mvHas) : items);   // (Only Songs With Videos: app.js)
   function html(d) {
-    const all = open.has(d.artist.key), items = d.items, n = all ? items.length : Math.min(SHOW, items.length);
+    const all = open.has(d.artist.key), items = kept(d.items);
+    if (!items.length) return "";
+    const n = all ? items.length : Math.min(SHOW, items.length);
     const playable = items.some((x) => x.lib || (typeof tdrCanStream === "function" && tdrCanStream(x)));
     return `<h4 class="br-sec top-head">Top Tracks <span class="muted small">${items.length}</span>` +
       (playable && !S.offline ? `<button type="button" class="ghost small" data-top-play title="Play these, from the top">▶ Play</button>` : "") + `</h4>` +
@@ -85,7 +88,7 @@
 
   // the list as a queue: the library's copies, and Tidal's where this person may stream it (tidal.js tdrQueueTrack)
   function queue() {
-    return (cur?.items || []).filter((x) => (x.lib ? playable(x.lib) : typeof tdrCanStream === "function" && tdrCanStream(x)))
+    return kept(cur?.items || []).filter((x) => (x.lib ? playable(x.lib) : typeof tdrCanStream === "function" && tdrCanStream(x)))
       .map((x) => tdrQueueTrack(x));
   }
   function play(key, shuffle) {
@@ -93,6 +96,7 @@
     if (!q.length) return toast("Nothing here can play just now");
     const i = key ? q.findIndex((t) => String(t.ratingKey) === String(key)) : shuffle ? Math.floor(Math.random() * q.length) : 0;
     playQueue(q, Math.max(i, 0), `${cur.title} · Top Tracks`, { song: !!key });
+    if (mvBr()) mvOnlyPlayed();
   }
   const libAt = (rk) => cur?.items.find((x) => x.lib && String(x.lib.ratingKey) === String(rk))?.lib;
 

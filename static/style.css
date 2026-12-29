@@ -2738,6 +2738,13 @@ html.ios-app body:has(.player:not([hidden])) .toast { bottom: calc(84px + var(--
    the title doesn't move and a long one is cut short before it rather than hiding it */
 .mv-tag { float: right; margin: 0 0 0 6px; color: var(--muted); line-height: 0; padding-top: .2em; font-weight: 400; }
 .mv-tag[hidden] { display: none; }
+/* Only Songs With Videos (app.js mvOnly): the tick box over the library's pages and on a playlist's; what the services
+   have of a library artist's isn't the library's, so it's away while it's ticked */
+.mv-only { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; font-size: 13px; cursor: pointer; flex: none; }
+.mv-only[hidden] { display: none; }
+.toolbar > .mv-only { align-self: center; }
+.mv-only input { margin: 0; }
+body:has(#brMvOnly:not([hidden]) input:checked) :is(.tdr-lib, .ytm-lib) { display: none; }
 .mv-tag svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .svc-fold { cursor: pointer; user-select: none; }
 .svc-fold:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }

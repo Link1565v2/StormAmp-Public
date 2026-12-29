@@ -93,6 +93,23 @@ check("build: asks only the folder's artists in the library (not Abba, not 'Nobo
 now = app.mv_songs_now()
 check("build: the songs with a video", now == {"songs": ["101", "102", "301"], "ready": True}, now)
 
+# Only Songs With Videos (30 Dec 2026): the albums and artists those songs are on, and a search kept to them before its limits
+from browse import Browser  # noqa: E402
+ts = [{"ratingKey": str(5000 + i), "title": f"Tune {i}", "artist": "Many", "albumArtist": "Many", "artistKey": "7", "album": "Lots", "albumKey": "70",
+       "track": i, "duration": 1000} for i in range(150)]
+ts += [{"ratingKey": "101", "title": "Tune Zed", "artist": "Zed", "albumArtist": "Zed", "artistKey": "8", "album": "Zs", "albumKey": "80", "track": 1, "duration": 1000}]
+B = Browser([{"key": "7", "title": "Many", "sort": "Many"}, {"key": "8", "title": "Zed", "sort": "Zed"}],
+            [{"key": "70", "title": "Lots", "artist": "Many", "artistKey": "7"}, {"key": "80", "title": "Zs", "artist": "Zed", "artistKey": "8"}], ts)
+was, app.browser = app.browser, lambda: B
+check("where: the album and artist of the song with a video, no others", app.mv_songs_where() == {"albums": ["80"], "artists": ["8"]}, app.mv_songs_where())
+s = B.search("tune", only=app._mv_only({"mv": ["1"]}))
+check("search kept to songs with videos: found though it's past the first 100", [t["ratingKey"] for t in s["tracks"]] == ["101"] and s["totals"][2] == 1
+      and "101" not in [t["ratingKey"] for t in B.search("tune")["tracks"]], s["totals"])
+check("search without it: as before", app._mv_only({}) is None and B.search("tune")["totals"][2] == 151)
+w = B.within("7", "tune", only=app._mv_only({"mv": ["1"]}))
+check("an artist's own search: none of theirs has one", w["tracks"] == [] and w["totals"] == [0, 0] and B.within("7", "tune")["totals"][1] == 150, w["totals"])
+app.browser = was
+
 fake_artist_videos.down = True
 answers["1"] = {"101": ["v1"]}
 app.mv_songs_build()

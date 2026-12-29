@@ -166,7 +166,13 @@ class Browser:
         guest = {alb for alb, by, credit in self.credits if by != art["key"] and pat.search(credit)}
         return [self.albums[k] for k in guest if k in self.albums]
 
-    def within(self, key, query, limits=(60, 200)):
+    def _with_songs(self, only):
+        """(Only Songs With Videos, 30 Dec 2026.) Of the songs `only` (their ratingKeys): the albums they're on and those
+        albums' artists, as (album keys, artist keys)."""
+        albums = {t["albumKey"] for t in self._track_list if str(t.get("ratingKey")) in only}
+        return albums, {self.albums[k]["artistKey"] for k in albums}
+
+    def within(self, key, query, limits=(60, 200), only=None):
         """Only one artist's albums and songs with every word of the query (their page's search box, 2026-12-27): theirs,
         and the songs on others' albums that credit them. {"albums", "tracks", "totals"}, best first; None: no such artist."""
         art = self.artist_by_key.get(key)
@@ -181,10 +187,14 @@ class Browser:
         albums = best(own + guest, query, lambda a: [a["title"]])
         guests = lambda t: (t.get("artist") or "").replace(art["title"], " ").strip()
         tracks = best(songs, query, lambda t: [t["title"], t.get("album"), *([guests(t)] if guests(t) else [])])
+        if only is not None:            # (before the limits, so none is missed past them)
+            keep = self._with_songs(only)[0]
+            albums = [a for a in albums if a["key"] in keep]
+            tracks = [t for t in tracks if str(t.get("ratingKey")) in only]
         return {"albums": [{**self._album_card(a), "artistKey": a["artistKey"]} for a in albums[:limits[0]]],
                 "tracks": tracks[:limits[1]], "totals": [len(albums), len(tracks)]}
 
-    def search(self, query, limits=(20, 40, 100)):
+    def search(self, query, limits=(20, 40, 100), only=None):
         """Artists, albums and songs with every word of the query (textsearch.py): an album's
         words may be in its name or its artist's, a song's in its title, artist or album, in
         any order, with a small typo allowed ("linkim parl numb"). Exact names first, then
@@ -192,7 +202,8 @@ class Browser:
         When nothing has every word, the ones with all but one are given instead and
         "ignored" says which word was left out: a song's featured artist is often in none of
         the names Plex holds ("hey there delilah lolo": Plex says only Plain White T's), and
-        that shouldn't hide the song itself."""
+        that shouldn't hide the song itself.
+        only: a set of ratingKeys; just those songs, and the albums and artists that have any of them."""
         def find(ix, rows, tiebreak, k, drop):
             hits = sorted(ix.find(query, k, drop, with_missing=True), key=lambda h: (h[0], tiebreak(rows[h[1]])))
             return [rows[d] for _, d, _ in hits], (hits[0][2] if hits else ())
@@ -213,6 +224,11 @@ class Browser:
             if artists or albums or tracks:
                 missed = next((m for m in (m_t, m_al, m_ar) if m), ())
                 break
+        if only is not None:            # (before the limits, so none is missed past them)
+            in_albums, in_artists = self._with_songs(only)
+            artists = [a for a in artists if a["key"] in in_artists]
+            albums = [a for a in albums if a["key"] in in_albums]
+            tracks = [t for t in tracks if str(t.get("ratingKey")) in only]
         a_lim, al_lim, t_lim = limits
         return {
             "artists": [{"key": a["key"], "title": a["title"], "sort": a["sort"], "thumb": a.get("thumb"),

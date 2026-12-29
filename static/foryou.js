@@ -66,7 +66,10 @@ function fyMixPage(d) {
     `<div class="foot muted al-foot"><span class="hide-m">Double-click a song to play from there · ⋮ for play next, queue and more</span><span class="show-m">Tap a song to play from there</span></div>`;
 }
 function fyTrackList(ts, plays) {
-  return `<ul class="results al-list">` + ts.map((t, i) => `<li class="al-trk" data-play-row="${esc(t.ratingKey)}"><span class="br-n"><span class="pos">${i + 1}</span>${playBtn(t.ratingKey)}</span>` +
+  // (Only Songs With Videos, app.js: each keeps its place's number)
+  const only = mvBr();
+  if (only && !ts.some(mvHas)) return mvNone;
+  return `<ul class="results al-list">` + ts.map((t, i) => only && !mvHas(t) ? "" : `<li class="al-trk" data-play-row="${esc(t.ratingKey)}"><span class="br-n"><span class="pos">${i + 1}</span>${playBtn(t.ratingKey)}</span>` +
     `<div class="meta"><div>${mvTag(t)}${esc(t.title)}</div><div class="muted small">${esc(t.artist)}${t.album ? " · " + esc(t.album) : ""}</div></div>` +
     `<span class="muted small">${plays ? plural(t.yearPlays, "play") : fmtDur(t.duration)}</span>${moreBtn(t.ratingKey)}</li>`).join("") + `</ul>`;
 }
@@ -415,15 +418,18 @@ $("#brBody").addEventListener("click", (ev) => {
   if (t.closest("[data-fy-card]")) { ev.preventDefault(); ev.stopPropagation(); return fyShareCard(FY.d); }
   if (t.closest("[data-fy-video]")) { ev.preventDefault(); ev.stopPropagation(); return fyShareVideo(FY.d); }
   const list = fyList();
-  const top = cur.view === "fyyear" ? FY.d.topSongs : list;
+  const top = mvCut((cur.view === "fyyear" ? FY.d.topSongs : list) || []);   // (Only Songs With Videos: what's shown)
   const stop = () => { ev.preventDefault(); ev.stopPropagation(); };
   if (t.closest("[data-fy-play], [data-fy-shuffle], [data-fy-playtop]")) {
     stop();
     const sh = !!t.closest("[data-fy-shuffle]");
+    if (!top.length) return toast("None of these songs has a music video");
     setShuffle(sh);
-    return playQueue(top, sh ? Math.floor(Math.random() * top.length) : 0, fyName());
+    playQueue(top, sh ? Math.floor(Math.random() * top.length) : 0, fyName());
+    return void (mvBr() && mvOnlyPlayed());
   }
   const q = t.closest("[data-fy-queue]");
+  if (!top.length && (q || t.closest("[data-fy-addpl], [data-fy-addtop]"))) { stop(); return toast("None of these songs has a music video"); }
   if (q) { stop(); return queueMenu(q, top, []); }
   if (t.closest("[data-fy-addpl], [data-fy-addtop]")) { stop(); return addToPlaylist(top); }
   // a song's row: play from it (in its list), or its ⋮
@@ -432,7 +438,8 @@ $("#brBody").addEventListener("click", (ev) => {
     stop();
     if (pb.closest("[data-fy-first]")) return playQueue([FY.d.first], 0, fyName(), { song: true });
     const i = top.findIndex((x) => String(x.ratingKey) === pb.dataset.play);
-    return playQueue(top, Math.max(0, i), fyName(), { song: true });
+    playQueue(top, Math.max(0, i), fyName(), { song: true });
+    return void (mvBr() && mvOnlyPlayed());
   }
   const mb = t.closest(".more");
   if (mb) { stop(); return trackMenu(mb, list.find((x) => String(x.ratingKey) === mb.dataset.more)); }

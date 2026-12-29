@@ -23,7 +23,8 @@ window.ArtistFind = (() => {
     if (cur.view === "lmArtist") return [{ svc: "lm" }];
     if (cur.view === "tdrArtist") return [{ svc: "tdr", path: `/api/tidarr/artistfind?id=${cur.key}&q=${e}` }];
     if (cur.view === "ytmArtist") return [{ svc: "ytm", path: `/api/ytmfind/channel/${cur.key}/find?q=${e}` }];
-    const out = [{ svc: "lib", path: `/api/browse/artist/${cur.key}/find?q=${e}` }];
+    const out = [{ svc: "lib", path: `/api/browse/artist/${cur.key}/find?q=${e}${mvBr() ? "&mv=1" : ""}` }];
+    if (mvBr()) return out;          // (Only Songs With Videos, app.js: the library's only)
     if (S.pickFor || !playerBrowse()) return out;
     for (const [svc, may] of [["tdr", S.can?.tidal], ["ytm", S.can?.ytmSearch]]) {
       if (!may) continue;

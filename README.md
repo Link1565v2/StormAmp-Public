@@ -4852,6 +4852,14 @@ library instead, as Tidal's do (above), and "you have it" looks there.
   yt-dlp, from one **Download**. A library song's ⋮ then has one **Find Music Video…** for both. The server gives
   each video the same key for the same song and version (`ytvideo.match_key`; a Tidal video off a live album
   counts as live). With only one of the two allowed, it's that one's list as before.
+- **Only Songs With Videos** (30 Dec 2026): a tick box over the library's pages (artists, an artist, an album, search,
+  Made for You's mixes and year, Recently Downloaded) and on a playlist's page. Ticked, only songs with a music video
+  show (the same ones that get the TV icon), and artists and albums that have one; Play, Shuffle, Add to Queue and Add
+  to Playlist then use only those, and playing turns Now Playing's video on. A song played from the search plays on
+  through the others found. One tick for every page, until it's unticked or the app is opened again. Downloads stay whole
+  (they're kept in step with the album or playlist), Radio isn't cut down, and what Tidal and YouTube Music have is
+  hidden meanwhile. Not in Edit Mode, Up Next, the TV app or Add Tracks' Search tab. `/api/videos/songs` gives the albums and
+  artists too, and `/api/browse/search` and `/api/browse/artist/<key>/find` take `mv=1` (cut down before their limits).
 - **From their Tidal or YouTube Music page too** (30 Dec 2026): an artist's own Tidal page and YouTube Music page
   have **Download All Videos…** beside Follow. If the artist is in your Plex library, it's exactly the list their
   library page gives (by the library's artist); that page's **Open In Plex** button then opens their Plex page (it

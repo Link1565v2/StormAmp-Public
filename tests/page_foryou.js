@@ -38,6 +38,9 @@ function fy({ ls = storage(), date = null, S = {} } = {}) {
     playerBrowse: () => true, thumbUrl: (t, s) => `/thumb?${t}&${s}`, esc, plural, fmtLong: (s) => `${s}s`, fmtDur: (s) => `${s}s`,
     addPlLabel: () => "Add to Playlist", playBtn: (rk) => `<button class="play" data-play="${rk}"></button>`, moreBtn: (rk) => `<button class="more" data-more="${rk}"></button>`,
     art: () => "<img>", isTouch: () => false, mvTag: () => "",
+    // (Only Songs With Videos, app.js: env.only, the songs with one while it's ticked)
+    only: null, mvBr: () => !!env.only, mvHas: (t) => env.only.includes(t.ratingKey), mvCut: (l) => (env.only ? l.filter((t) => env.only.includes(t.ratingKey)) : l),
+    mvNone: "<p>None</p>", mvOnlyPlayed() { env.video = true; }, toast(m) { env.toasted = m; },
     async api(p) { env.asked.push(p); if (env.fail) throw env.fail; return env.answers[p.split("?")[0]] || {}; },
     setTimeout(f, ms) { env.timers.push([f, ms]); return 1; },
     renderBrowse(x) { env.rendered++; }, brGo(l) { env.went.push(l); },
@@ -48,7 +51,8 @@ function fy({ ls = storage(), date = null, S = {} } = {}) {
     ICON: new Proxy({}, { get: () => "<svg></svg>" }),   // (player.js's icons)
   };
   const names = ["S", "localStorage", "Date", "playerBrowse", "thumbUrl", "esc", "plural", "fmtLong", "fmtDur", "addPlLabel", "playBtn", "moreBtn", "art", "isTouch", "mvTag",
-    "api", "setTimeout", "renderBrowse", "brGo", "setShuffle", "playQueue", "queueMenu", "addToPlaylist", "trackMenu", "dialog", "showInLibrary", "$", "ICON"];
+    "api", "setTimeout", "renderBrowse", "brGo", "setShuffle", "playQueue", "queueMenu", "addToPlaylist", "trackMenu", "dialog", "showInLibrary", "$", "ICON",
+    "mvBr", "mvHas", "mvCut", "mvNone", "mvOnlyPlayed", "toast"];
   Object.assign(env, new Function(...names, pages + clicks + december + "\nreturn { FY, fyRow, fyRender, fyPage, fyMixPage, fyYearPage, fyList, fyName };")(...names.map((n) => env[n])));
   env.december = env.timers.find((t) => t[1] === 8000)[0];
   env.timers.length = 0;
@@ -161,6 +165,18 @@ const yearData = (o = {}) => ({ year: 2026, soFar: true, years: [2026, 2025], pl
     M.S.br.stack = [{ view: "artists" }];
     ok(M.fyList().length === 0 && !clickOn(M, { "[data-fy-play]": {} }) && M.played.length === 0, "on another page: these buttons are left to the library");
     const N = fy();
+    const V = fy();
+    V.FY.d = { mix: { title: "Daily Mix 1" }, tracks: ["1", "2", "3"].map((k) => ({ ...song(1), ratingKey: k })) };
+    V.S.br.stack = [{ view: "fymix", key: "d1" }];
+    V.only = ["2", "3"];
+    ok(!/data-play-row="1"/.test(V.fyMixPage(V.FY.d)) && /data-play-row="3"/.test(V.fyMixPage(V.FY.d)), "Only Songs With Videos: only those drawn");
+    clickOn(V, { "[data-fy-play]": {} });
+    ok(V.played[0]?.list.map((t) => t.ratingKey).join() === "2,3" && V.video, "...and played, with their videos");
+    clickOn(V, { "[data-fy-addpl]": {} });
+    ok(V.added?.map((t) => t.ratingKey).join() === "2,3", "...and added to a playlist");
+    V.only = ["9"]; V.played.length = 0;
+    clickOn(V, { "[data-fy-play]": {} });
+    ok(!V.played.length && /music video/.test(V.toasted || ""), "...none with one: said, nothing played");
     N.S.br.stack = [{ view: "fymix" }];
     ok(N.fyList().length === 0 && N.fyName() === "Made for You", "nothing loaded yet: no songs, no error");
   }

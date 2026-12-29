@@ -140,8 +140,8 @@
   const qAd = (id, box) => ({ id, el: () => $("#" + id), row: (el) => el.closest?.("li[data-q]"), item: qItem, scope: () => "queue", queue: true,
     find: boxWord(box, "the filter") });
   const ADS = [
-    { id: "pvBody", el: () => $("#pvBody"), row: (el) => el.closest?.("tr[data-k]"), item: pvItem, scope: () => S.pv, find: boxWord("#pvFilter", "Find") },
-    { id: "brBody", el: () => $("#brBody"), row: brRow, item: brItem, scope: () => S.br.stack[S.br.stack.length - 1] },
+    { id: "pvBody", el: () => $("#pvBody"), row: (el) => el.closest?.("tr[data-k]"), item: pvItem, scope: () => S.pv, find: () => boxWord("#pvFilter", "Find")() || (typeof mvOnly === "function" && mvOnly() ? "Only Songs With Videos" : "") },
+    { id: "brBody", el: () => $("#brBody"), row: brRow, item: brItem, scope: () => S.br.stack[S.br.stack.length - 1], find: () => (typeof mvBr === "function" && mvBr() ? "Only Songs With Videos" : "") },
     qAd("qList", "#qFilter"), qAd("npNext", "#npFilter"),
   ];
   const adOf = (el) => ADS.find((a) => a.el()?.contains(el) && a.row(el));
