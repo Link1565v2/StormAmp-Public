@@ -237,7 +237,7 @@
   // their page's id, so it's them and not another of the same name.
   const AP_SONGS = 10, AP_ALBUMS = 30, apAll = new Set();     // (what's shown in full, this visit: "<id>|<which>")
   const ytmArtistUrl = (id) => `https://music.youtube.com/channel/${encodeURIComponent(id)}`;
-  const mineBtn = (a, cls, text) => a.inLibrary ? `<button class="${cls}" data-ytm-myartist="${esc(a.inLibrary)}" data-label="${esc(a.libTitle || a.name)}" title="You have them: open their page in your library">${text}</button>` : "";
+  const mineBtn = (a, cls, text, title = "You have them: open their page in your library") => a.inLibrary ? `<button class="${cls}" data-ytm-myartist="${esc(a.inLibrary)}" data-label="${esc(a.libTitle || a.name)}" title="${esc(title)}">${text}</button>` : "";
   const artistRow = (a) => `<div class="br-row" data-ytm-goartist="${esc(a.id)}" data-label="${esc(a.name)}">` +
     (a.image ? `<img class="art round" loading="lazy" decoding="async" alt="" src="${YTM_IMG(a.image)}">` : `<span class="art round"></span>`) +
     `<div class="meta"><div>${badge(!!a.inLibrary)}${esc(a.name)}</div><div class="muted small">Artist on YouTube Music</div></div>` +
@@ -258,10 +258,12 @@
       `<div class="title-row"><strong>${esc(d.name)}</strong><span class="t-icons">${badge(!!d.inLibrary)}</span></div>` +
       (d.fans ? `<div class="muted small">${esc(d.fans)}</div>` : "") +
       `<div class="pv-links small">${addOn ? `<button class="link-btn" data-ytm-artistpl="${esc(d.id)}" title="Their songs, from the releases you choose: the ones you haven't got are downloaded with yt-dlp first">${ICON.plAdd}Add to Playlist…</button>` : ""}` +
-      `<a class="find-link" href="${esc(ytmArtistUrl(d.id))}" target="_blank" rel="noopener">Open in YouTube Music ↗</a>${svcFindBtn("tidal", d.name)}` +
-      mineBtn(d, "link-btn", "✓ Open In Library") + `</div>` +
-      // (Download All Videos: as their library page's, ytvideo.js YTV.pageBtn, 30 Dec 2026)
-      ((fb, vb) => fb || vb ? `<div class="row">${fb}${vb}</div>` : "")(typeof folNameBtn === "function" && !S.offline ? folNameBtn(d.name, d.id) : "",
+      `<a class="find-link" href="${esc(ytmArtistUrl(d.id))}" target="_blank" rel="noopener">Open in YouTube Music ↗</a>${svcFindBtn("tidal", d.name)}</div>` +
+      // (Download All Videos: as their library page's, ytvideo.js YTV.pageBtn, 30 Dec 2026. Open In Plex: a button in this
+      // row, first, as Tidal's page's, when the library has them; it was a small "✓ Open In Library" link, 30 Dec 2026)
+      ((mb, fb, vb) => mb || fb || vb ? `<div class="row">${mb}${fb}${vb}</div>` : "")(
+        mineBtn(d, "ghost small", "Open In Plex", "They're in your Plex library: open their page there"),
+        typeof folNameBtn === "function" && !S.offline ? folNameBtn(d.name, d.id) : "",
         typeof YTV !== "undefined" && !S.pickFor ? YTV.pageBtn({ name: d.name, ytm: d.id, lib: /^\d+$/.test(String(d.inLibrary || "")) ? d.inLibrary : "", libTitle: d.libTitle }) : "") + `</div></div>`;
     const [songs, moreSongs] = more("songs", d.songs, AP_SONGS);
     if (songs.length) h += `<h4 class="br-sec">Popular on YouTube Music <span class="muted small">${d.songs.length}</span></h4><ul class="results">${songs.map((t) => songRow(t)).join("")}</ul>${moreSongs}`;

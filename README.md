@@ -4119,8 +4119,9 @@ the boxes and the address and key stay as typed. Give Tidarr its own Plex settin
   player bar uses for the song it's playing: on Tidal's artist, album and song rows among your
   library's results, on a Tidal album's and artist's page header, and in the trail at the top of
   the page. Tidal's own pages don't repeat it on every row - their header and trail already say it.
-- **Open In Library** takes you from Tidal's copy to your own: on a Tidal album's or artist's page
-  (beside ▶ Play, and by **Open on Tidal ↗**), and on the rows of albums and artists you have.
+- **Open In Library** takes you from Tidal's copy to your own: on a Tidal album's page (beside ▶ Play,
+  and by **Open on Tidal ↗**), and on the rows of albums and artists you have. A Tidal artist's own page has
+  it as an **Open In Plex** button, first in the row with Follow (30 Dec 2026; it was a small link before).
   A song you have has its ✓ as the button (its ⋮ has **Open In Your Library** too), which opens
   your copy's album with the song in view. Where only some of an album's songs are yours, the album
   has no copy of its own to open, so the header says "You have N of these (each ✓ opens yours)"
@@ -4740,7 +4741,7 @@ minutes is answered from memory.
 **An artist's own page there** (2026-12-27): the search lists YouTube Music's **artists** too, and tapping one, an
 artist's name on a song or **Go to** in a ⋮ opens their page, like Tidal's: their popular songs (10, then *more*), albums,
 EPs & singles and videos, with **Add to Playlist…**, **Open in YouTube Music ↗**, **Find On Tidal**, **Follow**, and
-**Open In Library** when they're yours. It's read by the artist's own id (`ytmfind.Finder.profile`,
+an **Open In Plex** button (first in the row with Follow) when they're in your Plex library. It's read by the artist's own id (`ytmfind.Finder.profile`,
 `GET /api/ytmfind/channel/<id>`), so two artists of one name each have their own; their monthly listeners help tell which
 is which. Following from it follows that one. A library artist's On YouTube Music has **YouTube Music Page ›** once
 StormAmp knows which one is theirs, and a followed artist only on YouTube Music opens it from Following.
@@ -4853,7 +4854,7 @@ library instead, as Tidal's do (above), and "you have it" looks there.
   counts as live). With only one of the two allowed, it's that one's list as before.
 - **From their Tidal or YouTube Music page too** (30 Dec 2026): an artist's own Tidal page and YouTube Music page
   have **Download All Videos…** beside Follow. If the artist is in your Plex library, it's exactly the list their
-  library page gives (by the library's artist); that page's **✓ Open In Library** then opens their Plex page (it
+  library page gives (by the library's artist); that page's **Open In Plex** button then opens their Plex page (it
   shows only when the library has an artist of that name, as the search marks them). If they aren't in the library:
   from Tidal's page, Tidal's videos of that very Tidal artist and YouTube Music's by name; from YouTube Music's page,
   that very channel's (`/api/ytmfind/videos/channel/<id>`), and not Tidal's, which would mean guessing at a Tidal

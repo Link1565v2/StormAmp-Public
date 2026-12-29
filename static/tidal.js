@@ -2441,10 +2441,12 @@ function tdrArtistPage(d) {
     `<div class="title-row"><strong>${esc(d.name)}</strong><span class="t-icons">${tdrBadge(!!d.inLibrary)}</span></div>` +
     `<div class="pv-links small">${tdrArtistCanAddPl() && d.albums?.length ? `<button class="link-btn" data-tdr-artpl="${esc(d.id)}" data-name="${esc(d.name)}" ` +
       `title="Their songs, from the releases you choose: the ones you haven't got are downloaded with Tidarr first">${ICON.plAdd}Add to Playlist…</button>` : ""}` +
-    `${tdrListen("artist", d.id, "Open on Tidal ↗")}${svcFindBtn("ytm", d.name)}` +
-    tdrMine("artist", d.inLibrary, d.libTitle || d.name, { cls: "link-btn", text: "✓ Open In Library", title: "You have them: open their page in your library" }) + `</div>` +
-    // (Download All Videos: as their library page's, ytvideo.js YTV.pageBtn, 30 Dec 2026)
-    ((vb) => S.can?.tidal && "following" in d || adlCan() || vb ? `<div class="row">${S.can?.tidal && "following" in d ? folBtn(d.id, d.name, d.following) : ""}${adlBtn(d.id, d.name)}${vb}</div>` : "")(
+    `${tdrListen("artist", d.id, "Open on Tidal ↗")}${svcFindBtn("ytm", d.name)}</div>` +
+    // (Download All Videos: as their library page's, ytvideo.js YTV.pageBtn, 30 Dec 2026. Open In Plex: a button in this
+    // row, first, when the library has an artist of that name (app.py's "inLibrary", search's matching); it was a small
+    // "✓ Open In Library" link beside Open on Tidal that went unnoticed, 30 Dec 2026)
+    ((mb, vb) => mb || S.can?.tidal && "following" in d || adlCan() || vb ? `<div class="row">${mb}${S.can?.tidal && "following" in d ? folBtn(d.id, d.name, d.following) : ""}${adlBtn(d.id, d.name)}${vb}</div>` : "")(
+      tdrMine("artist", d.inLibrary, d.libTitle || d.name, { cls: "ghost small", text: "Open In Plex", title: "They're in your Plex library: open their page there" }),
       typeof YTV !== "undefined" && !S.pickFor ? YTV.pageBtn({ name: d.name, tidal: d.id, lib: /^\d+$/.test(String(d.inLibrary || "")) ? d.inLibrary : "", libTitle: d.libTitle }) : "") + `</div></div>`;
   const topRow = (t) => tdrTrackRow(t, songLinks({ ...t, artist: "" }, { tidal: true }).replace(/^ · /, ""), null, false);
   if (top.length) h += `<h4 class="br-sec">Popular on Tidal</h4><ul class="results">` + top.map(topRow).join("") + `</ul>`;

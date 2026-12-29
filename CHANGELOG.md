@@ -7,6 +7,7 @@ page is reloaded. StormAmp's history before 13 November 2026 isn't recorded here
 
 ## 30 December 2026
 
+- **Open In Plex button on Tidal and YouTube Music artist pages:** when the artist is in your Plex library, their Tidal or YouTube Music page now has an **Open In Plex** button, first in the row with Follow and Download All Videos…, that opens their page in your library. It used to be a small "✓ Open In Library" link that was easy to miss. Reload the app to see it.
 - **Download All Videos on Tidal and YouTube Music artist pages:** an artist's page from Tidal or YouTube Music now has the same **Download All Videos…** button as their page in your library, so you can see every music video of theirs, tick what you want and download it without going to the Plex page first. If they're in your library it's the very same list; if not, it's Tidal's and YouTube Music's videos of that artist. To jump to their Plex page, use **✓ Open In Library** on the same page: it's there whenever your library has them. Needs a server restart.
 
 ## 29 December 2026
