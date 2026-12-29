@@ -11,8 +11,8 @@ is drawn at that size from its lines.
 Writes static/icons/ (with the header's logo as two stencils, brand-mark.png the radio and letters and
 brand-bolt.png the bolt, which the page colours itself so the ink follows the light or dark theme and the bolt
 the person's accent colour, and the TV's word split the same way: word_stencils), branding/, the
-Android and watch launcher icons (the plain picture and the adaptive icon's layers), the Linux app's icons, the Samsung TV icon and logo, CleanFrame's stormamp.svg (still the plain S,
-from logo-mark.svg), and tools/tray/stormamp.ico (StormAmp.exe's tray icon) with the Windows app's app.ico.
+Android and watch launcher icons (the plain picture and the adaptive icon's layers), the Linux app's icons, the Samsung TV icon and logo, CleanFrame's stormamp.svg (the speaker,
+one white shape), and tools/tray/stormamp.ico (StormAmp.exe's tray icon) with the Windows app's app.ico.
 The logo and wordmark are put together from the logo and their STORMAMP lettering, kept as it was drawn in
 tools/lettering-logo.png and tools/lettering-wordmark.png.
 
@@ -30,7 +30,6 @@ import zlib
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TO = os.path.abspath(sys.argv[1]) if __name__ == "__main__" and len(sys.argv) > 1 else HERE
 SVG = os.path.join(HERE, "tools", "logo-amp.svg")
-MARK_SVG = os.path.join(HERE, "tools", "logo-mark.svg")      # the plain S and bolt (CleanFrame's one shape)
 with open(SVG, encoding="utf-8") as _f:
     VW, VH = (float(v) for v in re.search(r'viewBox="0 0 ([\d.]+) ([\d.]+)"', _f.read()).groups())
 BG = (0x1C, 0x1A, 0x16)                          # the icons' square, and the letters on a light background
@@ -261,14 +260,20 @@ def word_stencils():
 
 
 def one_shape():
-    """CleanFrame's StormAmp mark: the letters and the bolt as one shape in a 24 x 24 box."""
-    with open(MARK_SVG, encoding="utf-8") as f:
-        d = re.sub(r"\s+", " ", " ".join(re.findall(r'\bd="([^"]+)"', f.read())))
-    VW, VH = 403, 457                            # (logo-mark.svg's viewBox)
-    k, n = 24 / VH, [0]
+    """CleanFrame's StormAmp mark, one white shape in a 24 x 24 box as its other marks are: the radio's speaker
+    (since 2026-12-29; it was the plain S), the circle filling the box with the S and the bolt cut out of it
+    and the S's edge round the bolt left white between them, as the small icons have it in colour."""
+    with open(SVG, encoding="utf-8") as f:
+        svg = f.read()
+    tags = {re.search(r'\bid="([^"]+)"', t).group(1): t for t in re.findall(r"<path\b[^>]*>", svg)}
+    d = " ".join(re.search(r'\bd="([^"]+)"', tags[name]).group(1) for name in ("letters", "bolt"))
+    c = 300 * 0.5522847                          # (logo-amp.svg's speaker: (410, 380), radius 300, as 4 curves)
+    d = (f"M 410 80 C {410 + c} 80 710 {380 - c} 710 380 C 710 {380 + c} {410 + c} 680 410 680 "
+         f"C {410 - c} 680 110 {380 + c} 110 380 C 110 {380 - c} {410 - c} 80 410 80 Z " + re.sub(r"\s+", " ", d))
+    k, n = 12 / 300, [0]
     def num(m):
         n[0] += 1                                # x, y, x, y...
-        v = float(m[0]) * k + ((24 - VW * k) / 2 if n[0] % 2 else 0)
+        v = (float(m[0]) - (410 if n[0] % 2 else 380)) * k + 12
         return f"{v:.3f}".rstrip("0").rstrip(".")
     d = re.sub(r"-?\d+(?:\.\d+)?", num, d)
     return ('<svg fill="white" fill-rule="evenodd" role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">'

@@ -217,8 +217,10 @@ launcher's script is `launcher.js`. With one inline, the app stops at its icon a
 
 ## CleanFrame
 
-`cleanframe/` gives StormAmp a mark in CleanFrame like its others (Plex, Spotify...): a white
-S and bolt, `stormamp.svg`. Copy the folder to the machine CleanFrame is built on and run
+`cleanframe/` gives StormAmp a mark in CleanFrame like its others (Plex, Spotify...): the
+logo's speaker in white, the S and bolt cut out of the circle, `stormamp.svg` (drawn by
+`tools/make_icons.py`). Running the script again on a CleanFrame that has the old plain S
+swaps in the speaker, its measurements and its source note. Copy the folder to the machine CleanFrame is built on and run
 `python3 add-stormamp-icon.py ~/Projects/CleanFrame` there: it adds the icon, its
 measurements and its source note, and maps the app (`StrmAmpTV1.StormAmp`) to it, checking
 each spot first. Then package, sign and install CleanFrame as usual (both TVs' builds).
