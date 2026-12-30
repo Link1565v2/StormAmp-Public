@@ -7,7 +7,7 @@ page is reloaded. StormAmp's history before 13 November 2026 isn't recorded here
 
 ## 31 December 2026
 
-- **Music videos are moved again:** since the evening of 30 December, new Tidal music videos stayed where Tidarr put them instead of going to your music videos folder, and the server's log said "'Mover' object is not callable". Move StormAmp, added that day, had taken a name the music videos were using. Put right; the ones waiting are moved the next time StormAmp looks, within ten minutes or so. Needs a server restart.
+- **Music videos work again:** since the evening of 30 December, downloading a music video from Tidal gave an error and nothing was downloaded, the Music Videos window couldn't look for or move videos or write their .nfo files, and Plex wasn't asked to take in videos you'd added by hand. The server's log said "'Mover' object is not callable". Move StormAmp, added that day, had taken a name the music videos were using. Videos already downloading were still moved, and YouTube Music's weren't affected. If a Tidal video failed in that time, download it again. Needs a server restart.
 
 ## 30 December 2026
 

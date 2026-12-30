@@ -1,7 +1,7 @@
 """No function or class of a server file is quietly replaced by something else of the same name further down it.
 
 30 Dec 2026: Move StormAmp's "mover = moving.Mover(...)" in app.py took the name of mover(), the music videos' own, so
-every call to that failed ("'Mover' object is not callable") and videos stopped being moved. Python says nothing of it.
+every call to that failed ("'Mover' object is not callable"): no video could be downloaded from Tidal. Python says nothing of it.
 """
 import ast
 import glob
