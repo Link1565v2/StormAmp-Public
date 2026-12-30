@@ -129,7 +129,12 @@ public sealed class CdRip
                 }
                 else o["error"] = "That disc has no audio tracks";
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
+            catch (UnauthorizedAccessException e)    // (Linux: not allowed to open the drive - say so, not "no disc")
+            {
+                o["disc"] = false;
+                o["error"] = e.Message;
+            }
+            catch (Exception e) when (e is IOException or ArgumentException)
             {
                 o["disc"] = false;
                 o["error"] = "No disc in the drive, or it can't be read";

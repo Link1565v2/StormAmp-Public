@@ -47,6 +47,18 @@ public sealed unsafe class LinuxCdReader : ICdReader
     public string Drive { get; }
 
     /// <summary>The drive by the kernel's name for it ("sr0").</summary>
+    /// <summary>The group CD drives belong to: optical on Arch, cdrom on Debian and Ubuntu (and if it can't be told).</summary>
+    static string DriveGroup(string drive)
+    {
+        try
+        {
+            var names = File.ReadLines("/etc/group").Select(l => l.Split(':')[0]).ToHashSet();
+            if (names.Contains("optical")) return "optical";      // (Arch and its kin; Debian and Ubuntu have cdrom)
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        return "cdrom";
+    }
+
     public LinuxCdReader(string drive)
     {
         if (!IsName(drive)) throw new ArgumentException("Not a CD drive's name");
@@ -55,7 +67,7 @@ public sealed unsafe class LinuxCdReader : ICdReader
         if (_fd < 0)
         {
             int e = Marshal.GetLastPInvokeError();
-            if (e is 1 or 13) throw new UnauthorizedAccessException($"Not allowed to read /dev/{drive} (add yourself to the cdrom group, or sign in at the computer)");
+            if (e is 1 or 13) throw new UnauthorizedAccessException($"StormAmp isn't allowed to read the CD drive (/dev/{drive}). Sign in at this computer itself, or add yourself to the drive's group ({DriveGroup(drive)}) and sign in again.");
             throw new IOException($"Couldn't open /dev/{drive} (error {e})");
         }
     }

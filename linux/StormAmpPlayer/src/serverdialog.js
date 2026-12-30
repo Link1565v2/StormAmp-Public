@@ -63,7 +63,15 @@ function askServer(owner, now, homeNow, set) {
     w.on("closed", () => finish(null));
     w.webContents.on("will-navigate", (e) => e.preventDefault());
     w.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-    w.once("ready-to-show", () => w.show());
+    // (sized to what's in it: the desktop's own font wraps the words onto more lines than the guess above allowed for,
+    // which gave the window a scrollbar - Mint and Manjaro, 30 Dec 2026)
+    w.once("ready-to-show", async () => {
+      try {
+        const h = await w.webContents.executeJavaScript("Math.ceil(document.documentElement.scrollHeight)");
+        if (!w.isDestroyed() && Number.isFinite(h)) w.setContentSize(500, Math.min(Math.max(h, 240), 720));
+      } catch { }
+      if (!w.isDestroyed()) w.show();
+    });
     w.loadFile(path.join(__dirname, "server.html"));
   });
 }
