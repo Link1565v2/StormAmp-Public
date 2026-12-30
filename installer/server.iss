@@ -380,16 +380,16 @@ begin
     begin
       Result := CloseRunning;
       if Result then Log('StormAmp: closed the StormAmp that was running')
-      else Log('StormAmp: nothing was installed. StormAmp is running and wouldn''t close.');
+      else Log('StormAmp: nothing was installed. StormAmp Server is still open and wouldn''t close.');
     end;
     Exit;
   end;
   if not CheckForMutexes('{#TrayMutex}') then Exit;
-  if SuppressibleMsgBox('StormAmp is running. Setup can close it (its server stops with it) and carry on, or you can close it yourself from its icon in the system tray.' + #13#10#13#10 +
-     'Close StormAmp and carry on?', mbConfirmation, MB_YESNO, IDYES) = IDYES then
+  if SuppressibleMsgBox('StormAmp Server is still open. Setup can close it and carry on, or you can close it yourself from its icon in the system tray. Music playing from it stops.' + #13#10#13#10 +
+     'Close StormAmp Server and carry on?', mbConfirmation, MB_YESNO, IDYES) = IDYES then
   begin
     if not CloseRunning then
-      SuppressibleMsgBox('StormAmp didn''t close. Close it yourself: right-click its icon in the system tray and choose Quit StormAmp.', mbError, MB_OK, IDOK);
+      SuppressibleMsgBox('StormAmp Server didn''t close. Close it yourself: right-click its icon in the system tray and choose Quit StormAmp.', mbError, MB_OK, IDOK);
   end;
 end;
 

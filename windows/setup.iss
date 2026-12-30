@@ -45,9 +45,9 @@ SolidCompression=yes
 WizardStyle=modern
 
 [Tasks]
-Name: startmenu; Description: "Put StormAmp in the Start menu"
-Name: desktopicon; Description: "Put StormAmp on the desktop"; Flags: unchecked
-Name: startup; Description: "Start StormAmp with Windows (in the tray)"; Flags: unchecked
+Name: startmenu; Description: "Put StormAmp Player in the Start menu"
+Name: desktopicon; Description: "Put StormAmp Player on the desktop"; Flags: unchecked
+Name: startup; Description: "Start StormAmp Player with Windows (in the tray)"; Flags: unchecked
 
 [Files]
 Source: "{#Dist}\StormAmpPlayer.exe"; DestDir: "{app}"; Flags: ignoreversion
@@ -66,7 +66,7 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "StormAmp Player"; Flags: uninsdeletevalue dontcreatekey
 
 [Run]
-Filename: "{app}\StormAmpPlayer.exe"; Description: "Open StormAmp"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\StormAmpPlayer.exe"; Description: "Open StormAmp Player"; Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]
 Type: files; Name: "{app}\StormAmpPlayer.exe.old"
@@ -113,7 +113,7 @@ end;
 
 procedure InitializeWizard;
 begin
-  DownloadPage := CreateDownloadPage('Getting what StormAmp needs', 'Downloading from Microsoft…', nil);
+  DownloadPage := CreateDownloadPage('Getting what StormAmp Player needs', 'Downloading from Microsoft…', nil);
 end;
 
 function UpdateReadyMemo(Space, NewLine, MemoUserInfoInfo, MemoDirInfo, MemoTypeInfo, MemoComponentsInfo, MemoGroupInfo, MemoTasksInfo: String): String;
@@ -158,7 +158,7 @@ begin
   begin
     if not CanWriteIn(WizardDirValue) then
     begin
-      MsgBox('Your Windows user can''t write in that folder without admin (Program Files is like that), and StormAmp needs to: it updates itself by replacing its own file there.' + #13#10#13#10 +
+      MsgBox('Your Windows user can''t write in that folder without admin (Program Files is like that), and StormAmp Player needs to: it updates itself by replacing its own file there.' + #13#10#13#10 +
         'Choose a folder of your own instead, for example in your user folder or on another drive.', mbError, MB_OK);
       Result := False;
     end;
@@ -176,7 +176,7 @@ begin
     try
       DownloadPage.Download;
     except
-      SuppressibleMsgBox('Couldn''t download what StormAmp needs from Microsoft: ' + GetExceptionMessage + #13#10#13#10 + 'Check the connection and try again.', mbError, MB_OK, IDOK);
+      SuppressibleMsgBox('Couldn''t download what StormAmp Player needs from Microsoft: ' + GetExceptionMessage + #13#10#13#10 + 'Check the connection and try again.', mbError, MB_OK, IDOK);
       Result := False;
       Exit;
     end;
@@ -185,7 +185,7 @@ begin
       DownloadPage.SetText('Installing Microsoft Edge WebView2…', '');
       if not RunIt('', ExpandConstant('{tmp}\MicrosoftEdgeWebview2Setup.exe'), '/silent /install') and not HasWebView2 then
       begin
-        SuppressibleMsgBox('Microsoft Edge WebView2 didn''t install, and StormAmp needs it. Try again, or install it from Microsoft (search "WebView2 Runtime").', mbError, MB_OK, IDOK);
+        SuppressibleMsgBox('Microsoft Edge WebView2 didn''t install, and StormAmp Player needs it. Try again, or install it from Microsoft (search "WebView2 Runtime").', mbError, MB_OK, IDOK);
         Result := False;
         Exit;
       end;
@@ -195,7 +195,7 @@ begin
       DownloadPage.SetText('Installing Microsoft .NET 8 Desktop Runtime…', 'Windows asks for permission: it''s installed for the whole PC.');
       if not RunIt('runas', ExpandConstant('{tmp}\windowsdesktop-runtime-8-x64.exe'), '/install /passive /norestart') and not HasDotNet8Desktop then
       begin
-        SuppressibleMsgBox('The .NET 8 Desktop Runtime didn''t install (it needs Windows'' permission), and StormAmp needs it. Run this setup again to try again.', mbError, MB_OK, IDOK);
+        SuppressibleMsgBox('The .NET 8 Desktop Runtime didn''t install (it needs Windows'' permission), and StormAmp Player needs it. Run this setup again to try again.', mbError, MB_OK, IDOK);
         Result := False;
         Exit;
       end;

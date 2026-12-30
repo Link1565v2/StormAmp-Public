@@ -6482,7 +6482,7 @@ async function offerWindowsApp(asked) {
   if (!asked && $("#dlg").open) return;
   const ok = await dialog("Get the Windows App",
     `<p>StormAmp has an app for Windows (${esc(String(Math.max(1, Math.round(rel.setupSize / 1048576))))} MB): it plays from the tray with the window closed, works with your keyboard's media keys, keeps downloads in a folder you choose, plays music from your own folders, and tells you when downloads finish.</p>` +
-    "<p>Once it's downloaded, open StormAmpSetup.exe. If Windows says it doesn't recognise it, choose More info › Run anyway. It may also fetch Microsoft's .NET 8 if this PC hasn't it.</p>",
+    "<p>Once it's downloaded, open StormAmpPlayerSetup.exe. If Windows says it doesn't recognise it, choose More info › Run anyway. It may also fetch Microsoft's .NET 8 if this PC hasn't it.</p>",
     { ok: "Download", cancel: "Not Now" });
   try { localStorage.setItem(KEY, String(Date.now())); } catch {}
   if (ok) location.href = "/api/app/windows-setup.exe";

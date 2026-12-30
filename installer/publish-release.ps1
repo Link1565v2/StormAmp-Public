@@ -62,7 +62,7 @@ $win = Get-Content (Join-Path $root "pcapp\StormAmpPlayer.json") -Raw | ConvertF
 $extras = @(
     @{ from = "apk\StormAmp.apk";        as = "StormAmp-Android-$($andro.versionName).apk" },
     @{ from = "apk\StormAmpWatch.apk";   as = "StormAmp-Watch-$($watch.versionName).apk" },
-    @{ from = "pcapp\StormAmpSetup.exe"; as = "StormAmp-Windows-App-Setup-$($win.version).exe" })
+    @{ from = "pcapp\StormAmpSetup.exe"; as = "StormAmpPlayerSetup-$($win.version).exe" })
 # StormAmp Server Setup for Linux, as linux-installer/packaging/make-packages.sh last built it: Setup's own version, not
 # get.sh's, which is put on to it (and its TAG on to this release) only once they're published. (get.sh names the
 # release it downloads from, so it keeps working whether or not a newer release has them.)

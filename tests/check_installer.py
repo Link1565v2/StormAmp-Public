@@ -104,7 +104,7 @@ check("nothing in the program folder is a data path", "logs" not in insdel and "
 
 # --- Setup closes a running StormAmp itself, rather than only asking the person to
 check("Setup sees StormAmp running", "CheckForMutexes('{#TrayMutex}')" in iss and "function InitializeSetup" in iss)
-check("it offers to close it and carry on", "Close StormAmp and carry on?" in iss and "MB_YESNO" in iss)
+check("it offers to close it and carry on", "StormAmp Server is still open." in iss and "Close StormAmp Server and carry on?" in iss and "MB_YESNO" in iss)
 check("it closes it with StormAmp.exe --quit", "'--quit'" in iss and "ExtractTemporaryFile('StormAmp.exe')" in iss)
 check("Setup carries its own tray app for that, uninstalled", 'Source: "{#Stage}\\StormAmp.exe"; Flags: dontcopy' in iss)
 check("it waits for it to go, and says so if it won't", "CloseRunning" in iss and "right-click its icon in the system tray" in iss)

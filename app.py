@@ -11683,7 +11683,7 @@ class Handler(BaseHTTPRequestHandler):
         if not os.path.isfile(path):
             raise ApiError(404, "No Windows installer published here yet (windows\\publish.ps1)")
         return self._send_file(path, "application/vnd.microsoft.portable-executable",
-                               {"Cache-Control": "private, no-store", "Content-Disposition": 'attachment; filename="StormAmpSetup.exe"'})
+                               {"Cache-Control": "private, no-store", "Content-Disposition": 'attachment; filename="StormAmpPlayerSetup.exe"'})
 
     def _api_app_windows_exe(self, p, q, m):
         apk_allowed(self.uid, self.owner, self.headers.get("Range") or "", windows_release)

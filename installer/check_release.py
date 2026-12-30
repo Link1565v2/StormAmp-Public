@@ -26,7 +26,7 @@ sys.path.insert(0, os.path.dirname(HERE))
 import updates  # noqa: E402
 
 REPO = "Link1565v2/StormAmp-Public"
-EXTRAS = (r"StormAmp-Android-.*\.apk", r"StormAmp-Watch-.*\.apk", r"StormAmp-Windows-App-Setup-.*\.exe")
+EXTRAS = (r"StormAmp-Android-.*\.apk", r"StormAmp-Watch-.*\.apk", r"(StormAmpPlayerSetup|StormAmp-Windows-App-Setup)-.*\.exe")
 
 
 def get(url, limit, accept="application/octet-stream"):
