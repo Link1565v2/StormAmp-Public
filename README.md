@@ -1457,7 +1457,7 @@ Details: [linux/README.md](linux/README.md).
   **Share…**, **Select** (a computer's) and **Open In Plex Web ↗**. One on a service has **Download Missing**, where its
   songs play from (Tidal's), **Pin To Top** and **Open On Tidal ↗** (In YouTube Music, On Spotify). Favourite and Pinned To Top
   are in the accent colour while on. They were small icons beside the name before. A Made for You mix, the year in music
-  and On This Phone's pages have the same top (`app.js` `arHead`). The editor (Edit Mode) keeps its own.
+  and On This Phone's pages have the same top, and so has the editor (Edit Mode).
 - **The playlist list's sections fold away**: click a heading (Pinned, Playlists, Smart,
   Shared With Me, On Tidal, On YouTube Music, On Spotify, Phone Playlists, Downloads). Smart
   and the services start folded, and a service's playlists are only fetched from it once its
@@ -1683,8 +1683,15 @@ Details: [linux/README.md](linux/README.md).
   artist's **On YouTube Music** one adds what it shows there; the songs you haven't got are downloaded first and go
   in in order, as with an album (Tidal songs in your playlists, below).
   The top of an artist's page, and of an album's, is the same for the library's, Tidal's and YouTube Music's (30 Dec 2026,
-  `app.js` `arHead`): the picture beside the name, then the Play row, then the other buttons in one order, all one size, two to a row on a phone. **Open In Plex Web ↗** on the
+  `pagehead.js` `arHead`): the picture beside the name, then the Play row, then the other buttons in one order, all one size, two to a row on a phone. **Open In Plex Web ↗** on the
   library's opens Plex's own site; **Open In Plex** on the other two opens the artist's or album's page in the library here.
+  So are a book's and a series', Following, Made for You, Recently Downloaded, On This Phone, the editor's, and a playlist's sync page in
+  Services (30 Dec 2026): `pagehead.js` draws them all.
+  **Keep Top On Screen** (a phone, 30 Dec 2026): the small button to the right of a page's search bar, like Excel's Freeze Panes. Off (as it
+  starts), the top scrolls away with the page and only the search bar and the button stay; on (in the accent colour), the whole top stays
+  and the list scrolls under it. One choice for every page, kept on the device (`ppe.keepTop`). With the phone on its side it counts as off, with no button, as
+  the top would leave no room for the list. A page with no search box of its own has **Find on this page** there, which hides the rows
+  without the words. On a phone every page scrolls as one (its `.view`: `scrollerOf`); on a computer the list still scrolls by itself, with no button.
   An artist's page has a search box under its header (2026-12-27, `artistfind.js`): **Search only** that artist. In the
   library it finds their albums and songs, and songs on others' albums that credit them (`browse.py` `within`,
   `GET /api/browse/artist/<ratingKey>/find?q=`), then more of theirs from On Tidal and On YouTube Music (one that's folded
@@ -2990,8 +2997,8 @@ can pick up where the first left off: the same queue, from the same song, at the
 - **Import…** (beside + New, above the playlists in Edit Mode) a CSV/M3U from the Playlist Backups folders or Editor snapshots (any snapshot, see Folders) or an uploaded file:
   your backup CSVs, M3U/M3U8, Soundiiz CSV, or generic CSVs. Then review the matches
   and send them to a new playlist, replace an existing one, or append to one.
-- **Export** (beside the playlist's name) as CSV (backup format, re-importable) or M3U8.
-- **Delete** a playlist with the red bin at the top right (type its name to confirm). If it syncs with Tidal, YouTube Music or Spotify, the dialog also has **Also delete it on:** with a tick box for each (none ticked to start with). A ticked one has its playlist on that service deleted and its sync stopped first (on Spotify, taken out of your library, which is how Spotify deletes), then the Plex playlist is deleted. If a service can't, the Plex playlist is left and you're told which were done. An unticked one is left as it is there and stops syncing. There's no backup of the service's copy. YouTube Music that syncs through the app on your own computer can't delete playlists (that app never does): delete it on YouTube Music yourself.
+- **Export** (with the buttons at the top) as CSV (backup format, re-importable) or M3U8.
+- **Delete** a playlist with **Delete Playlist…** at the top (type its name to confirm). If it syncs with Tidal, YouTube Music or Spotify, the dialog also has **Also delete it on:** with a tick box for each (none ticked to start with). A ticked one has its playlist on that service deleted and its sync stopped first (on Spotify, taken out of your library, which is how Spotify deletes), then the Plex playlist is deleted. If a service can't, the Plex playlist is left and you're told which were done. An unticked one is left as it is there and stops syncing. There's no backup of the service's copy. YouTube Music that syncs through the app on your own computer can't delete playlists (that app never does): delete it on YouTube Music yourself.
 
 In the Editor, nothing goes to Plex until you press **Apply to Plex**, which shows a preview of the changes first.
 
@@ -4161,8 +4168,8 @@ the boxes and the address and key stay as typed. Give Tidarr its own Plex settin
   the album (**▶ Play** / **Shuffle**), from an artist through their popular songs; songs the
   library has play from the library. Every Tidal song row (search, artist and album pages) has a
   **⋮**: Play Tidal's version (for one you have: your copy is the fallback), Play next, Add to end of
-  queue, Add to playlist… (your copy), Download the song or album, Go to the Album or artist, Open in
-  Tidal ↗. Tidal songs aren't reported to Plex, can't be rated or
+  queue, Add to playlist… (your copy), Download the song or album, Go to Album or the artist, Open On
+  Tidal ↗. (Every song's, album's and artist's ⋮, wherever it is, has one order and one set of names: `player.js` `rowMenu`.) Tidal songs aren't reported to Plex, can't be rated or
   added to playlists, and aren't kept ahead for offline. The player bar and Now Playing tag
   what's playing **PLEX** or **TIDAL** (Tidal songs are tagged in the queue too), the player
   bar's **⇱ Plex** becomes **⇱ Tidal** (opens the song in Tidal), and in the Android app the
@@ -4735,8 +4742,8 @@ one message: sign in for uploads again, then press **Upload missing**.
 Tidal**: YouTube Music's songs and albums, each with a red **YT Music** badge, and **✓ Play
 Yours** where the library has it already (matched as Tidal's are). Tapping an album shows its songs
 in place, under the row (tap again to hide them). Its **⋮** has **Go to Album Page** (2026-12-08: its songs,
-**Add to Playlist…**, **⬇ Download Album**, Open in YouTube Music), Show Songs Here, Add to Playlist…, Download
-Album and Open in YouTube Music. Each song has a **⋮** too. Tidal's albums do the same (with Play, Shuffle and
+**Add to Playlist…**, **⬇ Download Album**, Open In YouTube Music), Show Songs Here, Add to Playlist…, Download
+Album and Open In YouTube Music. Each song has a **⋮** too. Tidal's albums do the same (with Play, Shuffle and
 Go to the artist in the ⋮ as well), in the search, on Tidal's pages and in a library artist's On Tidal and
 On YouTube Music. StormAmp searches YouTube Music signed out (`ytmfind.py`, a ytmusicapi with no
 sign-in), so nobody's YouTube sign-in is used for it, and the same search asked again within 10

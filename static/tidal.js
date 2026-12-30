@@ -759,11 +759,9 @@ function tdSongsPage() {
   $("#tdPage").innerHTML = `
     <p class="td-crumb"><a href="#" id="tdHome">‹ ${TD_HOME[sv().key]}</a></p>
     ${tdNote()}
-    <div class="ed-head"><h2>${esc(d.title)}</h2>${r?.tidalId ? `<span class="t-icons"><a class="ext-btn" href="${esc(sv().playlist(r.tidalId))}" target="_blank" rel="noopener" title="Open on ${N}">⇱ ${N}</a></span>` : ""}</div>
-    <div id="tdHead">${tdSongsHead()}</div>
-    <div id="tdProg">${tidalProgress(S.td.st)}</div>
-    <div class="td-row td-filters" id="tdFilters"></div>
-    <input id="tdFind" type="search" placeholder="Find a song" class="td-filter" value="${esc(S.td.q || "")}">
+    ${arHead("", d.title, "", r?.tidalId ? `<a class="ext-btn" href="${esc(sv().playlist(r.tidalId))}" target="_blank" rel="noopener">Open ${sv().key === "ytm" ? "In" : "On"} ${N} ↗</a>` : "", "", {
+      find: `<input id="tdFind" type="search" placeholder="Find a song" class="td-filter" value="${esc(S.td.q || "")}">`,
+      under: `<div id="tdHead">${tdSongsHead()}</div><div id="tdProg">${tidalProgress(S.td.st)}</div><div class="td-row td-filters" id="tdFilters"></div>` })}
     <ol class="td-songs" id="tdSongs"></ol>`;
   tdSongList();
 }
@@ -2020,39 +2018,37 @@ function tdrAlbumMenu(btn, a, redraw) {
     playQueue(q, sh ? Math.floor(Math.random() * q.length) : 0, d.title);
   };
   const who = (a.artist || "").split(",")[0];
-  popMenu(btn, [
-    ["Go to Album Page", () => brGo({ view: "tdrAlbum", key: a.id, label: a.title })],
-    [tdrOpenAl.has(a.id) ? "Hide Songs" : "Show Songs Here", () => tdrToggleSongs(a.id)],
-    !S.offline && (tdrStreams() || a.inLibrary) && ["Play", () => play(false)],
-    !S.offline && (tdrStreams() || a.inLibrary) && ["Shuffle", () => play(true)],
-    !S.pickFor && !S.offline && (a.inLibrary || (S.can?.tidalDownload && !tdrNoGet(a))) &&
-      ["Add to Playlist…", async () => { const d = await get(); if (d) tdrAlbumAddToPlaylist(d); }],
-    S.can?.tidalDownload && !a.inLibrary && !tdrNoGet(a) && ["Download Album", () => tdrDownload([{ kind: "album", id: a.id }], `The album “${a.title}”`, redraw)],
-    a.inLibrary && ["Open In Library", () => brGo({ view: "album", key: a.inLibrary, label: a.libTitle || a.title })],
-    a.artistId && who && [`Go to ${who}`, () => brGo({ view: "tdrArtist", key: a.artistId, label: who })],
-    folItem({ name: who, tidal: a.artistId }),
-    ["Open in Tidal ↗", () => window.open(`https://listen.tidal.com/album/${encodeURIComponent(a.id)}`, "_blank", "noopener")],
-  ]);
+  const plays = !S.offline && (tdrStreams() || a.inLibrary);
+  rowMenu(btn, {
+    page: () => brGo({ view: "tdrAlbum", key: a.id, label: a.title }),
+    songs: [tdrOpenAl.has(a.id) ? "Hide Songs" : "Show Songs Here", () => tdrToggleSongs(a.id)],
+    play: plays && (() => play(false)), shuffle: plays && (() => play(true)),
+    addPl: !S.pickFor && !S.offline && (a.inLibrary || (S.can?.tidalDownload && !tdrNoGet(a))) && (async () => { const d = await get(); if (d) tdrAlbumAddToPlaylist(d); }),
+    getAlbum: S.can?.tidalDownload && !a.inLibrary && !tdrNoGet(a) && (() => tdrDownload([{ kind: "album", id: a.id }], `The album “${a.title}”`, redraw)),
+    lib: a.inLibrary && (() => brGo({ view: "album", key: a.inLibrary, label: a.libTitle || a.title })),
+    artist: a.artistId && who && [`Go to ${who}`, () => brGo({ view: "tdrArtist", key: a.artistId, label: who })],
+    follow: folItem({ name: who, tidal: a.artistId }),
+    out: ["Open On Tidal ↗", () => window.open(`https://listen.tidal.com/album/${encodeURIComponent(a.id)}`, "_blank", "noopener")],
+  });
 }
 function tdrSongMenu(b, t, cur, redraw, playFrom) {
   const who = t.artist.split(",")[0];
   const one = t.lib || tdrCanStream(t) ? [tdrQueueTrack(t)] : null;
-  popMenu(b, [
-    t.lib && tdrCanStream(t) && ["Play Tidal's Version", () => playFrom(t, true)],
-    one && qNextItem(() => playNext(one)),
-    one && [qEndLabel(), () => addToQueue(one)],
-    t.lib && [addPlLabel([t.lib]), () => addToPlaylist([t.lib])],
-    !t.lib && tdrCanAddPl(t) && [addPlLabel(), () => tdrAddToPlaylist(t)],
-    one && partyItem(one[0]),
-    t.lib?.albumKey && ["Open In Your Library", () => brGo({ view: "album", key: t.lib.albumKey, label: t.lib.album, focus: t.lib.ratingKey })],
-    t.lib && infoItem(t.lib, "Get Info (Your Library's Copy)"),
-    S.can?.tidalDownload && !t.lib && !tdrNoGet(t) && ["Download This Song", () => tdrDownload([{ kind: "track", id: t.id }], `“${t.title}”`, redraw)],
-    S.can?.tidalDownload && t.albumId && !tdrNoGet(t) && [`Download the Album “${t.album}”`, () => tdrDownload([{ kind: "album", id: t.albumId }], `The album “${t.album}”`, redraw)],
-    t.albumId && cur.view !== "tdrAlbum" && ["Go to the Album", () => brGo({ view: "tdrAlbum", key: t.albumId, label: t.album })],
-    t.artistId && cur.view !== "tdrArtist" && [`Go to ${who}`, () => brGo({ view: "tdrArtist", key: t.artistId, label: who })],
-    folItem({ name: who, tidal: t.artistId }),
-    ["Open in Tidal ↗", () => window.open(`https://listen.tidal.com/track/${encodeURIComponent(t.id)}`, "_blank", "noopener")],
-  ]);
+  const gets = S.can?.tidalDownload && !tdrNoGet(t);
+  rowMenu(b, {
+    other: t.lib && tdrCanStream(t) && ["Play Tidal's Version", () => playFrom(t, true)],
+    next: one && (() => playNext(one)), end: one && (() => addToQueue(one)),
+    addPl: t.lib ? [addPlLabel([t.lib]), () => addToPlaylist([t.lib])] : tdrCanAddPl(t) && [addPlLabel(), () => tdrAddToPlaylist(t)],
+    party: one && partyItem(one[0]),
+    get: gets && !t.lib && (() => tdrDownload([{ kind: "track", id: t.id }], `“${t.title}”`, redraw)),
+    getAlbum: gets && t.albumId && [`Download the Album “${t.album}”`, () => tdrDownload([{ kind: "album", id: t.albumId }], `The album “${t.album}”`, redraw)],
+    lib: t.lib?.albumKey && (() => brGo({ view: "album", key: t.lib.albumKey, label: t.lib.album, focus: t.lib.ratingKey })),
+    album: t.albumId && cur.view !== "tdrAlbum" && (() => brGo({ view: "tdrAlbum", key: t.albumId, label: t.album })),
+    artist: t.artistId && cur.view !== "tdrArtist" && [`Go to ${who}`, () => brGo({ view: "tdrArtist", key: t.artistId, label: who })],
+    follow: folItem({ name: who, tidal: t.artistId }),
+    info: t.lib && infoItem(t.lib, "Get Info (Your Library's Copy)"),
+    out: ["Open On Tidal ↗", () => window.open(`https://listen.tidal.com/track/${encodeURIComponent(t.id)}`, "_blank", "noopener")],
+  });
 }
 function tdrAlbumRow(a, sub, mark = true, extra = "") {
   S.tdrSeen.albums[a.id] = a;
@@ -2210,7 +2206,7 @@ function tdrLibArtist(key, into) {
   paint();
   if (!folded()) ask();
   // (at the end: under the library's albums; YouTube Music's goes under this)
-  into.append(sec);
+  phIn(into).append(sec);
 }
 
 // ---- following artists: their new releases on Tidal and YouTube Music (app.py /api/follow, follows.py)
@@ -2335,9 +2331,8 @@ function folPage(d) {
   tdrShown = [];
   const sub = (a) => [esc(a.artistName || a.artist), a.year && esc(a.year), a.tracks && plural(a.tracks, "track"), esc(tdrType(a.type)),
     a.explicit && "Explicit"].filter(Boolean).join(" · ");
-  let h = `<div class="br-head"><span class="art round big fol-star">★</span><div class="meta"><strong>Following</strong>` +
-    `<div class="muted small">New releases on Tidal and YouTube Music from the artists you follow, as StormAmp finds them (it looks every few hours). Ones already in Plex are left out.` +
-    ` Follow an artist on their page.</div></div></div>`;
+  let h = arHead(`<span class="art round big fol-star">★</span>`, "Following", `<div class="muted small">New releases on Tidal and YouTube Music from the artists you follow, as StormAmp finds them (it looks every few hours). Ones already in Plex are left out.` +
+    ` Follow an artist on their page.</div>`, "");
   // (YouTube Music's: its album page, app.js "ytmAlbum")
   // (26 Dec 2026, the user: "the tidal ones and yt releases should be the exact same features": ytmfind.js's own album
   // row - its songs under it on a tap, its ⋮, its download - with Following's line and Dismiss; the plain row below
@@ -2402,7 +2397,7 @@ document.addEventListener("click", async (ev) => {
     catch (e) { dm.disabled = false; return toast(e.message, 7000); }
     Fol.told = folKey(Fol.d);
     actRender();
-    if (folShown()) renderBrowse($("#brBody").scrollTop);
+    if (folShown()) renderBrowse(brScroll());
     const left = was?.key && Fol.d.news.find((x) => x.key === was.key && x.artistId === was.artistId && folSvc(x) !== folSvc(was));
     return toast(left ? `Dismissed ${dm.dataset.label || "it"} from ${folSvc(was)}. ${folSvc(left)}'s is still listed`
       : `Dismissed ${dm.dataset.label || "it"}${was ? ` from ${folSvc(was)}` : ""}: it won't come up again from there`, 5000);
@@ -2610,7 +2605,7 @@ function tdrClick(ev) {
   // (a song in an album opened in the list plays on through that album: tdrAlbumSongs)
   const inAl = b.closest("[data-tdr-inalbum]")?.dataset.tdrInalbum;
   const page = inAl ? S.br.cache.get(`/api/tidarr/album?id=${inAl}`) : cur.view === "tdrAlbum" ? S.br.cache.get(`/api/tidarr/album?id=${cur.key}`) : null;
-  const redraw = () => (tdrOnPage() ? renderBrowse($("#brBody").scrollTop) : tdrFindRender());
+  const redraw = () => (tdrOnPage() ? renderBrowse(brScroll()) : tdrFindRender());
   // a song plays on through its album, or the artist's popular songs (from a search, alone);
   // the library's copies where it has them, Tidal's (through Tidarr) where not; `tidal`:
   // Tidal's version of song t, even though the library has it (its ⋮)
@@ -2702,8 +2697,8 @@ async function tdrCheckShown(ids, busy, was, loadedAt) {
   } catch { return; }
   if (!still()) return;
   const reread = S.status?.loadedAt !== (tdrOnPage() ? loadedAt : S.tdrFind?.at ?? loadedAt);
-  if (tdrOnPage()) renderBrowse($("#brBody").scrollTop);
-  else if (reread) { S.tdrFind.d = null; renderBrowse($("#brBody").scrollTop); }
+  if (tdrOnPage()) renderBrowse(brScroll());
+  else if (reread) { S.tdrFind.d = null; renderBrowse(brScroll()); }
   else tdrFindRender();
 }
 

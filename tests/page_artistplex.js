@@ -1,5 +1,5 @@
 // Open In Plex on an artist's own Tidal and YouTube Music pages (static/tidal.js tdrArtistPage, static/ytmfind.js
-// ytmArtistPage, 30 Dec 2026): one of the page's buttons (app.js arHead), first of them, shown only when
+// ytmArtistPage, 30 Dec 2026): one of the page's buttons (pagehead.js arHead), first of them, shown only when
 // the library has them (the server's "inLibrary", a Plex ratingKey), and going to that Plex artist's page. The real code
 // is cut out of each file and run with stand-ins for what it calls. Run by tests/check_pages.py.
 "use strict";
@@ -14,9 +14,9 @@ const cut = (src, from, to, what) => {
   if (i < 0 || j < 0) throw new Error(`${what} isn't in the shape this harness cuts`);
   return src.slice(i, j + to.length);
 };
-// the buttons under the picture and name (all of them in one place since 30 Dec 2026: app.js arHead)
+// the buttons under the picture and name (all of them in one place since 30 Dec 2026: pagehead.js arHead)
 const rowOf = (h) => (h.match(/<div class="ar-acts">([\s\S]*?)<\/div>/) || [])[1] || "";
-const arHead = new Function("esc", cut(fs.readFileSync(path.join(ROOT, "static", "app.js"), "utf8"), "const arHead = ", "</div></div>`;\n", "app.js's arHead") + "\nreturn arHead;")(esc);
+const arHead = new Function("esc", cut(fs.readFileSync(path.join(ROOT, "static", "pagehead.js"), "utf8").replace(/\r\n/g, "\n"), "const PH_KEY", "function phSet(", "pagehead.js's arHead").replace("function phSet(", "") + "\nreturn arHead;")(esc);
 const btn = (h, text) => [...h.matchAll(/<button\b([^>]*)>([^<]*)<\/button>/g)].find((m) => m[2] === text);
 const attrs = (s) => Object.fromEntries([...String(s).matchAll(/(data-[\w-]+|class|title)="([^"]*)"/g)].map((m) => [m[1], m[2]]));
 

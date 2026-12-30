@@ -119,14 +119,14 @@
   };
   function videoMenu(btn, v) {
     const who = (v.artists || [])[0] || v.artist;
-    popMenu(btn, [
-      ["Preview", () => preview(seen[v.id])],
-      vOn() && !v.have && !vBusy(v.id) && vst[v.id]?.state !== "finished" && [vst[v.id]?.state === "failed" ? "Try Again" : "Download Video", () => dlVideo(v)],
-      vOn() && who && [`All Videos of ${who}…`, () => YTV.forName(who)],
-      goItem(v),
-      window.folItem?.({ name: who, ytm: (v.credits || [])[0]?.id }),
-      ["Open in YouTube Music ↗", () => window.open(ytmUrl(v.id), "_blank", "noopener")],
-    ]);
+    rowMenu(btn, {
+      preview: () => preview(seen[v.id]),
+      get: vOn() && !v.have && !vBusy(v.id) && vst[v.id]?.state !== "finished" && [vst[v.id]?.state === "failed" ? "Try Again" : "Download Video", () => dlVideo(v)],
+      artist: goItem(v),
+      follow: window.folItem?.({ name: who, ytm: (v.credits || [])[0]?.id }),
+      videos: vOn() && who && [`All Videos of ${who}…`, () => YTV.forName(who)],
+      out: ["Open In YouTube Music ↗", () => window.open(ytmUrl(v.id), "_blank", "noopener")],
+    });
   }
   window.addEventListener("ytv-states", (ev) => { Object.assign(vst, Object.fromEntries(Object.entries(ev.detail || {}).filter(([, x]) => x))); redrawRows(); refreshStates(); });
 
@@ -211,7 +211,7 @@
     artistSec = { sec, paint };
     // (under Tidal's section, else where Tidal's would go: at the end, under the library's albums)
     const after = into.querySelector(".tdr-lib");
-    after ? after.after(sec) : into.append(sec);
+    after ? after.after(sec) : phIn(into).append(sec);
     paint();
     if (!folded()) ask();
   };
@@ -473,34 +473,35 @@
     }
   }
   function albumMenu(btn, a) {
-    popMenu(btn, [
-      ["Go to Album Page", () => goAlbum(a.id)],
-      [albums[a.id]?.open ? "Hide Songs" : "Show Songs Here", () => toggleSongs(a.id)],
-      !S.pickFor && !S.offline && ["Add to Playlist…", async () => { const d = await albumData(a.id); if (d) addAlbumPl(d); }],
-      dlOn() && !a.inLibrary && ["Download Album", () => dlAlbum(a)],
-      a.inLibrary && ["Open In Library", () => brGo({ view: "album", key: a.inLibrary, label: a.title })],
+    const f = btn.closest("[data-ytm-fol]") && folRows[a.id]?.f?.artist;
+    rowMenu(btn, {
+      page: () => goAlbum(a.id),
+      songs: [albums[a.id]?.open ? "Hide Songs" : "Show Songs Here", () => toggleSongs(a.id)],
+      addPl: !S.pickFor && !S.offline && (async () => { const d = await albumData(a.id); if (d) addAlbumPl(d); }),
+      getAlbum: dlOn() && !a.inLibrary && (() => dlAlbum(a)),
+      lib: a.inLibrary && (() => brGo({ view: "album", key: a.inLibrary, label: a.title })),
       // (Following's rows: the artist followed, as Tidal's rows have - 26 Dec 2026, the user: "add Go to artist")
-      btn.closest("[data-ytm-fol]") && folRows[a.id]?.f?.artist ? [folRows[a.id].f.artist.label, folRows[a.id].f.artist.go] : goItem(a),
-      window.folItem?.({ name: (a.credits || [])[0]?.name || String(a.artist || "").split(",")[0].trim(), ytm: (a.credits || [])[0]?.id }),     // (by name on YouTube Music: tidal.js)
-      ["Open in YouTube Music ↗", () => window.open(ytmAlbumUrl(a.id), "_blank", "noopener")],
-    ]);
+      artist: f ? [f.label, f.go] : goItem(a),
+      follow: window.folItem?.({ name: (a.credits || [])[0]?.name || String(a.artist || "").split(",")[0].trim(), ytm: (a.credits || [])[0]?.id }),     // (by name on YouTube Music: tidal.js)
+      out: ["Open In YouTube Music ↗", () => window.open(ytmAlbumUrl(a.id), "_blank", "noopener")],
+    });
   }
   function songMenu(btn, t) {
-    popMenu(btn, [
-      t.lib && ["Play Yours", () => playMine(btn, t)],
-      ["Preview", () => preview(t)],
-      plOn(t) && [t.lib ? addPlLabel([t.lib]) : "Add to Playlist…", () => addPl(t)],
-      dlOn() && !t.lib && !["queued", "downloading", "tagging", "finished"].includes(st[t.id]?.state) &&
-        [st[t.id]?.state === "failed" ? "Try Again" : "Download Song", () => dlSong(t)],
+    const state = st[t.id]?.state;
+    rowMenu(btn, {
+      other: t.lib && ["Play Yours", () => playMine(btn, t)],
+      preview: () => preview(t),
+      addPl: plOn(t) && (t.lib ? [addPlLabel([t.lib]), () => addPl(t)] : () => addPl(t)),
+      get: dlOn() && !t.lib && !["queued", "downloading", "tagging", "finished"].includes(state) && (state === "failed" ? ["Try Again", () => dlSong(t)] : () => dlSong(t)),
+      lib: t.lib?.albumKey && (() => brGo({ view: "album", key: t.lib.albumKey, label: t.lib.album, focus: t.lib.ratingKey })),
+      album: t.albumId && /^MPREb_/.test(t.albumId) && !btn.closest(`[data-ytm-page="${CSS.escape(t.albumId)}"]`) && (() => goAlbum(t.albumId)),
+      artist: goItem(t),
+      follow: window.folItem?.({ name: (t.artists || [])[0] || String(t.artist || "").split(",")[0].trim(), ytm: (t.credits || [])[0]?.id }),
       // (its music video, and all of the artist's: ytvideo.js, 16 Dec 2026)
-      vOn() && ["Find Music Video…", () => YTV.forSong(t)],
-      vOn() && (t.artists || [])[0] && [`All Videos of ${t.artists[0]}…`, () => YTV.forName(t.artists[0])],
-      t.albumId && /^MPREb_/.test(t.albumId) && !btn.closest(`[data-ytm-page="${CSS.escape(t.albumId)}"]`) && ["Go to the Album", () => goAlbum(t.albumId)],
-      goItem(t),
-      t.lib?.albumKey && ["Open In Your Library", () => brGo({ view: "album", key: t.lib.albumKey, label: t.lib.album, focus: t.lib.ratingKey })],
-      window.folItem?.({ name: (t.artists || [])[0] || String(t.artist || "").split(",")[0].trim(), ytm: (t.credits || [])[0]?.id }),
-      ["Open in YouTube Music ↗", () => window.open(ytmUrl(t.id), "_blank", "noopener")],
-    ]);
+      video: vOn() && ["Find Music Video…", () => YTV.forSong(t)],
+      videos: vOn() && (t.artists || [])[0] && [`All Videos of ${t.artists[0]}…`, () => YTV.forName(t.artists[0])],
+      out: ["Open In YouTube Music ↗", () => window.open(ytmUrl(t.id), "_blank", "noopener")],
+    });
   }
   async function dlAlbum(a) {
     if (await dialog("Download Album?", `<p>Download every song on “${esc(a.title)}”${a.artist ? ` by ${esc(a.artist)}` : ""} with yt-dlp, into your music folder?</p>`, { ok: "Download" }))
@@ -525,7 +526,7 @@
       if (st[st.length - 1].view === "ytmAlbum" && prev?.view === "ytmArtist" && prev.key === b.dataset.ytmGoartist) return void brBack(st.length - 2);
       return void goArtist(b.dataset.ytmGoartist, b.dataset.label);
     }
-    if (b.dataset.ytmApmore) { ev.stopPropagation(); apAll.add(b.dataset.ytmApmore); return void renderBrowse($("#brBody").scrollTop); }
+    if (b.dataset.ytmApmore) { ev.stopPropagation(); apAll.add(b.dataset.ytmApmore); return void renderBrowse(brScroll()); }
     if (b.dataset.ytmMyartist) { ev.stopPropagation(); return void brGo({ view: "artist", key: b.dataset.ytmMyartist, label: b.dataset.label }); }
     if (b.dataset.ytmArtistpl) { ev.stopPropagation(); return void artistPl(b.dataset.ytmArtistpl); }
     if (b.dataset.ytmArmore) {

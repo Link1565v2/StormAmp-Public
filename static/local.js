@@ -166,13 +166,11 @@
     `<div class="muted small">${PC ? "Music in your folders on this PC" : "Music stored on this phone"}: artists, albums, songs and playlists</div></div><span class="chev">›</span></div>`));
 
   const askCard = () => {
-    if (PC) return `<div class="lm-page"><div class="br-head"><span class="art round big lm-ico">${ICON}</span><div class="meta"><strong>On This PC</strong>` +
-      `<div class="muted small">Songs and playlists in your music folders on this PC, played here. They stay on the PC: nothing about them is sent to StormAmp.</div></div></div>` +
+    if (PC) return `<div class="lm-page">` + arHead(`<span class="art round big lm-ico">${ICON}</span>`, "On This PC", `<div class="muted small">Songs and playlists in your music folders on this PC, played here. They stay on the PC: nothing about them is sent to StormAmp.</div>`, "", "", { find: false }) +
       `<p>Choose the folder your music is in. Only the folders you choose are read, never the whole PC; you can add more, or take one out, later.</p>` +
       `<p class="row"><button class="primary" data-lm-folder>Choose Music Folder…</button></p></div>`;
     const forever = L.refused === "forever";   // (known once Android's been asked this time: it says no at once)
-    return `<div class="lm-page"><div class="br-head"><span class="art round big lm-ico">${PHONE_SVG}</span><div class="meta"><strong>On This Phone</strong>` +
-      `<div class="muted small">Songs and playlists stored on this phone, played here. They stay on the phone: nothing about them is sent to StormAmp.</div></div></div>` +
+    return `<div class="lm-page">` + arHead(`<span class="art round big lm-ico">${PHONE_SVG}</span>`, "On This Phone", `<div class="muted small">Songs and playlists stored on this phone, played here. They stay on the phone: nothing about them is sent to StormAmp.</div>`, "", "", { find: false }) +
       `<p>${forever ? "Android won't ask again. To use music on this phone, allow StormAmp to read music and audio in Android's settings for the app."
         : L.st?.asked ? "StormAmp isn't allowed to read the music on this phone." : "StormAmp needs Android's permission to read the music on this phone."}</p>` +
       `<p class="row">${forever ? `<button class="primary" data-lm-settings>Open Android Settings</button> <button data-lm-recheck>Check Again</button>`
@@ -187,9 +185,9 @@
     if (!st.granted) return askCard() + (L.mine.length ? `<div class="lm-page">${mineSection()}</div>` : "");
     const tabs = [["artists", "Artists"], ["albums", "Albums"], ["songs", "Songs"], ["playlists", "Playlists"], ...(PC ? [["folders", "Folders"]] : [])];
     if (!PC && L.tab === "folders") L.tab = "artists";
-    let h = `<div class="lm-page"><div class="lm-top"><div class="seg lm-tabs">${tabs.map(([k, l]) => `<button type="button" data-lm-tab="${k}" class="${L.tab === k ? "on" : ""}">${l}</button>`).join("")}</div>` +
-      `<span class="muted small">${plural(st.count || 0, "song")} on this phone</span>` +
-      `<button type="button" class="ghost small" data-lm-rescan title="Look at the phone's music again">Refresh</button></div>`;
+    let h = `<div class="lm-page">` + arHead(`<span class="art round big lm-ico">${ICON}</span>`, "On This Phone", `<div class="muted small">${plural(st.count || 0, "song")} on this phone</div>`,
+        `<button type="button" class="ghost" data-lm-rescan title="Look at the phone's music again">Refresh</button>`, "", { find: false }) +
+      `<div class="lm-top"><div class="seg lm-tabs">${tabs.map(([k, l]) => `<button type="button" data-lm-tab="${k}" class="${L.tab === k ? "on" : ""}">${l}</button>`).join("")}</div></div>`;
     if (L.tab === "albums") {
       const a = await cached("albums");
       h += a.length ? a.map(albumRow).join("") : `<p class="muted">No albums on this phone.</p>`;

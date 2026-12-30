@@ -4273,31 +4273,30 @@ function closeMenu() { menuEl?.remove(); menuEl = null; }
 function trackMenu(btn, t, extra = []) {
   if (isLocal(t)) return popMenu(btn, [...localItems(t), ...extra]);
   if (isBook(t)) return popMenu(btn, [["Go to the book", () => goBooks({ page: "book", id: t.book })], ...extra]);
-  popMenu(btn, [
-    qNextItem(() => playNext([t])),
-    [qEndLabel(), () => addToQueue([t])],
-    radioItem(t),
-    songDlItem(t),
-    !isTidal(t) && [addPlLabel([t]), () => addToPlaylist([t])],   // (offline: made once StormAmp's back)
-    // (a Tidal song: yours if the library has it, else downloaded for the playlist - tidal.js tdrAddToPlaylist)
-    isTidal(t) && !S.offline && (t.fallback ? [addPlLabel([t.fallback]), () => addToPlaylist([t.fallback])]
-      : typeof tdrCanAddPl === "function" && tdrCanAddPl({ ...t, id: t.tidal }) && [addPlLabel(), () => tdrAddToPlaylist({ ...t, id: t.tidal })]),
-    window.PlayFrom?.menuItem(t),                    // (playfrom.js)
-    partyItem(t),
-    ...(S.offline ? [] : [
-      t.albumKey && ["Go to album", () => goTo("track", t)],
-      t.artistKey && ["Go to artist", () => goTo("artist", t)],
-      folFor(t),                                     // (Follow Artist: tidal.js folItem)
-      !isTidal(t) && /^\d+$/.test(String(t.ratingKey)) && ["Share…", () => shareLinks("song", t.ratingKey, t.title)],
-      infoItem(t),
-      window.EditInfo?.menuItem(t),
-      MVDL.menuItem(t),
-      typeof YTV !== "undefined" && YTV.menuItem(t),   // (ytvideo.js)
-      ...Object.keys(FIND).map((svc) => [`Find Song On ${FIND[svc][0]} ↗`, () => window.open(findUrl(svc, findQuery(t.artist, t.title)), "_blank", "noopener")]),
-    ]),
-    ...extra,
-    window.LibDel?.menuItem(t),                      // (the owner's: deleted.js)
-  ]);
+  const on = !S.offline;
+  rowMenu(btn, {
+    next: () => playNext([t]), end: () => addToQueue([t]),
+    radio: radioItem(t),
+    keep: songDlItem(t),
+    // (offline: made once StormAmp's back. A Tidal song: yours if the library has it, else downloaded for the
+    // playlist - tidal.js tdrAddToPlaylist)
+    addPl: !isTidal(t) ? [addPlLabel([t]), () => addToPlaylist([t])]
+      : on && (t.fallback ? [addPlLabel([t.fallback]), () => addToPlaylist([t.fallback])]
+        : typeof tdrCanAddPl === "function" && tdrCanAddPl({ ...t, id: t.tidal }) && [addPlLabel(), () => tdrAddToPlaylist({ ...t, id: t.tidal })]),
+    playFrom: window.PlayFrom?.menuItem(t),          // (playfrom.js)
+    party: partyItem(t),
+    album: on && t.albumKey && (() => goTo("track", t)),
+    artist: on && t.artistKey && (() => goTo("artist", t)),
+    follow: on && folFor(t),                         // (Follow Artist: tidal.js folItem)
+    share: on && !isTidal(t) && /^\d+$/.test(String(t.ratingKey)) && (() => shareLinks("song", t.ratingKey, t.title)),
+    info: on && infoItem(t),
+    edit: on && window.EditInfo?.menuItem(t),
+    video: on && MVDL.menuItem(t),
+    videos: on && typeof YTV !== "undefined" && YTV.menuItem(t),   // (ytvideo.js)
+    find: on && Object.keys(FIND).map((svc) => [`Find Song On ${FIND[svc][0]} ↗`, () => window.open(findUrl(svc, findQuery(t.artist, t.title)), "_blank", "noopener")]),
+    extra,
+    remove: window.LibDel?.menuItem(t),              // (the owner's: deleted.js)
+  });
 }
 // a phone song's ⋮: the queue, and its album and artist on the phone (nothing that would tell the server of it)
 function localItems(t, playing) {
@@ -4635,6 +4634,21 @@ async function showInfo(key) {
   dialog(track ? "Track Info" : "Album Info",
     `<div class="info">${head}<h4 class="set-h">Details</h4>${about}<h4 class="set-h">${track ? "File" : "Files"}</h4>${media}${summary}</div>`,
     { ok: editable ? (track ? "Edit Song Info…" : "Edit Album…") : "", cancel: "Close" }).then((b) => { if (b) window.EditInfo.open(d.ratingKey); });
+}
+// The ⋮ of a song, an album or an artist, wherever it is (the library, Tidal, YouTube Music, a playlist, the queue):
+// one order and one set of names, in this list only (30 Dec 2026; each place wrote out its own menu before). A place
+// gives what its row can do: a function (it gets the name here), an item [name, function], a list of items, or nothing.
+const MENU_ROWS = [["page", "Go to Album Page"], ["songs"], ["play", "Play"], ["shuffle", "Shuffle"], ["other"], ["preview", "Preview"], ["next"], ["end"],
+  ["radio"], ["keep"], ["addPl", "Add to Playlist…"], ["playFrom"], ["party"], ["get", "Download This Song"], ["getAlbum", "Download Album"],
+  ["lib", "Open In Your Library"], ["album", "Go to Album"], ["artist", "Go to Artist"], ["follow"], ["share", "Share…"], ["info"], ["edit"],
+  ["video"], ["videos"], ["find"], ["extra"], ["out"], ["remove"]];
+function rowMenu(btn, has) {
+  popMenu(btn, MENU_ROWS.flatMap(([k, name]) => {
+    const x = has[k];
+    if (!x) return [];
+    if (typeof x === "function") return [k === "next" ? qNextItem(x) : [k === "end" ? qEndLabel() : name, x]];
+    return typeof x[1] === "function" ? [x] : x;
+  }));
 }
 function popMenu(btn, items) {
   closeMenu();

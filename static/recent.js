@@ -72,10 +72,9 @@ function rdPage(d) {
   const btns = choices.map((n, i) => `<button type="button" class="ghost small${n === d.days ? " on" : ""}" data-rd-days="${n}">` +
     `${i === choices.length - 1 ? "All" : n + " Days"}</button>`).join("");
   const needs = (d.items || []).filter((x) => (x.needs || []).length).length;
-  const head = `<div class="rd-head"><div class="seg rd-seg" role="group" aria-label="How far back">${btns}</div>` +
-    `<div class="muted small">${!d.tidarr ? "Tidarr isn't set up on this server (Settings › Self-Hosted Services), so there's nothing to list yet."
+  const head = arHead(`<span class="art round big rd-ico">↓</span>`, "Recently Downloaded", `<div class="muted small">${!d.tidarr ? "Tidarr isn't set up on this server (Settings › Self-Hosted Services), so there's nothing to list yet."
       : d.items.length ? `${d.items.length} download${d.items.length === 1 ? "" : "s"}${needs ? `, ${needs} missing something` : ""}. ` +
-        `What StormAmp downloaded with Tidarr is kept ${d.keepDays} days.` : ""}</div></div>`;
+        `What StormAmp downloaded with Tidarr is kept ${d.keepDays} days.` : ""}</div>`, btns, "", (d.items || []).length ? {} : { find: false });
   if (!(d.items || []).length) {
     return head + `<p class="muted">Nothing downloaded with StormAmp in that time. Music copied into the library by hand, or ` +
       `downloaded in Tidarr itself, isn't listed here.</p>`;

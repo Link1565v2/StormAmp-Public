@@ -1458,10 +1458,10 @@ function navPlace() {
     view: S.bk.view, q: S.bk.page === "home" && S.bk.q.length >= 2 ? S.bk.q : "" };
   if (plFull() && (S.app === "play" || S.app === "edit")) return { kind: "plfull", app: S.app, scroll: $("#plList").scrollTop };
   if (S.ed) return { kind: "pl", pid: S.ed.pid, dl: "pl-" + S.ed.pid, ...fd($("#rowFilter").value) };   // the same entry in Player and Editor
-  if (S.pv?.kind === "ext") return { kind: "ext", svc: S.pv.svc, id: S.pv.extId, scroll: $("#pvWrap").scrollTop, ...fd($("#pvFilter").value) };
-  if (S.pv) return { kind: "pl", pid: S.pv.pid, dl: S.pv.dlId, scroll: $("#pvWrap").scrollTop, ...fd($("#pvFilter").value) };
+  if (S.pv?.kind === "ext") return { kind: "ext", svc: S.pv.svc, id: S.pv.extId, scroll: scrollerOf($("#pvWrap")).scrollTop, ...fd($("#pvFilter").value) };
+  if (S.pv) return { kind: "pl", pid: S.pv.pid, dl: S.pv.dlId, scroll: scrollerOf($("#pvWrap")).scrollTop, ...fd($("#pvFilter").value) };
   return { kind: "lib", detail: document.body.classList.contains("m-detail"), q: $("#brFilter").value.trim(),
-    stack: S.br.stack.map(({ view, key, label, find }) => ({ view, key, label, ...(find ? { find } : {}) })), scroll: $("#brBody").scrollTop };
+    stack: S.br.stack.map(({ view, key, label, find }) => ({ view, key, label, ...(find ? { find } : {}) })), scroll: brScroll() };
 }
 // (what's typed in a find box isn't another page: an artist page's, kept with its level, neither)
 const navKey = (p) => p && JSON.stringify({ ...p, scroll: 0, find: undefined, ...(p.stack ? { stack: p.stack.map((l) => ({ ...l, find: undefined })) } : {}) });
@@ -1638,7 +1638,7 @@ async function navGo1(p) {
     if (noServer()) return false;
     await openExt(p.svc, p.id);
     if (S.pv) navFindPut(p);
-    if (S.pv) $("#pvWrap").scrollTop = p.scroll || 0;
+    if (S.pv) scrollerOf($("#pvWrap")).scrollTop = p.scroll || 0;
     return true;
   }
   if (p.kind === "pl") {
@@ -1647,7 +1647,7 @@ async function navGo1(p) {
     else if (S.app === "edit") await openPlaylist(p.pid);
     else await openView(p.pid);
     navFindPut(p);
-    if (S.pv) $("#pvWrap").scrollTop = p.scroll || 0;
+    if (S.pv) scrollerOf($("#pvWrap")).scrollTop = p.scroll || 0;
     return true;
   }
   S.ed = null; S.imp = null; S.pv = null; S.pickFor = null;
@@ -1731,7 +1731,7 @@ $("#navReload").onclick = async () => {
 })();
 // keep the current entry's scroll position up to date, for coming back to it
 let navScrollTimer;
-for (const el of [$("#pvWrap"), $("#brBody"), $("#viewTidal")]) el.addEventListener("scroll", () => {
+for (const el of [$("#pvWrap"), $("#brBody"), $("#viewTidal"), $("#viewPlaylist"), $("#viewLibrary")]) el.addEventListener("scroll", () => {
   clearTimeout(navScrollTimer);
   navScrollTimer = setTimeout(() => { const st = history.state, p = navPlace(); if (st?.place && navKey(st.place) === navKey(p)) history.replaceState({ ...st, place: p }, ""); }, 300);
 }, { passive: true });
@@ -2006,7 +2006,7 @@ async function pollStatus() {
     // Library page on screen drawn from it, so what's new shows up without searching again
     // (2026-11-17). Where it is on the page is kept.
     else if (reread && !document.hidden && $("#tabBrowse") && !$("#tabBrowse").hidden && S.br.stack?.length)
-      renderBrowse($("#brBody")?.scrollTop);
+      renderBrowse(brScroll());
     statusSoon(s.loading || !s.tracks ? 1500 : 60000);
   } catch (e) {
     if (e.status === 401) return;  // login screen is up; start() polls again after login
@@ -2518,9 +2518,7 @@ function pinBtn(sel, key) {
   b.dataset.key = key || "";
   const on = !!key && isPinned(key);
   b.classList.toggle("is-on", on);
-  // (the playlist page's says it in words, as the buttons beside it do; the editor's is its icon)
-  if (sel === "#pvPin") { b.textContent = on ? "Pinned To Top" : "Pin To Top"; b.setAttribute("aria-pressed", on); }
-  else { b.innerHTML = ICON.pin; b.setAttribute("aria-label", on ? "Unpin" : "Pin"); }
+  b.textContent = on ? "Pinned To Top" : "Pin To Top"; b.setAttribute("aria-pressed", on);
   b.title = on ? "Pinned: click to take it off the top of your playlists" : "Pin it to the top of your playlists";
 }
 function pinRefresh() {
@@ -3293,6 +3291,8 @@ const ytmPlay = (v, t) => (v.kind === "ext" && v.svc === "ytm" && !t.unavailable
     `<svg class="glyph" viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z"/></svg></a>` : "");
 const openYtm = (id) => window.open(SVC.ytm.track(id), "_blank", "noopener");
 const pvTag = (t) => (S.pv?.kind === "ext" && isTidal(pvSong(t)) ? `<span class="src-tag tidal" title="Plays from Tidal">Tidal</span>` : "");
+// (.ar-hid: some of its buttons may be hidden, so style.css can't count them)
+const arOdd = (id) => $(id).classList.toggle("ar-odd", document.querySelectorAll(`${id} > button:not([hidden]):not(.hide-m), ${id} > span > :is(button, a)`).length % 2 === 1);
 function renderPv() {
   const v = S.pv; if (!v) return;
   const rows = (v.rows = pvRows()), mvs = mvOnly() ? v.tracks.filter(mvHas) : null;
@@ -3321,7 +3321,7 @@ function renderPv() {
   $("#pvEdit").title = v.smart ? "Edit Mode (a smart playlist can't be changed)" : v.readOnly ? "Edit Mode (it's shared with you to listen to)" : "Edit Mode: reorder, find duplicates and more";
   $("#pvAdd").hidden = !pvEditable();
   // (two to a row on a phone, an odd one out given the first row, as arHead's: style.css .ar-odd)
-  $("#pvActs").classList.toggle("ar-odd", document.querySelectorAll("#pvActs > button:not([hidden]):not(.hide-m), #pvActs > span > :is(button, a)").length % 2 === 1);
+  arOdd("#pvActs");
   $("#pvPlay").disabled = $("#pvShuffle").disabled = $("#pvQueue").disabled = !(mvs || v.tracks).some(pvPlayable);  // whole playlist, found or not
   $("#pvDir").textContent = v.desc ? "↑ Reversed" : "↓ Reverse";
   $("#pvDir").classList.toggle("on", v.desc);
@@ -4079,7 +4079,7 @@ function mvOnlyShow() {
 function mvOnlyRedraw() {
   for (const k of [...S.br.cache.keys()]) if (/[?&]mv=1/.test(k)) S.br.cache.delete(k);
   if (S.pv) pvKeepScroll();
-  if (!$("#tabBrowse").hidden) renderBrowse($("#brBody").scrollTop);
+  if (!$("#tabBrowse").hidden) renderBrowse(brScroll());
 }
 document.addEventListener("change", (ev) => {
   if (!ev.target.closest?.(".mv-only")) return;
@@ -4236,33 +4236,33 @@ async function playLib(kind, key, shuffle) {
 // an artist row's ⋮ (the library's lists, in Player mode)
 function artistMenu(btn, key, name) {
   const tracks = async () => { try { return (await artistTracks(key)).tracks.filter(playable); } catch (e) { toast(e.message, 6000); return null; } };
-  popMenu(btn, [
-    ["Go to Artist Page", () => brGo({ view: "artist", key, label: name })],
-    !S.offline && ["Play", () => playLib("ar", key, false)],
-    !S.offline && ["Shuffle", () => playLib("ar", key, true)],
-    !S.offline && qNextItem(async () => { const t = await tracks(); if (t?.length) playNext(t); }),
-    !S.offline && [qEndLabel(), async () => { const t = await tracks(); if (t?.length) addToQueue(t); }],
-    window.folItem?.({ name, lib: key }),           // (Follow Artist: tidal.js)
-  ]);
+  const on = !S.offline;
+  rowMenu(btn, {
+    page: ["Go to Artist Page", () => brGo({ view: "artist", key, label: name })],
+    play: on && (() => playLib("ar", key, false)), shuffle: on && (() => playLib("ar", key, true)),
+    next: on && (async () => { const t = await tracks(); if (t?.length) playNext(t); }),
+    end: on && (async () => { const t = await tracks(); if (t?.length) addToQueue(t); }),
+    follow: window.folItem?.({ name, lib: key }),   // (Follow Artist: tidal.js)
+  });
 }
 // an album row's ⋮ (the library's lists, in Player mode)
 function albumMenu(btn, key, title = "", by = null) {
   const tracks = async () => { try { return mvCut((await brGet(`/api/browse/album/${key}`)).tracks); } catch (e) { toast(e.message, 6000); return null; } };
-  popMenu(btn, [
-    ["Go to Album Page", () => brGo({ view: "album", key, label: title })],
-    [S.alOpen.has(String(key)) ? "Hide Songs" : "Show Songs Here", () => alToggle(key)],
-    !S.offline && ["Play", () => playLib("al", key, false)],
-    !S.offline && ["Shuffle", () => playLib("al", key, true)],
-    !S.offline && qNextItem(async () => { const t = await tracks(); if (t) playNext(t); }),
-    !S.offline && [qEndLabel(), async () => { const t = await tracks(); if (t) addToQueue(t); }],
+  const on = !S.offline;
+  rowMenu(btn, {
+    page: () => brGo({ view: "album", key, label: title }),
+    songs: [S.alOpen.has(String(key)) ? "Hide Songs" : "Show Songs Here", () => alToggle(key)],
+    play: on && (() => playLib("al", key, false)), shuffle: on && (() => playLib("al", key, true)),
+    next: on && (async () => { const t = await tracks(); if (t) playNext(t); }),
+    end: on && (async () => { const t = await tracks(); if (t) addToQueue(t); }),
     // (8 Dec: the same window as a song's and the album page's, all its songs in track order)
-    [addPlLabel(), async () => { const t = await tracks(); if (t?.length) addToPlaylist(t); }],
-    partyAlbumItem(title, tracks),
-    albumDlItem(key),
-    by && window.folItem?.(by),                     // (Follow Artist: tidal.js)
-    window.EditInfo?.albumItem(key),                // (the owner only: editinfo.js)
-    window.LibDel?.albumItem(key),                  // (the owner only: deleted.js)
-  ]);
+    addPl: [addPlLabel(), async () => { const t = await tracks(); if (t?.length) addToPlaylist(t); }],
+    party: partyAlbumItem(title, tracks),
+    get: albumDlItem(key),
+    follow: by && window.folItem?.(by),             // (Follow Artist: tidal.js)
+    edit: window.EditInfo?.albumItem(key),          // (the owner only: editinfo.js)
+    remove: window.LibDel?.albumItem(key),          // (the owner only: deleted.js)
+  });
 }
 // a download button: its label, and while downloading, filling up as it goes (a bar along its foot)
 function dlPaint(b, id, st) {
@@ -4389,7 +4389,7 @@ function renderEditor(rowsToo = true) {
   const ro = e.smart;
   const total = e.rows.reduce((a, r) => a + (r.t.duration || 0), 0);
   $("#edMeta").textContent = `${plural(e.rows.length, "track")} · ${fmtLong(total)}${e.shared ? ` · shared by ${e.shared.from}${e.shared.mode === "full" ? ", full rights" : ro ? ", to listen to" : ""}` : ro ? " · smart playlist, read-only" : ""}${e.pid ? "" : " · not in Plex yet"}`;
-  $("#edPlex").innerHTML = e.pid ? plexLink(plexPlaylistUrl(e.pid)) : "";
+  $("#edPlex").innerHTML = e.pid ? plexLink(plexPlaylistUrl(e.pid)).replace("⇱ Plex", "Open In Plex Web ↗") : "";
   pinBtn("#edPin", e.pid);
   const notFull = !!e.shared && e.shared.mode !== "full";
   $("#edDetails").hidden = !e.pid || notFull;          // (its name, poster and blurb: its owner's, unless full rights)
@@ -4400,7 +4400,7 @@ function renderEditor(rowsToo = true) {
   const bin = $("#btnDeletePl"), binLabel = e.shared ? "Remove From My Playlists…" : "Delete Playlist…";
   bin.hidden = !e.pid || (ro && !e.shared);
   bin.disabled = ro && !e.shared;
-  bin.title = binLabel; bin.setAttribute("aria-label", binLabel.replace("…", ""));
+  bin.textContent = binLabel;
   $("#btnUndo").disabled = ro || !e.hist.length;
   $("#btnRedo").disabled = ro || !e.fut.length;
   const dirty = isDirty(), syncDirty = plsDirty();
@@ -4424,6 +4424,7 @@ function renderEditor(rowsToo = true) {
     $("#edDirty").textContent = "Unsaved: " + bits.join(", ");
   }
   $("#edDirty").hidden = !dirty;
+  arOdd("#edActs");
   plsRender();
 
   const n = $("#edNotice");
@@ -4565,8 +4566,8 @@ $("#tbody").addEventListener("dragover", (ev) => {
   clearDrop();
   const r = tr.getBoundingClientRect();
   tr.classList.add(ev.clientY < r.top + r.height / 2 ? "drop-before" : "drop-after");
-  const w = $("#tblWrap").getBoundingClientRect();
-  if (ev.clientY < w.top + 40) $("#tblWrap").scrollTop -= 20; else if (ev.clientY > w.bottom - 40) $("#tblWrap").scrollTop += 20;
+  const sc = scrollerOf($("#tblWrap")), w = sc.getBoundingClientRect();
+  if (ev.clientY < w.top + 40) sc.scrollTop -= 20; else if (ev.clientY > w.bottom - 40) sc.scrollTop += 20;
 });
 $("#tbody").addEventListener("dragend", () => { dragUids = null; clearDrop(); });
 $("#tbody").addEventListener("drop", (ev) => {
@@ -4620,15 +4621,21 @@ function hdStart(h, ev) {
   try { h.setPointerCapture(ev.pointerId); } catch {}   // the finger may have lifted just now
   document.body.classList.add("dragging");
   hd.timer = setInterval(() => {  // auto-scroll near the edges
-    const w = $("#tblWrap").getBoundingClientRect();
-    if (hd.y < w.top + 50) $("#tblWrap").scrollTop -= 14; else if (hd.y > w.bottom - 50) $("#tblWrap").scrollTop += 14;
+    const sc = scrollerOf($("#tblWrap")), w = hdBox();
+    if (hd.y < w.top + 50) sc.scrollTop -= 14; else if (hd.y > w.bottom - 50) sc.scrollTop += 14;
     hdTarget();
   }, 30);
 }
+// where the songs show: on a phone, between what stays at the top (pagehead.js) and the selection bar along the bottom
+function hdBox() {
+  const r = scrollerOf($("#tblWrap")).getBoundingClientRect(), bar = $("#selBar").getBoundingClientRect();
+  return { left: r.left, width: r.width, top: isPhone() ? Math.max(r.top, $("#viewEditor .ph-bar").getBoundingClientRect().bottom) : r.top,
+    bottom: isPhone() && bar.height ? Math.min(r.bottom, bar.top) : r.bottom };
+}
 function hdTarget() {
   clearDrop();
-  const w = $("#tblWrap").getBoundingClientRect();
-  const el = document.elementFromPoint(w.left + w.width / 2, Math.min(Math.max(hd.y, w.top + 1), w.bottom - 1));
+  const w = hdBox(), rows = $("#tbody").getBoundingClientRect();   // (past either end of the songs: the first or last of them)
+  const el = document.elementFromPoint(w.left + w.width / 2, Math.min(Math.max(hd.y, w.top + 1, rows.top + 1), w.bottom - 1, rows.bottom - 1));
   const tr = el?.closest("#tbody tr[data-uid]");
   hd.target = null;
   if (!tr || hd.moving.has(+tr.dataset.uid)) return;
@@ -5351,11 +5358,12 @@ function showDrawerTab(tab) {
   else { $("#tabBrowse").hidden = true; $("#searchBox").focus(); }
 }
 // One browser, moved between the home page and the Add tracks drawer, so it keeps its place.
+const brScroll = () => scrollerOf($("#brBody")).scrollTop;      // (pagehead.js)
 function mountBrowse(where) {
   const pane = $("#tabBrowse");
   const host = where === "home" ? $("#homeBrowse") : $("#drawer");
   if (pane.parentNode !== host) {
-    const scroll = $("#brBody").scrollTop;
+    const scroll = brScroll();
     host.appendChild(pane);
     S.br.stack[S.br.stack.length - 1].scroll = scroll;
   }
@@ -5370,7 +5378,7 @@ async function brGet(path) {
 function brGo(level) {
   const top = S.br.stack[S.br.stack.length - 1];
   if (top.view === level.view && top.key === level.key) return;   // (clicked again while it loads)
-  top.scroll = $("#brBody").scrollTop;
+  top.scroll = brScroll();
   S.br.stack.push(level); renderBrowse(0);
 }
 function brBack(depth) { S.br.stack.length = depth + 1; renderBrowse(); }
@@ -5423,6 +5431,7 @@ async function renderBrowse1(scroll) {
   if (seq !== S.br.seq) return;
   const typing = window.ArtistFind?.hold();
   body.innerHTML = html;
+  phWrap(body);                        // (its top apart from what scrolls under it: pagehead.js)
   topSearchShow();
   if (cur.view === "artist" && !S.br.failed && !S.pickFor && playerBrowse()) {
     window.TopTracks?.show(cur.key, body);   // (their most popular songs, under the header: toptracks.js)
@@ -5434,7 +5443,7 @@ async function renderBrowse1(scroll) {
   else if (tdrOnPage()) tdrWatchShown();
   window.ArtistFind?.show(cur, body);   // (an artist's page: the box that searches only theirs, artistfind.js)
   typing?.();
-  body.scrollTop = scroll ?? cur.scroll ?? 0;
+  scrollerOf(body).scrollTop = scroll ?? cur.scroll ?? 0;
   if ($("#tabBrowse").parentNode === $("#homeBrowse")) navRecord();  // a page of its own (not Add tracks)
   if (cur.focus) {   // came from a track's title: show that track
     const li = body.querySelector(`.play[data-play="${cur.focus}"]`)?.closest("li");
@@ -5730,13 +5739,6 @@ function brSearch(d, q) {
     (typeof ytmFindSlot === "function" ? ytmFindSlot(q) : "");   // (YouTube Music's: ytmfind.js)
 }
 
-// the top of an artist's page, one for the library's, Tidal's (tidal.js) and YouTube Music's (ytmfind.js): the picture
-// with the name beside it (sub: the service's badge, the listeners), then the buttons across the page, all one size
-// (30 Dec 2026, the owner's ask: the picture had a column to itself with the buttons squeezed in beside it).
-// play: the Play row, above the others. style.css .ar-head. An album's page on each of the three has it too (the owner's
-// ask, the same day), its buttons in one order: Open In Plex, Add To Playlist, what's done to it, then where else it is
-const arHead = (pic, name, sub, acts, play = "") => `<div class="br-head ar-head"><div class="ar-in">${pic}<div class="meta"><strong>${esc(name)}</strong>${sub}</div>` +
-  (play || acts ? `<div class="ar-btns">${play}${acts ? `<div class="ar-acts">${acts}</div>` : ""}</div>` : "") + `</div></div>`;
 function brArtist(d) {
   const player = !S.pickFor && playerBrowse();
   return arHead(art(d.artist.thumb, "round big"), d.artist.title, "",
@@ -5904,12 +5906,12 @@ function pullToRefresh(body, place, what, busyText, run) {
   let y0 = null, dy = 0, busy = false;
   const show = (h, text) => { tip.style.height = h + "px"; tip.textContent = text; tip.classList.toggle("on", h > 0); };
   body.addEventListener("touchstart", (e) => {
-    y0 = !busy && body.scrollTop <= 0 && e.touches.length === 1 && !S.offline && what() ? e.touches[0].clientY : null; dy = 0;
+    y0 = !busy && scrollerOf(body).scrollTop <= 0 && e.touches.length === 1 && !S.offline && what() ? e.touches[0].clientY : null; dy = 0;
   }, { passive: true });
   body.addEventListener("touchmove", (e) => {
     if (y0 == null) return;
     dy = e.touches[0].clientY - y0;
-    if (dy <= 0 || body.scrollTop > 0) { show(0, ""); return; }
+    if (dy <= 0 || scrollerOf(body).scrollTop > 0) { show(0, ""); return; }
     const h = Math.min(PULL + 16, dy * 0.5);
     show(h, h >= PULL ? `Let go to refresh ${what()}` : `Pull to refresh ${what()}`);
   }, { passive: true });

@@ -260,11 +260,11 @@ async function bkHomePage() {
   return `<div class="bk-head"><h2>${bkName()}</h2><span class="muted small">Signed in to Audiobookshelf as ${esc(h.user)} · <button type="button" class="link-btn" data-bksignout>Sign Out</button>${S.bk.st.audible || S.bk.st.owner ? ` · <button type="button" class="link-btn" data-bkgo="audible" title="Link your Audible account: its books download into the library">Audible</button>` : ""}</span></div>${bkNote()}` +
     (h.going.length ? `<h4 class="br-sec">Continue listening</h4><div class="bk-list">${h.going.map((b) => bkRow(b)).join("")}</div>` : "") +
     (Offline.books().length ? `<h4 class="br-sec">On This Device</h4><div class="bk-list">${Offline.books().map((l) => bkRow(l.book)).join("")}</div>` : "") +
-    (S.bk.lib ? `<div class="bk-tools"><h4 class="br-sec" id="bkCount"></h4>${libs}` +
+    (S.bk.lib ? `<div class="ph"><div class="ph-bars"><div class="bk-tools"><h4 class="br-sec" id="bkCount"></h4>${libs}` +
       `<div class="seg bk-view" role="group" aria-label="Show"><button type="button" data-bkview="books">Books</button><button type="button" data-bkview="series">Series</button><button type="button" data-bkview="mine">My Books</button></div>` + (typeof vmBtn === "function" ? vmBtn("books") : "") +
       `<select id="bkSort" aria-label="Sort"></select><select id="bkMineSer" aria-label="Series" hidden></select>` +
-      `<input id="bkFind" type="search" placeholder="Title, author, narrator or series" value="${esc(S.bk.q)}">` +
       (h.admin ? bkScanBtn() : "") + `</div>` +
+      `<div class="ph-bar"><input id="bkFind" type="search" placeholder="Title, author, narrator or series" value="${esc(S.bk.q)}">${phBtn()}</div></div></div>` +
       `<div id="bkResults" class="bk-results"></div>`
       : `<p class="muted">Your Audiobookshelf account has no book libraries.</p>`);
 }
@@ -349,11 +349,11 @@ function bkSeriesPage(s) {
   // what to play: the one they're part way through, else the first they haven't finished
   const next = s.books.find(bkGoing) || s.books.find((b) => !b.finished);
   const done = s.books.filter((b) => b.finished).length;
-  return `<div class="br-head al-head bk-book">${bkArt(s.books[0]?.id, 480, "big")}<div class="meta"><div class="title-row"><strong>${esc(s.name || "Series")}</strong></div>` +
+  return arHead(bkArt(s.books[0]?.id, 480, "big"), s.name || "Series",
     `<div>${esc([...new Set(s.books.map((b) => b.author).filter(Boolean))].join(", "))}</div>` +
-    `<div class="muted small">${esc([plural(s.books.length, "book"), s.duration ? fmtLong(s.duration * 1000) : "", done ? `${done} finished` : ""].filter(Boolean).join(" · "))}</div></div>` +
-    `<div class="row pv-actions">${next ? `<button class="primary" data-bkplay="${esc(next.id)}" title="${esc(next.title)}">▶ ${bkGoing(next) ? "Resume" : done ? "Next Book" : "Play"}</button>` : ""}` +
-    `${s.books.length ? bkStarSeries(s.id || S.bk.id, s.books.map((b) => b.id), true) : ""}</div></div>` +
+    `<div class="muted small">${esc([plural(s.books.length, "book"), s.duration ? fmtLong(s.duration * 1000) : "", done ? `${done} finished` : ""].filter(Boolean).join(" · "))}</div>`,
+    s.books.length ? bkStarSeries(s.id || S.bk.id, s.books.map((b) => b.id), true) : "",
+    next ? `<div class="row pv-actions"><button class="primary" data-bkplay="${esc(next.id)}" title="${esc(next.title)}">▶ ${bkGoing(next) ? "Resume" : done ? "Next Book" : "Play"}</button></div>` : "") +
     `<div class="bk-list bk-one">${s.books.map((b) => bkRow(b, true)).join("")}</div>`;
 }
 
@@ -368,16 +368,17 @@ function bkBookPage(b) {
   const chap = (c, i) => `<li data-bkat="${c.start}"><span class="br-n">${i + 1}</span><div class="meta"><div>${esc(c.title || `Chapter ${i + 1}`)}</div></div>` +
     `<span class="muted small">${fmtDur(c.start * 1000) || "0:00"}</span>${b.at >= c.start && (i + 1 >= b.chapters.length || b.at < b.chapters[i + 1].start) && going ? `<span class="bk-here" title="You're here">●</span>` : ""}` +
     `<button class="play" data-bkat="${c.start}" title="Play from here" aria-label="Play from here">${BK_PLAY}</button></li>`;
-  return `<div class="br-head al-head bk-book">${bkArt(b.id, 480, "big")}<div class="meta"><div class="title-row"><strong>${esc(b.title)}</strong></div>` +
+  const main = (audio ? `<button class="primary" data-bkplay="${esc(b.id)}">▶ ${going ? "Resume" : b.finished ? "Play Again" : "Play"}</button>` : "") +
+    (going && audio ? `<button data-bkat="0">From the Start</button>` : "") + read + bkDlBtn(b);
+  return arHead(bkArt(b.id, 480, "big"), b.title,
     `<div>${esc(b.author)}</div>` +
     `<div class="muted small">${esc([b.narrator && "Read by " + b.narrator, b.series, b.year].filter(Boolean).join(" · "))}</div>` +
     `<div class="muted small bk-sub">${bkBar(b)}${audio ? esc(fmtLong(b.duration * 1000)) : `Ebook (${esc(bkFmt(eb?.format))})`}${going ? " · " + esc(bkLeft(b)) : b.finished ? " · finished" : ""}` +
-    `${audio && eb ? ` · ebook too (${esc(bkFmt(eb.format))})` : ""}</div></div>` +
-    `<div class="row pv-actions">${audio ? `<button class="primary" data-bkplay="${esc(b.id)}">▶ ${going ? "Resume" : b.finished ? "Play Again" : "Play"}</button>` : ""}` +
-    (going && audio ? `<button data-bkat="0">From the Start</button>` : "") + read +
-    (noServer() ? "" : bkMineBtn(!!b.mine) +
-    `<button data-bkfin="${b.finished ? 0 : 1}" title="${b.finished ? "Finished. Click to mark it not finished (where you're up to stays)" : "Mark it finished in Audiobookshelf (it's done by itself when you listen to the end)"}">${b.finished ? "Finished ✓" : "Mark Finished"}</button>` + dl) +
-    bkDlBtn(b) + `</div><div id="bkRead" class="bk-read" hidden></div></div>` +
+    `${audio && eb ? ` · ebook too (${esc(bkFmt(eb.format))})` : ""}</div>`,
+    noServer() ? "" : bkMineBtn(!!b.mine) +
+      `<button data-bkfin="${b.finished ? 0 : 1}" title="${b.finished ? "Finished. Click to mark it not finished (where you're up to stays)" : "Mark it finished in Audiobookshelf (it's done by itself when you listen to the end)"}">${b.finished ? "Finished ✓" : "Mark Finished"}</button>` + dl,
+    main ? `<div class="row pv-actions">${main}</div>` : "",
+    { more: `<div id="bkRead" class="bk-read" hidden></div>`, ...(b.chapters.length > 1 ? {} : { find: false }) }) +
     (b.description ? `<p class="pv-blurb muted bk-blurb">${esc(b.description)}</p>` : "") +
     (b.chapters.length ? `<h4 class="br-sec">Chapters <span class="muted small">${b.chapters.length}</span></h4><ul class="results bk-chapters">${b.chapters.map(chap).join("")}</ul>` : "") +
     (!audio && eb?.format === "epub" ? `<div id="bkToc"></div>` : "");

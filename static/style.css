@@ -110,39 +110,39 @@ input:focus, select:focus, button:focus-visible { outline: 2px solid var(--accen
    where the list is a page (.side.vm-on: a phone's, or a computer's full window). */
 .side:not(.vm-on) .js-vm[data-vm="pl"] { display: none; }
 .js-vm svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-body[data-vm-lib="list"] #brBody { display: block; }
+body[data-vm-lib="list"] :is(#brBody:not(.br-paged), #brBody > .br-in) { display: block; }
 body[data-vm-books="list"] .bk-list { grid-template-columns: minmax(0, 1fr); }
 body[data-vm-pl="list"] .side.vm-on .pl-list { grid-template-columns: minmax(0, 1fr); }
 body[data-vm-pl="list"] .side.vm-on .pl-list .pl-art { width: 40px; height: 40px; }
-body[data-vm-lib="grid"] #brBody, body[data-vm-lib="large"] #brBody,
+body[data-vm-lib="grid"] :is(#brBody:not(.br-paged), #brBody > .br-in), body[data-vm-lib="large"] :is(#brBody:not(.br-paged), #brBody > .br-in),
 body[data-vm-books="grid"] .bk-list, body[data-vm-books="large"] .bk-list,
 body[data-vm-pl="grid"] .side.vm-on .pl-list, body[data-vm-pl="large"] .side.vm-on .pl-list {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px 12px; align-content: start; }
-body[data-vm-lib="large"] #brBody, body[data-vm-books="large"] .bk-list, body[data-vm-pl="large"] .side.vm-on .pl-list {
+body[data-vm-lib="large"] :is(#brBody:not(.br-paged), #brBody > .br-in), body[data-vm-books="large"] .bk-list, body[data-vm-pl="large"] .side.vm-on .pl-list {
   grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px 16px; }
 @media (max-width: 520px) {
-  body[data-vm-lib="grid"] #brBody, body[data-vm-books="grid"] .bk-list, body[data-vm-pl="grid"] .side.vm-on .pl-list {
+  body[data-vm-lib="grid"] :is(#brBody:not(.br-paged), #brBody > .br-in), body[data-vm-books="grid"] .bk-list, body[data-vm-pl="grid"] .side.vm-on .pl-list {
     grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
-  body[data-vm-lib="large"] #brBody, body[data-vm-books="large"] .bk-list, body[data-vm-pl="large"] .side.vm-on .pl-list {
+  body[data-vm-lib="large"] :is(#brBody:not(.br-paged), #brBody > .br-in), body[data-vm-books="large"] .bk-list, body[data-vm-pl="large"] .side.vm-on .pl-list {
     grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
 }
 /* (headings, notes and song lists across the whole width) */
-:is(body[data-vm-lib="grid"], body[data-vm-lib="large"]) #brBody > :not(.br-row),
+:is(body[data-vm-lib="grid"], body[data-vm-lib="large"]) :is(#brBody:not(.br-paged), #brBody > .br-in) > :not(.br-row),
 :is(body[data-vm-pl="grid"], body[data-vm-pl="large"]) .side.vm-on .pl-list > :is(.group, .group-note, .sh-owner) { grid-column: 1 / -1; }
 /* a card: the picture across the top, the name under it, its buttons below */
-:is(body[data-vm-lib="grid"], body[data-vm-lib="large"]) #brBody > .br-row,
+:is(body[data-vm-lib="grid"], body[data-vm-lib="large"]) :is(#brBody:not(.br-paged), #brBody > .br-in) > .br-row,
 :is(body[data-vm-books="grid"], body[data-vm-books="large"]) .bk-list > .br-row,
 :is(body[data-vm-pl="grid"], body[data-vm-pl="large"]) .side.vm-on .pl-list > li:not(.group):not(.group-note):not(.sh-owner) {
   flex-wrap: wrap; justify-content: center; align-content: start; gap: 4px 6px; padding: 8px; border-bottom: 0; border-radius: 8px;
   text-align: center; position: relative; }
-:is(body[data-vm-lib="grid"], body[data-vm-lib="large"]) #brBody > .br-row > :is(.art, .art-pw, .meta),
+:is(body[data-vm-lib="grid"], body[data-vm-lib="large"]) :is(#brBody:not(.br-paged), #brBody > .br-in) > .br-row > :is(.art, .art-pw, .meta),
 :is(body[data-vm-books="grid"], body[data-vm-books="large"]) .bk-list > .br-row > :is(.art, .meta),
 :is(body[data-vm-pl="grid"], body[data-vm-pl="large"]) .side.vm-on .pl-list > li > :is(.pl-art, .t) { flex: 0 0 100%; min-width: 0; }
-:is(body[data-vm-lib="grid"], body[data-vm-lib="large"]) #brBody > .br-row :is(.art, .art-pw),
+:is(body[data-vm-lib="grid"], body[data-vm-lib="large"]) :is(#brBody:not(.br-paged), #brBody > .br-in) > .br-row :is(.art, .art-pw),
 :is(body[data-vm-books="grid"], body[data-vm-books="large"]) .bk-list > .br-row .art,
 :is(body[data-vm-pl="grid"], body[data-vm-pl="large"]) .side.vm-on .pl-list > li .pl-art { width: 100%; height: auto; aspect-ratio: 1; }
-:is(body[data-vm-lib="grid"], body[data-vm-lib="large"]) #brBody > .br-row .art-pw .art { height: 100%; }
-:is(body[data-vm-lib="grid"], body[data-vm-lib="large"]) #brBody > .br-row .chev,
+:is(body[data-vm-lib="grid"], body[data-vm-lib="large"]) :is(#brBody:not(.br-paged), #brBody > .br-in) > .br-row .art-pw .art { height: 100%; }
+:is(body[data-vm-lib="grid"], body[data-vm-lib="large"]) :is(#brBody:not(.br-paged), #brBody > .br-in) > .br-row .chev,
 :is(body[data-vm-books="grid"], body[data-vm-books="large"]) .bk-list > .br-row .chev { display: none; }
 :is(body[data-vm-pl="grid"], body[data-vm-pl="large"]) .side.vm-on .pl-list > li .n { margin-left: 0; }
 /* (a playlist's pin and its ⋮ on the picture's corners) */
@@ -178,11 +178,7 @@ main { flex: 1; min-width: 0; display: flex; }
 .empty-state { align-items: center; justify-content: center; color: var(--muted); }
 .ed-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .ed-head h2 { margin: 0; font-size: 18px; }
-.ed-art { width: 44px; height: 44px; border-radius: 6px; object-fit: cover; flex: none; background: var(--panel2); cursor: pointer; }
-.ed-actions { display: flex; gap: 6px; align-items: center; }
-.title-input { font-size: 18px; font-weight: 650; border-color: transparent; background: transparent; min-width: 200px; flex: 0 1 420px; }
 @supports (field-sizing: content) {               /* as wide as the name, leaving the buttons room on one line */
-  .title-input { field-sizing: content; flex: 0 1 auto; min-width: 160px; max-width: 420px; }
 }
 .title-input:hover { border-color: var(--line); }
 .dirty { color: var(--warn); font-weight: 600; }
@@ -190,12 +186,10 @@ main { flex: 1; min-width: 0; display: flex; }
 .notice.bad { background: var(--chip-none); }
 .notice.good { background: var(--chip-exact); }
 .toolbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.toolbar input[type=search] { width: 220px; }
 .selbar { display: flex; gap: 6px; align-items: center; background: var(--accent-soft); padding: 6px 10px; border-radius: 8px; flex-wrap: wrap; }
 .selbar span { font-weight: 600; margin-right: 6px; }
 .selbar.empty { visibility: hidden; }
 .find-row { display: flex; gap: 8px; align-items: center; }
-.find-row #rowFilter { width: 240px; flex: none; }
 .find-row .selbar { flex: 1; padding: 3px 10px; }
 
 .table-wrap { flex: 1; overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); min-height: 200px; }
@@ -470,9 +464,9 @@ a.yt-play:hover { color: var(--text); }
 .home-browse { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .home-browse .drawer-pane { gap: 10px; }
 .home-browse .br-find { max-width: 360px; }
-.home-browse .br-body { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); column-gap: 18px; align-content: start; }
-.home-browse .br-body > :not(.br-row) { grid-column: 1 / -1; }
-.home-browse .br-body > ul.results { max-width: 900px; overflow: visible; }
+.home-browse :is(.br-body:not(.br-paged), .br-in) { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); column-gap: 18px; align-content: start; }
+.home-browse :is(.br-body:not(.br-paged), .br-in) > :not(.br-row) { grid-column: 1 / -1; }
+.home-browse :is(.br-body:not(.br-paged), .br-in) > ul.results { max-width: 900px; overflow: visible; }
 .lib-link { display: flex; justify-content: space-between; margin: 0 10px 6px; padding: 7px 10px; font-weight: 600; text-align: left; }
 body:not(.m-detail) .lib-link, .lib-link.on { background: var(--accent-soft); border-color: var(--accent); }
 .results li.br-disc { color: var(--muted); font-size: 12px; font-weight: 600; padding-top: 10px; }
@@ -662,14 +656,6 @@ body:has(.player:not([hidden])) .toast { bottom: 84px; }
   button { padding: 7px 12px; }
   .hide-m { display: none !important; }
   .show-m { display: inline; }
-  .t-icons .sq-btn.show-m { display: inline-grid; }
-  .title-row { flex-wrap: wrap; row-gap: 6px; }   /* the icons under the title (it has the width) */
-  .title-row > h2, .title-row > strong { flex-basis: 100%; }
-  /* the icons under the title: bigger and further apart, for a finger */
-  .title-row .t-icons { flex: 1 1 100%; min-width: 0; flex-wrap: wrap; gap: 12px; }
-  .t-icons button.sq-btn { width: 38px; height: 38px; }
-  .t-icons button.sq-btn svg { width: 19px; height: 19px; }
-  .title-row .t-icons .ext-btn { height: 38px; padding: 0 14px; }
   .top { padding: 8px 12px; gap: 6px; }
   .lib-status { display: none; }
 
@@ -700,24 +686,14 @@ body:has(.player:not([hidden])) .toast { bottom: 84px; }
   .queue { left: 0; right: 0; width: auto; bottom: 100%; max-height: 70vh; border-radius: 12px 12px 0 0; }
   .p-seek { grid-area: seek; }
   body:has(.player:not([hidden])) .toast { bottom: 110px; }
-  .home-browse .br-body { grid-template-columns: minmax(0, 1fr); }
+  .home-browse :is(.br-body:not(.br-paged), .br-in) { grid-template-columns: minmax(0, 1fr); }
 
   .view { padding: 10px 12px; gap: 8px; }
-  .title-input { flex: 1 1 100%; font-size: 17px; padding-left: 2px; }
-  .ed-actions { flex: 1 1 100%; }
-  .ed-head .title-input { flex: 1 1 calc(100% - 50px); max-width: none; order: -2; }
-  .ed-head .ed-art { order: -3; width: 36px; height: 36px; }
-  .ed-head:has(.ed-art:not([hidden])) .title-input { flex-basis: calc(100% - 100px); }
-  .ed-head .bin { order: -1; }
   .find-row { display: contents; }               /* the find box full width; the selection bar goes to the bottom */
-  .find-row #rowFilter { width: auto; }
   .find-row .selbar { flex: none; padding: 6px 10px; }
-  .ed-actions button { flex: 1 1 auto; padding: 6px 6px; white-space: nowrap; }
-  #edMeta { flex: 1 1 auto; font-size: 13px; }
   .toolbar { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; }
   .toolbar > * { flex: none; }
   .toolbar .spacer { display: none; }
-  .toolbar input[type=search] { width: 170px; }
   .foot { flex-wrap: wrap; }
 
   /* tracks as two-line cards */
@@ -815,10 +791,6 @@ body.mode-edit .play-only { display: none !important; }
 /* Edit Mode's switch (2026-11-18): the playlist lines with a pencil, by the Filter box and on a
    playlist's page. On, it's filled with the accent so a glance says which side you're on. The
    icon has more in it than its neighbours, so it's drawn a little finer, not heavier. */
-button.icon.em-btn.on, button.sq-btn.em-btn.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-button.icon.em-btn.on:hover:not(:disabled), button.sq-btn.em-btn.on:hover:not(:disabled) { color: var(--accent-ink); border-color: var(--accent); }
-.em-btn.on svg { fill: none; }                     /* (not the filled-in look .sq-btn.is-on has) */
-button.icon.em-btn.on::after { display: none; }    /* (the accent fill says it, without the dot) */
 /* (no editing without a connection, and a service's playlists are view-only) */
 body.offline #btnEditMode, body.mode-tidal #btnEditMode { display: none !important; }
 /* In Edit Mode the switch is one more on that row, so where the list is narrow - a phone, or the
@@ -868,46 +840,19 @@ body.offline:not(.has-local) .mode-switch > button[data-app="lib"] { display: no
 
 /* view-only playlist */
 /* (its top is laid out as an artist's and an album's: .ar-head) */
-.pv-links { display: flex; gap: 4px 0; align-items: baseline; flex-wrap: wrap; }
-/* a dot between the links (any shown after one already shown) */
-.pv-links > :not([hidden]):not(:empty) ~ :not([hidden]):not(:empty)::before { content: "\00b7"; display: inline-block; padding: 0 8px; color: var(--muted); text-decoration: none; }
 /* (a message's button that opens the setting it names: app.js sayHtml) */
 .set-go { display: block; margin-top: 8px; color: var(--text); }
 button.link-btn { border: 0; background: none; padding: 0; color: var(--accent); font: inherit; }
 /* (2026-11-21: the links under a page's title - Add to Playlist, Get Info, Edit Album, Share, Find On
    Tidal, Open on Tidal - are buttons, as the ones beside them, rather than links with dots between) */
-.pv-links { gap: 6px; align-items: center; margin-top: 2px; }
-.pv-links > *::before { content: none !important; }   /* (no dots: the gap does it) */
-.pv-links > button.link-btn, .pv-links > a { border: 1px solid var(--line); background: var(--panel); color: var(--text);
-  border-radius: 6px; padding: 5px 11px; margin: 0; font-size: inherit; line-height: 1.3; text-decoration: none; white-space: nowrap; cursor: pointer; }
-.pv-links > button.link-btn:hover, .pv-links > a:hover { border-color: var(--accent); }
-.pv-links > button.link-btn.is-fav { color: var(--accent); }
 /* Add to Playlist's icon (2026-12-04): a list with a plus, before the words (or alone, on a phone's song rows) */
 svg.pl-add-ico { width: 1.2em; height: 1.2em; vertical-align: -0.25em; margin-right: 5px; fill: none; stroke: currentColor;
   stroke-width: 2; stroke-linecap: round; flex: none; }
 .ghost.small > svg.pl-add-ico { margin-right: 0; }
-/* by a title: small square icon buttons (Favourite, Pin, Edit) and "⇱ Plex", as the player's */
-.title-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.title-row > h2, .title-row > strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.t-icons { display: inline-flex; align-items: center; gap: 6px; flex: none; }
-.t-icons:empty { display: none; }
-button.sq-btn { display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; background: transparent; color: var(--muted); }
-button.sq-btn:hover:not(:disabled) { color: var(--text); }
-button.sq-btn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-button.sq-btn.is-on { color: var(--accent); border-color: var(--accent); }
-button.sq-btn.is-on svg { fill: currentColor; }
-.sq-btn.show-m { display: none; }   /* (phone only: shown below) */
 .ext-btn { display: inline-flex; align-items: center; height: 28px; box-sizing: border-box; padding: 0 10px; border: 1px solid var(--line); border-radius: 6px;
   color: var(--text); text-decoration: none; font-size: 13px; font-weight: 400; white-space: nowrap; }
 .ext-btn:hover { border-color: var(--accent); }
-.t-icons a.ext-btn { color: var(--text); text-decoration: none; }   /* (not as the links around it) */
 button.link-btn:hover { text-decoration: underline; }
-/* an album in the Music Library, the same way */
-.br-head.al-head { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "art meta" "art actions"; column-gap: 12px; align-items: end; }
-.al-head > .art { grid-area: art; align-self: center; }
-.al-head .meta { grid-area: meta; }
-.al-head .pv-actions { grid-area: actions; align-self: start; margin-bottom: 0; }
-.al-head button { margin-top: 0; }
 /* the playlist's description from Plex: its first line, all of it when clicked */
 .pv-blurb { flex: none; margin: 12px 0 0; max-width: 80ch; font-size: 13.5px; line-height: 1.5; white-space: pre-line; cursor: pointer;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; line-clamp: 1; overflow: hidden; }
@@ -1330,17 +1275,13 @@ body.np-open .toast { bottom: 18px; }
   .mode-switch { flex: none; }
   .mode-switch button { padding: 5px 9px; }
   .top { gap: 4px; }
-  .home-browse .br-body > * { min-width: 0; }
+  .home-browse :is(.br-body:not(.br-paged), .br-in) > * { min-width: 0; }
   .top .nav-btns button { width: 28px; height: 28px; }
-  .al-head .pv-actions { margin-top: 10px; gap: 6px; flex-wrap: nowrap; }
-  .br-head.al-head { grid-template-areas: "art meta" "actions actions"; align-items: center; }
-  .al-head > .art.big { width: 72px; height: 72px; }
   .pv-actions button { flex: 1 1 auto; min-width: 0; padding: 6px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   /* a download under way: its button on a row of its own, so "Downloading 3 of 10… (stop)" shows whole */
   .pv-actions:has(> button.dl-going) { flex-wrap: wrap !important; }
   .pv-actions > button.dl-going { flex: 1 1 100%; order: 99; }
   #viewPlaylist .toolbar { flex-wrap: wrap; overflow: visible; }
-  #viewPlaylist .toolbar input[type=search] { flex: 1 1 100%; width: auto; }
   #pvTbl thead { display: none; }
   #pvTbl, #pvTbl tbody { display: block; }
   /* the number column as wide as the list's longest number (--pv-dig, its digits: app.js), so a
@@ -1568,7 +1509,6 @@ button.r-where:hover span:not(.r-caret) { text-decoration: underline; }
 .bk-head h2 { margin: 0; }
 .bk-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
 .bk-tools .br-sec { margin: 0 auto 0 0; }
-.bk-tools input[type=search] { width: 200px; max-width: 100%; }
 .bk-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); column-gap: 18px; }
 .bk-row .art { width: 56px; height: 56px; }
 .bk-row button.play { flex: none; padding: 8px 10px; }
@@ -1581,8 +1521,6 @@ button.r-where:hover span:not(.r-caret) { text-decoration: underline; }
 .bk-read .bk-read-bar { width: 140px; }
 /* (in a book's header grid: under the buttons, beside the cover; on a phone the full width, as the
    buttons are. Left to itself it went in the cover's column and widened it, squeezing the title) */
-.al-head .bk-read { grid-column: 2; min-width: 0; }
-@media (max-width: 820px) { .al-head .bk-read { grid-column: 1 / -1; } }
 .tr-h { margin: 14px 0 2px; font-size: 14px; }
 .tr-people { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 6px; }
 .tr-who { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
@@ -1610,7 +1548,6 @@ button.r-where:hover span:not(.r-caret) { text-decoration: underline; }
 .pb-row { display: flex; align-items: center; gap: 10px; justify-content: space-between; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; }
 .pb-who { min-width: 0; overflow-wrap: anywhere; }
 .pb-row button { flex: none; }
-.bk-book .art.big { width: 160px; height: 160px; }
 .bk-blurb { white-space: pre-line; max-width: 760px; }
 .bk-chapters { max-width: 760px; overflow: visible; }
 .bk-chapters li { cursor: pointer; }
@@ -1631,28 +1568,28 @@ button.r-where:hover span:not(.r-caret) { text-decoration: underline; }
 .ar-btns { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .ar-head .ar-btns > .pv-actions { margin: 0; gap: 6px; flex-wrap: wrap; }
 .ar-acts { display: flex; flex-wrap: wrap; gap: 6px; }
-.ar-acts > .fol-slot, .ar-acts > :is(#pvExt, #pvPlex) { display: contents; }      /* (Follow on a library artist's: tidal.js, ytmfind.js fill it in) */
+.ar-acts > .fol-slot, .ar-acts > :is(#pvExt, #pvPlex, #edPlex) { display: contents; }      /* (Follow on a library artist's: tidal.js, ytmfind.js fill it in) */
 .ar-head .ar-btns :is(button, a)[hidden] { display: none; }
 .ar-head .ar-btns :is(button, a) { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; height: 34px; min-height: 0;
   margin: 0; padding: 0 10px; border: 1px solid var(--line); border-radius: 6px; font-size: 14px; font-weight: 400; line-height: 1.2; white-space: nowrap; text-decoration: none; }
 .ar-head .ar-acts :is(button, a) { flex: 1 1 calc(50% - 3px); background: var(--panel); color: var(--text); }
-.ar-head .ar-acts:not(#pvActs) > :first-child:nth-last-child(odd) { flex-basis: 100%; }
-#pvActs.ar-odd > :nth-child(1 of button:not([hidden])) { flex-basis: 100%; }        /* (a playlist's has hidden ones: app.js renderPv says when) */
+.ar-head .ar-acts:not(.ar-acts.ar-hid) > :first-child:nth-last-child(odd) { flex-basis: 100%; }
+.ar-acts.ar-hid.ar-odd > :nth-child(1 of button:not([hidden])) { flex-basis: 100%; }        /* (a playlist's has hidden ones: app.js renderPv says when) */
 .ar-head .ar-btns > .pv-actions > button { flex: 1 1 0; min-width: max-content; overflow: visible; }
 .ar-head .ar-btns > .pv-actions > button.dl-going { flex: 1 1 100%; order: 99; }   /* (a download under way: its words on a row of their own) */
 .ar-head .ar-acts > [data-addall] { flex-basis: 100%; min-width: 0; }               /* (names the playlist being added to, which may be long) */
 .ar-long { overflow: hidden; text-overflow: ellipsis; }
 .ar-head .ar-btns button.primary { border-color: var(--accent); font-weight: 600; }
 .ar-head .ar-btns :is(button, a):hover:not(:disabled) { border-color: var(--accent); }
-.ar-head .ar-acts :is(.fol-btn.on, .is-on) { color: var(--accent); border-color: var(--accent); }
+.ar-head .ar-acts :is(.fol-btn.on, .is-on, [data-rd-days].on) { color: var(--accent); border-color: var(--accent); }
 @container arhead (max-width: 350px) { .ar-head .ar-btns :is(button, a) { padding: 0 4px; font-size: 13px; } .ar-acts svg.pl-add-ico { margin-right: 3px; } }   /* (still two to a row) */
 @container arhead (max-width: 310px) { .ar-head .ar-btns :is(button, a) { padding: 0 2px; font-size: 12.5px; } }
 @container arhead (min-width: 560px) {
   .ar-in { grid-template-rows: auto 1fr; column-gap: 16px; align-items: start; }
   .ar-in > .art.big { width: 96px; height: 96px; grid-row: 1 / span 2; }
   .ar-btns { grid-column: 2; }
-  .ar-head .ar-acts :is(button, a), .ar-head .ar-acts:not(#pvActs) > :first-child:nth-last-child(odd), .ar-head .ar-acts > [data-addall], .ar-head .ar-btns > .pv-actions > button, .ar-head .ar-btns > .pv-actions > button.dl-going { max-width: 100%; flex: 0 0 auto; height: 32px; padding: 0 11px; font-size: 13px; }
-  #pvActs.ar-odd > :nth-child(1 of button:not([hidden])) { flex-basis: auto; }   /* (by itself: an older browser that can't read it drops only this) */
+  .ar-head .ar-acts :is(button, a), .ar-head .ar-acts:not(.ar-acts.ar-hid) > :first-child:nth-last-child(odd), .ar-head .ar-acts > [data-addall], .ar-head .ar-btns > .pv-actions > button, .ar-head .ar-btns > .pv-actions > button.dl-going { max-width: 100%; flex: 0 0 auto; height: 32px; padding: 0 11px; font-size: 13px; }
+  .ar-acts.ar-hid.ar-odd > :nth-child(1 of button:not([hidden])) { flex-basis: auto; }   /* (by itself: an older browser that can't read it drops only this) */
 }
 /* an artist's Download Releases dialog (tidal.js adlOpen) */
 .adl-btn { margin-left: 6px; }
@@ -1695,12 +1632,6 @@ button.r-where:hover span:not(.r-caret) { text-decoration: underline; }
 .pv-blurb.bk-blurb { -webkit-line-clamp: 4; line-clamp: 4; }
 @media (max-width: 820px) {
   .bk-list { grid-template-columns: minmax(0, 1fr); }
-  .bk-book .art.big { width: 120px; height: 120px; }
-  /* a book has up to six buttons: onto as many rows as they need, each one's label whole */
-  .al-head.bk-book .pv-actions { flex-wrap: wrap; }
-  .al-head.bk-book .pv-actions button:not(.bk-mine):not(.dl-going) { flex: 1 1 auto; overflow: visible; text-overflow: clip; padding: 6px 10px; }
-  /* the main one (Carry On Reading, Play, Resume) across a row of its own, above the rest */
-  .al-head.bk-book .pv-actions > button.primary:not(.bk-mine):not(.dl-going) { flex: 1 1 100%; }
 }
 .dev-line.dev-off .dev-row { opacity: .5; }          /* stopped answering (switched off?) */
 .dev-ren { flex: none; margin-right: 8px; }
@@ -1884,11 +1815,9 @@ span.tdr-have[title] { color: var(--ok); margin: 0 2px 0 4px; }
    before a row's name and in the page header and breadcrumbs */
 .src-tag.in-row { margin: 0 6px 0 0; vertical-align: 1px; flex: none; }
 #brCrumbs .src-tag.in-row { margin: 0 0 0 6px; }
-.t-icons .src-tag.in-row { margin: 0; }
 /* the way to your own copy of one you have (tdrMine): a tick in a song's row, a button elsewhere */
 button.tdr-mine { flex: none; }
 button.tdr-have.tick { color: var(--ok); font-size: 15px; padding: 2px 6px; }
-.pv-links button.tdr-mine { margin-left: 8px; }
 .tdr-play { margin-left: 8px; white-space: nowrap; font-size: 12.5px; }
 .tdr-embed { position: fixed; right: 14px; bottom: 14px; width: 400px; max-width: calc(100vw - 28px); z-index: 9; background: var(--panel);
   border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 6px 24px rgba(0, 0, 0, .35); overflow: hidden; }
@@ -2255,10 +2184,6 @@ body.rd-open { overflow: hidden; }
 /* duplicate songs, on the StormAmp PC: a copy's file, opened in Explorer */
 .dup-reveal { display: block; text-align: left; padding: 0; color: var(--muted); }
 .dup-reveal:hover { color: var(--accent); text-decoration: underline; }
-/* desktop: a playlist's find box first, before Sort */
-@media (min-width: 821px) {
-  #viewPlaylist .toolbar > #pvFilter { order: -1; }
-}
 
 /* Books › Audible */
 .au-row { grid-template-columns: minmax(0, 1fr) auto; cursor: default; }
@@ -2276,10 +2201,6 @@ body.rd-open { overflow: hidden; }
 .bk-mine.on .bk-mine-i { color: var(--accent); }
 .bk-mine-l { margin-left: .35em; }
 .bk-read-note { flex-basis: 100%; margin-top: -4px; }
-@media (max-width: 520px) {
-  .bk-mine-l { display: none; }
-  .pv-actions button.bk-mine { flex: 0 0 auto; min-width: 44px; padding: 6px 12px; }
-}
 
 /* the cover while the page asks who's signed in (under the sign-in and Who's listening screens) */
 .boot { position: fixed; inset: 0; z-index: 19; background: var(--bg); display: flex; align-items: center; justify-content: center; }
@@ -2295,10 +2216,7 @@ html:has(> body > #boot), body:has(> #boot) { overflow: hidden; }
 .bk-row .bk-star:hover { color: var(--text); background: var(--panel2); }
 .bk-star.on, .bk-star.some { color: var(--accent); }
 .bk-star-ser .bk-mine-l { margin-left: .35em; }
-.pv-actions .bk-star-ser { font-size: inherit; }
-.pv-actions .bk-star-ser { white-space: nowrap; }
 #bkMineSer { max-width: 220px; }
-@media (max-width: 520px) { .pv-actions button.bk-star-ser { flex: 0 0 auto; min-width: 44px; padding: 6px 12px; } }
 
 /* Settings › Self-Hosted Services */
 .svc-list { display: grid; gap: 10px; }
@@ -2545,9 +2463,6 @@ input[type=search].sa-clr-hover { cursor: pointer; }
    icon at the row's end (app.js renderPvDownload "dl-short"); an update or a download under way
    still has its words on a row of its own. */
 @media (max-width: 820px) {
-  .al-head:not(.bk-book) .pv-actions { margin-top: 8px; gap: 6px; }
-  .al-head:not(.bk-book) .pv-actions > button { font-size: 14px; padding: 4px 10px; min-height: 34px; flex: 1 1 26%; }
-  .al-head:not(.bk-book) .pv-actions > button:not(.primary) { background: transparent; }
   /* a playlist's buttons on a phone, one row (21 Nov 2026): Play and Shuffle share the width, then three squares
      alike - Shuffle Settings, Add to Queue, Download. (Queue was a word, and with Shuffle Settings there too the
      download was pushed onto a row by itself.) */
@@ -2579,8 +2494,6 @@ button.addto.in { opacity: .55; }
    each row with a way into its info to fix its details */
 .rd-ico { font-size: 22px; display: inline-flex; align-items: center; justify-content: center;
           background: var(--accent-soft); color: var(--accent); }
-.rd-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 2px 4px 10px; }
-.rd-head .muted { flex: 1; min-width: 200px; }
 .rd-list { list-style: none; margin: 0; padding: 0; }
 .rd-item { display: flex; gap: 10px; align-items: center; padding: 7px 4px; border-bottom: 1px solid var(--line); }
 .rd-item.rd-pending { opacity: .8; }
@@ -2763,9 +2676,6 @@ body:has(#brMvOnly:not([hidden]) input:checked) :is(.tdr-lib, .ytm-lib) { displa
 .svc-fold:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
 .svc-chev { display: inline-block; width: 1.1em; color: var(--muted); }
 /* the search box on an artist's page (artistfind.js): while it has words, the rest of the page is hidden under it */
-.ar-find { padding: 2px 4px 8px; }
-.ar-find input { width: 100%; max-width: 420px; box-sizing: border-box; }
-.ar-find.on ~ :not(.ar-found) { display: none !important; }
 .ar-found:empty { display: none; }
 .home-browse .ar-found { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); column-gap: 18px; align-content: start; }
 .home-browse .ar-found:empty { display: none; }
@@ -2774,7 +2684,6 @@ body:has(#brMvOnly:not([hidden]) input:checked) :is(.tdr-lib, .ytm-lib) { displa
 .home-browse .ar-found > ul.results { max-width: 900px; overflow: visible; }
 body[data-vm-lib="list"] .home-browse .ar-found:not(:empty) { display: block; }
 @media (max-width: 820px) {
-  .ar-find input { max-width: none; font-size: 16px; }   /* (16px: an iPhone zooms the page in on a smaller one) */
   .home-browse .ar-found { grid-template-columns: minmax(0, 1fr); }
 }
 .ytm-song > button, .ytm-song > .link-btn { flex: none; }
@@ -2920,7 +2829,6 @@ body[data-vm-lib="list"] .home-browse .ar-found:not(:empty) { display: block; }
   #pvTbl .c-album, #pvTbl th[data-sort="album"] { display: none; }
   #pvTbl td.c-artist .m-album { display: inline; }
   .view { padding: 12px 14px; }
-  #viewPlaylist .toolbar input[type=search] { flex: 1 1 160px; width: auto; min-width: 120px; }
 }
 /* the player bar: the song's name and the gaps give room first; then the seek bar goes on a row of its own,
    under the buttons, rather than shrinking to nothing */
@@ -2978,3 +2886,61 @@ body[data-vm-lib="list"] .home-browse .ar-found:not(:empty) { display: block; }
 .sp-ai .ai-watch { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; max-width: 640px; margin: 10px 0; }
 .sp-ai .ai-btns { display: flex; flex-wrap: wrap; gap: 8px; }
 @media (max-width: 520px) { .sp-thumb { width: 72px; height: 48px; } .sp-btns { width: 100%; } }
+
+/* ---- the top of every page (pagehead.js, 30 Dec 2026): .ph holds the header (.ar-head) and the page's search bar.
+   On a computer it's no box at all, and the list under it scrolls by itself. On a phone the page scrolls as one:
+   the top goes with it and only the search bar stays, or with Keep Top (body.ph-keep) all of it does. */
+.ph, .ph-bars { display: contents; }
+.ph-bar { display: flex; align-items: center; gap: 8px; flex: none; min-width: 0; }
+.ph-bar input[type=search] { flex: 1 1 auto; min-width: 0; width: 100%; max-width: 420px; margin: 0; box-sizing: border-box; }
+.ph-bar > .ar-find { flex: 1 1 auto; min-width: 0; }
+.ph-tog { flex: none; display: none; }
+.ph-tog svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; display: block; }
+.ph-tog[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
+.ph-tog[aria-pressed="true"] .ph-band { fill: currentColor; }
+.ph-no { display: none !important; }
+.ar-nopic > .ar-in { grid-template-columns: minmax(0, 1fr); }
+.ar-nopic > .ar-in > .ar-btns { grid-column: 1; }
+/* while the search on an artist's page has words, the rest of the page is hidden */
+.ar-finding > :not(.ar-found):not(.ph) { display: none !important; }
+/* the editor's name, typed in place */
+.title-input { width: 100%; box-sizing: border-box; margin-left: -7px; padding: 3px 6px; font-size: 18px; font-weight: 650; border-color: transparent; background: transparent; }
+.ed-art { cursor: pointer; }
+.ar-btns > .bk-read[hidden] { display: none; }
+.ar-btns button > .muted { margin-left: .4em; }
+@media (min-width: 821px) {
+  .ph-find { display: none; }
+  .ph-bar:has(> .ph-find) { display: none; }
+  .ph .ph-bars { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: none; }
+  .ph-bars > .toolbar, .ph-bars > .bk-tools { flex: 1 1 auto; margin: 0; }
+  .ph-bars > .ph-bar { flex: 0 1 240px; }
+  #viewPlaylist .ph-bars > .ph-bar { order: -1; }
+  .find-row > .ph-bar { flex: 0 0 240px; }
+  .br-paged > .ph > .ph-bar { padding: 2px 4px 8px; }
+}
+@media (max-width: 820px) {
+  .ph-tog { display: inline-grid; place-items: center; width: 40px; height: 38px; padding: 0; }
+  .ph-bar input[type=search] { max-width: none; font-size: 16px; }   /* (16px: an iPhone zooms the page in on a smaller one) */
+  /* the page is what scrolls, whichever page it is */
+  main > .view, main > .view.home { overflow: auto; overscroll-behavior-y: contain; }
+  main > .view > * { flex: none; }
+  main > .view :is(.home-browse, .drawer-pane, .br-body) { flex: none; min-height: 0; overflow: visible; }
+  main > .view > .table-wrap { flex: none; overflow: visible; min-height: 0; }
+  /* the search bar stays... (-10px: over the view's own padding) */
+  .ph-bar { position: sticky; top: -10px; z-index: 4; background: var(--bg); margin-inline: -12px; padding: 6px 12px; }
+  #viewTidal:has(.ph) .svc-tabs { position: static; }
+  .view { scroll-padding-top: 56px; }
+  .drawer .ph-bar { top: 0; background: var(--panel); margin-inline: 0; padding-inline: 4px; }      /* (the library in Add Tracks: its list scrolls, with no padding) */
+  .find-row:has(> .ph-bar) { display: contents; }
+  .selbar { position: sticky; bottom: 0; z-index: 4; }
+}
+@media (max-width: 820px) and (max-height: 520px) { .ph-tog { display: none; } }
+/* ...or with Keep Top, the whole top (not on a phone on its side, where it would leave no room for the list; and one
+   too tall for the screen scrolls inside itself, its search bar still at its foot) */
+@media (max-width: 820px) and (min-height: 521px) {
+  .ph-keep .ph { display: flex; flex-direction: column; gap: 8px; flex: none; position: sticky; top: -10px; z-index: 4; background: var(--bg);
+    margin: -10px -12px 0; padding: 10px 12px 0; max-width: none; max-height: 62dvh; overflow: hidden auto; border-bottom: 1px solid var(--line); }
+  .ph-keep .ph > * { flex: none; }
+  .ph-keep .drawer .ph { top: 0; background: var(--panel); margin: 0; padding: 0; }
+  .ph-keep .ph .ph-bar { top: auto; bottom: 0; }
+}

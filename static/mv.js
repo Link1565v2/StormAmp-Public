@@ -730,8 +730,8 @@ const MV = (() => {
         if (ev.target.closest(".mv-more")) return MVDL.forArtist(key, name);
         if (ev.target.closest(".mv-ytall")) return YTV.forArtistAll(key, name);
       };
-      const head = into.querySelector(".br-head");
-      head ? (into.querySelector(".top-tracks") || into.querySelector(".ar-found") || head).after(sec) : into.prepend(sec);   // (under Top Tracks: toptracks.js)
+      const above = into.querySelector(".top-tracks") || into.querySelector(".ar-found");   // (under Top Tracks: toptracks.js)
+      above ? above.after(sec) : phUnder(into, sec) || into.prepend(sec);
       return;
     }
     const songs = new Set(Object.values(d.tracks).flat());
@@ -750,8 +750,8 @@ const MV = (() => {
       if (ev.target.closest(".mv-ytall")) return YTV.forArtistAll(key, name);
       const b = ev.target.closest("[data-i]"); if (b) open(key, vids[+b.dataset.i]);
     };
-    const head = into.querySelector(".br-head");
-    head ? (into.querySelector(".top-tracks") || into.querySelector(".ar-found") || head).after(sec) : into.prepend(sec);   // (under Top Tracks: toptracks.js)
+    const above = into.querySelector(".top-tracks") || into.querySelector(".ar-found");   // (under Top Tracks: toptracks.js)
+    above ? above.after(sec) : phUnder(into, sec) || into.prepend(sec);
   }
 
   // a video playing on screen: Now Playing's (the square, or big) or an artist page's

@@ -22,7 +22,7 @@ function load({ videos = ["1", "3"], view = "album", offline = false, remote = f
     isTidal: (t) => !!t.tidal, isBook: () => false, remoteOn: () => remote, MV: { setOn: (v) => env.video.push(v) },
     $: (q) => env.boxes[q] || (q === "#pvFilter" ? { value: env.find } : { hidden: false, scrollTop: 0 }),
     document: { querySelectorAll: () => env.inputs, addEventListener: (t, f) => { if (t === "change") env.change = f; } },
-    renderBrowse: () => env.drawn.push("library"), pvKeepScroll: () => env.drawn.push("playlist"),
+    brScroll: () => 0, renderBrowse: () => env.drawn.push("library"), pvKeepScroll: () => env.drawn.push("playlist"),
     TF: { matcher: (w) => (w ? { hay: (h) => h.includes(w) } : null), hayOf: (t) => t.title }, pvSorters: {}, sorters: {} };
   Object.assign(env, { S }, new Function(...Object.keys(g), code)(...Object.values(g)));
   env.tick = (on) => env.change({ target: { checked: on, closest: (q) => (q === ".mv-only" ? {} : null) } });

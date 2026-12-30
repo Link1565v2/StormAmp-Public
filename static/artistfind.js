@@ -2,7 +2,7 @@
 // The search box on an artist's page (2026-12-27, the user: "add a search on artist pages that searches only their stuff
 // in all cases"): the library's, Tidal's, YouTube Music's and On This Phone's pages alike (app.js renderBrowse calls
 // show once the page is drawn). Its words are kept with the page (its level's "find"), so back, another tab and a
-// refresh come back to it. While it has any, the rest of the page is hidden under it (style.css .ar-find.on), not
+// refresh come back to it. While it has any, the rest of the page is hidden under it (style.css .ar-finding), not
 // taken away, and emptied it's all there again.
 // What's searched: a library artist's albums and songs, and the songs crediting them on others' (GET
 // /api/browse/artist/<key>/find); with their On Tidal or On YouTube Music open, what those have that the library hasn't;
@@ -85,8 +85,9 @@ window.ArtistFind = (() => {
     return true;
   }
   function run(cur, box, now) {
-    const my = ++seq, found = box.nextElementSibling, q = (cur.find || "").trim().slice(0, 200);
-    box.classList.toggle("on", !!q);            // (on the box, so it goes when the page does: style.css hides what's after it)
+    const my = ++seq, found = $("#brBody .ar-found"), q = (cur.find || "").trim().slice(0, 200);
+    if (!found) return;
+    found.parentElement?.classList.toggle("ar-finding", !!q);   // (style.css hides what's beside it)
     if (!q) { found.innerHTML = ""; return; }
     const still = () => my === seq && found.isConnected && top() === cur;
     if (!draw(cur, found, q, now)) setTimeout(() => { if (still() && !S.br.cache.get(parts(cur, q)[0].path)) draw(cur, found, q, true); }, 200);
@@ -110,7 +111,9 @@ window.ArtistFind = (() => {
       `placeholder="Search only ${esc(name)}…" aria-label="Search only ${esc(name)}'s ${VIEWS[cur.view]}">`;
     const inp = box.firstElementChild;
     inp.value = cur.find || "";
-    head.after(box); box.after(found);
+    // (in the page's bar, beside Keep Top, in place of its Find on this page: pagehead.js)
+    body.querySelector(".ph-bar > .ph-find")?.remove();
+    body.querySelector(".ph-bar").prepend(box); phUnder(body, found);
     const typed = () => { cur.find = inp.value; };
     inp.addEventListener("input", () => { typed(); clearTimeout(timer); timer = setTimeout(() => go(cur, box), 250); });
     inp.addEventListener("keydown", (ev) => {
@@ -121,7 +124,7 @@ window.ArtistFind = (() => {
       const h = ev.target.closest("[data-arf-open]"); if (!h) return;
       ev.preventDefault(); ev.stopPropagation();
       svcSetFold(h.dataset.arfOpen, false);
-      renderBrowse($("#brBody").scrollTop);       // (the page's own section opens too, and says who they are there: known)
+      renderBrowse(brScroll());       // (the page's own section opens too, and says who they are there: known)
     };
     found.addEventListener("click", open);
     found.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") open(ev); });

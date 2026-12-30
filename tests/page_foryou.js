@@ -16,8 +16,8 @@ let fails = 0;
 const ok = (cond, what) => { if (!cond) { fails++; console.log("  FAIL " + what); } else console.log("  ok   " + what); };
 
 const pages = cut(src, "const FY = {", "// clicks on these pages", "foryou.js's pages");
-// (the top of a mix's and the year's page: app.js arHead)
-const head = cut(fs.readFileSync(path.join(ROOT, "static", "app.js"), "utf8").replace(/\r\n/g, "\n"), "const arHead = ", "</div></div>`;\n", "app.js's arHead") + "</div></div>`;\n";
+// (the top of a mix's and the year's page: pagehead.js arHead)
+const head = cut(fs.readFileSync(path.join(ROOT, "static", "pagehead.js"), "utf8").replace(/\r\n/g, "\n"), "const PH_KEY", "function phSet(", "pagehead.js's arHead");
 const clicks = cut(src, '$("#brBody").addEventListener("click"', "// December: once", "foryou.js's clicks");
 const december = src.slice(src.indexOf("setTimeout(async () => {"));
 if (!december.includes("Your Year Is Ready")) throw new Error("foryou.js's December note isn't in the shape this harness cuts");

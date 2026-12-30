@@ -38,9 +38,8 @@ async function fyRender(cur) {
 
 function fyPage(d) {
   const y = new Date().getFullYear();
-  let h = `<div class="br-head"><span class="art round big fy-star">✦</span><div class="meta"><strong>Made for You</strong>` +
-    `<div class="muted small">${d.basis === "you" ? "From what you play: new mixes every day, Discover every Monday."
-      : "From what everyone here plays, until you've played a few more songs yourself."}</div></div></div>`;
+  let h = arHead(`<span class="art round big fy-star">✦</span>`, "Made for You", `<div class="muted small">${d.basis === "you" ? "From what you play: new mixes every day, Discover every Monday."
+      : "From what everyone here plays, until you've played a few more songs yourself."}</div>`, "", "", { find: false });
   h += `<h4 class="br-sec">Your Mixes</h4>`;
   h += d.mixes.length ? `<div class="fy-grid">` + d.mixes.map((m) => `<a href="#" class="fy-card" data-fy-mix="${esc(m.id)}" data-label="${esc(m.title)}">` +
     `<span class="fy-cover">${fyCover(m.thumb, "fy-card-art")}<span class="fy-tag">${esc(m.title)}</span></span><b>${esc(m.title)}</b><span class="muted small">${esc(m.subtitle)}</span></a>`).join("") + `</div>`
@@ -78,15 +77,15 @@ function fyTrackList(ts, plays) {
 function fyYearPage(d) {
   const all = d.years || [], when = d.soFar ? `${d.year} So Far` : `${d.year}`;
   const picker = all.length > 1 ? `<div class="fy-years">${all.map((y) => `<button class="${y === d.year ? "primary" : "ghost"}" data-fy-year="${y}">${y}</button>`).join("")}</div>` : "";
-  if (!d.plays) return picker + `<div class="br-head"><span class="art big fy-yr">${d.year}</span><div class="meta"><strong>Your ${esc(when)}</strong>` +
-    `<div class="muted small">No plays of yours that year.</div></div></div>`;
+  if (!d.plays) return picker + arHead(`<span class="art big fy-yr">${d.year}</span>`, `Your ${when}`,
+    `<div class="muted small">No plays of yours that year.</div>`, "", "", { find: false });
   const hours = d.minutes / 60;
   const top = d.topArtists[0];
   let h = picker + arHead(top?.thumb ? fyCover(top.thumb, "round big") : `<span class="art big fy-yr">${d.year}</span>`, `Your ${when}`,
     `<div class="muted small">${fyNum(d.plays)} plays · ${fyNum(d.songs)} songs · ${fyNum(d.artists)} artists</div>`,
     `<button class="link-btn" data-fy-addtop>${ICON.plAdd}${addPlLabel().replace("Add to", "Add To")}</button>` +
     `<button class="link-btn" data-fy-card>Share as a Picture</button><button class="link-btn" data-fy-video>Share as a Video</button>`,
-    `<div class="row pv-actions"><button class="primary" data-fy-playtop>▶ Play Top Songs</button></div>`);
+    `<div class="row pv-actions"><button class="primary" data-fy-playtop>▶ Play Top Songs</button></div>`, { find: false });
   // the numbers
   h += `<div class="fy-stats">` + [
     [fyNum(d.minutes), "minutes listened", hours >= 48 ? `about ${fyNum(Math.round(hours / 24))} days` : `about ${fyNum(Math.round(hours))} hours`],

@@ -146,7 +146,7 @@
       catch (e) { if (e.status !== 404 || S.br.stack[S.br.stack.length - 1] !== cur) break; }
       S.br.stack.pop(); moved = true;
     }
-    if (!$("#tabBrowse")?.hidden) renderBrowse(moved ? undefined : $("#brBody")?.scrollTop);
+    if (!$("#tabBrowse")?.hidden) renderBrowse(moved ? undefined : brScroll());
   }
 
   async function act(b) {

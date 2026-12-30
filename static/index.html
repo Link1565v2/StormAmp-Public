@@ -10,8 +10,8 @@
 <meta name="theme-color" content="#1f1f1d">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="style.css?v=1153">
-<script src="boot.js?v=1153"></script>
+<link rel="stylesheet" href="style.css?v=1154">
+<script src="boot.js?v=1154"></script>
 </head>
 <body>
 <!-- until the server says who's here (app.js bootDone): nothing of the app shows first -->
@@ -114,6 +114,8 @@
 
     <!-- ===================== playlist (player mode, view-only) ===================== -->
     <section id="viewPlaylist" class="view" hidden>
+      <!-- (its top: pagehead.js) -->
+      <div class="ph">
       <div class="ar-head pv-top"><div class="ar-in">
         <img id="pvArt" class="art big" alt="">
         <div class="meta"><h2 id="pvTitle"></h2><div id="pvMeta" class="muted small"></div></div>
@@ -126,11 +128,11 @@
             <button id="pvDlRemove" class="ghost" hidden title="Take this playlist's download off this device"><span class="hide-m">Remove Download</span><span class="show-m">Remove</span></button>
           </div>
           <!-- (one order, as an artist's and an album's page: app.js arHead) -->
-          <div class="ar-acts" id="pvActs"><span id="pvExt"></span><button id="pvAdd" class="link-btn" hidden title="Add songs from your library to this playlist">+ Add Songs</button><button id="pvEdit" class="link-btn">Edit Mode</button><button id="pvFav" class="link-btn" hidden></button><button id="pvPin" class="link-btn" hidden></button><button id="pvShare" class="link-btn" hidden title="Share this playlist">Share…</button><button id="pvSelect" class="link-btn hide-m" title="Select several songs (or Ctrl-click, Shift-click; a long press on a phone)">Select</button><span id="pvPlex"></span></div>
+          <div class="ar-acts ar-hid" id="pvActs"><span id="pvExt"></span><button id="pvAdd" class="link-btn" hidden title="Add songs from your library to this playlist">+ Add Songs</button><button id="pvEdit" class="link-btn">Edit Mode</button><button id="pvFav" class="link-btn" hidden></button><button id="pvPin" class="link-btn" hidden></button><button id="pvShare" class="link-btn" hidden title="Share this playlist">Share…</button><button id="pvSelect" class="link-btn hide-m" title="Select several songs (or Ctrl-click, Shift-click; a long press on a phone)">Select</button><span id="pvPlex"></span></div>
         </div>
       </div></div>
       <p id="pvBlurb" class="pv-blurb muted" hidden title="Show all"></p>
-      <div class="toolbar">
+      <div class="ph-bars"><div class="toolbar">
         <label class="inline"><span class="hide-m">Sort</span>
           <select id="pvSort" aria-label="Sort">
             <option value="">Playlist order</option>
@@ -147,8 +149,8 @@
         </label>
         <button id="pvDir" class="ghost" title="Reverse the order"></button>
         <label id="pvMvOnly" class="mv-only" hidden title="Show only songs with a music video. Play, Shuffle, Queue and Add to Playlist then use only those"><input type="checkbox"> Only Songs With Videos</label>
-        <div class="spacer"></div>
-        <input id="pvFilter" type="search" placeholder="Find in playlist">
+      </div>
+      <div class="ph-bar"><input id="pvFilter" type="search" placeholder="Find in playlist"><span class="ph-tog-here"></span></div></div>
       </div>
       <div id="pvPick" class="pv-pick" hidden><span id="pvPickText"></span><button id="pvPickCancel" class="ghost">Cancel</button></div>
       <div id="pvWaiting" class="pv-waiting" hidden></div>
@@ -167,22 +169,20 @@
 
     <!-- ===================== editor ===================== -->
     <section id="viewEditor" class="view" hidden>
-      <div class="ed-head">
-        <img id="edArt" class="ed-art" alt="" title="Poster &amp; Blurb" hidden>
-        <input id="edTitle" class="title-input" spellcheck="false" aria-label="Playlist name">
-        <span id="edMeta" class="muted"></span>
-        <span class="t-icons"><button id="edPin" class="sq-btn" hidden></button><button id="edEditMode" type="button" class="sq-btn em-btn on" aria-pressed="true" aria-label="Edit Mode" title="Edit Mode is on: turn it off to play this playlist"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h13M3 18h8"/><path d="M14 21l.5-2.4 4.6-4.6a1.2 1.2 0 0 1 1.7 1.7l-4.6 4.6z"/></svg></button><span id="edPlex"></span></span>
-        <span class="pv-links small"><button id="btnExport" class="link-btn" title="Save the playlist as a file">Export</button><button id="edDetails" class="link-btn" title="Change the playlist's poster and description in Plex">Poster &amp; Blurb</button></span>
-        <div class="spacer"></div>
-        <span id="edDirty" class="dirty" hidden></span>
-        <div class="ed-actions">
-          <button id="btnUndo" class="ghost" title="Ctrl+Z">↶ Undo</button>
-          <button id="btnRedo" class="ghost" title="Ctrl+Y">↷ Redo</button>
-          <button id="btnRevert" class="ghost">Cancel</button>
-          <button id="btnApply" class="primary">Apply to Plex</button>
+      <div class="ph">
+      <div class="ar-head pv-top ed-top"><div class="ar-in">
+        <img id="edArt" class="art big ed-art" alt="" title="Poster &amp; Blurb" hidden>
+        <div class="meta"><input id="edTitle" class="title-input" spellcheck="false" aria-label="Playlist name"><div id="edMeta" class="muted small"></div><div id="edDirty" class="dirty small" hidden></div></div>
+        <div class="ar-btns">
+          <div class="row pv-actions">
+            <button id="btnApply" class="primary">Apply to Plex</button>
+            <button id="btnUndo" class="ghost" title="Ctrl+Z">↶ Undo</button>
+            <button id="btnRedo" class="ghost" title="Ctrl+Y">↷ Redo</button>
+            <button id="btnRevert" class="ghost">Cancel</button>
+          </div>
+          <div class="ar-acts ar-hid" id="edActs"><button id="edEditMode" type="button" class="link-btn is-on" aria-pressed="true" title="Edit Mode is on: turn it off to play this playlist">Edit Mode</button><button id="edPin" class="link-btn" hidden></button><button id="edDetails" class="link-btn" title="Change the playlist's poster and description in Plex">Poster &amp; Blurb</button><button id="btnExport" class="link-btn" title="Save the playlist as a file">Export</button><button id="btnDeletePl" class="link-btn">Delete Playlist…</button><span id="edPlex"></span></div>
         </div>
-        <button id="btnDeletePl" class="icon bin" title="Delete Playlist…" aria-label="Delete Playlist"><svg viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></button>
-      </div>
+      </div></div>
       <div id="edNotice" class="notice" hidden></div>
       <div id="edSync" class="ed-sync" hidden></div>
       <div class="toolbar">
@@ -206,7 +206,7 @@
       </div>
       <!-- the selection bar shares the find box's row, so nothing is left empty above the list -->
       <div class="find-row">
-      <input id="rowFilter" type="search" placeholder="Find in playlist">
+      <div class="ph-bar"><input id="rowFilter" type="search" placeholder="Find in playlist"><span class="ph-tog-here"></span></div>
       <div id="selBar" class="selbar empty">
         <span id="selCount"></span>
         <button id="btnSelUp" class="ghost" title="Move up one">↑ Up</button>
@@ -216,6 +216,7 @@
         <button id="btnSelNew" class="ghost">Copy to New Playlist…</button>
         <button id="btnSelRemove" class="danger-ghost">Remove</button>
         <button id="btnSelClear" class="ghost">Clear Selection</button>
+      </div>
       </div>
       </div>
       <div class="table-wrap" id="tblWrap">
@@ -494,53 +495,54 @@
 </dialog>
 
 <div id="toast" class="toast" hidden></div>
-<script src="textfold.js?v=1153"></script>
-<script src="offline.js?v=1153"></script>
-<script src="shuffle.js?v=1153"></script>
-<script src="queuefill.js?v=1153"></script>
-<script src="app.js?v=1153"></script>
-<script src="player.js?v=1153"></script>
-<script src="editinfo.js?v=1153"></script>
-<script src="eq.js?v=1153"></script>
-<script src="tidal.js?v=1153"></script>
-<script src="toptracks.js?v=1153"></script>
-<script src="tidalback.js?v=1153"></script>
-<script src="plsync.js?v=1153"></script>
-<script src="foryou.js?v=1153"></script>
-<script src="recent.js?v=1153"></script>
-<script src="books.js?v=1153"></script>
-<script src="reader.js?v=1153"></script>
-<script src="native.js?v=1153"></script>
-<script src="local.js?v=1153"></script>
-<script src="playfrom.js?v=1153"></script>
-<script src="cast.js?v=1153"></script>
-<script src="remote.js?v=1153"></script>
-<script src="party.js?v=1153"></script>
-<script src="mvdl.js?v=1153"></script>
-<script src="ytmfind.js?v=1153"></script>
-<script src="ytvideo.js?v=1153"></script>
-<script src="artistfind.js?v=1153"></script>
-<script src="multisel.js?v=1153"></script>
-<script src="recognise.js?v=1153"></script>
-<script src="fullctl.js?v=1153"></script>
-<script src="mv.js?v=1153"></script>
+<script src="textfold.js?v=1154"></script>
+<script src="offline.js?v=1154"></script>
+<script src="shuffle.js?v=1154"></script>
+<script src="queuefill.js?v=1154"></script>
+<script src="pagehead.js?v=1154"></script>
+<script src="app.js?v=1154"></script>
+<script src="player.js?v=1154"></script>
+<script src="editinfo.js?v=1154"></script>
+<script src="eq.js?v=1154"></script>
+<script src="tidal.js?v=1154"></script>
+<script src="toptracks.js?v=1154"></script>
+<script src="tidalback.js?v=1154"></script>
+<script src="plsync.js?v=1154"></script>
+<script src="foryou.js?v=1154"></script>
+<script src="recent.js?v=1154"></script>
+<script src="books.js?v=1154"></script>
+<script src="reader.js?v=1154"></script>
+<script src="native.js?v=1154"></script>
+<script src="local.js?v=1154"></script>
+<script src="playfrom.js?v=1154"></script>
+<script src="cast.js?v=1154"></script>
+<script src="remote.js?v=1154"></script>
+<script src="party.js?v=1154"></script>
+<script src="mvdl.js?v=1154"></script>
+<script src="ytmfind.js?v=1154"></script>
+<script src="ytvideo.js?v=1154"></script>
+<script src="artistfind.js?v=1154"></script>
+<script src="multisel.js?v=1154"></script>
+<script src="recognise.js?v=1154"></script>
+<script src="fullctl.js?v=1154"></script>
+<script src="mv.js?v=1154"></script>
 <!-- (vizshapes, vizflow, vizmesh, vizvapor, vizpsalm, vizpipes, vizmaze, vizaqua, vizbounce, vizslice and vizgazer: read by viz.js once Now Playing opens, audit 2026-11-27 M21) -->
-<script src="vizqual.js?v=1153"></script>
-<script src="vizset.js?v=1153"></script>
-<script src="viztheme.js?v=1153"></script>
-<script src="vizscene.js?v=1153"></script>
-<script src="stormpics.js?v=1153"></script>
-<script src="vizclassic.js?v=1153"></script>
-<script src="vizpick.js?v=1153"></script>
-<script src="vizpanel.js?v=1153"></script>
-<script src="viz.js?v=1153"></script>
-<script src="stormpicsui.js?v=1153"></script>
+<script src="vizqual.js?v=1154"></script>
+<script src="vizset.js?v=1154"></script>
+<script src="viztheme.js?v=1154"></script>
+<script src="vizscene.js?v=1154"></script>
+<script src="stormpics.js?v=1154"></script>
+<script src="vizclassic.js?v=1154"></script>
+<script src="vizpick.js?v=1154"></script>
+<script src="vizpanel.js?v=1154"></script>
+<script src="viz.js?v=1154"></script>
+<script src="stormpicsui.js?v=1154"></script>
 <div id="actPanel" class="act-panel" hidden role="dialog" aria-label="Activity"></div>
-<script src="activity.js?v=1153"></script>
-<script src="dupes.js?v=1153"></script>
-<script src="deleted.js?v=1153"></script>
-<script src="genres.js?v=1153"></script>
-<script src="tidalpay.js?v=1153"></script>
-<script src="netfolder.js?v=1153"></script>
+<script src="activity.js?v=1154"></script>
+<script src="dupes.js?v=1154"></script>
+<script src="deleted.js?v=1154"></script>
+<script src="genres.js?v=1154"></script>
+<script src="tidalpay.js?v=1154"></script>
+<script src="netfolder.js?v=1154"></script>
 </body>
 </html>

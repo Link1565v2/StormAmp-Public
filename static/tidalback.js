@@ -280,10 +280,8 @@ function bkPage() {
   $("#tdPage").innerHTML = `
     <p class="td-crumb"><a href="#" id="tdHome">‹ ${TD_HOME[sv().key]}</a></p>
     ${tdNote()}
-    <div class="ed-head"><h2>${esc(b.name)}</h2><span class="muted small">from ${N}, back to Plex</span></div>
-    <div id="bkHead"></div>
-    <div id="bkProg">${bkProgress(S.td.st.down)}</div>
-    <div class="td-row td-filters" id="bkFilters"></div>
+    ${arHead("", b.name, `<div class="muted small">From ${N}, back to Plex</div>`, "", "", {
+      under: `<div id="bkHead"></div><div id="bkProg">${bkProgress(S.td.st.down)}</div><div class="td-row td-filters" id="bkFilters"></div>` })}
     <ol class="td-songs" id="bkSongs"></ol>`;
   bkList();
 }
@@ -578,7 +576,7 @@ function bwPage() {
   $("#tdPage").innerHTML = `
     <p class="td-crumb"><a href="#" id="tdHome">‹ ${TD_HOME[sv().key]}</a></p>
     ${tdNote()}
-    <div class="ed-head"><h2>${esc(L.name || "")}</h2><span class="muted small">Plex ⇄ ${N} · from ${L.origin === "service" ? N : "Plex"}</span></div>
+    ${arHead("", L.name || "", `<div class="muted small">Plex ⇄ ${N} · from ${L.origin === "service" ? N : "Plex"}</div>`, "")}
     ${L.paused ? tdPausedBox(L.paused) : ""}
     <div class="td-row" ${L.paused ? "hidden" : ""}><label for="bwWins" class="small">When both change the order or the name</label>
       <select id="bwWins" aria-label="Which side wins">

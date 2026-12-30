@@ -49,13 +49,11 @@
   // the section, under the page's header (app.js renderBrowse, a library artist's page in the player)
   async function show(key, into) {
     into.querySelector(".top-tracks")?.remove();
-    const head = into.querySelector(".br-head");
-    if (!head) return;
     const sec = document.createElement("section");
     sec.className = "top-tracks";
     let d = S.br.cache.get(url(key));
     if (!d) sec.innerHTML = `<h4 class="br-sec top-head">Top Tracks</h4><p class="muted small top-wait">Finding their most popular songs…</p>`;
-    head.after(sec);
+    if (!phUnder(into, sec)) return;
     if (!d) {
       try { d = await brGet(url(key)); } catch { d = null; }
       if (!sec.isConnected || !here(key)) return;
