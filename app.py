@@ -5847,7 +5847,7 @@ def busy_for_update():
     out = busy_now()
     if reading and (reading.now or reading.queue):
         out.append("making read-along text")
-    if mover.job:
+    if data_mover.job:
         out.append("copying its data folder")
     return out
 
@@ -5862,10 +5862,11 @@ def _update_going():
         os.path.isfile(flag) and time.time() - os.path.getmtime(flag) < 1800
 
 
-mover = moving.Mover(HERE, DATA, "This StormAmp is told where its data is as it starts, so it's changed there: "
-                     + ("in Docker, stop StormAmp, move the folder on the left of /data in its compose file, change it there and start it again "
-                        "(StormAmp Server Setup has it too)." if IN_DOCKER else "the --data option, or STORMAMP_DATA.") if _data_fixed else None,
-                     _update_going)
+# (not "mover": that's the music videos', above)
+data_mover = moving.Mover(HERE, DATA, "This StormAmp is told where its data is as it starts, so it's changed there: "
+                          + ("in Docker, stop StormAmp, move the folder on the left of /data in its compose file, change it there and start it again "
+                             "(StormAmp Server Setup has it too)." if IN_DOCKER else "the --data option, or STORMAMP_DATA.") if _data_fixed else None,
+                          _update_going)
 
 
 def busy_for_move():
@@ -5971,7 +5972,7 @@ def arrival_check():
 
 def move_status():
     old_program = moving.old_program(HERE, DATA)
-    return {**mover.status(), "docker": IN_DOCKER, "windows": os.name == "nt", "here": socket.gethostname(), "busy": busy_for_move(),
+    return {**data_mover.status(), "docker": IN_DOCKER, "windows": os.name == "nt", "here": socket.gethostname(), "busy": busy_for_move(),
             "arrived": moving._read(os.path.join(DATA, transfer.ARRIVED)) or None,
             "failed": moving._read(os.path.join(DATA, transfer.FAILED)) or None, "oldProgram": old_program,
             "minPass": transfer.MIN_PASS, "started": STARTED}
@@ -10433,7 +10434,7 @@ class Handler(BaseHTTPRequestHandler):
                 upd.check_soon()
             elif act == "download":
                 upd.download_soon()
-            elif act in ("install", "rollback") and mover.job:
+            elif act in ("install", "rollback") and data_mover.job:
                 raise ApiError(409, "StormAmp is copying its data folder: wait until that's done (Settings › Move StormAmp)")
             elif act == "install":
                 upd.install(who)
@@ -10459,14 +10460,14 @@ class Handler(BaseHTTPRequestHandler):
         act = b.get("action")
         try:
             if act == "look":
-                return self._send(200, mover.look(b.get("to")))
+                return self._send(200, data_mover.look(b.get("to")))
             if act == "start":
-                mover.start(b.get("to"), lambda: restart_server("Move StormAmp"))
-                print(f"Move StormAmp: {who} is moving the data folder to {mover.job and mover.job['to']}", flush=True)
+                data_mover.start(b.get("to"), lambda: restart_server("Move StormAmp"))
+                print(f"Move StormAmp: {who} is moving the data folder to {data_mover.job and data_mover.job['to']}", flush=True)
             elif act == "stop":
-                mover.stop()
+                data_mover.stop()
             elif act == "removeOld":
-                got = mover.remove_old()
+                got = data_mover.remove_old()
                 print(f"Move StormAmp: {who} removed the old data folder {got['folder']}", flush=True)
                 return self._send(200, {**move_status(), "removed": got})
             elif act == "removeProgram":
@@ -10474,7 +10475,7 @@ class Handler(BaseHTTPRequestHandler):
                 print(f"Move StormAmp: {who} removed the old program folder {got['folder']}", flush=True)
                 return self._send(200, {**move_status(), "removed": got})
             elif act == "transfer":
-                if mover.job or _update_going():
+                if data_mover.job or _update_going():
                     raise moving.MoveError("StormAmp is busy with a move or an update: try again when that's done")
                 folder = transfer.ready_to_make(DATA, HERE, b.get("folder"), b.get("copies") is True)
                 transfer.ask_to_sleep(DATA, folder, b.get("passphrase"), b.get("copies") is True, who)
@@ -14102,7 +14103,7 @@ def _move_settled():
             with urllib.request.urlopen(f"http://127.0.0.1:{PORT}/api/find", timeout=5) as r:
                 if r.status == 200:
                     moving.settled(HERE, DATA)
-                    mover.asked(lambda: restart_server("Move StormAmp"), lambda m: print(m, flush=True))
+                    data_mover.asked(lambda: restart_server("Move StormAmp"), lambda m: print(m, flush=True))
                     return
         except OSError:
             time.sleep(1)

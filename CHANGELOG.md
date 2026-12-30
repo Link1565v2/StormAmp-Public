@@ -5,6 +5,10 @@ the [StormAmp guide](README.md). "Needs a server restart" means it works once th
 been restarted (the tray icon's menu › Restart server); page changes show once the app or
 page is reloaded. StormAmp's history before 13 November 2026 isn't recorded here.
 
+## 31 December 2026
+
+- **Music videos are moved again:** since the evening of 30 December, new Tidal music videos stayed where Tidarr put them instead of going to your music videos folder, and the server's log said "'Mover' object is not callable". Move StormAmp, added that day, had taken a name the music videos were using. Put right; the ones waiting are moved the next time StormAmp looks, within ten minutes or so. Needs a server restart.
+
 ## 30 December 2026
 
 - **Installers say which StormAmp they mean:** the server's Setup now says **StormAmp Server** is still open and asks to close it, and the Windows app's installer says **StormAmp Player** all the way through. The file you download for the app is now called StormAmpPlayerSetup.exe.
