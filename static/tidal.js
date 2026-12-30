@@ -2559,25 +2559,26 @@ function tdrAlbumPage(d) {
   const mine = d.items.filter((t) => t.lib).length;
   const streams = tdrStreams() && d.items.some((t) => !t.atmos);
   let lastDisc = null;
-  return `<div class="br-head al-head">${tdrArt(d.image, "big")}<div class="meta">` +
-    `<div class="title-row"><strong>${esc(d.title)}</strong><span class="t-icons">${tdrBadge(!!d.inLibrary)}${tdrSt(d.id, !!d.inLibrary)}${tdrAtmos(d)}</span></div>` +
+  const got = !!d.inLibrary && mine === d.items.length;
+  const playRow = streams ? `<button class="primary" data-tdr-playall>▶ Play</button><button data-tdr-playall="shuffle">Shuffle</button>`
+    : (mine ? `<button class="primary" data-tdr-playall>▶ Play Yours${mine < d.items.length ? ` (${mine})` : ""}</button>` : "") +
+      tdrPlay("album", d.id, `${d.title} · ${d.artist}`, "▶ Preview On Tidal", mine ? "" : "primary");
+  // (the top of the page: app.js arHead, as the library's own album page and YouTube Music's)
+  return arHead(tdrArt(d.image, "big"), d.title,
     `<div>${d.artistId ? `<a href="#" data-tdr-goartist="${esc(d.artistId)}" data-label="${esc(d.artist)}">${esc(d.artist)}</a>` : esc(d.artist)}</div>` +
-    `<div class="muted small">${[esc(tdrType(d.type) || "Album"), d.year && esc(d.year), plural(d.items.length, "track"), d.explicit && "Explicit"].filter(Boolean).join(" · ")}</div>` +
-    `<div class="pv-links small">${tdrAlbumCanAddPl(d) ? `<button class="link-btn" data-tdr-albumpl="${esc(d.id)}" title="${mine === d.items.length ? "Add your library's copies to a playlist"
-      : "Add its songs to a playlist: the ones you haven't got are downloaded with Tidarr first"}">${ICON.plAdd}${mine === d.items.length ? addPlLabel() : "Add to Playlist…"}</button>` : ""}` +
-    `${svcFindBtn("ytm", `${String(d.artist || "").split(",")[0]} ${d.title}`)}` +   // (Find On YouTube Music: app.js svcFindBtn)
-    `${d.inLibrary ? `<span class="muted">You have this album</span>` : mine ? `<span class="muted">You have ${mine} of these${mine < d.items.length ? " (each ✓ opens yours)" : ""}</span>` : ""}</div>` +
+    `<div class="muted small">${tdrBadge(!!d.inLibrary)}${[esc(tdrType(d.type) || "Album"), d.year && esc(d.year), plural(d.items.length, "track"), d.explicit && "Explicit"].filter(Boolean).join(" · ")}${tdrSt(d.id, !!d.inLibrary)}${tdrAtmos(d)}</div>` +
+    (d.inLibrary ? `<div class="muted small">You have this album</div>` : mine ? `<div class="muted small">You have ${mine} of these${mine < d.items.length ? " (each ✓ opens yours)" : ""}</div>` : "") +
     (d.atmos ? `<div class="muted small">This is the Dolby Atmos edition: ${tdrAtmosGets()
       ? (S.atmos?.stereo ? "Tidarr gets it as Atmos, and StormAmp makes it a stereo FLAC. " : "Tidarr gets it as Atmos, which browsers and most phones can't play. ")
       : "Tidarr can't download or play it. "}` +
-      `<a href="#" data-tdr-stereo="${esc(d.artist.split(",")[0] + " " + d.title)}">Find the stereo edition</a></div>` : "") + `</div>` +
-    `<div class="row pv-actions">` + (streams ? `<button class="primary" data-tdr-playall>▶ Play</button><button data-tdr-playall="shuffle">Shuffle</button>`
-      : (mine ? `<button class="primary" data-tdr-playall>▶ Play Yours${mine < d.items.length ? ` (${mine})` : ""}</button>` : "") +
-        tdrPlay("album", d.id, `${d.title} · ${d.artist}`, "▶ Preview on Tidal", mine ? "" : "primary")) +
-    ((d.inLibrary && mine === d.items.length) || tdrNoGet(d) || !S.can?.tidalDownload ? "" : `<button class="ghost" data-tdr-album="${esc(d.id)}" title="Download the album with Tidarr">⬇ Download Album</button>`) +
-    tdrMine("album", d.inLibrary, d.libTitle || d.title,            // (on a phone the buttons share the width: the short label there)
-      { text: "✓ <span class=\"hide-m\">Open </span>In Library", title: "You have this album: open your own copy" }) +
-    `</div></div><ul class="results">` +
+      `<a href="#" data-tdr-stereo="${esc(d.artist.split(",")[0] + " " + d.title)}">Find the stereo edition</a></div>` : ""),
+    tdrMine("album", d.inLibrary, d.libTitle || d.title, { cls: "ghost small", text: "Open In Plex", title: "You have this album: open your own copy" }) +
+    (tdrAlbumCanAddPl(d) ? `<button class="link-btn" data-tdr-albumpl="${esc(d.id)}" title="${mine === d.items.length ? "Add your library's copies to a playlist"
+      : "Add its songs to a playlist: the ones you haven't got are downloaded with Tidarr first"}">${ICON.plAdd}${mine === d.items.length ? addPlLabel().replace("Add to", "Add To") : "Add To Playlist…"}</button>` : "") +
+    (got || tdrNoGet(d) || !S.can?.tidalDownload ? "" : `<button class="ghost" data-tdr-album="${esc(d.id)}" title="Download the album with Tidarr">⬇ Download Album</button>`) +
+    tdrListen("album", d.id, "Open On Tidal ↗") +
+    svcFindBtn("ytm", `${String(d.artist || "").split(",")[0]} ${d.title}`),   // (Find On YouTube Music: app.js svcFindBtn)
+    `<div class="row pv-actions">${playRow}</div>`) + `<ul class="results">` +
     d.items.map((t) => {
       const disc = discs && t.disc !== lastDisc ? `<li class="br-disc">Disc ${t.disc}</li>` : "";
       lastDisc = t.disc;

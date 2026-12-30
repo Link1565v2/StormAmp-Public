@@ -443,19 +443,19 @@
     const mine = d.tracks.filter((t) => t.lib).length;
     const addOn = !S.pickFor && !S.offline && d.tracks.some((t) => t.lib || dlOn());
     setTimeout(() => { if (dlOn()) refreshStates(); }, 0);
-    return `<div class="ytm-sec ytm-page" data-ytm-page="${esc(d.id)}"><div class="br-head al-head">` +
-      (d.image ? `<img class="art big" alt="" src="${YTM_IMG(d.image)}">` : `<span class="art big"></span>`) + `<div class="meta">` +
-      `<div class="title-row"><strong>${esc(d.title)}</strong><span class="t-icons">${badge(!!a.inLibrary || (mine && mine === d.tracks.length))}</span></div>` +
+    // (the top of the page: app.js arHead, as the library's own album page and Tidal's)
+    return `<div class="ytm-sec ytm-page" data-ytm-page="${esc(d.id)}">` + arHead(
+      d.image ? `<img class="art big" alt="" src="${YTM_IMG(d.image)}">` : `<span class="art big"></span>`, d.title,
       `<div>${artistsHtml(d)}</div>` +
-      `<div class="muted small">${[d.type || "Album", d.year, plural(d.tracks.length, "track"), d.explicit && "Explicit"].filter(Boolean).map(esc).join(" · ")}</div>` +
-      `<div class="pv-links small">${addOn ? `<button class="link-btn" data-ytm-albumpl="${esc(d.id)}" title="${mine === d.tracks.length ? "Add your library's copies to a playlist"
-        : "Add its songs to a playlist: the ones you haven't got are downloaded with yt-dlp first"}">${ICON.plAdd}${mine === d.tracks.length ? addPlLabel() : "Add to Playlist…"}</button>` : ""}` +
-      `${svcFindBtn("tidal", `${String(d.artist || "").split(/,| & /)[0]} ${d.title}`)}` +   // (Find On Tidal: app.js svcFindBtn)
-      `${mine ? `<span class="muted">${mine === d.tracks.length ? "You have this album" : `You have ${mine} of these`}</span>` : ""}</div></div>` +
-      `<div class="row pv-actions">${mine ? `<button class="primary" data-ytm-playmine>▶ Play Yours${mine < d.tracks.length ? ` (${mine})` : ""}</button>` : ""}` +
+      `<div class="muted small">${badge(!!a.inLibrary || (mine && mine === d.tracks.length))}${[d.type || "Album", d.year, plural(d.tracks.length, "track"), d.explicit && "Explicit"].filter(Boolean).map(esc).join(" · ")}</div>` +
+      (mine ? `<div class="muted small">${mine === d.tracks.length ? "You have this album" : `You have ${mine} of these`}</div>` : ""),
+      (a.inLibrary ? `<button class="ghost small" data-ytm-inlib="${esc(d.id)}" title="You have this album: open your own copy">Open In Plex</button>` : "") +
+      (addOn ? `<button class="link-btn" data-ytm-albumpl="${esc(d.id)}" title="${mine === d.tracks.length ? "Add your library's copies to a playlist"
+        : "Add its songs to a playlist: the ones you haven't got are downloaded with yt-dlp first"}">${ICON.plAdd}${mine === d.tracks.length ? addPlLabel().replace("Add to", "Add To") : "Add To Playlist…"}</button>` : "") +
       (dlOn() && !a.inLibrary && mine < d.tracks.length ? `<button class="ghost" data-ytm-dlalbum="${esc(d.id)}" title="Download every song on it, with yt-dlp">⬇ Download Album</button>` : "") +
-      (a.inLibrary ? `<button class="ghost" data-ytm-inlib="${esc(d.id)}" title="You have this album: open your own copy">✓ <span class="hide-m">Open </span>In Library</button>` : "") +
-      `<a class="find-link" href="${esc(ytmAlbumUrl(d.id))}" target="_blank" rel="noopener">Open in YouTube Music ↗</a></div></div>` +
+      `<a class="find-link" href="${esc(ytmAlbumUrl(d.id))}" target="_blank" rel="noopener">Open In YouTube Music ↗</a>` +
+      svcFindBtn("tidal", `${String(d.artist || "").split(/,| & /)[0]} ${d.title}`),   // (Find On Tidal: app.js svcFindBtn)
+      mine ? `<div class="row pv-actions"><button class="primary" data-ytm-playmine>▶ Play Yours${mine < d.tracks.length ? ` (${mine})` : ""}</button></div>` : "") +
       `<ul class="results ytm-tracks" data-ytm-inalbum="${esc(d.id)}">${d.tracks.map((t) => songRow(t, t.number)).join("")}</ul></div>`;
   };
   // (its clicks: app.js's #brBody hands them here)

@@ -1681,9 +1681,9 @@ Details: [linux/README.md](linux/README.md).
   which kinds of release first (Albums, EPs & Singles, Other Releases; Dolby Atmos editions left out), and a library
   artist's **On YouTube Music** one adds what it shows there; the songs you haven't got are downloaded first and go
   in in order, as with an album (Tidal songs in your playlists, below).
-  The top of an artist's page is the same for the library's, Tidal's and YouTube Music's (30 Dec 2026, `app.js` `arHead`):
-  the picture beside the name, then the buttons, all one size, two to a row on a phone. **Open In Plex Web ↗** on the
-  library's opens Plex's own site; **Open In Plex** on the other two opens the artist's page in the library here.
+  The top of an artist's page, and of an album's, is the same for the library's, Tidal's and YouTube Music's (30 Dec 2026,
+  `app.js` `arHead`): the picture beside the name, then the Play row, then the other buttons in one order, all one size, two to a row on a phone. **Open In Plex Web ↗** on the
+  library's opens Plex's own site; **Open In Plex** on the other two opens the artist's or album's page in the library here.
   An artist's page has a search box under its header (2026-12-27, `artistfind.js`): **Search only** that artist. In the
   library it finds their albums and songs, and songs on others' albums that credit them (`browse.py` `within`,
   `GET /api/browse/artist/<ratingKey>/find?q=`), then more of theirs from On Tidal and On YouTube Music (one that's folded
@@ -4122,9 +4122,9 @@ the boxes and the address and key stay as typed. Give Tidarr its own Plex settin
   player bar uses for the song it's playing: on Tidal's artist, album and song rows among your
   library's results, on a Tidal album's and artist's page header, and in the trail at the top of
   the page. Tidal's own pages don't repeat it on every row - their header and trail already say it.
-- **Open In Library** takes you from Tidal's copy to your own: on a Tidal album's page (beside ▶ Play,
-  and by **Open on Tidal ↗**), and on the rows of albums and artists you have. A Tidal artist's own page has
-  it as an **Open In Plex** button, first of the buttons under the name (30 Dec 2026; it was a small link before).
+- **Open In Library** takes you from Tidal's copy to your own, on the rows of albums and artists you have. A Tidal
+  album's and artist's own page has it as an **Open In Plex** button, first of those under the Play row (30 Dec 2026),
+  with **Open On Tidal ↗** further along.
   A song you have has its ✓ as the button (its ⋮ has **Open In Your Library** too), which opens
   your copy's album with the song in view. Where only some of an album's songs are yours, the album
   has no copy of its own to open, so the header says "You have N of these (each ✓ opens yours)"
@@ -4500,7 +4500,7 @@ waiting song go (Plex playlists only: Plex can't make a new playlist empty, and 
 hold library songs). A song already downloading or downloaded (say you pressed **Download** first) isn't
 downloaded again: it waits for that same download, and the message says so.
 
-A whole Tidal album goes in the same way: **Add to Playlist…** on the album's page (beside its details) opens the
+A whole Tidal album goes in the same way: **Add To Playlist…** on the album's page (under its details) opens the
 same window, and each of its songs is added in the album's order, one at a time: the ones you have straight away,
 the rest downloaded and waiting, each placed after the song before it, so the album stays in order whichever
 download finishes first. A song already in the playlist stays where it is. Songs Tidarr can't download (Atmos-only,

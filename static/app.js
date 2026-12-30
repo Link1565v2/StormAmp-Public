@@ -5733,7 +5733,8 @@ function brSearch(d, q) {
 // the top of an artist's page, one for the library's, Tidal's (tidal.js) and YouTube Music's (ytmfind.js): the picture
 // with the name beside it (sub: the service's badge, the listeners), then the buttons across the page, all one size
 // (30 Dec 2026, the owner's ask: the picture had a column to itself with the buttons squeezed in beside it).
-// play: the library's Play row, above the others. style.css .ar-head
+// play: the Play row, above the others. style.css .ar-head. An album's page on each of the three has it too (the owner's
+// ask, the same day), its buttons in one order: Open In Plex, Add To Playlist, what's done to it, then where else it is
 const arHead = (pic, name, sub, acts, play = "") => `<div class="br-head ar-head"><div class="ar-in">${pic}<div class="meta"><strong>${esc(name)}</strong>${sub}</div>` +
   (play || acts ? `<div class="ar-btns">${play}${acts ? `<div class="ar-acts">${acts}</div>` : ""}</div>` : "") + `</div></div>`;
 function brArtist(d) {
@@ -5770,20 +5771,22 @@ function brAlbum(d) {
   const missing = d.tracks.filter((t) => !have.has(t.ratingKey)).length;
   const discs = new Set(d.tracks.map((t) => t.disc || 1)).size > 1;
   let lastDisc = null;
-  // laid out as a playlist's header: the buttons beside the cover (under it on a phone)
   const player = !S.pickFor && playerBrowse();
-  return `<div class="br-head al-head">${art(a.thumb, "big")}<div class="meta"><div class="title-row"><strong>${esc(a.title)}</strong><span class="t-icons">${plexLink(plexWebUrl(a.key))}</span></div>` +
+  return arHead(art(a.thumb, "big"), a.title,
     `<div><a href="#" data-artist="${a.artistKey}" data-label="${esc(a.artist)}">${esc(a.artist)}</a></div>` +
-    `<div class="muted small">${esc(a.section)}${a.year ? " · " + a.year : ""} · ${plural(a.tracks, "track")} · ${fmtLong(a.duration)}${atmosTag((d.tracks || []).find((t) => t.atmos), true)}</div>` +
-    `<div class="pv-links small">${player ? `<button class="link-btn" data-addall>${ICON.plAdd}${S.addTo ? `Add Album to “${esc(S.addTo.title)}”` : addPlLabel()}</button>` : ""}${S.offline ? "" : `<button class="link-btn" data-albuminfo>Get Info</button>${window.EditInfo?.button("Change any of this album's details in Plex: title, album artist, release date, record label, review, tags, cover and background", "Edit Album") || ""}${S.pickFor ? "" : window.LibDel?.albumButton() || ""}<button class="link-btn" data-sharelink>Share…</button>`}` +
-    // the other way round from Tidal's "Open In Library": this album on Tidal (its other editions too)
-    `${S.offline || S.pickFor || !S.can?.tidal ? "" : `<button class="link-btn" data-tdr-find="${esc(a.artist.split(",")[0] + " " + a.title)}" title="Search Tidal for this album">Find On Tidal</button>`}</div>` + `</div>` +
+    `<div class="muted small">${esc(a.section)}${a.year ? " · " + a.year : ""} · ${plural(a.tracks, "track")} · ${fmtLong(a.duration)}${atmosTag((d.tracks || []).find((t) => t.atmos), true)}</div>`,
+    (player ? `<button class="link-btn" data-addall>${ICON.plAdd}${S.addTo ? `<span class="ar-long">Add Album To “${esc(S.addTo.title)}”</span>` : addPlLabel().replace("Add to", "Add To")}</button>` : "") +
+    (S.offline ? "" : `<button class="link-btn" data-albuminfo>Get Info</button>${window.EditInfo?.button("Change any of this album's details in Plex: title, album artist, release date, record label, review, tags, cover and background", "Edit Album") || ""}<button class="link-btn" data-sharelink>Share…</button>${S.pickFor ? "" : window.LibDel?.albumButton() || ""}`) +
+    // (Plex's own site: Tidal's and YouTube Music's album pages have an Open In Plex that comes here)
+    plexLink(plexWebUrl(a.key)).replace("⇱ Plex", "Open In Plex Web ↗") +
+    // the other way round from Tidal's "Open In Plex": this album on Tidal (its other editions too)
+    (S.offline || S.pickFor || !S.can?.tidal ? "" : `<button class="link-btn" data-tdr-find="${esc(a.artist.split(",")[0] + " " + a.title)}" title="Search Tidal for this album">Find On Tidal</button>`),
     (S.pickFor ? "" : `<div class="row pv-actions">` + (player ? `<button class="primary" data-playall>▶ Play</button><button data-shuffleall>Shuffle</button>` +
       `<button class="ghost" data-queueall title="Play next, or add to the end of the queue"><span class="hide-m">Add to Queue…</span><span class="show-m">Queue…</span></button>` +
       (dlState("al-" + a.key, whole).off ? "" : `<button class="ghost${Offline.progress("al-" + a.key) != null ? " dl-going" : ""}" data-dlalbum style="--dl:${Offline.progress("al-" + a.key) ?? 0}">${esc(dlState("al-" + a.key, whole).label)}</button>`) :
       !S.ed ? `<button class="primary" data-addall>Add Album to…</button>` :
-      `<button class="primary" data-addall ${missing ? "" : "disabled"}>${missing ? (missing === d.tracks.length ? "Add All" : `Add ${missing} not in list`) : "All in List"}</button>`) + `</div>`) +
-    `</div><ul class="results${player ? " al-list" : ""}">` +
+      `<button class="primary" data-addall ${missing ? "" : "disabled"}>${missing ? (missing === d.tracks.length ? "Add All" : `Add ${missing} not in list`) : "All in List"}</button>`) + `</div>`)) +
+    `<ul class="results${player ? " al-list" : ""}">` +
     d.tracks.map((t, i) => {
       const disc = discs && t.disc !== lastDisc ? `<li class="br-disc">Disc ${t.disc || 1}</li>` : "";
       lastDisc = t.disc;

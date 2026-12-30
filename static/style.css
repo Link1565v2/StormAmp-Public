@@ -1635,7 +1635,7 @@ button.r-where:hover span:not(.r-caret) { text-decoration: underline; }
 .tdr-lib .tdr-lib-page, .ytm-lib .tdr-lib-page { margin-left: auto; font-weight: normal; }
 .ytm-lib .tdr-lib-page { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; max-width: 100%; }
 .fol-btn.on { color: var(--accent); border-color: var(--accent); }
-/* the top of an artist's page, the library's, Tidal's and YouTube Music's alike (app.js arHead, 30 Dec 2026): the
+/* the top of an artist's page and an album's, the library's, Tidal's and YouTube Music's alike (app.js arHead, 30 Dec 2026): the
    picture beside the name, and the buttons under both, all one height. Narrow (a phone): two to a row, sharing the
    width, with an odd one out given the first row; a label too long for half has a row to itself. Wide: as long as
    their words, beside the picture. It goes by its own width, not the screen's, as it's in the side panel too */
@@ -1644,14 +1644,17 @@ button.r-where:hover span:not(.r-caret) { text-decoration: underline; }
 .ar-in > .art.big { width: 72px; height: 72px; }
 .ar-in > .meta > strong { font-size: 18px; line-height: 1.25; overflow-wrap: anywhere; }
 .ar-btns { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.ar-btns > .pv-actions { margin: 0; gap: 6px; flex-wrap: nowrap; }
+.ar-head .ar-btns > .pv-actions { margin: 0; gap: 6px; flex-wrap: wrap; }
 .ar-acts { display: flex; flex-wrap: wrap; gap: 6px; }
 .ar-acts > .fol-slot { display: contents; }      /* (Follow on a library artist's: tidal.js, ytmfind.js fill it in) */
 .ar-head .ar-btns :is(button, a) { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; height: 34px; min-height: 0;
   margin: 0; padding: 0 10px; border: 1px solid var(--line); border-radius: 6px; font-size: 14px; font-weight: 400; line-height: 1.2; white-space: nowrap; text-decoration: none; }
 .ar-head .ar-acts :is(button, a) { flex: 1 1 calc(50% - 3px); background: var(--panel); color: var(--text); }
 .ar-head .ar-acts > :first-child:nth-last-child(odd) { flex-basis: 100%; }
-.ar-head .ar-btns > .pv-actions > button { flex: 1 1 0; min-width: 0; }
+.ar-head .ar-btns > .pv-actions > button { flex: 1 1 0; min-width: max-content; overflow: visible; }
+.ar-head .ar-btns > .pv-actions > button.dl-going { flex: 1 1 100%; order: 99; }   /* (a download under way: its words on a row of their own) */
+.ar-head .ar-acts > [data-addall] { flex-basis: 100%; min-width: 0; }               /* (names the playlist being added to, which may be long) */
+.ar-long { overflow: hidden; text-overflow: ellipsis; }
 .ar-head .ar-btns button.primary { border-color: var(--accent); font-weight: 600; }
 .ar-head .ar-btns :is(button, a):hover:not(:disabled) { border-color: var(--accent); }
 .ar-head .ar-acts .fol-btn.on { color: var(--accent); border-color: var(--accent); }
@@ -1661,7 +1664,7 @@ button.r-where:hover span:not(.r-caret) { text-decoration: underline; }
   .ar-in { grid-template-rows: auto 1fr; column-gap: 16px; align-items: start; }
   .ar-in > .art.big { width: 96px; height: 96px; grid-row: 1 / span 2; }
   .ar-btns { grid-column: 2; }
-  .ar-head .ar-acts :is(button, a), .ar-head .ar-acts > :first-child:nth-last-child(odd), .ar-head .ar-btns > .pv-actions > button { flex: 0 0 auto; height: 32px; padding: 0 11px; font-size: 13px; }
+  .ar-head .ar-acts :is(button, a), .ar-head .ar-acts > :first-child:nth-last-child(odd), .ar-head .ar-acts > [data-addall], .ar-head .ar-btns > .pv-actions > button, .ar-head .ar-btns > .pv-actions > button.dl-going { max-width: 100%; flex: 0 0 auto; height: 32px; padding: 0 11px; font-size: 13px; }
 }
 /* an artist's Download Releases dialog (tidal.js adlOpen) */
 .adl-btn { margin-left: 6px; }
