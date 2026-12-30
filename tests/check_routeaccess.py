@@ -132,6 +132,8 @@ SAMPLES = [  # (method, path with its query, owner only?): one or more for every
     *[("POST", "/api/samsungtv/" + a, O) for a in ("find", "findstop", "tizen", "tizenremove", "tizenpath", "certs", "profile",
                                                    "forgetprofile", "addtv", "edittv", "removetv", "auto")],
     ("GET", "/api/tvapp/launcher", False), ("GET", "/api/tvapp/relay/next", False), ("POST", "/api/tvapp/relay/state", False),
+    # (Move StormAmp, 30 Dec 2026: moving.py, transfer.py)
+    ("GET", "/api/move", O), ("POST", "/api/move", O), ("GET", "/api/move/sizes", O), ("GET", "/api/move/check", O),
 ]
 REMOTE = [("POST", "/api/remote/state"), ("GET", "/api/remote/continue"), ("POST", "/api/remote/continue"),
           ("POST", "/api/remote/continue/forget"), ("POST", "/api/remote/bye"), ("GET", "/api/remote/wait"),
@@ -141,6 +143,7 @@ REMOTE = [("POST", "/api/remote/state"), ("GET", "/api/remote/continue"), ("POST
 OPEN_API = {"/api/session", "/api/find", "/api/home/proof", "/api/logout", "/api/plex/start", "/api/plex/tvstart",
             "/api/plex/finish", "/api/plex/home", "/api/plex/home/face", "/api/plex/home/pick", "/api/stormlight/signin", "/api/marquee/signin", "/api/profiles", "/api/profiles/switch", "/api/profiles/forget",
             "/api/setup/start", "/api/setup/servers", "/api/setup/connect",
+            "/api/setup/restore", "/api/setup/restore/upload",     # (only on a StormAmp nobody has set up: (a), below)
             "/api/tvsetup/wait", "/api/tvsetup/done", "/api/tvsetup/ticket", "/api/tvsetup/wrong", "/api/tvsetup/finish",
             "/api/tvlook"}
 PARTY_OPEN = {("POST", "/api/party/join"), ("GET", "/api/party/at")}
@@ -296,6 +299,9 @@ bad = [(m, p, st, e) for m, p in sorted(PARTY_OPEN) for st, e, _ in [call(m, p)]
 check("(a) the open party routes are open (joining by link)", not bad, bad)
 bad = [(p, st) for p in ("/api/session", "/api/find") for st, _, _ in [call("GET", p)] if st != 200]
 check("(a) OPEN_API answers without a sign-in (/api/session, /api/find)", not bad, bad)
+bad = [(m, p, st, e) for m, p in (("GET", "/api/setup/restore"), ("POST", "/api/setup/restore"), ("POST", "/api/setup/restore/upload"))
+       for st, e, _ in [call(m, p)] if st != 409 or "set up already" not in str(e)]
+check("(a) bringing another computer's StormAmp here: refused once this one is set up", not bad, bad)
 
 # Pay Back on Tidal's helper (tidalmirror.py): no sign-in, but only from this PC itself and only with the key that's
 # in the data folder. Never with no key or a wrong one, never through the proxy, never with an API key.

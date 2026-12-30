@@ -53,8 +53,9 @@ for name in sorted(os.listdir(static)):
         continue
     for m in re.findall(r"StormAmpPC\s*(?:\?\.|\.)\s*(\w+)", text(os.path.join(static, name))):
         asked.setdefault(m, name)
+LINUX_ONLY = {"platform"}      # (only the Linux app says which it is: app.js pcOS asks for it with care)
 for m, where in sorted(asked.items()):
-    if m not in listed:
+    if m not in listed | LINUX_ONLY:
         bad.append(f"static/{where} calls StormAmpPC.{m}(), which the app never hands over")
 
 if bad:

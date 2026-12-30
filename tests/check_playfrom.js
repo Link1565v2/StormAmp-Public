@@ -56,7 +56,7 @@ function world() {
     setShuffle: (on) => { S.mode.shuffle = !!on; },
     keepQueue: () => {}, loadCurrent: () => log.push(["loadCurrent"]),
     playPlaylistShuffled: () => log.push(["playPlaylistShuffled"]), pvShufId: () => null,
-    window: {},
+    window: {}, mvOnly: () => false, mvHas: () => true, mvOnlyPlayed: () => {},          // (Only Songs With Videos, 30 Dec: off)
     // (the queue keeps itself filled, queuefill.js: the real rule; the refill after it isn't this test's)
     QueueFill: require("../static/queuefill.js"), TF: require("../static/textfold.js"), PS: { queueMax: 500, queuePrev: 50 }, refill: () => false,
     // (startQueue marks a queue started with the device's own songs: check_low_queue's)

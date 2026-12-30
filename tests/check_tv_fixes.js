@@ -230,7 +230,7 @@ const flush = () => new Promise((r) => setTimeout(r, 0));
 
   console.log("Shuffle Settings changed on another device count on the TV's next shuffle (17 Dec 2026)");
   {
-    const fresh = cut(tv, "var prefsAt = 0, prefsGo = null;", "\nsetInterval(function () { if (!document.hidden) freshPrefs(); }", "freshPrefs")
+    const fresh = cut(tv, "var prefsAt = 0, prefsGo = null, tvAccWas;", "\nsetInterval(function () { if (!document.hidden) freshPrefs(); }", "freshPrefs")
       .replace(/\nsetInterval\(function \(\) \{ if \(!document\.hidden\) freshPrefs\(\); \}$/, "");
     const shuf = cut(tv, "P.startGen = 0;", "\n// ---- the queue keeps itself filled", "startShuffled")
       .replace(/\n\/\/ ---- the queue keeps itself filled$/, "");
@@ -239,7 +239,7 @@ const flush = () => new Promise((r) => setTimeout(r, 0));
       const P = { queue: [], load() {} };
       const S = { me: 1, fav: "9", shuf: { 9: { song: "fav" } } };       // (as read when the TV started)
       const env = {
-        P, S, toast: (m) => toasts.push(m), keepQueue() {}, saveMode() {}, openNp() {}, renderQuick() {},
+        P, S, toast: (m) => toasts.push(m), keepQueue() {}, saveMode() {}, openNp() {}, renderQuick() {}, tvAccent() {}, window: {},
         tvStartQueue: (tracks, order) => used.push(order), Date,
         setTimeout: (f) => { timers.push(f); return timers.length; }, clearTimeout() {},
         ShuffleRule: { order: (tracks, s) => { used.push(s ? JSON.stringify(s) : "none"); return tracks.map((_, i) => i); } },

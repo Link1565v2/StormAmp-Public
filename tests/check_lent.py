@@ -414,9 +414,9 @@ check("nobody signed in: a 401 from every lent route", not bad, bad)
 for sc in sorted(auth_mod.API_SCOPES):
     k = app.auth.new_api_key(ANN, f"test {sc}", sc)
     app.auth.save_setting("grants", {ANN: list(app.GRANTS)})        # (API keys allowed for them: so it's the route that refuses)
-    ok = call("GET", "/api/remote/devices?v=-1", key=k, ppe=False)[0]
+    ok = call("GET", "/api/samsungtv" if sc == "tvapps" else "/api/remote/devices?v=-1", key=k, ppe=False)[0]   # (27 Dec: a tvapps key reaches only that)
     bad = [(m, p, st) for m, p, d in EVERY for st, _, _, j in [call(m, p, data=d, key=k, ppe=False)]
-           if not (st == 403 and (j or {}).get("error") == "An API key can't reach that")]
+           if not (st == 403 and (j or {}).get("error") == ("This key can only update the Samsung TV app" if sc == "tvapps" else "An API key can't reach that"))]
     check(f"a {sc!r} API key (a working one) reaches none of it", ok == 200 and not bad, (ok, bad))
 check("...and no lent path is in API_KEY_PATHS", not [x for s in app.API_KEY_PATHS.values() for x in s if "lent" in x[1]])
 app.remote.state(OWNER, {"id": "tv-1", "name": "Lounge TV", "kind": "tv", "state": {"playing": True}})

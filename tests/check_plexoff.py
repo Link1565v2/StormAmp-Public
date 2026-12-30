@@ -38,7 +38,10 @@ FREE = {"_api_status", "_api_services", "_api_server_restart", "_api_server_upda
         "_api_push_register", "_api_push_forget", "_api_notify", "_api_sessions", "_api_sessions_end",
         "_api_queues_forget", "_api_queues_keep", "_api_queues_list", "_api_queues_one", "_api_streamkey",
         "_api_home_secret", "_api_book_stream", "_api_book_track", "_api_thumb_book", "_api_books", "_api_diag",
-        "_api_activity", "_api_dashboard", "_api_dashboard_services", "_api_guide", "_api_follow"}
+        "_api_activity", "_api_dashboard", "_api_dashboard_services", "_api_guide", "_api_follow",
+        # (Thunderstorm's own pictures and the AI helper, 26 Dec 2026; Move StormAmp, 30 Dec: none of them asks Plex)
+        "_api_stormpics", "_api_stormpics_upload", "_api_stormpics_edit", "_api_stormpics_ai", "_api_stormpics_rtc",
+        "_api_aihelper", "_api_move"}
 check("what works without Plex is exactly the list here", app.PLEX_FREE == FREE, sorted(app.PLEX_FREE ^ FREE))
 
 # (what must wait for Plex: reads of the library, every change to it, and every sync)
