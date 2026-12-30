@@ -35,6 +35,12 @@ plex.PLEX_URL = "http://127.0.0.1:9"
 real = socketserver.TCPServer.__init__
 def local(self, at, *a, **k): real(self, ("127.0.0.1", at[1]), *a, **k)
 socketserver.TCPServer.__init__ = local
+import subprocess
+ME = os.path.abspath(__file__)
+class Popen(subprocess.Popen):      # (its own restart: this file again, or it would come back as an ordinary server)
+    def __init__(self, cmd, *a, **k):
+        super().__init__([ME if str(x).endswith("app.py") else x for x in cmd] if isinstance(cmd, list) else cmd, *a, **k)
+subprocess.Popen = Popen
 runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "app.py"), run_name="__main__")
 """
 
@@ -102,7 +108,8 @@ class Srv:
 
     def stop(self):
         out = subprocess.run(["netstat", "-ano"] if os.name == "nt" else ["ss", "-ltnp"], capture_output=True, text=True).stdout
-        for m in re.finditer(rf"127\.0\.0\.1:{self.port}\s.*?(?:LISTENING\s+|pid=)(\d+)", out):
+        check("it only ever listened on this computer", not re.search(rf"(0\.0\.0\.0|\*):{self.port}\s", out))
+        for m in re.finditer(rf"(?:127\.0\.0\.1|0\.0\.0\.0):{self.port}\s.*?(?:LISTENING\s+|pid=)(\d+)", out):
             os.kill(int(m[1]), 9)
 
 
