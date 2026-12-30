@@ -43,6 +43,20 @@ for (const x of document.querySelectorAll(".ph-tog-here")) x.outerHTML = phBtn()
 phShow();
 document.addEventListener("click", (ev) => { if (ev.target.closest?.(".ph-tog")) { ev.stopPropagation(); phSet(!phKept); } }, true);
 
+// On a phone the buttons under a name are small squares with a picture (style.css "icons on a phone"): holding one says
+// what it is, as a mouse would by pointing at it, and does nothing else.
+let phHold = 0, phHeld = false;
+const phIcon = (ev) => { const b = isPhone() && ev.target.closest?.(".ar-btns :is(button, a)"); return b && getComputedStyle(b).fontSize === "0px" ? b : null; };
+const phName = (b) => (b.getAttribute("aria-label") || b.innerText).replace(/[↗⬇↓☆★✓]|^\+/g, "").trim();
+document.addEventListener("touchstart", (ev) => {
+  clearTimeout(phHold); phHeld = false;
+  const b = ev.touches.length === 1 && phIcon(ev);
+  if (b) phHold = setTimeout(() => { phHeld = true; toast(phName(b), 2500); }, 450);
+}, { capture: true, passive: true });
+for (const e of ["touchmove", "touchend", "touchcancel"]) document.addEventListener(e, () => clearTimeout(phHold), { capture: true, passive: true });
+document.addEventListener("contextmenu", (ev) => { if (phIcon(ev)) ev.preventDefault(); }, true);     // (a link's own menu)
+document.addEventListener("click", (ev) => { if (phHeld) { phHeld = false; ev.preventDefault(); ev.stopImmediatePropagation(); } }, true);
+
 // what scrolls: on a phone the whole page, on a computer the list itself (or the list in the Add Tracks drawer)
 const scrollerOf = (el) => (isPhone() && el?.closest(".view")) || el;
 

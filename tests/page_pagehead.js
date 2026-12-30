@@ -53,5 +53,11 @@ for (const file of ["app.js", "player.js", "tidal.js", "ytmfind.js"]) {
     for (const k of m[2].matchAll(new RegExp(`(?:^${m[1]}  |[,)] )(\\w+): `, "gm"))) if (!known.has(k[1])) bad.push(k[1]);
   ok(/rowMenu\(\w+, \{/.test(src) && !bad.filter((k) => !/^(view|key|label|name|tidal|ytm|lib|focus|kind|id)$/.test(k)).length, `${file}: every line has its place (${bad.join() || "all known"})`);
 }
+// a phone's square icons (style.css "icons on a phone"): every button with a picture is in the list that takes its words
+// away, and every one in that list has a picture (without one it would be a plain filled square)
+{ const css = read("style.css").replace(/\r\n/g, "\n"), part = css.slice(css.indexOf("---- icons on a phone"));
+  const lists = [...part.matchAll(/:only-child\)\) :is\((?:#pvShufSet, )?(.*)\)(?: \{| > \* \{|::before \{)$|:only-child\)\) :is\((.*)\) > \* \{/gm)].map((m) => m[1] || m[2]);
+  const pics = [...part.matchAll(/^  \.ar-btns :is\((.*)\) \{ --ic: /gm)].map((m) => m[1]).filter((x) => !/\.on\b|\.is-on/.test(x)).join(", ");
+  ok(lists.length === 3 && lists.every((l) => l === pics), "a phone's icons: the ones without words are the ones with a picture"); }
 if (fails) { console.log(`\nFAILED ${fails}`); process.exit(1); }
 console.log("\nall ok");

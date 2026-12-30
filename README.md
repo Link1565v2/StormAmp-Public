@@ -1683,10 +1683,13 @@ Details: [linux/README.md](linux/README.md).
   artist's **On YouTube Music** one adds what it shows there; the songs you haven't got are downloaded first and go
   in in order, as with an album (Tidal songs in your playlists, below).
   The top of an artist's page, and of an album's, is the same for the library's, Tidal's and YouTube Music's (30 Dec 2026,
-  `pagehead.js` `arHead`): the picture beside the name, then the Play row, then the other buttons in one order, all one size, two to a row on a phone. **Open In Plex Web ↗** on the
+  `pagehead.js` `arHead`): the picture beside the name, then the Play row, then the other buttons in one order, all one size. **Open In Plex Web ↗** on the
   library's opens Plex's own site; **Open In Plex** on the other two opens the artist's or album's page in the library here.
   So are a book's and a series', Following, Made for You, Recently Downloaded, On This Phone, the editor's, and a playlist's sync page in
   Services (30 Dec 2026): `pagehead.js` draws them all.
+  On a phone those buttons are small square icons, running on from Play and Shuffle, so they take one or two rows (30 Dec 2026). **Hold one** to see
+  its name; that does nothing else. Some keep their words: one that says how many or which (**Download Missing (12)**, **7 Days**), a download
+  under way or out of date, and a button that's the only one there. `style.css` "icons on a phone" has the pictures; a new button shows its words until it's given one.
   **Keep Top On Screen** (a phone, 30 Dec 2026): the small button to the right of a page's search bar, like Excel's Freeze Panes. Off (as it
   starts), the top scrolls away with the page and only the search bar and the button stay; on (in the accent colour), the whole top stays
   and the list scrolls under it. One choice for every page, kept on the device (`ppe.keepTop`). With the phone on its side it counts as off, with no button, as

@@ -4264,6 +4264,7 @@ function albumMenu(btn, key, title = "", by = null) {
     remove: window.LibDel?.albumItem(key),          // (the owner only: deleted.js)
   });
 }
+const dlShort = (st) => st.job || st.stale ? "" : st.stored ? " dl-short dl-have" : " dl-short";
 // a download button: its label, and while downloading, filling up as it goes (a bar along its foot)
 function dlPaint(b, id, st) {
   const p = Offline.progress(id);
@@ -4271,21 +4272,17 @@ function dlPaint(b, id, st) {
   b.style.setProperty("--dl", p ?? 0);
   if (p != null) b.setAttribute("aria-valuenow", Math.round(p * 100)); else b.removeAttribute("aria-valuenow");
   b.textContent = st.label;
+  // (on a phone, Download and Downloaded are icons; an update or a download under way keeps its words: style.css "icons on a phone")
+  const short = !st.job && !st.stale;
+  b.classList.toggle("dl-short", short);
+  b.classList.toggle("dl-have", short && !!st.stored);
 }
 function renderPvDownload() {
   const v = S.pv, b = $("#pvDownload");
   const st = dlState(v.dlId, v.tracks);
   dlPaint(b, v.dlId, st);
-  // (on a phone, Download and Downloaded are a small icon at the end of the Play row; an update
-  // or a download under way keeps its words, on a row of its own: 2026-11-17)
-  const short = !st.job && !st.stale;
-  b.classList.toggle("dl-short", short);
-  b.classList.toggle("dl-have", short && !!st.stored);
-  if (short) {
-    b.innerHTML = `<span class="hide-m">${esc(st.label)}</span><svg class="dl-ico show-m" viewBox="0 0 24 24" aria-hidden="true">` +
-      (st.stored ? `<path d="M5 12.5l4.5 4.5L19 7.5"/>` : `<path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/>`) + `</svg>`;
-    b.setAttribute("aria-label", st.stored ? "Downloaded: tap to remove" : "Download");
-  } else b.removeAttribute("aria-label");
+  if (!st.job && !st.stale) b.setAttribute("aria-label", st.stored ? "Downloaded: tap to remove" : "Download");
+  else b.removeAttribute("aria-label");
   b.hidden = !v.dlId || !v.tracks.length || !!st.off;
   b.disabled = S.offline && !st.stored;
   b.title = st.stored && !st.stale ? "Click to remove the download" : "";
@@ -5785,7 +5782,7 @@ function brAlbum(d) {
     (S.offline || S.pickFor || !S.can?.tidal ? "" : `<button class="link-btn" data-tdr-find="${esc(a.artist.split(",")[0] + " " + a.title)}" title="Search Tidal for this album">Find On Tidal</button>`),
     (S.pickFor ? "" : `<div class="row pv-actions">` + (player ? `<button class="primary" data-playall>▶ Play</button><button data-shuffleall>Shuffle</button>` +
       `<button class="ghost" data-queueall title="Play next, or add to the end of the queue"><span class="hide-m">Add to Queue…</span><span class="show-m">Queue…</span></button>` +
-      (dlState("al-" + a.key, whole).off ? "" : `<button class="ghost${Offline.progress("al-" + a.key) != null ? " dl-going" : ""}" data-dlalbum style="--dl:${Offline.progress("al-" + a.key) ?? 0}">${esc(dlState("al-" + a.key, whole).label)}</button>`) :
+      (dlState("al-" + a.key, whole).off ? "" : `<button class="ghost${Offline.progress("al-" + a.key) != null ? " dl-going" : ""}${dlShort(dlState("al-" + a.key, whole))}" data-dlalbum style="--dl:${Offline.progress("al-" + a.key) ?? 0}">${esc(dlState("al-" + a.key, whole).label)}</button>`) :
       !S.ed ? `<button class="primary" data-addall>Add Album to…</button>` :
       `<button class="primary" data-addall ${missing ? "" : "disabled"}>${missing ? (missing === d.tracks.length ? "Add All" : `Add ${missing} not in list`) : "All in List"}</button>`) + `</div>`)) +
     `<ul class="results${player ? " al-list" : ""}">` +
