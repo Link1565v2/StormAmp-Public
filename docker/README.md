@@ -49,6 +49,11 @@ kept there are locked with, and without it everyone has to sign in to their serv
 with a copy of the whole folder can read those sign-ins, so treat a backup as you would a password.
 To keep the key elsewhere (a Docker secret), name its file in `STORMAMP_SECRET_KEY_FILE`.
 
+**To a new computer:** use **Settings > Server > Move StormAmp** on the old one, from Windows to Docker or back too.
+Put the `.stormamp` file it makes in the new one's data folder, readable by the account in `user:`, open StormAmp and choose
+**Bring StormAmp From Another Computer**. **To another folder on this computer:** `docker compose down`, move the
+folder, change the left side of its `:/data` line in `compose.yaml`, and `docker compose up -d`.
+
 ## Playlist backups
 
 The nightly playlist backups go in the data folder (`data/playlist-backups`), so they're outside the

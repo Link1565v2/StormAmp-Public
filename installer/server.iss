@@ -17,6 +17,10 @@
 ;   the reason to the log (/LOG=) and ends with 1; the pages' messages are for a person, who is there to read them.
 ;   (2026-11-18: a silent install used to show the data folder's messages.)
 ; - Start with Windows (in the tray) is a choice; the tray app's own menu switch writes the same value.
+; - Another program folder chosen for a StormAmp that's installed already is a move (30 Dec 2026): it's installed there,
+;   the start-up entry and the Windows service follow it (StormAmpService.exe --moved-from; one admin question if there's
+;   a service), and the old folder is left until it's removed in Settings > Move StormAmp, which only the moved server
+;   offers. Not silently when there's a service: Windows' question needs somebody there.
 ; - It shows up like any installed app: a Start menu entry (and the desktop, if asked) that opens StormAmp, and an
 ;   Apps & Features entry (StormAmp Server, StormAmp, this version, the server icon) with an uninstaller.
 #ifndef AppVersion
@@ -133,6 +137,11 @@ Filename: "{app}\StormAmp.exe"; Description: "Start StormAmp now"; Flags: nowait
 [UninstallDelete]
 Type: files; Name: "{app}\data-folder.txt"
 Type: files; Name: "{app}\previous-files.sha256"
+Type: files; Name: "{app}\moved-from.txt"
+Type: files; Name: "{app}\data-move.json"
+Type: files; Name: "{app}\data-move.json.prev"
+Type: files; Name: "{app}\data-move-files.json"
+Type: files; Name: "{app}\data-move-files.json.prev"
 Type: filesandordirs; Name: "{app}\__pycache__"
 
 [Messages]
@@ -144,6 +153,7 @@ var
   ModePage: TInputOptionWizardPage;
   OldData: String;
   ServiceStopped: Boolean;
+  OldApp: String;
 
 // Is StormAmp's Windows service set up? (Read from the registry: needs no admin.)
 function ServiceExists: Boolean;
@@ -265,6 +275,22 @@ begin
   Result := Copy(A, 1, Length(B)) = B;
 end;
 
+// The program folder StormAmp is installed in now, if Dir is another one: installing there moves it. Else ''.
+function MovingFrom(Dir: String): String;
+begin
+  Result := InstalledAt;
+  if (Result = '') or (CompareText(Result, RemoveBackslashUnlessRoot(Trim(Dir))) = 0) or not FileExists(AddBackslash(Result) + 'app.py') then Result := '';
+end;
+
+// Does the Windows service run from this folder?
+function ServiceRunsFrom(Dir: String): Boolean;
+var
+  Image: String;
+begin
+  Result := (Dir <> '') and RegQueryStringValue(HKLM, 'SYSTEM\CurrentControlSet\Services\{#ServiceName}', 'ImagePath', Image) and
+    (Pos(Lowercase(AddBackslash(Dir)), Lowercase(RemoveQuotes(Trim(Image)))) = 1);
+end;
+
 // A silent install, settled with nothing on screen: the folders it was given, checked as the pages check them.
 // It says why in the log (/LOG=) and ends with 1, because the updater installs this way with nobody watching.
 function SilentlyRefused: String;
@@ -286,6 +312,10 @@ begin
     Result := 'The data folder (' + D + ') can''t be in the program folder (' + Dir + '), or hold it.'
   else if IsProgramFolder(D) then
     Result := D + ' is a program folder (it has app.py in it), not a data folder.'
+  else if (MovingFrom(Dir) <> '') and (Within(Dir, MovingFrom(Dir)) or Within(MovingFrom(Dir), Dir)) then
+    Result := 'StormAmp is in ' + MovingFrom(Dir) + ' now: the new program folder (' + Dir + ') can''t be inside it, or hold it.'
+  else if ServiceRunsFrom(MovingFrom(Dir)) then
+    Result := 'StormAmp runs as a Windows service from ' + MovingFrom(Dir) + ': run Setup with its window to move it (Windows asks for admin).'
   else if not CanWriteIn(Dir) then
     Result := 'This Windows user can''t write in ' + Dir + ', and StormAmp''s updates have to.'
   else if not CanWriteIn(D) then
@@ -387,6 +417,19 @@ begin
       SuppressibleMsgBox('Your Windows user can''t write in that folder without admin (Program Files is like that), and StormAmp needs to: its updates replace its own files there.' + #13#10#13#10 +
         'Choose a folder of your own instead, for example in your user folder or on another drive.', mbError, MB_OK, IDOK);
       Result := False;
+    end
+    else if MovingFrom(WizardDirValue) <> '' then
+    begin
+      D := MovingFrom(WizardDirValue);
+      if Within(WizardDirValue, D) or Within(D, WizardDirValue) then
+      begin
+        SuppressibleMsgBox('StormAmp is in ' + D + ' now. The new folder can''t be inside that one, or hold it.', mbError, MB_OK, IDOK);
+        Result := False;
+      end
+      else
+        Result := SuppressibleMsgBox('StormAmp is in ' + D + ' now. Setup will move it to ' + WizardDirValue + '.' + #13#10#13#10 +
+          'Your data stays where it is. The old folder is left there: once StormAmp is running from the new one, remove it in Settings > Move StormAmp.' + #13#10#13#10 + 'Move StormAmp?',
+          mbConfirmation, MB_YESNO, IDYES) = IDYES;
     end;
     Exit;
   end;
@@ -426,6 +469,7 @@ end;
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   Result := '';
+  OldApp := MovingFrom(WizardDirValue);   // (asked now: installing writes the new folder where this looks)
   // (the updater has stopped it already; an install by hand stops it here, and starts it again when done)
   if ServiceExists and not StopService then
   begin
@@ -470,6 +514,19 @@ begin
     begin
       Log('StormAmp: couldn''t write ' + DataFile);
       SuppressibleMsgBox('Couldn''t write ' + DataFile + ': StormAmp won''t know where its data is.', mbError, MB_OK, IDOK);
+    end;
+    if OldApp <> '' then
+    begin
+      // (moved: Settings > Move StormAmp offers to remove the old folder. Its uninstaller goes now: it would take
+      // away this install's entry and start-up value. Roll Back's list of the version kept comes along)
+      Lines[0] := OldApp;
+      SaveStringsToUTF8File(ExpandConstant('{app}\moved-from.txt'), Lines, False);
+      CopyFile(AddBackslash(OldApp) + 'previous-files.sha256', ExpandConstant('{app}\previous-files.sha256'), False);
+      DeleteFile(AddBackslash(OldApp) + 'unins000.exe');
+      DeleteFile(AddBackslash(OldApp) + 'unins000.dat');
+      if not Exec(ExpandConstant('{app}\StormAmpService.exe'), '--moved-from "' + OldApp + '"', ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode) then ResultCode := -1;
+      if ResultCode <> 0 then
+        SuppressibleMsgBox('StormAmp was moved, but its Windows service still runs from ' + OldApp + '. To finish, open {#AppTitle} Service Mode in the Start menu: it offers to bring the service here.', mbError, MB_OK, IDOK);
     end;
     // The choice on the page, carried out now the files and data-folder.txt are in place. Never in a silent install:
     // nobody is there for its prompts, and an update keeps the way it runs.

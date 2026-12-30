@@ -25,10 +25,15 @@
 # What it CAN'T update, because those aren't the server's own files: the tray app (StormAmp.exe) and
 # the bundled Python and FFmpeg. When a commit touches one of those it says a full build and install is due:
 #     installer\build.ps1   then   installer\dist\StormAmpServerSetup.exe
-param([string]$To = "C:\StormAmp Server", [int]$Port = 8765, [switch]$NoRestart, [switch]$DryRun, [switch]$Repair,
+param([string]$To = "", [int]$Port = 8765, [switch]$NoRestart, [switch]$DryRun, [switch]$Repair,
       [switch]$AfterUpdate, [switch]$NoWait, [int]$WaitMinutes = 30)
 $ErrorActionPreference = "Stop"
 $root = Split-Path $PSScriptRoot
+# (where Setup says StormAmp is installed: it may have been moved to another folder, 2026-12-30)
+if (-not $To) {
+    $To = "$((Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{B7D04A6E-3C21-4F8B-9E5A-2D61C8F0A947}_is1' -ErrorAction SilentlyContinue).InstallLocation)".Trim().TrimEnd('\')
+    if (-not $To -or -not (Test-Path (Join-Path $To "app.py"))) { $To = "C:\StormAmp Server" }
+}
 if (-not (Test-Path (Join-Path $To "app.py"))) { throw "$To doesn't look like an installed StormAmp Server (no app.py)" }
 
 # --- an update or a roll back being carried out. The updater (a copy of StormAmp.exe in %TEMP%,

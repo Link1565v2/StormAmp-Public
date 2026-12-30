@@ -53,6 +53,16 @@ icon = os.path.normpath(os.path.join(ROOT, "installer", icon)) if icon else ""
 check("the installer's icon is a real .ico", bool(icon) and os.path.isfile(icon)
       and open(icon, "rb").read(4) == b"\x00\x00\x01\x00", icon)
 
+# --- another folder chosen for one installed already moves it (30 Dec 2026; done for real on the StormWin test VM)
+svc = read("tools", "tray", "StormAmpService.cs")
+check("a move is settled before anything's installed", "OldApp := MovingFrom(WizardDirValue);" in iss and iss.index("OldApp := MovingFrom") < iss.index("'--moved-from \"' + OldApp"))
+check("...says where from, for Settings > Move StormAmp to offer to remove it", "moved-from.txt'), Lines" in iss and 'MOVED = "moved-from.txt"' in read("moving.py"))
+check("...the old uninstaller can't take the new install's entry away", "DeleteFile(AddBackslash(OldApp) + 'unins000.exe')" in iss)
+check("...and never silently from under a service", "else if ServiceRunsFrom(MovingFrom(Dir)) then" in iss)
+check("the service is only ever brought from the folder named", "if (!ServiceInfo.IsFor(from) ||" in svc and 'case "--repoint"' in svc and 'case "--moved-from"' in svc)
+for f in ("moved-from.txt", "data-move.json", "data-move-files.json"):
+    check(f"uninstalling takes {f}", f'Name: "{{app}}\\{f}"' in iss)
+
 # --- every define has a default, and nothing uses one that isn't defined
 defined = set(re.findall(r"#define\s+(\w+)", iss))
 used = set(re.findall(r"\{#(\w+)\}", iss))

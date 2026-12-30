@@ -91,7 +91,7 @@ check("setup starts it after switching to the service", svc.index("if (Admin.Run
 check("setup keeps its sign-in entry", "RememberRun" not in svc)
 check("the tray is closed before the service starts", svc.index("QuitTray())") < svc.index('Admin.Run("--finish")'))
 check("the server is in a job, so a crashed host can't leave it on the port", "Job.Add(job, p.Handle)" in svc and "0x2000" in svc)
-check("the server still refuses a port in use", "allow_reuse_address = False" in app_py)
+check("the server still refuses a port in use", 'allow_reuse_address = os.name != "nt"' in app_py)
 check("the installer keeps the tray's sign-in entry under a service", "Tasks: startup; Check:" not in iss)
 
 # --- restart, update, deploy

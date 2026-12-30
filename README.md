@@ -163,8 +163,54 @@ Which folder: `--data <folder>`, else the `STORMAMP_DATA` environment variable, 
 `data-folder.txt` beside `app.py` (the installer writes it, and always asks where), else the program
 folder itself if `settings.json` is there (as it was before 2026-11-13), else `%LOCALAPPDATA%\StormAmp`.
 The tray app (`StormAmp.exe`) reads `data-folder.txt` too, for Show Log, and `StormAmp.exe --quit` stops a running
-StormAmp (the installer uses it; it ends with 0 once nothing is running). To move the data: stop StormAmp,
-move the folder's contents, change `data-folder.txt`, start it again.
+StormAmp (the installer uses it; it ends with 0 once nothing is running). To move the data, use
+[Move StormAmp](#moving-stormamp) (from before it was kept apart from the program: stop StormAmp, move `settings.json` and
+the rest of the data out by hand, write the new folder's path in `data-folder.txt`, start it again).
+
+## Moving StormAmp
+
+**Settings › Server › Move StormAmp** (the owner's, since 30 December 2026) moves StormAmp to another folder on the same
+computer, or to a new computer. Your music isn't part of StormAmp's data and never moves.
+
+**The data folder, on the same computer.** Tap **Move…**, type the new folder and **Check This Folder**: it says how much
+there is and how much room. **Move The Data** copies it while StormAmp keeps working, then StormAmp restarts, copies what
+changed since, checks every file and starts from the new folder. It works from a phone, and needs no admin. If it's cut
+off, there isn't room, or StormAmp doesn't start from the new folder, it goes back to the old one by itself and the page
+says why. The old folder is left as it was: **Remove…** deletes it once you're happy (only what StormAmp put there; anything
+else in it is left and named), and **Move Back…** takes everything back with what's changed since. In Docker, or when
+`--data` or `STORMAMP_DATA` says where the data is, the folder is changed there instead, and the page says so.
+
+**The program folder, on the same computer (Windows).** Run StormAmp's installer and choose another folder. It says it will
+move StormAmp, installs it there, and brings the Start with Windows entry and the Windows service along (Windows asks for
+admin once if there's a service; its account and password stay as they are). The data stays where it is. The old program
+folder is left until you remove it on the Move StormAmp page. If the service couldn't be brought along, **StormAmp Server
+Service Mode** in the Start menu offers to. A silent install won't move a StormAmp that runs as a service.
+
+**A new computer.** It works between Windows and Linux or Docker, either way.
+
+1. Beside **New computer**, tap **Move There…**, choose a passphrase of at least 12 characters, and **Make Transfer File…**. The file has the
+   settings, people, sign-ins, playlist links, history and backups. **Playback Copies** (songs changed so players can skip in
+   them, and year videos) are left out unless you tick them, as StormAmp makes them again. Leave the folder empty to download
+   the file afterwards, or give one, such as a USB drive's.
+2. StormAmp then goes to sleep on the old computer, so the two never sync the same playlists. Its page says it has moved
+   and has the file. **Use This One Again…** wakes it: turn the new one off first.
+3. Install StormAmp on the new computer. On its first page, before choosing a Plex server, tap **Bring StormAmp From Another
+   Computer…**, choose the file and type the passphrase. From another device, copy the file into the new StormAmp's data folder
+   first: a file can only be sent from the computer itself.
+4. It restarts with everything in place, and opens a list for the owner: each saved folder that isn't on this computer, and
+   each sign-in, tried, with a button to put right the ones that don't work.
+
+What to expect: everyone stays signed in to StormAmp in a browser that reaches it at the same address; at a new address,
+people sign in again and the apps need the new address (or give the new computer the old one's). A public web address needs
+its proxy pointed at the new computer. Pay Back on Tidal's window and Android TVs have to be signed in or allowed again,
+and YouTube Music may ask for its sign-in again. If Plex was on the old computer, StormAmp keeps using it there over the
+network; if you've moved Plex too, StormAmp uses the one beside it, or choose it again under Settings › Plex Server.
+
+The file is locked with the passphrase (scrypt and AES-256-GCM, in numbered pieces, so a changed, cut or reordered file is
+refused before anything is put in place). Sign-ins are unlocked only inside it, and locked again for the new computer as they
+arrive. Nobody can open it without the passphrase, and nor can you: if it's forgotten, make another. Delete the file when
+you've moved. (`moving.py`, `transfer.py`, `static/movepage.js`, `static/asleep.js`; `tests/check_moving.py`,
+`tests/check_transfer.py`, `tests/check_move_server.py`.)
 
 ## Installing on Windows
 
@@ -176,7 +222,7 @@ Python before building. Downloads are checked against the SHA-256 their publishe
 
 The installer is for one Windows user, with no admin (the program's folder has to be one the user can write in, for
 updates). It always asks for two folders, on every install and upgrade: the program's and the data's (it writes
-`data-folder.txt`). The data folder can't be inside the program folder, and uninstalling leaves it. A silent
+`data-folder.txt`; another program folder than the one it's in now [moves it](#moving-stormamp)). The data folder can't be inside the program folder, and uninstalling leaves it. A silent
 install needs `/DATA="D:\StormAmp Data"` unless it can find the data folder already in use. Start with Windows is a
 choice on the tasks page.
 
@@ -328,6 +374,7 @@ What to know:
   service starts it again; a stop or shutdown saves its state first. Only one server can hold the port.
 - **Going back or uninstalling.** Run Service Mode again to return to the tray app. Uninstalling removes the service
   first (Windows asks for admin). Neither touches your data folder.
+- **Moving the program folder.** Run Setup and choose the new folder: the service comes along ([Moving StormAmp](#moving-stormamp)).
 
 ## Server updates
 
@@ -445,7 +492,7 @@ watch and Android TV apps), This App, Local Music, Android Auto, Logging, Accoun
 **Server** divider, the owner's: Library (the Plex server, music libraries, information providers, folders,
 duplicate, deleted songs and genres), Services (Tidal, YouTube Music, Tidarr, YouTube Music downloads, Pay Back
 on Tidal, self-hosted services, the AI helper and push notifications), People (people, playlist backups and
-year videos) and Server (the dashboard, server updates and restart). Only the parts that apply show: This App,
+year videos) and Server (the dashboard, server updates, Move StormAmp and restart). Only the parts that apply show: This App,
 Local Music and Android Auto in the apps, the server tabs for the owner, Devices and Account once you're signed
 in. While you're controlling another player, its own tab (On …) comes first. On a phone the tabs are a strip
 that scrolls sideways; on a computer they wrap onto a second line. Each device remembers the tab you had open last (Playback the

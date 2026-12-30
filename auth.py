@@ -82,6 +82,10 @@ class Auth:
     # pause, skip, seek, volume, shuffle, repeat on them). Never the library, playlists, settings or sign-in (app.py
     # API_KEY_PATHS). The key is shown once; only its SHA-256 is kept, like sessions. It never expires, but can be
     # revoked, and goes when the person is signed out everywhere or loses access to the server.
+    def has_sessions(self):
+        """Is anyone signed in at all?"""
+        return bool(self._sessions)
+
     def new_api_key(self, uid, name, scope):
         if scope not in API_SCOPES:
             raise ValueError("Unknown scope")

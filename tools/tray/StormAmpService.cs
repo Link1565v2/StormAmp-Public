@@ -7,7 +7,9 @@
 //   --status            what's set up now
 //   --keep-plex on|off  whether the service starts Plex Media Server when it isn't running
 //   --console <event>   (tests) the same supervising, in this window, until the named event is set
-//   --install, --finish, --uninstall, --lock-folders, --unlock-folders    the admin steps --setup runs
+//   --moved-from <folder>   (the installer) this install was in that folder before: the start-up entry, and the service
+//                       if there is one, are brought here. Asks Windows for admin only if there's a service.
+//   --install, --finish, --uninstall, --repoint, --lock-folders, --unlock-folders    the admin steps --setup runs
 //
 // Which account: the server's saved sign-ins are encrypted for one Windows account (dpapi.py), and it reads Plex's
 // settings from that account's registry, so it must run as the person who set StormAmp up. Built-in accounts
@@ -509,6 +511,41 @@ static class Admin
         return ServiceInfo.Exists ? (rc == 0 ? 6 : rc) : 0;
     }
 
+    /// <summary>The program moved from one folder to this one (Setup, 30 Dec 2026): the same service, with its account
+    /// and password as they are, runs from here. Only ever a service that ran from the folder named.</summary>
+    public static int Repoint(string from, string sid)
+    {
+        if (!ServiceInfo.IsFor(from) || !File.Exists(Path.Combine(Paths.Dir, "app.py"))) return 3;
+        if (!ServiceInfo.Stop(60)) return 7;
+        if (Locked(from)) { int l = Lock(sid); if (l != 0) return l; }
+        int rc = Sc("config " + ServiceInfo.Name + " binPath= \"\\\"" + Paths.Exe + "\\\"\"");
+        if (rc != 0) return rc;
+        CopyFirewall(from);
+        return ServiceInfo.IsFor(Paths.Dir) ? 0 : 6;
+    }
+
+    // Locked by Lock below: nothing on the folder is inherited.
+    static bool Locked(string folder)
+    {
+        try { return new DirectoryInfo(folder).GetAccessControl().AreAccessRulesProtected; }
+        catch (Exception) { return false; }
+    }
+
+    // Windows' firewall lets a program in by its path, and never asks for a service: the old folder's rules, for this one.
+    static void CopyFirewall(string from)
+    {
+        foreach (string exe in new[] { @"python\pythonw.exe", @"python\python.exe" })
+        {
+            string was = Path.Combine(from.TrimEnd('\\'), exe).Replace("'", "''"), now = Path.Combine(Paths.Dir, exe).Replace("'", "''");
+            string ps = "$ErrorActionPreference='Stop'; Get-NetFirewallApplicationFilter -PolicyStore PersistentStore | Where-Object { [Environment]::ExpandEnvironmentVariables($_.Program) -eq '" + was + "' } | " +
+                        "Get-NetFirewallRule | ForEach-Object { $n = [guid]::NewGuid().ToString(); $_ | Copy-NetFirewallRule -NewName $n; Set-NetFirewallRule -Name $n -Program '" + now + "' }";
+            string o;
+            int rc = Tool(Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"),
+                          "-NoProfile -NonInteractive -EncodedCommand " + Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(ps)), out o);
+            if (rc != 0) Paths.Log("Couldn't copy the firewall's rules for " + exe + ": " + o.Trim());
+        }
+    }
+
     static IEnumerable<string> Folders()
     {
         yield return Paths.Dir;
@@ -619,9 +656,56 @@ static class Setup
         }
     }
 
+    static string Swap(string value, string from)
+    {
+        string old = Path.Combine(from, "StormAmp.exe");
+        return value != null && value.Trim().Trim('"').Equals(old, StringComparison.OrdinalIgnoreCase) ? "\"" + Paths.Tray + "\"" : null;
+    }
+
+    /// <summary>The program was in `from` until Setup put it here. 0: nothing names the old folder any more.</summary>
+    public static int MovedFrom(string from)
+    {
+        from = Path.GetFullPath(from).TrimEnd('\\');
+        if (from.Equals(Paths.Dir, StringComparison.OrdinalIgnoreCase)) return 0;
+        using (var k = Registry.CurrentUser.OpenSubKey(SavedKey, true))
+        {
+            string v = k == null ? null : Swap(k.GetValue("RunBeforeService") as string, from);
+            if (v != null) k.SetValue("RunBeforeService", v);
+        }
+        using (var k = Registry.CurrentUser.OpenSubKey(RunKey, true))
+        {
+            string v = k == null ? null : Swap(k.GetValue(RunValue) as string, from);
+            if (v != null) k.SetValue(RunValue, v);
+        }
+        if (!ServiceInfo.Exists || !ServiceInfo.IsFor(from)) return 0;
+        int rc = Admin.Run("--repoint --from \"" + from + "\" --for " + Sid);
+        Paths.Log(rc == 0 ? "The service runs from " + Paths.Dir + " now, not " + from : "The service still runs from " + from + " (" + rc + ")");
+        return rc;
+    }
+
+    static string WasIn()
+    {
+        try { return (File.ReadAllLines(Path.Combine(Paths.Dir, "moved-from.txt")).FirstOrDefault() ?? "").Trim(); }
+        catch (Exception) { return ""; }
+    }
+
     public static int Run(string want)
     {
         Console.WriteLine("StormAmp Service Mode\n");
+        string was = WasIn();
+        if (was.Length > 0 && ServiceInfo.Exists && ServiceInfo.IsFor(was))
+        {
+            Console.WriteLine("StormAmp moved here from " + was + ", but its Windows service still runs from there.");
+            if (Yes("Bring the service here? Windows asks for admin."))
+            {
+                QuitTray();
+                bool ok = MovedFrom(was) == 0 && ServiceInfo.Start(45) && WaitAnswers(90);
+                StartTray();
+                Console.WriteLine(ok ? "Done: the service runs from this folder." : "That didn't work: service.log says why.");
+                Ask("Press Enter to close.");
+                return ok ? 0 : 1;
+            }
+        }
         if (ServiceInfo.Exists && !ServiceInfo.IsFor(Paths.Dir))
         {
             Console.WriteLine("The StormAmp service on this PC belongs to another copy of StormAmp, so this one leaves it alone.");
@@ -733,6 +817,8 @@ static class Program
                 return 0;
             case "--install": return sid.Length > 0 ? Admin.Install(sid) : 2;
             case "--finish": return Admin.Finish();
+            case "--moved-from": return args.Length > 1 ? Setup.MovedFrom(args[1]) : 2;
+            case "--repoint": return sid.Length > 0 && Arg(args, "--from").Length > 0 ? Admin.Repoint(Arg(args, "--from"), sid) : 2;
             case "--uninstall": return Admin.Uninstall();
             case "--lock-folders": return sid.Length > 0 ? Admin.Lock(sid) : 2;
             case "--unlock-folders": return sid.Length > 0 ? Admin.Unlock(sid) : 2;

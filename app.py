@@ -104,6 +104,8 @@ import atmosconv
 import netfs
 import netfolder as netfolder_mod
 import paths as pathmap
+import moving
+import transfer
 import stormpics
 import aihelp
 import ytmpeople
@@ -148,6 +150,18 @@ def _data_dir():
 
 
 DATA = _data_dir()
+# (Settings › Move StormAmp: a move of the data folder is finished here, before anything in it is opened. What it says
+# is kept for the log, which isn't open yet: main)
+_move_said = []
+_data_fixed = any(v == "--data" or v.startswith("--data=") for v in sys.argv[1:]) or bool(os.environ.get("STORMAMP_DATA"))
+if __name__ == "__main__" and not _data_fixed:
+    try:
+        DATA = moving.at_start(HERE, DATA, _move_said.append)
+    except Exception as _e:         # (its notes couldn't be written, say: whatever data-folder.txt names now is used)
+        _move_said.append(f"Move StormAmp: {type(_e).__name__}: {_e}")
+        DATA = _data_dir()
+if __name__ == "__main__":          # (...and what came from another computer is put in place)
+    transfer.at_start(DATA, _move_said.append)
 os.makedirs(DATA, exist_ok=True)
 dpapi.use_folder(DATA)      # (Linux keeps its secret key here: keyfile.py; nothing on Windows)
 APK_DIR = os.path.join(HERE, "apk")   # the Android app, as `gradlew publishApk` left it (android/app/build.gradle.kts)
@@ -5833,7 +5847,134 @@ def busy_for_update():
     out = busy_now()
     if reading and (reading.now or reading.queue):
         out.append("making read-along text")
+    if mover.job:
+        out.append("copying its data folder")
     return out
+
+
+# ---------------------------------------------------------------- Settings › Move StormAmp (moving.py, transfer.py)
+def _update_going():
+    """An update or roll back being carried out, or waiting for the tray app?"""
+    if not upd:
+        return False
+    flag = os.path.join(DATA, "updates", "updating.flag")
+    return bool(upd.status()["applying"]) or os.path.isfile(os.path.join(DATA, "updates", "apply.json")) or \
+        os.path.isfile(flag) and time.time() - os.path.getmtime(flag) < 1800
+
+
+mover = moving.Mover(HERE, DATA, "This StormAmp is told where its data is as it starts, so it's changed there: "
+                     + ("in Docker, stop StormAmp, move the folder on the left of /data in its compose file, change it there and start it again "
+                        "(StormAmp Server Setup has it too)." if IN_DOCKER else "the --data option, or STORMAMP_DATA.") if _data_fixed else None,
+                     _update_going)
+
+
+def busy_for_move():
+    """What a move would cut short or hold up, in words: the page says so, and the owner may go on."""
+    out = busy_for_update()
+    if time.time() - _played_at[0] < 180:
+        out.append("playing something")
+    for d, what in ((_ytdl, "songs"), (_ytv, "music videos")):
+        if d and (getattr(d, "current", None) or getattr(d, "queue", None)):
+            out.append(f"downloading {what} from YouTube Music")
+    return out
+
+
+def fresh_server():
+    """Nobody has set this StormAmp up or signed in to it: another's data may be put here."""
+    return bool(auth and users) and not (auth.settings.get("plexServer") or auth.settings.get("ownerName") or auth.has_sessions() or users.people())
+
+
+def plex_from_elsewhere():
+    """The Plex server on this PC, as another computer would reach it (transfer.py): None if StormAmp uses another."""
+    if plex_config():
+        return None
+    try:
+        token, mid = read_token(), plex_identity(PLEX_URL)
+    except (OSError, PlexError):
+        return None                 # (none here, or it's off: chosen again on the new computer)
+    ips = lan_addresses()
+    return {"url": f"http://{ips[0]}:32400", "token": token, "machineId": mid, "name": f"Plex on {socket.gethostname()}"} if ips and token else None
+
+
+arriving = transfer.Arriving(DATA, VERSION, fresh_server, lambda: restart_server("Move StormAmp"))
+
+
+def after_arriving():
+    """Once, on the new computer: if the same Plex server has moved here too, it's used as the one on this PC."""
+    a = moving._read(os.path.join(DATA, transfer.ARRIVED))
+    cfg = plex_config()
+    if not a or a.get("settled"):
+        return
+    try:
+        if a.get("plexHere") and cfg and cfg.get("machineId") and cfg["machineId"] == local_server_id():
+            read_token()
+            auth.save_setting("plexServer", None)
+    except OSError:
+        pass
+    jsonstore.save(os.path.join(DATA, transfer.ARRIVED), {**a, "settled": True})
+
+
+# (saved folders the page looks for after a move to another computer: what they're called, and where they're set)
+def _saved_folders():
+    f, s = _folders(), auth.settings
+    out = [("Editor snapshots", f.get("snapshots"), "folders"), ("Plex database", f.get("plexDb"), "folders"),
+           ("Playlist backups (CSV)", (s.get("playlistBackups") or {}).get("csv"), "backups"),
+           ("Playlist backups (M3U)", (s.get("playlistBackups") or {}).get("m3u"), "backups"),
+           ("YouTube Music downloads", (s.get("ytdl") or {}).get("folder"), "ytdl"),
+           ("Samsung TV tools", (s.get("samsungTv") or {}).get("tizenPath"), "samsung")]
+    out += [("Where Plex's files are", x.get("to"), "folders") for x in f.get("pathMap") or [] if isinstance(x, dict)]
+    out += [("Where Plex's files are", x, "folders") for x in (f.get("folderFor") or {}).values()]
+    if not f.get("pathMap") and plex:           # (Plex's own music folders, when they're used as Plex names them)
+        try:
+            out += [("Your music, as Plex has it", x, "folders") for x in {p for sec in plex.music_sections() for p in sec.get("paths") or []}
+                    if x not in (f.get("folderFor") or {})]
+        except Exception:                       # noqa: BLE001 (Plex isn't answering: that's said by itself)
+            pass
+    return [(a, b, c) for a, b, c in out if isinstance(b, str) and b]
+
+
+def arrival_check():
+    """After a move to another computer: each saved folder and each sign-in, tried."""
+    folders = [{"name": n, "path": p, "ok": os.path.exists(p), "at": at} for n, p, at in _saved_folders()]
+    signins = []
+
+    def one(row, f):
+        try:
+            f()
+            row["ok"] = True
+        except Exception as e:                  # noqa: BLE001 (whatever it says is what's shown)
+            row["error"] = str(e) or type(e).__name__
+    jobs = []
+    for key, svc in SERVICES.items():
+        try:
+            on = svc.signed_in()
+        except Exception:                       # noqa: BLE001
+            on = True
+        if on:
+            row = {"name": svc.name, "ok": False, "error": None, "at": key}
+            signins.append(row)
+            jobs.append((row, lambda svc=svc: (lambda c: c.session_me() if hasattr(c, "session_me") else c.me())(svc.connect())))
+    for name, st in services_status().items():
+        if st.get("hasKey"):
+            signins.append({"name": {"tidarr": "Tidarr", "audiobookshelf": "Audiobookshelf", "transcriber": "Read-along transcriber",
+                                     "libation": "Libation helper"}.get(name, name), "ok": bool(st.get("ok")), "error": st.get("error"), "at": "services"})
+    ts = [threading.Thread(target=one, args=j, daemon=True) for j in jobs]
+    for t in ts:
+        t.start()
+    for t in ts:
+        t.join(30)
+    for row, _ in jobs:
+        if not row["ok"] and not row["error"]:
+            row["error"] = "No answer in time"
+    return {"folders": folders, "signins": signins}
+
+
+def move_status():
+    old_program = moving.old_program(HERE, DATA)
+    return {**mover.status(), "docker": IN_DOCKER, "windows": os.name == "nt", "here": socket.gethostname(), "busy": busy_for_move(),
+            "arrived": moving._read(os.path.join(DATA, transfer.ARRIVED)) or None,
+            "failed": moving._read(os.path.join(DATA, transfer.FAILED)) or None, "oldProgram": old_program,
+            "minPass": transfer.MIN_PASS, "started": STARTED}
 
 
 def restart_info():
@@ -7908,7 +8049,7 @@ def _plex_why(owner):
 # carries on for whoever's already signed in. This is a list of what may, so anything not named here (and anything
 # added later) still waits for Plex. Syncs are not on it: they must never run on a Plex they can't read.
 PLEX_FREE = {"_api_status", "_api_stormpics", "_api_stormpics_upload", "_api_stormpics_edit", "_api_stormpics_ai",
-             "_api_stormpics_rtc", "_api_aihelper", "_api_services", "_api_server_restart", "_api_server_update", "_api_prefs",
+             "_api_stormpics_rtc", "_api_aihelper", "_api_services", "_api_server_restart", "_api_server_update", "_api_move", "_api_prefs",
              "_api_push_config", "_api_push_register", "_api_push_forget", "_api_notify", "_api_sessions",
              "_api_sessions_end", "_api_queues_forget", "_api_queues_keep", "_api_queues_list", "_api_queues_one",
              "_api_streamkey", "_api_home_secret", "_api_book_stream", "_api_book_track", "_api_thumb_book",
@@ -8436,6 +8577,7 @@ OPEN_API = {"/api/session", "/api/find", "/api/home/proof", "/api/logout", "/api
             "/api/stormlight/signin", "/api/marquee/signin",
             "/api/profiles", "/api/profiles/switch", "/api/profiles/forget",
             "/api/setup/start", "/api/setup/servers", "/api/setup/connect",
+            "/api/setup/restore", "/api/setup/restore/upload",
             # (a TV being set up from a phone: the TV's own asks, and its page swapping its ticket for a sign-in)
             "/api/tvsetup/wait", "/api/tvsetup/done", "/api/tvsetup/ticket", "/api/tvsetup/wrong", "/api/tvsetup/finish",
             "/api/tvlook"}    # (a TV app's launch screen asking for its last listener's accent colour: tvlook.py)
@@ -9462,10 +9604,14 @@ class Handler(BaseHTTPRequestHandler):
                                              "id": current_server_id() if uid else None, "off": plex_off(),
                                              "error": None if plex else _plex_why(uid == OWNER)},
                                     "server": server_info() if uid == OWNER else None,
+                                    "restore": not uid and not self._via_proxy() and fresh_server(),   # (Bring StormAmp From Another Computer)
+                                    "arrived": uid == OWNER and os.path.isfile(os.path.join(DATA, transfer.ARRIVED)),
                                     "can": can_info(uid) if uid else None, "atmos": atmos_info() if uid else None,
                                     "version": VERSION if uid else None,    # (Settings › About, for everyone)
                                     # (Switch User in Activity: this device keeps a Plex Home sign-in they came in by)
                                     "plexHome": bool(uid) and LAN and homes.can(self._token(HOME_COOKIE), uid)})
+        if p in ("/api/setup/restore", "/api/setup/restore/upload"):
+            return self._setup_restore(p)
         if p == "/api/setup/start" and self.command == "POST":
             if not current_server_id() and self._via_proxy():
                 raise ApiError(403, "Set up the Plex server from your home network.")
@@ -10287,6 +10433,8 @@ class Handler(BaseHTTPRequestHandler):
                 upd.check_soon()
             elif act == "download":
                 upd.download_soon()
+            elif act in ("install", "rollback") and mover.job:
+                raise ApiError(409, "StormAmp is copying its data folder: wait until that's done (Settings › Move StormAmp)")
             elif act == "install":
                 upd.install(who)
             elif act == "skip":
@@ -10302,6 +10450,99 @@ class Handler(BaseHTTPRequestHandler):
         except updatesmod.UpdateError as e:
             raise ApiError(409, str(e))
         return self._send(200, upd.status())
+
+    def _api_move(self, p, q, m):
+        # (the owner's: Settings › Move StormAmp)
+        if self.command != "POST":
+            return self._send(200, arrival_check() if p.endswith("/check") else transfer.sizes(DATA) if p.endswith("/sizes") else move_status())
+        b, who = self._body(), user_info(self.uid).get("name") or "the owner"
+        act = b.get("action")
+        try:
+            if act == "look":
+                return self._send(200, mover.look(b.get("to")))
+            if act == "start":
+                mover.start(b.get("to"), lambda: restart_server("Move StormAmp"))
+                print(f"Move StormAmp: {who} is moving the data folder to {mover.job and mover.job['to']}", flush=True)
+            elif act == "stop":
+                mover.stop()
+            elif act == "removeOld":
+                got = mover.remove_old()
+                print(f"Move StormAmp: {who} removed the old data folder {got['folder']}", flush=True)
+                return self._send(200, {**move_status(), "removed": got})
+            elif act == "removeProgram":
+                got = moving.remove_old_program(HERE, DATA)
+                print(f"Move StormAmp: {who} removed the old program folder {got['folder']}", flush=True)
+                return self._send(200, {**move_status(), "removed": got})
+            elif act == "transfer":
+                if mover.job or _update_going():
+                    raise moving.MoveError("StormAmp is busy with a move or an update: try again when that's done")
+                folder = transfer.ready_to_make(DATA, HERE, b.get("folder"), b.get("copies") is True)
+                transfer.ask_to_sleep(DATA, folder, b.get("passphrase"), b.get("copies") is True, who)
+                print(f"Move StormAmp: {who} is making a transfer file in {folder}", flush=True)
+                return self._send(202, restart_server(who))
+            elif act == "seen":                 # (what it said about the last move, read)
+                for x in (transfer.ARRIVED, transfer.FAILED):
+                    transfer._forget(os.path.join(DATA, x))
+            else:
+                raise ApiError(400, "No such action")
+        except moving.MoveError as e:
+            raise ApiError(409, str(e))
+        return self._send(200, move_status())
+
+    def _setup_restore(self, p):
+        """A StormAmp nobody has set up: bring another computer's here (transfer.py). Its file is put in the data folder,
+        or sent from a browser on this computer itself; its passphrase opens it. Never from outside the home network."""
+        if self._via_proxy():
+            raise ApiError(403, "Do this from your home network.")
+        if not fresh_server():
+            raise ApiError(409, "This StormAmp has been set up already.")
+        if p.endswith("/upload"):
+            if self.command != "POST" or not self._here():
+                raise ApiError(403, "A file can only be sent from the StormAmp computer itself. From here, copy it into StormAmp's data folder.")
+            return self._send(200, self._restore_upload())
+        if self.command == "POST":
+            if not _within(_restore_tries, self._ip(), 10, 300):
+                raise ApiError(429, "Too many tries: wait a few minutes")
+            b = self._body()
+            try:
+                arriving.start(b.get("file"), b.get("passphrase"))
+            except moving.MoveError as e:
+                raise ApiError(409, str(e))
+        st = arriving.status()
+        return self._send(200, {**st, "folder": st["folder"] if self._here() else None, "here": self._here(), "started": STARTED})
+
+    def _restore_upload(self):
+        raw = (self.headers.get("Content-Length") or "").strip()
+        if self.headers.get("Transfer-Encoding") or not (raw.isascii() and raw.isdigit()) or len(raw) > 13:
+            self.close_connection = True
+            raise ApiError(411, "Content-Length is needed")
+        n, folder = int(raw), os.path.join(DATA, "transfer")
+        os.makedirs(folder, exist_ok=True)
+        if shutil.disk_usage(folder).free < n * 2.2 + 100_000_000:
+            self.close_connection = True
+            raise ApiError(409, "There isn't enough room in the data folder for that file and what's in it")
+        path = transfer.new_name(folder)
+        self._body_read = b""
+        try:
+            self.connection.settimeout(self.BODY_WAIT)
+            with open(path + ".part", "xb") as f:
+                while n:
+                    c = self.rfile.read(min(n, 1 << 20))
+                    if not c:
+                        raise ApiError(400, "The file didn't all arrive: try again")
+                    f.write(c)
+                    n -= len(c)
+            os.replace(path + ".part", path)
+        except BaseException:
+            self.close_connection = True
+            try:
+                os.remove(path + ".part")
+            except OSError:
+                pass
+            raise
+        finally:
+            self.connection.settimeout(None)
+        return {"file": os.path.relpath(path, DATA)}
 
     def _api_server_restart(self, p, q, m):
         if self.command == "POST":
@@ -13609,6 +13850,9 @@ API_ROUTES = [
     (None, "/api/status", "_api_status"),
     (None, "/api/server/restart", "_api_server_restart", True),
     (None, "/api/server/update", "_api_server_update", True),
+    (None, "/api/move", "_api_move", True),
+    ("GET", "/api/move/sizes", "_api_move", True),
+    ("GET", "/api/move/check", "_api_move", True),
     ("GET", "/api/library/duplicates", "_api_library_duplicates", True),
     ("POST", "/api/library/reveal", "_api_library_reveal", True),
     ("POST", "/api/library/delete/look", "_api_library_delete", True),
@@ -13782,11 +14026,93 @@ API_ROUTES = [
 ]
 
 
+class AsleepHandler(Handler):
+    """This StormAmp has gone to another computer (transfer.py): it says so, hands the owner their transfer file, and
+    wakes if the owner asks. Nothing else runs."""
+
+    def _route(self):
+        try:
+            p = urllib.parse.urlparse(self.path).path
+            self._body_read = None
+            self.uid = None
+            if not host_ok(self.headers.get("Host"), self._via_proxy()):
+                raise ApiError(403, "Bad host")
+            if self.command != "GET" and self.headers.get("X-PPE") != "1":
+                raise ApiError(403, "Missing X-PPE header")
+            owner = auth.user(self._token()) == OWNER or self._here()
+            if p == "/api/asleep":
+                if self.command == "POST":
+                    if not owner:
+                        raise ApiError(403, "Only the owner can do that: sign in as them on this device, or use the StormAmp computer itself")
+                    if self._body().get("action") != "wake" or _sleeper.s.get("stage") != "asleep":
+                        raise ApiError(409, "It can't be woken just now")
+                    self._send(200, {"waking": True})
+                    return _sleeper.wake()
+                return self._send(200, {**_sleeper.status(owner), "started": STARTED})
+            if p == "/api/asleep/file":
+                f = _sleeper.s.get("file")
+                if not owner or not f or not os.path.isfile(f):
+                    raise ApiError(404, "Not found")
+                with open(f, "rb") as g:
+                    self.send_response(200)
+                    for k, v in {**SECURITY_HEADERS, "Content-Type": "application/octet-stream", "Cache-Control": "no-store",
+                                 "Content-Length": str(os.fstat(g.fileno()).st_size),
+                                 "Content-Disposition": f'attachment; filename="{os.path.basename(f)}"'}.items():
+                        self.send_header(k, v)
+                    self.end_headers()
+                    shutil.copyfileobj(g, self.wfile, 1 << 20)
+                return
+            if p.startswith("/api/"):
+                return self._send(503, {"error": "This StormAmp has moved to another computer. Open StormAmp at its new address.", "asleep": True})
+            return self._static("/asleep.html" if p in ("/", "/index.html") else p)
+        except ApiError as e:
+            self._send(e.status, {"error": str(e)})
+        except (ConnectionError, TimeoutError):
+            self.close_connection = True
+
+
+_sleeper = None
+_restore_tries = {}
+
+
+def sleep_here():
+    """Run asleep: only the page that says so (and first, the transfer file, if it's still to be made)."""
+    global _server, _sleeper
+    _sleeper = transfer.Sleeper(DATA, VERSION, plex_from_elsewhere, lambda: restart_server("Move StormAmp"), lambda m: print(m, flush=True))
+    try:
+        _server = Server(("0.0.0.0" if LAN else "127.0.0.1", PORT), AsleepHandler)
+    except OSError:
+        sys.exit(f"Port {PORT} is in use: StormAmp is probably already running")
+    threading.Thread(target=watch_stop_event, daemon=True).start()
+    if os.name != "nt":
+        import signal
+        signal.signal(signal.SIGTERM, lambda *_: os._exit(0))
+    threading.Thread(target=_sleeper.begin, daemon=True).start()
+    print("StormAmp is asleep on this computer: it has been moved to another (Settings › Move StormAmp)", flush=True)
+    try:
+        _server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+
+
+def _move_settled():
+    """The server answers from its data folder: a move of it is done (moving.py)."""
+    for _ in range(30):
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{PORT}/api/find", timeout=5) as r:
+                if r.status == 200:
+                    moving.settled(HERE, DATA)
+                    return
+        except OSError:
+            time.sleep(1)
+
+
 class Server(ThreadingHTTPServer):
     # Windows lets a second program bind a port already in use when SO_REUSEADDR is set
     # (the default here), and the two would then share requests. Refuse instead, so a
     # second copy of the app stops with "already running".
-    allow_reuse_address = False
+    # (Linux doesn't, and without it a restart fails for a minute after a connection was open: Move StormAmp, 30 Dec 2026)
+    allow_reuse_address = os.name != "nt"
 
     def handle_error(self, request, client_address):
         # (a device hanging up mid-answer, wherever it was caught: 127 tracebacks in two days were all
@@ -13879,7 +14205,13 @@ def main():
     a = ap.parse_args()
     if a.log or sys.stderr is None:  # pythonw has no console at all
         sys.stdout = sys.stderr = _Log(LOG)
+    for said in _move_said:
+        print(said, flush=True)
     auth = Auth(a.settings)
+    if transfer.asleep(DATA) and not (a.public or a.forget_server):
+        LAN = not a.local
+        return sleep_here()
+    after_arriving()
     shutil.rmtree(netfold.work, ignore_errors=True)     # (copies ffmpeg was working on when StormAmp last stopped)
     netfold.load()
     users = Users(os.path.join(os.path.dirname(os.path.abspath(a.settings)), "users.json"))
@@ -13965,6 +14297,7 @@ def main():
         # service's stop signal, so what's only in memory is saved. In a thread: never in the server's way.)
         import signal
         signal.signal(signal.SIGTERM, lambda *_: threading.Thread(target=clean_stop, args=("asked to stop",)).start())
+    threading.Thread(target=_move_settled, daemon=True).start()
     threading.Thread(target=wait_for_plex, daemon=True).start()
     threading.Thread(target=_fy_warm, daemon=True).start()
     threading.Thread(target=services_nightly, daemon=True).start()

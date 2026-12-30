@@ -178,6 +178,7 @@ async function startSetup() {
   catch (e) { if ($("#login").hidden) toast(e.message, 8000); else showLogin(e.message); }
 }
 $("#setupBtn").onclick = startSetup;
+$("#restoreBtn").onclick = () => bringStormAmp();   // (movepage.js: another computer's StormAmp, brought here)
 function serverPicker(r, err, pick, addr) {
   return `${err ? `<p class="bad small">${esc(err)}</p>` : ""}
     <p class="muted small">Signed in to Plex as ${esc(r.account)}. Pick your Plex server, or type its address. Plex's usual port is 32400; leave the port empty for an address that has none (like https://plex.example.com).</p>
@@ -1085,6 +1086,13 @@ const SET_GO = {
   "Deleted Songs": () => LibDel.page(),
   "Music Libraries": () => musicLibrariesDialog(),
   "AI Helper": () => window.StormPicsUI.aiDialog(),
+  "Move StormAmp": () => moveStormAmp(),
+  "Playlist Backups": () => pbkDialog(),
+  "YouTube Music Downloads": () => window.ytdlDialog(),
+  "Self-Hosted Services": () => servicesDialog(),
+  "Tidal": () => tidalDialog("tidal"),
+  "YouTube Music": () => tidalDialog("ytm"),
+  "Spotify": () => tidalDialog("spotify"),
 };
 const SET_GO_RE = new RegExp(`Settings › (?:(?:Library|Services|People|Server|Plex) › )?(${Object.keys(SET_GO).join("|")})`);
 const setGoIn = (msg) => document.body.classList.contains("is-owner") ? SET_GO_RE.exec(String(msg ?? ""))?.[1] : undefined;
@@ -6370,6 +6378,7 @@ async function startOnce() {
     // No answer at all: offline mode, whether or not anything's downloaded (2026-11-18). It used to take a
     // download to switch, so opening with the server off - the page itself coming from the copy the service
     // worker keeps, so there's no browser error either - left an ordinary-looking but empty app saying nothing.
+    if (e.data?.asleep) return void (location.href = "/asleep.html");   // (moved to another computer: its page says so)
     if (!e.status) { if (S.offline) toast("Still can't reach StormAmp"); return goOffline(); }
     $("#libStatus").textContent = "Can't reach the server: " + e.message;
     return bootDone();
@@ -6381,12 +6390,14 @@ async function startOnce() {
   const px = s.plex || { ok: true };
   $("#plexBtn").hidden = px.setup;                 // nothing to sign in to yet
   $("#setupBtn").hidden = px.ok;
+  $("#restoreBtn").hidden = !s.restore;
   $("#setupBtn").textContent = px.setup ? "Set up: choose your Plex server" : "Choose another Plex server…";
   $("#setupNote").hidden = px.ok;
   $("#setupNote").textContent = px.setup
     ? "First, connect the app to your Plex server. Sign in with the Plex account that owns it."
     : px.error || "";
   S.server = s.server;
+  S.arrived = !!s.arrived;
   S.version = s.version || s.server?.version || S.version;   // (Settings › About)
   S.can = s.can || {};                             // what this person may do (the owner: all that's set up)
   S.plexHome = !!s.plexHome;                       // (this device came in by a Plex Home: Switch User in Activity)
@@ -7151,6 +7162,7 @@ addEventListener("DOMContentLoaded", async () => {
   if (q.has("plexsetup") && !(await finishSetup())) return;
   await start();
   linkOpen();
+  if (S.arrived) { S.arrived = false; moveStormAmp(); }   // (just moved here from another computer: what to check)
   if (q.has("tidal")) tidalReturn(q.get("tidal"));  // back from signing in to Tidal
   if (q.has("spotify")) tidalReturn(q.get("spotify"), "spotify");  // ...or to Spotify
   folLoad();                                         // (new releases from artists they follow: tidal.js)

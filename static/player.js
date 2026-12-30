@@ -3830,6 +3830,7 @@ async function playerSettings() {
     <div class="set-card" data-k="stormamp owner">
       ${net("Dashboard", "What's playing everywhere, the server's health, the library in numbers and who's been listening to what.", `<button type="button" id="dDash">Open</button>`)}
       ${net("Server Updates", `This is StormAmp ${esc(S.server?.version || "")}. New versions: whether and when they're fetched and installed.`, `<button type="button" id="dUpdates">Open…</button>`, "div", "update upgrade version release beta roll back")}
+      ${document.body.classList.contains("is-owner") ? net("Move StormAmp", "To another folder on the same computer, or to a new computer with your settings, people and sign-ins.", `<button type="button" id="dMove">Open…</button>`, "div", "migrate new pc computer transfer data folder relocate drive backup restore") : ""}
       ${net("Restart", "Restart StormAmp's server on the PC: after updating it, or if something's stuck.", `<button type="button" id="dRestart">Restart…</button>`, "div", "reboot stuck")}
     </div>` : ""}
     <div id="dFindDeep"></div>
@@ -3922,6 +3923,8 @@ async function playerSettings() {
       b.querySelector("#dThemes").onclick = sub(vizThemes);
       const su = b.querySelector("#dUpdates");
       if (su) su.onclick = sub(serverUpdatesDialog);
+      const mvb = b.querySelector("#dMove");
+      if (mvb) mvb.onclick = sub(moveStormAmp);
       const rs = b.querySelector("#dRestart");
       if (rs) rs.onclick = sub(restartServer);
       const svc = b.querySelector("#dSvc");
