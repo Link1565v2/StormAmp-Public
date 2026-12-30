@@ -38,7 +38,8 @@ def counting(rk, name):
 
 
 app.artist_songs = counting
-mover = types.SimpleNamespace(artist_name=app.mv_artist_name, dest_dir=lambda vroot, n: os.path.join(tmp, "v", n))
+mover = types.SimpleNamespace(artist_name=app.mv_artist_name, dest_dir=lambda vroot, n: os.path.join(tmp, "v", n),
+                              videos_of=lambda n, where=None: [], existing=lambda n, t, same=None, have=None: None)   # (none here yet)
 tools = types.SimpleNamespace(ytdlp=lambda: "x", deno=lambda: None)
 
 

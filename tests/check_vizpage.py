@@ -43,7 +43,7 @@ DRIVER = """
       stormViz.set({ ...S, rk: "abs-1-li_1", albumKey: "" }); await wait(500);
       stormViz.set(null); stormViz.set({}); await wait(300);
       stormViz.set(S);
-      out.next = []; for (let i = 0; i < 15; i++) { stormViz.next(); out.next.push(document.title); await wait(150); }
+      out.next = []; for (let i = 0; i < 19; i++) { stormViz.next(); out.next.push(document.title); await wait(150); }
       out.kept = localStorage.getItem("ppe.vizStyle"); out.at = document.title;
       stormViz.prev(); out.prev = document.title;
       out.size = [...document.querySelectorAll("canvas")].filter((c) => !c.hidden).map((c) => [c.getBoundingClientRect().width === innerWidth, c.getBoundingClientRect().height === innerHeight]);
@@ -198,9 +198,9 @@ def main():
         check("the picture follows the levels", o["loud"] > o["silent"] + 5, o)
         check("paused: it dies down", o["paused"] < o["loud"] * 0.6, o)
         check("next goes round the ones turned on (no Fire, no Psalms), back to where it began",
-              len(set(o["next"])) == 13 and not {"Fire", "Psalms"} & set(o["next"]) and o["next"][12] == "Bars" and {"Flow", "Waves", "Pipes", "Star Gazer"} <= set(o["next"]), o["next"])
+              len(set(o["next"])) == 16 and not {"Fire", "Psalms"} & set(o["next"]) and o["next"][15] == "Bars" and {"Aquarium", "Bouncing Logo", "Neon Slice", "Flow", "Waves", "Pipes", "Star Gazer"} <= set(o["next"]), o["next"])
         check("prev goes back one", o["prev"] == o["next"][-2], (o["prev"], o["next"]))
-        check("the one up is kept in this browser", o["kept"] == {"Flow": "flow", "Bars": "bars", "Lava Lamp": "lava"}.get(o["at"]), (o["kept"], o["at"]))
+        check("the one up is kept in this browser", o["kept"] == {"Bouncing Logo": "bounce", "Flow": "flow", "Bars": "bars", "Lava Lamp": "lava"}.get(o["at"]), (o["kept"], o["at"]))
         check("it fills the window", o["size"] and all(all(s) for s in o["size"]), o["size"])
         check("no player and no buttons", o["media"] == 0, o["media"])
         m = o["menu"]
