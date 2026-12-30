@@ -259,6 +259,24 @@ try:
     check(False, "download: an age-restricted song fails, saying why")
 except ytdl.DownloadError as e:
     check("age-restricted" in str(e) and "never gives" in str(e), "download: an age-restricted song fails, saying why")
+# every other refusal it knows: said plainly, with none of yt-dlp's own advice (30 Dec 2026)
+for told, want in (("Sign in to confirm you\ufffdre not a bot. This helps protect our community. Use --cookies-from-browser or --cookies", "refusing downloads"),
+                   ("Unable to download API page: HTTP Error 429: Too Many Requests", "asked for too much"),
+                   ("Join this channel to get access to members-only content like this video", "paying members"),
+                   ("Private video. Sign in if you've been granted access to this video", "is private"),
+                   ("The uploader has not made this video available in your country", "in your country")):
+    mode["fail"] = told
+    try:
+        D.one({"id": VID3, "title": "Refused", "artist": "Band"})
+        check(False, "download: refused, said plainly: " + want)
+    except ytdl.DownloadError as e:
+        check(want in str(e) and "cookies" not in str(e) and "yt-dlp:" not in str(e), "download: refused, said plainly: " + want)
+mode["fail"] = "Something nobody has seen before"
+try:
+    D.one({"id": VID3, "title": "Refused", "artist": "Band"})
+    check(False, "download: an unknown failure keeps yt-dlp's own words")
+except ytdl.DownloadError as e:
+    check(str(e).startswith("yt-dlp: ") and "nobody has seen" in str(e), "download: an unknown failure keeps yt-dlp's own words")
 mode["fail"] = None
 
 # requests: checked, queued once, kept over a restart

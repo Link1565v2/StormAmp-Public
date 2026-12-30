@@ -119,6 +119,34 @@ def year_of(v):
     return v if isinstance(v, int) and 1000 <= v <= 2999 else None
 
 
+# What yt-dlp says when YouTube refuses, and what's shown instead (30 Dec 2026: "Sign in to confirm you're not a bot...
+# Use --cookies" was shown as it was, telling people to do what StormAmp never does). First match wins.
+# (the apostrophe can arrive as any character: yt-dlp.exe writes in Windows' own encoding)
+REFUSED = (
+    (r"confirm you.{0,3}re not a bot",
+     "YouTube is refusing downloads from this server's internet connection for now (it's asking for proof it isn't a "
+     "bot). It isn't about this song or video. Leave it a few hours, then try again"),
+    (r"sign in to confirm your age|age.restricted|inappropriate for some users",
+     "YouTube wants a sign-in for this one (age-restricted), and StormAmp never gives yt-dlp one"),
+    (r"HTTP Error 429|too many requests|rate.limited by youtube",
+     "YouTube says this server has asked for too much lately. Leave it an hour or more, then try again"),
+    (r"members.only|join this channel", "This one is only for the channel's paying members, so it can't be downloaded"),
+    (r"private video", "This video is private, so it can't be downloaded"),
+    (r"(?:not|n.{0,3}t) (?:made this video )?available in your country|blocked it in your country",
+     "YouTube doesn't offer this one in your country"),
+)
+
+
+def why_failed(r):
+    """Why yt-dlp's run r failed: (what to show, yt-dlp's own last line for the log)."""
+    said = [ln for ln in (r.stderr or r.stdout or "").splitlines() if ln.strip()]
+    raw = said[-1].replace("ERROR: ", "") if said else "no reason given"
+    for pat, plain in REFUSED:
+        if re.search(pat, raw, re.I):
+            return plain, raw
+    return "yt-dlp: " + raw[:300], raw
+
+
 def plain_error(e, *folders):
     """Why a download failed, for anyone to read: no folder of the server's in it (the log has the whole of it)."""
     if isinstance(e, OSError) and not isinstance(e, DownloadError):
@@ -630,11 +658,9 @@ class Downloader:
             raise DownloadError("yt-dlp took too long (15 minutes)", 504) from None
         got = [os.path.join(tmp, n) for n in os.listdir(tmp) if n.startswith("audio.") and not n.endswith((".part", ".ytdl"))]
         if r.returncode != 0 or not got:
-            said = [ln for ln in (r.stderr or r.stdout or "").splitlines() if ln.strip()]
-            why = said[-1].replace("ERROR: ", "") if said else "no reason given"
-            if re.search(r"(?i)sign in to confirm your age|age.restricted|inappropriate for some users", why):
-                why = "YouTube wants a sign-in for this one (age-restricted), and StormAmp never gives yt-dlp one"
-            raise DownloadError("yt-dlp: " + why[:300], 502)
+            why, raw = why_failed(r)
+            self.log(f"YouTube Music download: {song['id']}: yt-dlp said: {raw[:500]}")
+            raise DownloadError(why, 502)
         return max(got, key=os.path.getsize)
 
     def one(self, song):

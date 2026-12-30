@@ -281,11 +281,9 @@ class VideoDownloader(ytdl.Downloader):
         got = [os.path.join(tmp, n) for n in os.listdir(tmp)
                if n.startswith("video.") and os.path.splitext(n)[1].lower() in VIDEO_EXT and not re.search(r"\.f\d+\.", n)]
         if r.returncode != 0 or not got:
-            said = [ln for ln in (r.stderr or r.stdout or "").splitlines() if ln.strip()]
-            why = said[-1].replace("ERROR: ", "") if said else "no reason given"
-            if re.search(r"(?i)sign in to confirm your age|age.restricted|inappropriate for some users", why):
-                why = "YouTube wants a sign-in for this one (age-restricted), and StormAmp never gives yt-dlp one"
-            raise ytdl.DownloadError("yt-dlp: " + why[:300], 502)
+            why, raw = ytdl.why_failed(r)
+            self.log(f"YouTube Music video: {v['id']}: yt-dlp said: {raw[:500]}")
+            raise ytdl.DownloadError(why, 502)
         src = max(got, key=os.path.getsize)
         if os.path.splitext(src)[1].lower() == ".webm":       # (one file, no merge: made an .mkv, which Plex takes)
             out = os.path.join(tmp, "remux.mkv")

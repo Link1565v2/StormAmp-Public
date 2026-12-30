@@ -4798,7 +4798,11 @@ adding it, or why it failed); downloads still waiting when the server restarts c
 
 Downloading from YouTube goes against YouTube's terms of service; it's there because the
 owner chose to have it. yt-dlp is never given anyone's Google sign-in or cookies (yt-dlp warns
-that an account used with it can be banned), so an age-restricted song fails, saying so.
+that an account used with it can be banned), so an age-restricted song fails, saying so. When YouTube
+refuses for a reason StormAmp knows (its "not a bot" check, too many asks, members only, private, not in
+your country), songs and videos both say so in plain words (`ytdl.why_failed`); yt-dlp's own line is in
+the server's log. The "not a bot" check is about the server's internet connection, not the song: every
+download fails until YouTube lets it go, and updating yt-dlp doesn't help if it's already the newest.
 
 **Settings › YouTube Music Downloads** (the owner):
 

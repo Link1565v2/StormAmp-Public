@@ -293,6 +293,12 @@ D.wake.set(); D._drain()
 s6 = D.state_of("ageGate0011")
 check(s6["state"] == "failed" and "never gives yt-dlp one" in s6["error"], "failure: age-restricted, said plainly")
 check(not os.path.isfile(os.path.join(VROOT, "Band", "Band - Song Six.mp4")), "failure: nothing filed")
+mode["fail"] = "Sign in to confirm you\ufffdre not a bot. This helps protect our community. Use --cookies-from-browser or --cookies"
+D.request([{"id": "botCheck013", "title": "Band - Song Nine", "artists": ["Band"]}])
+D.wake.set(); D._drain()
+s9 = D.state_of("botCheck013")
+check(s9["state"] == "failed" and "refusing downloads" in s9["error"] and "cookies" not in s9["error"],
+      "failure: YouTube's bot check, said plainly")
 mode["fail"] = None
 
 # a restart: one cut short waits again
