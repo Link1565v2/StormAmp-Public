@@ -657,6 +657,49 @@
       </details>`;
   }
 
+  // its buttons, in Settings' window and on Services' page alike. done(status): the server's answer, to draw again with
+  function wireSpare(b, done) {
+    const use = b.querySelector("#dYtdlCookieGo");
+    if (use) use.onclick = async () => {
+      const box = b.querySelector("#dYtdlCookie"), said = b.querySelector("#dYtdlSpareSaid");
+      use.disabled = true; said.className = "muted small"; said.textContent = "Checking it with YouTube Music…";
+      try {
+        // (only the sign-in is sent, found in what was pasted: tidal.js)
+        const s = await api("/api/ytdl/login", { cookie: tdCookieFrom(box.value), ...tdAccountFrom(box.value) });
+        box.value = ""; b.querySelector("#dYtdlSpare").open = false;
+        done(s); toast("The spare account is ready for downloads");
+      } catch (e) { use.disabled = false; said.className = "bad small"; said.textContent = e.message; }
+    };
+    const out = b.querySelector("#dYtdlForget");
+    if (out) out.onclick = async () => {
+      out.disabled = true;
+      try { done(await api("/api/ytdl/login", { forget: true })); } catch (e) { out.disabled = false; toast(e.message, 8000); }
+    };
+  }
+
+  // The same on Services › YouTube Music (the owner's, 30 Dec 2026: tidal.js tdOverview), a card of its own. That page
+  // is drawn again as syncs go, so the card is the one element, put back each time: what's pasted in it stays
+  let spareCard = null, spareWas = null;
+  window.ytdlSpareCard = async function ytdlSpareCard(host) {
+    if (!host) return;
+    if (!spareCard) {
+      spareCard = document.createElement("details");
+      spareCard.className = "td-card td-signcard ytdl-spare";
+    }
+    host.replaceChildren(spareCard);
+    const draw = (l) => {
+      spareWas = JSON.stringify(l);
+      spareCard.innerHTML = `<summary><h3>Spare Google Account</h3><span class="muted small">For downloads · ${
+        l?.problem ? "needs a look" : l?.on ? `signed in${l.user ? ` as <b>${esc(l.user)}</b>` : ""}` : "none added"}</span></summary>${spareHtml(l)}`;
+      wireSpare(spareCard, (s) => draw(s.login));
+    };
+    if (spareWas === null) spareCard.innerHTML = `<summary><h3>Spare Google Account</h3></summary>`;
+    try {
+      const l = (await api("/api/ytdl")).login;
+      if (JSON.stringify(l) !== spareWas && !spareCard.querySelector("#dYtdlCookie")?.value) draw(l);
+    } catch (e) { if (spareWas === null) spareCard.innerHTML = `<summary><h3>Spare Google Account</h3></summary><p class="bad small">${esc(e.message)}</p>`; }
+  };
+
   // ---- Settings › YouTube Music Downloads (the owner): yt-dlp and Deno, the format, the folder
   window.ytdlDialog = async function ytdlDialog() {
     let s;
@@ -711,22 +754,7 @@
         if (steps && keepOpen) steps.open = true;
         wire(b);
       };
-      const use = b.querySelector("#dYtdlCookieGo");
-      if (use) use.onclick = async () => {
-        const box = b.querySelector("#dYtdlCookie"), said = b.querySelector("#dYtdlSpareSaid");
-        use.disabled = true; said.className = "muted small"; said.textContent = "Checking it with YouTube Music…";
-        try {
-          // (only the sign-in is sent, found in what was pasted: tidal.js)
-          s = await api("/api/ytdl/login", { cookie: tdCookieFrom(box.value), ...tdAccountFrom(box.value) });
-          box.value = ""; b.querySelector("#dYtdlSpare").open = false;
-          redraw(); toast("The spare account is ready for downloads");
-        } catch (e) { use.disabled = false; said.className = "bad small"; said.textContent = e.message; }
-      };
-      const out = b.querySelector("#dYtdlForget");
-      if (out) out.onclick = async () => {
-        out.disabled = true;
-        try { s = await api("/api/ytdl/login", { forget: true }); redraw(); } catch (e) { out.disabled = false; toast(e.message, 8000); }
-      };
+      wireSpare(b, (x) => { s = x; redraw(); });
       const follow = () => { clearTimeout(timer); timer = setTimeout(async () => {
         if (!b.isConnected) return;
         try { s = await api("/api/ytdl"); } catch { return; }

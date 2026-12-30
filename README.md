@@ -4882,7 +4882,7 @@ already the newest.
 - **Keeping yt-dlp Working**: YouTube changes often and yt-dlp breaks with it, so before a batch
   it updates itself (`yt-dlp --update-to`) if it hasn't for 6 hours, on the **Nightly** channel
   (yt-dlp's own advice; the default) or **Stable**. **Update yt-dlp** does it now.
-- **Spare Google Account** (30 Dec 2026; none unless added): a sign-in copied from a private browser window
+- **Spare Google Account** (30 Dec 2026; none unless added; also a card on **Services › YouTube Music**): a sign-in copied from a private browser window
   (Copy as cURL, as for uploads), for songs and videos YouTube refuses without one: its "not a bot" check
   and age restrictions. Each is asked for without it first; after a "not a bot" refusal it's given straight
   away for 6 hours. With it yt-dlp goes slower. It serves everyone allowed to download. The account the

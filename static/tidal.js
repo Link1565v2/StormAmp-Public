@@ -740,8 +740,9 @@ function tdOverview() {
       title="Sync Now on every service you're signed in to: ${esc(svcKeys().map((k) => SVC[k].name).join(", "))}">Sync Everything</button></div>` : ""}
     ${tdSvcTabs()}
     ${tdNote()}
-    ${tdSec("account", st.signedIn ? "Account" : "Sign In", sv().key === "ytm" ? tdYtmSetup(st) : sv().key === "spotify" ? tdSpotifySetup(st) : tdTidalSetup(st))}
+    ${tdSec("account", st.signedIn ? "Account" : "Sign In", (sv().key === "ytm" ? tdYtmSetup(st) : sv().key === "spotify" ? tdSpotifySetup(st) : tdTidalSetup(st)) + (sv().key === "ytm" && S.server ? `<div id="tdSpare"></div>` : ""))}
     <section id="tdAll"></section>`;
+  window.ytdlSpareCard?.($("#tdSpare"));             // (the owner's spare account for downloads: ytmfind.js)
   tdAllSection();
 }
 
@@ -1033,7 +1034,7 @@ $("#tdPage").addEventListener("click", async (ev) => {
   if (el?.dataset.stormlightTab) return S.tdPid === MQ_PID ? null : openTidalSongs(MQ_PID);
   if (el?.dataset.tidarrTab) return S.tdPid === TDR_PID ? null : openTidalSongs(TDR_PID);
   if (el?.dataset.aiTab) return S.tdPid === AI_PID ? null : openTidalSongs(AI_PID);
-  if (ev.target.closest(".mq-page, .tdr-own")) return;   // (their own buttons and boxes: stormlightPage, tidarrPage)
+  if (ev.target.closest(".mq-page, .tdr-own, .ytdl-spare")) return;   // (their own buttons and boxes: stormlightPage, tidarrPage, ytmfind.js)
   // a click on a song's line, away from its links: as its Change / Find button (not when
   // it ends a text selection)
   if (!el && !ev.target.closest("a, input, label, select") && !getSelection()?.toString())
@@ -1274,7 +1275,7 @@ $("#tdPage").addEventListener("change", async (ev) => {
 });
 // the sign-in card opened or closed by hand: kept so while the page re-draws
 $("#tdPage").addEventListener("click", (ev) => {
-  const sum = ev.target.closest(".td-signcard > summary");
+  const sum = ev.target.closest(".td-signcard:not(.ytdl-spare) > summary");
   if (sum) S.tdSignOpen = !sum.parentElement.open;
 });
 $("#tdPage").addEventListener("input", (ev) => {
