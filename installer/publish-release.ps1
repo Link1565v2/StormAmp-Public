@@ -133,7 +133,13 @@ if ($Beta) { $ga += "--prerelease" }
 if ($LASTEXITCODE) { throw "gh release create failed. If it half-made a release, look at: gh release list --repo $repo" }
 Write-Host "Published v$Version."
 
-# --- 6. look at it the way a server will
+# --- 6. look at it the way a server will, once GitHub's public list has it (1.0.3's took some minutes to: its cache)
+$until = (Get-Date).AddMinutes(10)
+while ((Get-Date) -lt $until) {
+    try { if (@(Invoke-RestMethod "https://api.github.com/repos/$repo/releases" -Headers @{ Accept = "application/json" }).tag_name -contains "v$Version") { break } } catch { }
+    Write-Host "Waiting for GitHub's list to show v$Version..."
+    Start-Sleep -Seconds 30
+}
 python -I (Join-Path $here "check_release.py") --repo $repo --tag "v$Version" --from $cur --full
 if ($LASTEXITCODE) {
     Write-Host ""
