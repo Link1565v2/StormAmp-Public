@@ -63,9 +63,10 @@ $extras = @(
     @{ from = "apk\StormAmp.apk";        as = "StormAmp-Android-$($andro.versionName).apk" },
     @{ from = "apk\StormAmpWatch.apk";   as = "StormAmp-Watch-$($watch.versionName).apk" },
     @{ from = "pcapp\StormAmpSetup.exe"; as = "StormAmp-Windows-App-Setup-$($win.version).exe" })
-# StormAmp Server Setup for Linux, as linux-installer/packaging/make-packages.sh last built it. (get.sh names the
+# StormAmp Server Setup for Linux, as linux-installer/packaging/make-packages.sh last built it: Setup's own version, not
+# get.sh's, which is put on to it (and its TAG on to this release) only once they're published. (get.sh names the
 # release it downloads from, so it keeps working whether or not a newer release has them.)
-$lin = [regex]::Match((Get-Content (Join-Path $root "linux-installer\get.sh") -Raw), '(?m)^VERSION=(\S+)').Groups[1].Value
+$lin = [regex]::Match((Get-Content (Join-Path $root "linux-installer\stormamp_setup\__init__.py") -Raw), '(?m)^VERSION = "(\S+)"').Groups[1].Value
 # The Linux app (linux/StormAmpPlayer), as linux/publish.py last put it in linuxapp\: each package it has, if any.
 $lj = Join-Path $root "linuxapp\StormAmpPlayer-linux.json"
 if (Test-Path $lj) {

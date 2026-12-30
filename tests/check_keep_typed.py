@@ -45,6 +45,9 @@ ALLOWED = [
     ("tidalback.js", "el.value = was", "Find Missing's source drop-down"),
     ("app.js", "#wiPairAt", "Install on Watch: its window stays open (an onclick inside it)"),
     ("app.js", "#wiInstAt", "Install on Watch: its window stays open"),
+    ("app.js", "#tiInstAt", "Android TV App: its window stays open (an onclick inside it)"),
+    ("app.js", "#tiPairAt", "Android TV App: its window stays open"),
+    ("app.js", "#stAddAt", "Samsung TV App: its window stays open"),
     ("books.js", 'id="auUrl"', "Amazon's whole sign-in link is pasted there, not an address"),
 ]
 
