@@ -180,9 +180,14 @@ says why. The old folder is left as it was: **Remove…** deletes it once you're
 else in it is left and named), and **Move Back…** takes everything back with what's changed since. In Docker, or when
 `--data` or `STORMAMP_DATA` says where the data is, the folder is changed there instead, and the page says so.
 
-**The program folder, on the same computer (Windows).** Run StormAmp's installer and choose another folder. It says it will
-move StormAmp, installs it there, and brings the Start with Windows entry and the Windows service along (Windows asks for
-admin once if there's a service; its account and password stay as they are). The data stays where it is. The old program
+**Both at once, with the installer (Windows).** Run StormAmp's installer. It finds the program folder and the data folder
+StormAmp uses now, and asks about each: keep it by clicking **Next**, or choose another folder and say **Yes** to moving it.
+The program is moved there and then. The data is moved once StormAmp is running, just as **Move The Data** does it, so there's
+no long wait in the installer; Settings › Move StormAmp shows how it's going. **No** starts afresh in the new data folder and
+leaves the old data alone. A folder that has StormAmp data in it already is only used if you say so, and nothing is moved.
+
+**The program folder, on the same computer (Windows).** Choosing another folder in the installer installs StormAmp there, and brings the Start with Windows entry and the Windows service along (Windows asks for
+admin once if there's a service; its account and password stay as they are). The data only moves if you choose that too. The old program
 folder is left until you remove it on the Move StormAmp page. If the service couldn't be brought along, **StormAmp Server
 Service Mode** in the Start menu offers to. A silent install won't move a StormAmp that runs as a service.
 
@@ -223,7 +228,8 @@ Python before building. Downloads are checked against the SHA-256 their publishe
 The installer is for one Windows user, with no admin (the program's folder has to be one the user can write in, for
 updates). It always asks for two folders, on every install and upgrade: the program's and the data's (it writes
 `data-folder.txt`; another program folder than the one it's in now [moves it](#moving-stormamp)). The data folder can't be inside the program folder, and uninstalling leaves it. A silent
-install needs `/DATA="D:\StormAmp Data"` unless it can find the data folder already in use. Start with Windows is a
+install needs `/DATA="D:\StormAmp Data"` unless it can find the data folder already in use; with `/MOVEDATA=1` the data in use is moved to it,
+and without, `/DATA=` is simply the folder to use. Start with Windows is a
 choice on the tasks page.
 
 The data folder it offers is the one this PC's StormAmp already uses, so a fresh install into a new program folder

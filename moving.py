@@ -11,6 +11,7 @@ data-move.json, beside app.py (the program folder: it's there whichever data fol
   trying   switched, and the server hasn't answered from there yet. After TRIES starts that never did: back to the old.
   done     it answered from the new folder (settled()). The old folder is left as it was, until the owner removes it.
   failed   it's on the folder it was on before; `message` says why.
+Setup can ask for it too (installer/server.iss): data-move-asked.json, which the server does as soon as it's up.
 data-move-files.json lists what was copied, so Remove Old Folder deletes that and nothing else.
 
 Every file is hashed as it's read and the copy read back. Files under cache\ are left out if they can't be read (they
@@ -28,6 +29,7 @@ import time
 import jsonstore
 
 STATE, FILES = "data-move.json", "data-move-files.json"
+ASKED = "data-move-asked.json"      # Setup's: {"to"}, checked (setup_asks) and left for the server it has just installed
 MARK = ".stormamp-moving.json"      # in the new folder while it's being filled: a half-made copy is known as ours
 TRIES = 3                           # starts from the new folder that never answered, before it goes back
 SPARE = 300_000_000                 # bytes left free on the new drive, over what's copied
@@ -214,7 +216,8 @@ def _repoint_files(folder, old, new):
 
 def _write_line(path, line):
     tmp = path + ".moving"
-    with open(tmp, "w", encoding="utf-8", newline="") as f:
+    # (Windows: marked as UTF-8, as Setup writes it. Setup reads an unmarked one in the PC's old code page)
+    with open(tmp, "w", encoding="utf-8-sig" if os.name == "nt" else "utf-8", newline="") as f:
         f.write(line + ("\r\n" if os.name == "nt" else "\n"))
         f.flush()
         os.fsync(f.fileno())
@@ -411,6 +414,22 @@ class Mover:
             return
         restart()
 
+    def asked(self, restart, say):
+        """What Setup was told to move, begun: once, whatever comes of it."""
+        p = os.path.join(self.here, ASKED)
+        to = _read(p).get("to")
+        for x in (p, p + ".prev"):
+            if os.path.exists(x):
+                _rm(x)
+        if not to:
+            return
+        try:
+            self.start(to, restart)
+            say(f"Move StormAmp: moving the data folder to {to}, as Setup was asked to")
+        except MoveError as e:
+            jsonstore.save(self.path, {"stage": "failed", "from": self.data, "to": to, "at": time.time(), "message": f"{e}. Nothing was changed."})
+            say(f"Move StormAmp: the data wasn't moved to {to}, as Setup was asked to: {e}")
+
     def stop(self):
         if self.job:
             self.job["stop"] = True
@@ -602,5 +621,23 @@ def settled(here, data, say=print):
     return False
 
 
-if __name__ == "__main__":
-    sys.exit("This is part of StormAmp's server: Settings › Move StormAmp")
+# ---------------------------------------------------------------- Setup's side
+def setup_asks(here, to):
+    """Setup has put this program folder in place and nothing runs yet: check the move, and leave it for the server."""
+    with open(os.path.join(here, "data-folder.txt"), encoding="utf-8-sig") as f:
+        data = f.readline().strip().strip('"')
+    if os.path.isfile(os.path.join(data, "asleep.json")):
+        raise MoveError("This StormAmp is asleep: it was moved to another computer")
+    got = Mover(here, data).look(to)
+    jsonstore.save(os.path.join(here, ASKED), {"to": got["to"]})
+
+
+if __name__ == "__main__":          # python moving.py --setup-move <new folder> <file for what's wrong>
+    if len(sys.argv) != 4 or sys.argv[1] != "--setup-move":
+        sys.exit("This is part of StormAmp's server: Settings › Move StormAmp")
+    try:
+        setup_asks(os.path.dirname(os.path.abspath(__file__)), sys.argv[2])
+    except Exception as e:          # noqa: BLE001 (Setup shows it)
+        with open(sys.argv[3], "w", encoding="utf-8-sig") as f:
+            f.write(str(e) if isinstance(e, MoveError) else f"{type(e).__name__}: {e}")
+        sys.exit(1)

@@ -60,7 +60,11 @@ check("...says where from, for Settings > Move StormAmp to offer to remove it", 
 check("...the old uninstaller can't take the new install's entry away", "DeleteFile(AddBackslash(OldApp) + 'unins000.exe')" in iss)
 check("...and never silently from under a service", "else if ServiceRunsFrom(MovingFrom(Dir)) then" in iss)
 check("the service is only ever brought from the folder named", "if (!ServiceInfo.IsFor(from) ||" in svc and 'case "--repoint"' in svc and 'case "--moved-from"' in svc)
-for f in ("moved-from.txt", "data-move.json", "data-move-files.json"):
+check("another data folder: it asks before moving", "case SuppressibleMsgBox('StormAmp''s data is in ' + OldData + ' now. Move it to '" in iss)
+check("...starts on the old one, and leaves the move to the server", "then Lines[0] := OldData else" in iss and "--setup-move" in iss
+      and "mover.asked(" in read("app.py"))
+check("...and never moves it silently unless told to", "'{param:MOVEDATA|}') = '1'" in iss)
+for f in ("moved-from.txt", "data-move-asked.json", "data-move.json", "data-move-files.json"):
     check(f"uninstalling takes {f}", f'Name: "{{app}}\\{f}"' in iss)
 
 # --- every define has a default, and nothing uses one that isn't defined

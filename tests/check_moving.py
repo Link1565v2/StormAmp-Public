@@ -8,16 +8,21 @@ import hashlib
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import time
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 import moving  # noqa: E402
 
 fails = 0
 top = os.path.realpath(tempfile.mkdtemp(prefix="stormamp-moving-"))
+
+
+LINE = "utf-8-sig" if os.name == "nt" else "utf-8"     # (how moving.py writes data-folder.txt)
 
 
 def check(name, cond, extra=""):
@@ -173,7 +178,7 @@ try:
         pass
     moving.point_at = real_point
     check("cut off at the switch: the next start finishes it", start(here) == new and folder(here) == new and get(os.path.join(new, "users.json")) == '{"a": 1}', m.state())
-    check("...with Roll Back's list right for it", get(os.path.join(here, "previous-files.sha256")).startswith(hashlib.sha256((new + "\r\n").encode()).hexdigest()))
+    check("...with Roll Back's list right for it", get(os.path.join(here, "previous-files.sha256")).startswith(hashlib.sha256((new + "\r\n").encode(LINE)).hexdigest()))
 
     here, data, new = fresh()
     m = moving.Mover(here, data)
@@ -209,6 +214,34 @@ try:
     run(m, new)
     start(here)
     check("a changed kept copy is left for Roll Back to refuse", get(os.path.join(new, "updates", "previous", "data-folder.txt")) == "C:\\elsewhere")
+
+    # ---- asked for by Setup: python moving.py --setup-move, then the server that starts after it
+    here, data, new = fresh()
+    shutil.copy2(os.path.join(ROOT, "moving.py"), here)
+    shutil.copy2(os.path.join(ROOT, "jsonstore.py"), here)
+    why = os.path.join(top, "why.txt")
+
+    def setup(to):
+        return subprocess.run([sys.executable, os.path.join(here, "moving.py"), "--setup-move", to, why]).returncode
+    check("Setup: a folder that won't do is said", setup(data) == 1 and "already" in open(why, encoding="utf-8-sig").read())
+    m, said = moving.Mover(here, data), []
+    m.asked(lambda: None, said.append)
+    check("...and nothing is left for the server to do", not said and not m.state())
+    check("Setup: a good one is left for the server", setup(new) == 0 and folder(here) == data)
+    m.asked(lambda: None, said.append)
+    for _ in range(200):
+        if m.state().get("stage") == "switch":
+            break
+        time.sleep(0.05)
+    check("...which moves it", start(here) == new and folder(here) == new and "as Setup was asked" in said[0], (said, m.state()))
+    m2 = moving.Mover(here, new)
+    m2.asked(lambda: None, said.append)
+    check("...once only", sum("Setup was asked" in x for x in said) == 1 and not m2.job, (said, os.listdir(here)))
+    here, data, new = fresh()
+    put(os.path.join(here, moving.ASKED), json.dumps({"to": os.path.join(data, "x")}))
+    m = moving.Mover(here, data)
+    m.asked(lambda: None, said.append)
+    check("one that can't be done by then is said on the page", m.state()["stage"] == "failed" and "Nothing was changed" in m.state()["message"], m.state())
 finally:
     shutil.rmtree(top, ignore_errors=True)
 print("ALL PASSED" if not fails else f"{fails} FAILED")

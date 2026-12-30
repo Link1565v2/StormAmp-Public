@@ -14102,6 +14102,7 @@ def _move_settled():
             with urllib.request.urlopen(f"http://127.0.0.1:{PORT}/api/find", timeout=5) as r:
                 if r.status == 200:
                     moving.settled(HERE, DATA)
+                    mover.asked(lambda: restart_server("Move StormAmp"), lambda m: print(m, flush=True))
                     return
         except OSError:
             time.sleep(1)

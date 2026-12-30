@@ -21,6 +21,9 @@
 ;   the start-up entry and the Windows service follow it (StormAmpService.exe --moved-from; one admin question if there's
 ;   a service), and the old folder is left until it's removed in Settings > Move StormAmp, which only the moved server
 ;   offers. Not silently when there's a service: Windows' question needs somebody there.
+; - Another data folder chosen (30 Dec 2026): it asks whether to move the data there. Setup only checks it and leaves
+;   data-move-asked.json; the server copies it once it's up, as Settings > Move StormAmp does (moving.py). Silently:
+;   /DATA="new folder" /MOVEDATA=1 (without /MOVEDATA, /DATA= is the folder to use, as it always was).
 ; - It shows up like any installed app: a Start menu entry (and the desktop, if asked) that opens StormAmp, and an
 ;   Apps & Features entry (StormAmp Server, StormAmp, this version, the server icon) with an uninstaller.
 #ifndef AppVersion
@@ -140,6 +143,7 @@ Type: files; Name: "{app}\previous-files.sha256"
 Type: files; Name: "{app}\moved-from.txt"
 Type: files; Name: "{app}\data-move.json"
 Type: files; Name: "{app}\data-move.json.prev"
+Type: files; Name: "{app}\data-move-asked.json"
 Type: files; Name: "{app}\data-move-files.json"
 Type: files; Name: "{app}\data-move-files.json.prev"
 Type: filesandordirs; Name: "{app}\__pycache__"
@@ -154,6 +158,8 @@ var
   OldData: String;
   ServiceStopped: Boolean;
   OldApp: String;
+  MoveDataTo: String;       // the data is to be moved here from OldData ('': it isn't)
+  DataShown, DataText: String;
 
 // Is StormAmp's Windows service set up? (Read from the registry: needs no admin.)
 function ServiceExists: Boolean;
@@ -275,6 +281,22 @@ begin
   Result := Copy(A, 1, Length(B)) = B;
 end;
 
+// Is there a folder there with anything in it?
+function HasThings(Dir: String): Boolean;
+var
+  F: TFindRec;
+begin
+  Result := False;
+  if not FindFirst(AddBackslash(Dir) + '*', F) then Exit;
+  try
+    repeat
+      if (F.Name <> '.') and (F.Name <> '..') then Result := True;
+    until Result or not FindNext(F);
+  finally
+    FindClose(F);
+  end;
+end;
+
 // The program folder StormAmp is installed in now, if Dir is another one: installing there moves it. Else ''.
 function MovingFrom(Dir: String): String;
 begin
@@ -379,6 +401,7 @@ begin
     'Uninstalling leaves it too. The caches can grow to several GB (song covers, converted songs), so choose a drive with room.' + #13#10#13#10 +
     'Choose the folder, then click Next.', False, 'StormAmp Data');
   DataPage.Add('');
+  DataText := DataPage.SubCaptionLabel.Caption;
   DataPage.Values[0] := ExpandConstant('{localappdata}\StormAmp Data');
   // (every install and upgrade: it opens on how this copy runs now, so running Setup again can also switch it)
   ModePage := CreateInputOptionPage(DataPage.ID, 'How should StormAmp run?',
@@ -394,14 +417,25 @@ procedure CurPageChanged(CurPageID: Integer);
 var
   Cmd: String;
 begin
+  if (CurPageID = wpSelectDir) and (InstalledAt <> '') and FileExists(AddBackslash(InstalledAt) + 'app.py') then
+    WizardForm.SelectDirBrowseLabel.Caption := 'StormAmp is in ' + InstalledAt + ' now. To keep it there, click Next. To move it, choose another folder.';
   if CurPageID = DataPage.ID then
   begin
-    // (each time it's shown: the folder StormAmp uses on this PC already, if there is one)
-    OldData := DataAlreadyHere;
+    // (the folder StormAmp uses on this PC already, if there is one; coming back to the page keeps what was chosen)
+    OldData := RemoveBackslashUnlessRoot(DataAlreadyHere);
     Cmd := ExpandConstant('{param:DATA|}');
-    if Cmd <> '' then DataPage.Values[0] := Cmd
-    else if OldData <> '' then DataPage.Values[0] := OldData;
+    if Cmd = '' then Cmd := OldData;
+    if (Cmd <> '') and (Cmd <> DataShown) then DataPage.Values[0] := Cmd;
+    DataShown := Cmd;
+    if (OldData <> '') and FileExists(AddBackslash(OldData) + 'settings.json') then
+      DataPage.SubCaptionLabel.Caption := 'StormAmp''s data is in ' + OldData + ' now.' + #13#10#13#10 +
+        'To keep it there, click Next. To move it, choose another folder: Setup asks before anything is moved.'
+    else
+      DataPage.SubCaptionLabel.Caption := DataText;
   end;
+  if (CurPageID = wpFinished) and (MoveDataTo <> '') then
+    WizardForm.FinishedLabel.Caption := 'StormAmp is installed. Once it''s running, it moves its data to ' + MoveDataTo + ' while you use it, then restarts once to finish.' + #13#10#13#10 +
+      'See how it''s going in Settings > Move StormAmp. The old data folder is left as it is, and removed there when you say so.';
 end;
 
 function NextButtonClick(CurPageID: Integer): Boolean;
@@ -428,12 +462,13 @@ begin
       end
       else
         Result := SuppressibleMsgBox('StormAmp is in ' + D + ' now. Setup will move it to ' + WizardDirValue + '.' + #13#10#13#10 +
-          'Your data stays where it is. The old folder is left there: once StormAmp is running from the new one, remove it in Settings > Move StormAmp.' + #13#10#13#10 + 'Move StormAmp?',
+          'The next page asks about its data. The old folder is left there: once StormAmp is running from the new one, remove it in Settings > Move StormAmp.' + #13#10#13#10 + 'Move StormAmp?',
           mbConfirmation, MB_YESNO, IDYES) = IDYES;
     end;
     Exit;
   end;
   if CurPageID <> DataPage.ID then Exit;
+  MoveDataTo := '';
   D := RemoveBackslashUnlessRoot(Trim(DataPage.Values[0]));
   if (Length(D) < 3) or (Copy(D, 2, 2) <> ':\') and (Copy(D, 1, 2) <> '\\') then
   begin
@@ -458,9 +493,35 @@ begin
   end
   else if (OldData <> '') and (CompareText(D, RemoveBackslashUnlessRoot(OldData)) <> 0) and FileExists(AddBackslash(OldData) + 'settings.json') then
   begin
-    Result := SuppressibleMsgBox('StormAmp''s data is in ' + OldData + ' now. Installing doesn''t move it: StormAmp will use ' + D +
-      ' from now on, and start afresh there unless you move the contents of ' + OldData + ' into it first (with StormAmp stopped).' + #13#10#13#10 +
-      'Use ' + D + '?', mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES;
+    if FileExists(AddBackslash(D) + 'settings.json') then
+      Result := SuppressibleMsgBox('StormAmp''s data is in ' + OldData + ' now, and ' + D + ' has StormAmp data of its own.' + #13#10#13#10 +
+        'Use what''s in ' + D + ' from now on? Nothing is moved, and anything changed since it was last used isn''t in it. (To go back to a folder you moved from, choose No, keep the folder in use, and use Move Back in Settings > Move StormAmp.)',
+        mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES
+    else if ExtractFileDir(D) = D then
+    begin
+      SuppressibleMsgBox('Choose a folder, not a whole drive: ' + AddBackslash(D) + 'StormAmp Data', mbError, MB_OK, IDOK);
+      Result := False;
+    end
+    else if HasThings(D) and not FileExists(AddBackslash(D) + '.stormamp-moving.json') then     // (a half-made copy of ours may be finished)
+    begin
+      SuppressibleMsgBox(D + ' has other things in it. Choose an empty folder, or type a new name and StormAmp makes it.', mbError, MB_OK, IDOK);
+      Result := False;
+    end
+    else if Within(D, OldData) or Within(OldData, D) then
+    begin
+      SuppressibleMsgBox('StormAmp''s data is in ' + OldData + ' now. The new folder can''t be inside that one, or hold it.', mbError, MB_OK, IDOK);
+      Result := False;
+    end
+    else
+      case SuppressibleMsgBox('StormAmp''s data is in ' + OldData + ' now. Move it to ' + D + '?' + #13#10#13#10 +
+        'Yes: StormAmp moves it once it''s running, checks it, and goes back by itself if anything goes wrong. The old folder is left until you remove it.' + #13#10 +
+        'No: start fresh in ' + D + ', with no settings, people or sign-ins. The data in ' + OldData + ' is left alone.' + #13#10 +
+        'Cancel: choose again.', mbConfirmation, MB_YESNOCANCEL, IDCANCEL) of
+        IDYES: MoveDataTo := D;
+        IDNO: ;
+      else
+        Result := False;
+      end;
   end;
   if Result then DataPage.Values[0] := D;
 end;
@@ -481,6 +542,9 @@ begin
     // (InitializeSetup checked it with nothing on screen; this only settles the folder to write down)
     if ExpandConstant('{param:DATA|}') <> '' then DataPage.Values[0] := RemoveBackslashUnlessRoot(ExpandConstant('{param:DATA}'))
     else DataPage.Values[0] := DataAlreadyHere;
+    OldData := RemoveBackslashUnlessRoot(DataAlreadyHere);
+    if (ExpandConstant('{param:MOVEDATA|}') = '1') and (OldData <> '') and (CompareText(OldData, DataPage.Values[0]) <> 0) and FileExists(AddBackslash(OldData) + 'settings.json') then
+      MoveDataTo := DataPage.Values[0];
     Exit;
   end;
   if (Result = '') and (Within(DataPage.Values[0], WizardDirValue) or Within(WizardDirValue, DataPage.Values[0])) then
@@ -496,7 +560,11 @@ end;
 
 function UpdateReadyMemo(Space, NewLine, MemoUserInfoInfo, MemoDirInfo, MemoTypeInfo, MemoComponentsInfo, MemoGroupInfo, MemoTasksInfo: String): String;
 begin
-  Result := MemoDirInfo + NewLine + NewLine + 'Data folder:' + NewLine + Space + DataPage.Values[0] + NewLine + NewLine +
+  Result := MemoDirInfo + NewLine;
+  if MovingFrom(WizardDirValue) <> '' then Result := Result + Space + '(moved from ' + MovingFrom(WizardDirValue) + ')' + NewLine;
+  Result := Result + NewLine + 'Data folder:' + NewLine + Space + DataPage.Values[0] + NewLine;
+  if MoveDataTo <> '' then Result := Result + Space + '(moved from ' + OldData + ', once StormAmp is running)' + NewLine;
+  Result := Result + NewLine +
     'Runs as:' + NewLine + Space + RunsAs + NewLine + NewLine + MemoTasksInfo;
 end;
 
@@ -504,12 +572,14 @@ procedure CurStepChanged(CurStep: TSetupStep);
 var
   Lines: TArrayOfString;
   ResultCode: Integer;
+  Was: AnsiString;
 begin
   if CurStep = ssPostInstall then
   begin
-    ForceDirectories(DataPage.Values[0]);
     SetArrayLength(Lines, 1);
-    Lines[0] := DataPage.Values[0];
+    // (a move: it starts on the folder it has, and moves it from there)
+    if MoveDataTo <> '' then Lines[0] := OldData else Lines[0] := DataPage.Values[0];
+    ForceDirectories(Lines[0]);
     if not SaveStringsToUTF8File(DataFile, Lines, False) then
     begin
       Log('StormAmp: couldn''t write ' + DataFile);
@@ -522,11 +592,34 @@ begin
       Lines[0] := OldApp;
       SaveStringsToUTF8File(ExpandConstant('{app}\moved-from.txt'), Lines, False);
       CopyFile(AddBackslash(OldApp) + 'previous-files.sha256', ExpandConstant('{app}\previous-files.sha256'), False);
+      // (and an earlier move of the data, so its old folder can still be gone back to, or removed)
+      if LoadStringFromFile(AddBackslash(OldApp) + 'data-move.json', Was) and (Pos('"done"', String(Was)) > 0) then
+      begin
+        CopyFile(AddBackslash(OldApp) + 'data-move.json', ExpandConstant('{app}\data-move.json'), False);
+        CopyFile(AddBackslash(OldApp) + 'data-move-files.json', ExpandConstant('{app}\data-move-files.json'), False);
+      end;
       DeleteFile(AddBackslash(OldApp) + 'unins000.exe');
       DeleteFile(AddBackslash(OldApp) + 'unins000.dat');
       if not Exec(ExpandConstant('{app}\StormAmpService.exe'), '--moved-from "' + OldApp + '"', ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode) then ResultCode := -1;
       if ResultCode <> 0 then
         SuppressibleMsgBox('StormAmp was moved, but its Windows service still runs from ' + OldApp + '. To finish, open {#AppTitle} Service Mode in the Start menu: it offers to bring the service here.', mbError, MB_OK, IDOK);
+    end;
+    if MoveDataTo <> '' then
+    begin
+      if not Exec(ExpandConstant('{app}\python\python.exe'), '"' + ExpandConstant('{app}\moving.py') + '" --setup-move "' + MoveDataTo + '" "' + ExpandConstant('{tmp}\move.txt') + '"',
+        ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode) then ResultCode := -1;
+      if ResultCode <> 0 then
+      begin
+        MoveDataTo := '';
+        if not LoadStringsFromFile(ExpandConstant('{tmp}\move.txt'), Lines) or (GetArrayLength(Lines) = 0) then
+        begin
+          SetArrayLength(Lines, 1);
+          Lines[0] := 'it couldn''t be checked (' + IntToStr(ResultCode) + ')';
+        end;
+        Log('StormAmp: the data can''t be moved: ' + Lines[0]);
+        SuppressibleMsgBox('StormAmp is installed, but its data stays in ' + OldData + ': ' + Lines[0] + '.' + #13#10#13#10 +
+          'You can move it another time in Settings > Move StormAmp.', mbError, MB_OK, IDOK);
+      end;
     end;
     // The choice on the page, carried out now the files and data-folder.txt are in place. Never in a silent install:
     // nobody is there for its prompts, and an update keeps the way it runs.
