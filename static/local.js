@@ -132,9 +132,8 @@
     `<button class="ghost more" data-lm-more="${i}" title="More" aria-label="More options">⋮</button></li>`;
   const actions = (n) => n ? `<div class="row pv-actions"><button class="primary" data-lm-playall>▶ Play</button><button data-lm-shuffle>Shuffle</button>` +
     `<button class="ghost" data-lm-queue title="Play next, or add to the end of the queue"><span class="hide-m">Add to Queue…</span><span class="show-m">Queue…</span></button></div>` : "";
-  const head = (artHtml, title, lines, n, links = n ? `<button class="link-btn" data-lm-addall>${PL_ADD_SVG}Add to Playlist…</button>` : "") =>
-    `<div class="br-head al-head">${artHtml}<div class="meta"><strong>${esc(title)}</strong>` +
-    lines.map((l) => `<div class="muted small">${l}</div>`).join("") + (links ? `<div class="pv-links small">${links}</div>` : "") + `</div>${actions(n)}</div>`;
+  const head = (artHtml, title, lines, n, links = n ? `<button class="link-btn" data-lm-addall>${PL_ADD_SVG}Add To Playlist…</button>` : "") =>
+    arHead(artHtml, title, lines.map((l) => `<div class="muted small">${l}</div>`).join(""), links, actions(n));   // (app.js: as the library's own pages)
 
   // the covers: asked for as they come into view, a few at a time (each is made on the phone)
   let artObs = null;

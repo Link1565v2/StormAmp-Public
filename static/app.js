@@ -2402,7 +2402,7 @@ function favRender() {
   if (S.pv) {
     const f = $("#pvFav"), on = !!S.pv.pid && S.pv.pid === S.fav;
     f.hidden = !S.pv.pid || S.pv.kind !== "playlist";
-    f.innerHTML = ICON.star; f.setAttribute("aria-label", on ? "Your favourite" : "Make it your favourite");
+    f.textContent = on ? "★ Favourite" : "☆ Favourite"; f.setAttribute("aria-pressed", on);
     f.classList.toggle("is-on", on);
     f.title = on ? "Your favourite: the ☰★ button at the top plays it. Click to unset it" : "Make this your favourite: the ☰★ button at the top plays it, shuffled and repeating";
   }
@@ -2517,8 +2517,10 @@ function pinBtn(sel, key) {
   b.hidden = !key || noServer() && String(key).includes(":");   // (offline: Plex's, kept for later)
   b.dataset.key = key || "";
   const on = !!key && isPinned(key);
-  b.innerHTML = ICON.pin; b.classList.toggle("is-on", on);
-  b.setAttribute("aria-label", on ? "Unpin" : "Pin");
+  b.classList.toggle("is-on", on);
+  // (the playlist page's says it in words, as the buttons beside it do; the editor's is its icon)
+  if (sel === "#pvPin") { b.textContent = on ? "Pinned To Top" : "Pin To Top"; b.setAttribute("aria-pressed", on); }
+  else { b.innerHTML = ICON.pin; b.setAttribute("aria-label", on ? "Unpin" : "Pin"); }
   b.title = on ? "Pinned: click to take it off the top of your playlists" : "Pin it to the top of your playlists";
 }
 function pinRefresh() {
@@ -3311,17 +3313,15 @@ function renderPv() {
   pinBtn("#pvPin", v.pid || (v.extId ? `${v.svc}:${v.extId}` : ""));
   favRender();
   if (v.pid || v.extId) S.lastView = { pid: v.pid, svc: v.svc, extId: v.extId };   // (for the Playlists tab)
-  $("#pvPlex").innerHTML = v.pid ? plexLink(plexPlaylistUrl(v.pid)) : v.extId
-    ? `<a class="ext-btn" href="${esc(SVC[v.svc].playlist(v.extId))}" target="_blank" rel="noopener" title="${v.svc === "ytm" ? "Play it on" : "Open it in"} ${SVC[v.svc].name}">⇱ ${SVC[v.svc].name}</a>` : "";
+  $("#pvPlex").innerHTML = v.pid ? plexLink(plexPlaylistUrl(v.pid)).replace("⇱ Plex", "Open In Plex Web ↗") : v.extId
+    ? `<a class="ext-btn" href="${esc(SVC[v.svc].playlist(v.extId))}" target="_blank" rel="noopener" title="${v.svc === "ytm" ? "Play it on" : "Open it in"} ${SVC[v.svc].name}">Open ${v.svc === "ytm" ? "In" : "On"} ${SVC[v.svc].name} ↗</a>` : "";
   $("#pvExt").innerHTML = v.extId ? tdrHead() : "";
-  $("#pvLinks").hidden = !$("#pvExt").innerHTML.trim();
-  // (pvEdit is the Edit Mode switch: the playlist lines with a pencil over them)
-  $("#pvEdit").innerHTML = ICON.plEdit; $("#pvAddM").innerHTML = ICON.plus; $("#pvShare").innerHTML = SHARE_ICON;
   $("#pvShare").hidden = S.offline || v.kind !== "playlist" || !v.pid || !!v.shared || !S.playlists.some((p) => String(p.id) === v.pid && !p.shared);
   if (!$("#pvEdit").hidden && v.shared && v.shared.mode !== "full") $("#pvEdit").hidden = true;
   $("#pvEdit").title = v.smart ? "Edit Mode (a smart playlist can't be changed)" : v.readOnly ? "Edit Mode (it's shared with you to listen to)" : "Edit Mode: reorder, find duplicates and more";
-  $("#pvEdit").setAttribute("aria-label", "Edit Mode");
-  $("#pvAdd").hidden = $("#pvAddM").hidden = !pvEditable();   // (on a phone: by Edit playlist, as the buttons are full)
+  $("#pvAdd").hidden = !pvEditable();
+  // (two to a row on a phone, an odd one out given the first row, as arHead's: style.css .ar-odd)
+  $("#pvActs").classList.toggle("ar-odd", document.querySelectorAll("#pvActs > button:not([hidden]):not(.hide-m), #pvActs > span > :is(button, a)").length % 2 === 1);
   $("#pvPlay").disabled = $("#pvShuffle").disabled = $("#pvQueue").disabled = !(mvs || v.tracks).some(pvPlayable);  // whole playlist, found or not
   $("#pvDir").textContent = v.desc ? "↑ Reversed" : "↓ Reverse";
   $("#pvDir").classList.toggle("on", v.desc);
@@ -3535,7 +3535,7 @@ async function pvPutBack(pid, t, pos, had = 1) {
 // tab or opening a playlist ends it too. One change at a time, each to the playlist as the one before
 // left it (pvChange reads it again from Plex).
 S.addTo = null;
-$("#pvAdd").onclick = $("#pvAddM").onclick = () => addToStart();
+$("#pvAdd").onclick = () => addToStart();
 async function addToStart() {
   const v = S.pv; if (!pvEditable()) return;
   const a = { pid: String(v.pid), title: v.title, have: new Set(v.tracks.map((t) => String(t.ratingKey))),

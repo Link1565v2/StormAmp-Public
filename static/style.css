@@ -867,11 +867,7 @@ body.offline:not(.has-local) .mode-switch > button[data-app="lib"] { display: no
 .pl-list li.sh-owner .gn { margin-left: auto; font-weight: 400; font-variant-numeric: tabular-nums; }
 
 /* view-only playlist */
-/* artwork on the left; title, links and then the buttons beside it (under it on a phone) */
-.pv-head { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "art meta" "art actions"; column-gap: 16px; align-items: end; }
-.pv-head .art.big { grid-area: art; align-self: center; }
-.pv-head .meta { grid-area: meta; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.pv-head .pv-actions { grid-area: actions; align-self: start; margin-bottom: 0; }
+/* (its top is laid out as an artist's and an album's: .ar-head) */
 .pv-links { display: flex; gap: 4px 0; align-items: baseline; flex-wrap: wrap; }
 /* a dot between the links (any shown after one already shown) */
 .pv-links > :not([hidden]):not(:empty) ~ :not([hidden]):not(:empty)::before { content: "\00b7"; display: inline-block; padding: 0 8px; color: var(--muted); text-decoration: none; }
@@ -912,8 +908,6 @@ button.link-btn:hover { text-decoration: underline; }
 .al-head .meta { grid-area: meta; }
 .al-head .pv-actions { grid-area: actions; align-self: start; margin-bottom: 0; }
 .al-head button { margin-top: 0; }
-.pv-head h2 { margin: 0; font-size: 22px; overflow: hidden; text-overflow: ellipsis; }
-.pv-head .art.big { width: 120px; height: 120px; border-radius: 8px; object-fit: cover; }
 /* the playlist's description from Plex: its first line, all of it when clicked */
 .pv-blurb { flex: none; margin: 12px 0 0; max-width: 80ch; font-size: 13.5px; line-height: 1.5; white-space: pre-line; cursor: pointer;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; line-clamp: 1; overflow: hidden; }
@@ -1338,23 +1332,13 @@ body.np-open .toast { bottom: 18px; }
   .top { gap: 4px; }
   .home-browse .br-body > * { min-width: 0; }
   .top .nav-btns button { width: 28px; height: 28px; }
-  .pv-head { grid-template-areas: "art meta" "actions actions"; column-gap: 12px; align-items: center; }
-  .pv-head .art.big { width: 72px; height: 72px; }
-  .pv-head h2 { font-size: 18px; }
-  .pv-head .pv-actions, .al-head .pv-actions { margin-top: 10px; gap: 6px; flex-wrap: nowrap; }
+  .al-head .pv-actions { margin-top: 10px; gap: 6px; flex-wrap: nowrap; }
   .br-head.al-head { grid-template-areas: "art meta" "actions actions"; align-items: center; }
   .al-head > .art.big { width: 72px; height: 72px; }
   .pv-actions button { flex: 1 1 auto; min-width: 0; padding: 6px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   /* a download under way: its button on a row of its own, so "Downloading 3 of 10… (stop)" shows whole */
   .pv-actions:has(> button.dl-going) { flex-wrap: wrap !important; }
   .pv-actions > button.dl-going { flex: 1 1 100%; order: 99; }
-  /* a playlist's buttons: Play, Shuffle and Queue on one row, each label whole, and its download
-     (with Remove Download beside it when it's out of date) on the next */
-  .pv-head .pv-actions { flex-wrap: wrap; }
-  .pv-head .pv-actions > button { flex: 1 1 auto; overflow: visible; text-overflow: clip; padding: 6px 10px; }
-  .pv-head .pv-actions > #pvDownload { flex: 1 1 100%; }
-  .pv-head .pv-actions > #pvDownload:has(+ #pvDlRemove:not([hidden])) { flex: 1 1 55%; }
-  .pv-head .pv-actions > #pvDlRemove { flex: 0 0 auto; }
   #viewPlaylist .toolbar { flex-wrap: wrap; overflow: visible; }
   #viewPlaylist .toolbar input[type=search] { flex: 1 1 100%; width: auto; }
   #pvTbl thead { display: none; }
@@ -1639,32 +1623,36 @@ button.r-where:hover span:not(.r-caret) { text-decoration: underline; }
    picture beside the name, and the buttons under both, all one height. Narrow (a phone): two to a row, sharing the
    width, with an odd one out given the first row; a label too long for half has a row to itself. Wide: as long as
    their words, beside the picture. It goes by its own width, not the screen's, as it's in the side panel too */
-.br-head.ar-head { display: block; container: arhead / inline-size; }
+.br-head.ar-head, .pv-top { display: block; flex: none; container: arhead / inline-size; }   /* (.pv-top: a playlist's, in index.html) */
 .ar-in { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 12px; align-items: center; }
 .ar-in > .art.big { width: 72px; height: 72px; }
-.ar-in > .meta > strong { font-size: 18px; line-height: 1.25; overflow-wrap: anywhere; }
+.ar-in > .meta > :is(strong, h2) { margin: 0; font-size: 18px; line-height: 1.25; overflow-wrap: anywhere; }
+.pv-top .art.big { border-radius: 8px; object-fit: cover; }
 .ar-btns { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .ar-head .ar-btns > .pv-actions { margin: 0; gap: 6px; flex-wrap: wrap; }
 .ar-acts { display: flex; flex-wrap: wrap; gap: 6px; }
-.ar-acts > .fol-slot { display: contents; }      /* (Follow on a library artist's: tidal.js, ytmfind.js fill it in) */
+.ar-acts > .fol-slot, .ar-acts > :is(#pvExt, #pvPlex) { display: contents; }      /* (Follow on a library artist's: tidal.js, ytmfind.js fill it in) */
+.ar-head .ar-btns :is(button, a)[hidden] { display: none; }
 .ar-head .ar-btns :is(button, a) { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; height: 34px; min-height: 0;
   margin: 0; padding: 0 10px; border: 1px solid var(--line); border-radius: 6px; font-size: 14px; font-weight: 400; line-height: 1.2; white-space: nowrap; text-decoration: none; }
 .ar-head .ar-acts :is(button, a) { flex: 1 1 calc(50% - 3px); background: var(--panel); color: var(--text); }
-.ar-head .ar-acts > :first-child:nth-last-child(odd) { flex-basis: 100%; }
+.ar-head .ar-acts:not(#pvActs) > :first-child:nth-last-child(odd) { flex-basis: 100%; }
+#pvActs.ar-odd > :nth-child(1 of button:not([hidden])) { flex-basis: 100%; }        /* (a playlist's has hidden ones: app.js renderPv says when) */
 .ar-head .ar-btns > .pv-actions > button { flex: 1 1 0; min-width: max-content; overflow: visible; }
 .ar-head .ar-btns > .pv-actions > button.dl-going { flex: 1 1 100%; order: 99; }   /* (a download under way: its words on a row of their own) */
 .ar-head .ar-acts > [data-addall] { flex-basis: 100%; min-width: 0; }               /* (names the playlist being added to, which may be long) */
 .ar-long { overflow: hidden; text-overflow: ellipsis; }
 .ar-head .ar-btns button.primary { border-color: var(--accent); font-weight: 600; }
 .ar-head .ar-btns :is(button, a):hover:not(:disabled) { border-color: var(--accent); }
-.ar-head .ar-acts .fol-btn.on { color: var(--accent); border-color: var(--accent); }
+.ar-head .ar-acts :is(.fol-btn.on, .is-on) { color: var(--accent); border-color: var(--accent); }
 @container arhead (max-width: 350px) { .ar-head .ar-btns :is(button, a) { padding: 0 4px; font-size: 13px; } .ar-acts svg.pl-add-ico { margin-right: 3px; } }   /* (still two to a row) */
 @container arhead (max-width: 310px) { .ar-head .ar-btns :is(button, a) { padding: 0 2px; font-size: 12.5px; } }
 @container arhead (min-width: 560px) {
   .ar-in { grid-template-rows: auto 1fr; column-gap: 16px; align-items: start; }
   .ar-in > .art.big { width: 96px; height: 96px; grid-row: 1 / span 2; }
   .ar-btns { grid-column: 2; }
-  .ar-head .ar-acts :is(button, a), .ar-head .ar-acts > :first-child:nth-last-child(odd), .ar-head .ar-acts > [data-addall], .ar-head .ar-btns > .pv-actions > button, .ar-head .ar-btns > .pv-actions > button.dl-going { max-width: 100%; flex: 0 0 auto; height: 32px; padding: 0 11px; font-size: 13px; }
+  .ar-head .ar-acts :is(button, a), .ar-head .ar-acts:not(#pvActs) > :first-child:nth-last-child(odd), .ar-head .ar-acts > [data-addall], .ar-head .ar-btns > .pv-actions > button, .ar-head .ar-btns > .pv-actions > button.dl-going { max-width: 100%; flex: 0 0 auto; height: 32px; padding: 0 11px; font-size: 13px; }
+  #pvActs.ar-odd > :nth-child(1 of button:not([hidden])) { flex-basis: auto; }   /* (by itself: an older browser that can't read it drops only this) */
 }
 /* an artist's Download Releases dialog (tidal.js adlOpen) */
 .adl-btn { margin-left: 6px; }
@@ -2348,7 +2336,6 @@ html:has(> body > #boot), body:has(> #boot) { overflow: hidden; }
 .fy-years { display: flex; gap: 6px; flex-wrap: wrap; margin: 2px 0 10px; }
 .fy-years button { margin: 0; }
 .fy-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 14px 0 6px; }
-.fy-share { margin: 6px 0 2px; }
 .fy-shape { display: flex; gap: 6px; margin: 0 0 10px; }
 .fy-shape button { margin: 0; }
 .fy-card-wrap { text-align: center; }
@@ -2558,24 +2545,21 @@ input[type=search].sa-clr-hover { cursor: pointer; }
    icon at the row's end (app.js renderPvDownload "dl-short"); an update or a download under way
    still has its words on a row of its own. */
 @media (max-width: 820px) {
-  .pv-head .pv-actions, .al-head:not(.bk-book) .pv-actions { margin-top: 8px; gap: 6px; }
-  .pv-head .pv-actions > button, .al-head:not(.bk-book) .pv-actions > button { font-size: 14px; padding: 4px 10px; min-height: 34px; flex: 1 1 26%; }
-  .pv-head .pv-actions > button:not(.primary), .al-head:not(.bk-book) .pv-actions > button:not(.primary) { background: transparent; }
+  .al-head:not(.bk-book) .pv-actions { margin-top: 8px; gap: 6px; }
+  .al-head:not(.bk-book) .pv-actions > button { font-size: 14px; padding: 4px 10px; min-height: 34px; flex: 1 1 26%; }
+  .al-head:not(.bk-book) .pv-actions > button:not(.primary) { background: transparent; }
   /* a playlist's buttons on a phone, one row (21 Nov 2026): Play and Shuffle share the width, then three squares
      alike - Shuffle Settings, Add to Queue, Download. (Queue was a word, and with Shuffle Settings there too the
      download was pushed onto a row by itself.) */
-  .pv-head .pv-actions { flex-wrap: nowrap; }
   /* (a download under way or out of date keeps its words, on a row of its own below) */
-  .pv-head .pv-actions:has(> #pvDownload:not(.dl-short):not([hidden])) { flex-wrap: wrap; }
-  .pv-head .pv-actions:has(> #pvDownload:not(.dl-short):not([hidden])) > :is(#pvPlay, #pvShuffle) { flex: 1 1 30%; }   /* (they fill the first row: the download's words go below) */
-  .pv-head .pv-actions > #pvPlay, .pv-head .pv-actions > #pvShuffle { flex: 1 1 0; min-width: 0; }
-  .pv-head .pv-actions > #pvShufSet, .pv-head .pv-actions > #pvQueue { flex: 0 0 38px; padding: 0; display: inline-grid; place-items: center; }
-  .pv-head .pv-actions > #pvShufSet[hidden] { display: none; }
-  .pv-head .pv-actions > #pvQueue .pv-ico { display: block; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  .pv-head .pv-actions > #pvDownload.dl-short { flex: 0 0 38px; padding: 0; display: inline-grid; place-items: center; color: var(--muted); }
-  .pv-head .pv-actions > #pvDownload.dl-short.dl-have { color: var(--accent); }
-  .pv-head .pv-actions > #pvDownload.dl-short .dl-ico { display: block; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; vertical-align: 0; }
-  .pv-head .pv-actions > #pvDownload.dl-short[hidden] { display: none; }
+  .pv-top .pv-actions > #pvDownload:not(.dl-short) { flex: 1 1 55%; order: 98; }
+  .pv-top .pv-actions > #pvDlRemove { flex: 0 0 auto; order: 99; }
+  .pv-top .pv-actions > #pvShufSet, .pv-top .pv-actions > #pvQueue { flex: 0 0 38px; padding: 0; min-width: 0; }
+  .pv-top .pv-actions > #pvQueue .pv-ico { display: block; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .pv-top .pv-actions > #pvDownload.dl-short { flex: 0 0 38px; padding: 0; min-width: 0; color: var(--muted); }
+  .pv-top .pv-actions > #pvDownload.dl-short.dl-have { color: var(--accent); }
+  .pv-top .pv-actions > #pvDownload.dl-short .dl-ico { display: block; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; vertical-align: 0; }
+  .pv-top .pv-actions > #pvDownload.dl-short[hidden] { display: none; }
 }
 
 /* adding songs to a playlist from the library (app.js addToStart, 2026-11-17): the bar saying which,
@@ -2936,8 +2920,6 @@ body[data-vm-lib="list"] .home-browse .ar-found:not(:empty) { display: block; }
   #pvTbl .c-album, #pvTbl th[data-sort="album"] { display: none; }
   #pvTbl td.c-artist .m-album { display: inline; }
   .view { padding: 12px 14px; }
-  .pv-head { column-gap: 12px; }
-  .pv-head .art.big { width: 96px; height: 96px; }
   #viewPlaylist .toolbar input[type=search] { flex: 1 1 160px; width: auto; min-width: 120px; }
 }
 /* the player bar: the song's name and the gaps give room first; then the seek bar goes on a row of its own,
@@ -2965,7 +2947,12 @@ body[data-vm-lib="list"] .home-browse .ar-found:not(:empty) { display: block; }
 @media (min-width: 821px) and (max-height: 700px) {
   .cont-bar { padding: 5px 14px; gap: 10px; }
   .cont-bar .cont-art { width: 34px; height: 34px; }
-  .pv-head .art.big { width: 80px; height: 80px; }
+  .pv-top .ar-in > .art.big { width: 80px; height: 80px; }
+  /* (its two rows of buttons run on as one, and slimmer) */
+  .pv-top .ar-in { row-gap: 6px; }
+  .pv-top .ar-btns { flex-flow: row wrap; }
+  .pv-top .ar-btns > :is(.pv-actions, .ar-acts) { display: contents; }
+  .pv-top.ar-head .ar-btns > :is(.pv-actions, .ar-acts) :is(button, a) { flex: 0 0 auto; height: 28px; padding: 0 9px; }
 }
 
 /* Thunderstorm's own pictures (stormpicsui.js, 26 Dec 2026): Your Pictures, Strike Points, AI Helper */

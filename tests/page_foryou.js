@@ -16,6 +16,8 @@ let fails = 0;
 const ok = (cond, what) => { if (!cond) { fails++; console.log("  FAIL " + what); } else console.log("  ok   " + what); };
 
 const pages = cut(src, "const FY = {", "// clicks on these pages", "foryou.js's pages");
+// (the top of a mix's and the year's page: app.js arHead)
+const head = cut(fs.readFileSync(path.join(ROOT, "static", "app.js"), "utf8").replace(/\r\n/g, "\n"), "const arHead = ", "</div></div>`;\n", "app.js's arHead") + "</div></div>`;\n";
 const clicks = cut(src, '$("#brBody").addEventListener("click"', "// December: once", "foryou.js's clicks");
 const december = src.slice(src.indexOf("setTimeout(async () => {"));
 if (!december.includes("Your Year Is Ready")) throw new Error("foryou.js's December note isn't in the shape this harness cuts");
@@ -53,7 +55,7 @@ function fy({ ls = storage(), date = null, S = {} } = {}) {
   const names = ["S", "localStorage", "Date", "playerBrowse", "thumbUrl", "esc", "plural", "fmtLong", "fmtDur", "addPlLabel", "playBtn", "moreBtn", "art", "isTouch", "mvTag",
     "api", "setTimeout", "renderBrowse", "brGo", "setShuffle", "playQueue", "queueMenu", "addToPlaylist", "trackMenu", "dialog", "showInLibrary", "$", "ICON",
     "mvBr", "mvHas", "mvCut", "mvNone", "mvOnlyPlayed", "toast"];
-  Object.assign(env, new Function(...names, pages + clicks + december + "\nreturn { FY, fyRow, fyRender, fyPage, fyMixPage, fyYearPage, fyList, fyName };")(...names.map((n) => env[n])));
+  Object.assign(env, new Function(...names, head + pages + clicks + december + "\nreturn { FY, fyRow, fyRender, fyPage, fyMixPage, fyYearPage, fyList, fyName };")(...names.map((n) => env[n])));
   env.december = env.timers.find((t) => t[1] === 8000)[0];
   env.timers.length = 0;
   return env;

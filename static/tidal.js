@@ -1674,8 +1674,8 @@ const tdrBtn = (t) => tdrOn() && !t.unavailable && !tdrNoGet(t)
   ? `<button type="button" class="tdr-dl ghost" title="Download with Tidarr" aria-label="Download with Tidarr">⬇</button>` : "";
 function tdrHead() {
   const n = tdrOn() ? tdrMissing().length : 0;
-  return (n ? ` <button type="button" id="pvTidarr" class="link-btn">⬇ Download Missing (${n.toLocaleString()})</button>` : "") +
-    (tdrPlays() ? `<span class="muted"> · </span><button type="button" id="pvSrc" class="link-btn" title="Where its songs play from">` +
+  return (n ? `<button type="button" id="pvTidarr" class="link-btn">⬇ Download Missing (${n.toLocaleString()})</button>` : "") +
+    (tdrPlays() ? `<button type="button" id="pvSrc" class="link-btn" title="Where its songs play from">` +
       `▶ ${tdrSrc() === "tidal" ? "All from Tidal" : "Your Library First"} ▾</button>` : "");
 }
 

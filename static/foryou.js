@@ -57,11 +57,11 @@ function fyPage(d) {
 // a mix: as an album's page (the same rows, so playing from a row, ⋮ and double-click work as there)
 function fyMixPage(d) {
   const m = d.mix, ts = d.tracks;
-  return `<div class="br-head al-head">${fyCover(m.thumb, "big")}<div class="meta"><div class="title-row"><strong>${esc(m.title)}</strong></div>` +
-    `<div class="muted small">${esc(m.subtitle)} · ${plural(ts.length, "song")} · ${fmtLong(ts.reduce((a, t) => a + (t.duration || 0), 0))}</div>` +
-    `<div class="pv-links small"><button class="link-btn" data-fy-addpl>${ICON.plAdd}${addPlLabel()}</button></div></div>` +
+  return arHead(fyCover(m.thumb, "big"), m.title,          // (app.js: as an album's and a playlist's page)
+    `<div class="muted small">${esc(m.subtitle)} · ${plural(ts.length, "song")} · ${fmtLong(ts.reduce((a, t) => a + (t.duration || 0), 0))}</div>`,
+    `<button class="link-btn" data-fy-addpl>${ICON.plAdd}${addPlLabel().replace("Add to", "Add To")}</button>`,
     `<div class="row pv-actions"><button class="primary" data-fy-play>▶ Play</button><button data-fy-shuffle>Shuffle</button>` +
-    `<button class="ghost" data-fy-queue title="Play next, or add to the end of the queue"><span class="hide-m">Add to Queue…</span><span class="show-m">Queue…</span></button></div></div>` +
+    `<button class="ghost" data-fy-queue title="Play next, or add to the end of the queue"><span class="hide-m">Add to Queue…</span><span class="show-m">Queue…</span></button></div>`) +
     fyTrackList(ts) +
     `<div class="foot muted al-foot"><span class="hide-m">Double-click a song to play from there · ⋮ for play next, queue and more</span><span class="show-m">Tap a song to play from there</span></div>`;
 }
@@ -82,11 +82,11 @@ function fyYearPage(d) {
     `<div class="muted small">No plays of yours that year.</div></div></div>`;
   const hours = d.minutes / 60;
   const top = d.topArtists[0];
-  let h = picker + `<div class="br-head al-head">${top?.thumb ? fyCover(top.thumb, "round big") : `<span class="art big fy-yr">${d.year}</span>`}` +
-    `<div class="meta"><strong>Your ${esc(when)}</strong><div class="muted small">${fyNum(d.plays)} plays · ${fyNum(d.songs)} songs · ${fyNum(d.artists)} artists</div></div>` +
-    `<div class="row pv-actions"><button class="primary" data-fy-playtop>▶ Play Top Songs</button>` +
-    `<button class="ghost" data-fy-addtop>${addPlLabel()}</button></div></div>`;
-  h += `<div class="row fy-share"><button class="ghost" data-fy-card>Share as a Picture</button><button class="ghost" data-fy-video>Share as a Video</button></div>`;
+  let h = picker + arHead(top?.thumb ? fyCover(top.thumb, "round big") : `<span class="art big fy-yr">${d.year}</span>`, `Your ${when}`,
+    `<div class="muted small">${fyNum(d.plays)} plays · ${fyNum(d.songs)} songs · ${fyNum(d.artists)} artists</div>`,
+    `<button class="link-btn" data-fy-addtop>${ICON.plAdd}${addPlLabel().replace("Add to", "Add To")}</button>` +
+    `<button class="link-btn" data-fy-card>Share as a Picture</button><button class="link-btn" data-fy-video>Share as a Video</button>`,
+    `<div class="row pv-actions"><button class="primary" data-fy-playtop>▶ Play Top Songs</button></div>`);
   // the numbers
   h += `<div class="fy-stats">` + [
     [fyNum(d.minutes), "minutes listened", hours >= 48 ? `about ${fyNum(Math.round(hours / 24))} days` : `about ${fyNum(Math.round(hours))} hours`],

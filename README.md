@@ -43,8 +43,8 @@ screen on a phone); **Playlists** shows your playlists: on a computer across the
 the list.
 
 **Edit Mode** turns the playlists and their pages into the editor, and off again. Its switch is
-the playlist lines with a pencil on them, beside the **Filter playlists** box and on a playlist's
-own page; it lights up amber while it's on, and **+ New** and **Import…** appear beside it. The
+the playlist lines with a pencil on them, beside the **Filter playlists** box (a playlist's own
+page has an **Edit Mode** button); it lights up amber while it's on, and **+ New** and **Import…** appear beside it. The
 music keeps playing when you switch, and the playlist you have open stays open — the same one, now
 in the editor (or back on its playing page). It was a tab of its own, **Editor**, until 18 Nov 2026.
 
@@ -1452,10 +1452,12 @@ Details: [linux/README.md](linux/README.md).
 - **Posters and descriptions**: each playlist shows the poster set in Plex (or Plex's collage
   of its covers) in the list, and at the top of the playlist with its description from Plex
   (its first line; click it to read it all). Offline, the first track's cover stands in.
-- **Beside a playlist's name** (and an album's or artist's): small square buttons, each
-  saying what it does when pointed at: ☆ Favourite, the pin, ✎ Edit playlist and (on a
-  phone) + Add songs; and **⇱ Plex** (⇱ Tidal, ⇱ YouTube Music), as on the player, opens it
-  there. On a phone they sit under the name.
+- **The top of a playlist's page** is laid out as an artist's and an album's (30 Dec 2026, `style.css` `.ar-head`):
+  the picture beside the name, the Play row, then **+ Add Songs**, **Edit Mode**, **☆ Favourite**, **Pin To Top**,
+  **Share…**, **Select** (a computer's) and **Open In Plex Web ↗**. One on a service has **Download Missing**, where its
+  songs play from (Tidal's), **Pin To Top** and **Open On Tidal ↗** (In YouTube Music, On Spotify). Favourite and Pinned To Top
+  are in the accent colour while on. They were small icons beside the name before. A Made for You mix, the year in music
+  and On This Phone's pages have the same top (`app.js` `arHead`). The editor (Edit Mode) keeps its own.
 - **The playlist list's sections fold away**: click a heading (Pinned, Playlists, Smart,
   Shared With Me, On Tidal, On YouTube Music, On Spotify, Phone Playlists, Downloads). Smart
   and the services start folded, and a service's playlists are only fetched from it once its
@@ -1548,7 +1550,7 @@ Details: [linux/README.md](linux/README.md).
   device they sign in on (and on this one from the start). Tabs someone doesn't have
   (Services for anyone not given a service) keep their places after the others. A hidden
   tab's page can still be reached in other ways (a search's books open Books, say).
-- **Favourite playlist**: the **☆** beside a Plex playlist's name makes it your
+- **Favourite playlist**: **☆ Favourite** at the top of a Plex playlist makes it your
   favourite (click again to unset it). The **play-favourite** button (▷ with a little star)
   plays it from a random track, with shuffle and repeat all turned on. If the favourite is
   already the queue (here, or on the player being controlled), it isn't started again:
@@ -1588,8 +1590,8 @@ Details: [linux/README.md](linux/README.md).
   once a minute), and the TV page at its five-minutely read. Someone's colour from before is
   simply their colour for all, so nothing changes until they pick otherwise. The watch app
   stays amber.
-- **Playlists with Edit Mode off** have the basic edits only: **+ Add songs** (beside the Play
-  buttons; on a phone, beside Edit playlist) opens the library to add from, with a bar at the
+- **Playlists with Edit Mode off** have the basic edits only: **+ Add Songs** (the first
+  button under Play) opens the library to add from, with a bar at the
   top saying which playlist: every page works as usual (search, artists, albums, play, ⋮), and
   each song has a **+** beside its ⋮ that adds it to the end (**✓** once it's in; tap a ✓ you
   just added to take it out again). On an album, **Add Album to "…"** adds its songs that aren't
@@ -1606,8 +1608,7 @@ Details: [linux/README.md](linux/README.md).
   takes the song out as an unsaved change (Apply saves it, Undo puts it back), and in a **Phone
   Playlist** it's taken out on the phone, with Undo too. A mouse doesn't swipe: it has ⋮. Sort (playlist order, artist, album, title, year,
   duration, date added, most played, recently played, rating; ↓ Reverse flips it) only
-  changes what you see and the order it plays in. The **Edit Mode** switch beside the name (the
-  playlist lines with a pencil) opens the same playlist in the editor, for everything else; the
+  changes what you see and the order it plays in. The **Edit Mode** button under Play opens the same playlist in the editor, for everything else; the
   one on the editor's own page, lit amber, brings it back here. Double-click a track (tap on a phone) to play from there; **Play** plays in
   order, **Shuffle** shuffles.
 - **Shuffle Settings** (the button beside **Shuffle** on a playlist's page: the shuffle sign with a slider's
