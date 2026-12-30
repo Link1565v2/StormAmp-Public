@@ -634,6 +634,29 @@
   document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && $("#ytmScreen") && !$("#dlg").open) closePreview(); });
   for (const dk of decks) dk.el.addEventListener("play", () => { if ($("#ytmScreen")) closePreview(); });
 
+  // The spare account downloads may use (30 Dec 2026: app.py ytdl_login_save): who it is, and how to add it. Signed in
+  // in a private window that's then closed, so no browser renews that sign-in and ends the copy here (yt-dlp's advice)
+  function spareHtml(l) {
+    const on = !!l?.on;
+    return `<p class="small">Sometimes YouTube refuses to answer without a sign-in: its "not a bot" check, or an age-restricted song. StormAmp can then use a spare account's. It's used only when YouTube refuses, for anyone you let download.</p>
+      ${on ? `<p class="small">✓ Signed in${l.user ? ` as <b>${esc(l.user)}</b>` : ""} <button type="button" id="dYtdlForget" class="ghost small">Forget It</button></p>` : ""}
+      ${l?.problem ? `<p class="notice bad small">${esc(l.problem)}.</p>` : ""}
+      <details id="dYtdlSpare"><summary>${on ? "Copy the Sign-In Again" : "Add a Spare Account"}</summary>
+        <p class="notice small"><b>Not your main account.</b> An account used this way can be banned, so use one you can lose. What you copy is that account's whole YouTube session: StormAmp keeps it encrypted and never shows it again.</p>
+        <ol class="small td-steps">
+          <li>On a computer, open a new <b>private window</b> (Incognito or InPrivate), go to <b>music.youtube.com</b> and sign in with the spare account only.</li>
+          <li>Press <b>F12</b>, pick the <b>Network</b> tab and type <code>browse</code> in its <b>Filter</b> box.</li>
+          <li>In YouTube Music, click <b>Home</b> or <b>Library</b>. A row starting <code>browse?</code> appears.</li>
+          <li>Right-click it › <b>Copy</b> (<b>Copy Value</b> in Firefox) › <b>Copy as cURL</b>. If there are two, either will do.</li>
+          <li>Close the private window. <b>Don't sign out first</b>: that ends the sign-in you copied.</li>
+          <li>Paste it here and press <b>Use This Sign-In</b>.</li>
+        </ol>
+        <textarea id="dYtdlCookie" rows="3" style="width:100%;margin-top:10px" spellcheck="false" autocomplete="off" aria-label="The spare account's sign-in" placeholder="Paste everything Copy as cURL copied"></textarea>
+        <p class="row"><button type="button" id="dYtdlCookieGo">Use This Sign-In</button></p>
+        <p id="dYtdlSpareSaid" class="muted small" role="status"></p>
+      </details>`;
+  }
+
   // ---- Settings › YouTube Music Downloads (the owner): yt-dlp and Deno, the format, the folder
   window.ytdlDialog = async function ytdlDialog() {
     let s;
@@ -642,7 +665,7 @@
     const radio = (name, val, label, cur) => `<label class="td-row td-check"><input type="radio" name="${name}" value="${val}" ${cur === val ? "checked" : ""}> ${label}</label>`;
     const body = (x) => `<div class="td-page ytdl-page">
       <p class="small">Songs from <b>On YouTube Music</b> in the library's search get a <b>Download</b> button: StormAmp has yt-dlp fetch the song's best audio on this PC, tags it from YouTube Music (title, artists, album, year, number, cover) and saves it in your music folder the way Tidarr does (Artist › [Year] Album › 01. Title), and has Plex look at it.</p>
-      <p class="notice small">Downloading from YouTube goes against YouTube's terms of service. StormAmp never gives yt-dlp your Google sign-in (yt-dlp warns an account used with it can be banned), so age-restricted songs won't download.</p>
+      <p class="notice small">Downloading from YouTube goes against YouTube's terms of service. StormAmp never gives yt-dlp the Google sign-in your playlists use (yt-dlp warns an account used with it can be banned). A spare account can be added below.</p>
       <h3>Tools</h3>
       <p class="small">yt-dlp: ${x.ytdlp ? `<b>${esc(x.ytdlp)}</b>` : "not installed"}<br>Deno (yt-dlp needs it for YouTube): ${x.deno ? `<b>${esc(x.deno)}</b>` : "not installed"}<br>ffmpeg: ${x.ffmpeg ? "found" : `<span class="bad">not found</span>`}</p>
       ${x.installing ? `<p class="muted small">Installing ${x.installing === "ytdlp" ? "yt-dlp" : "Deno"}…</p>` : ""}
@@ -665,10 +688,12 @@
       <p class="small">YouTube changes often and yt-dlp breaks with it, so it updates itself before downloading when it hasn't for 6 hours.</p>
       ${radio("ytdlCh", "nightly", "Nightly (what yt-dlp itself advises: fixes arrive soonest)", x.settings.channel)}
       ${radio("ytdlCh", "stable", "Stable (released about monthly)", x.settings.channel)}
+      <h3>Spare Google Account</h3>
+      ${spareHtml(x.login)}
       ${x.recent?.length ? `<h3>Lately</h3><ul class="ytdl-recent small">${x.recent.slice(0, 8).map((r) => `<li>${esc(r.title || r.id)}${r.artist ? ` <span class="muted">· ${esc(r.artist)}</span>` : ""}` +
         ` <span class="tdr-st s-${r.state === "failed" ? "error" : r.state === "finished" ? "finished" : "processing"}"${r.error ? ` title="${esc(r.error)}"` : ""}>${esc(r.state === "finished" && r.note ? r.note : ST_TEXT[r.state] || r.state)}</span>${r.error ? `<br><span class="muted">${esc(r.error)}</span>` : ""}</li>`).join("")}</ul>` : ""}
     </div>`;
-    let timer = null;
+    let timer = null, keepOpen = false;
     const wire = (b) => {
       const put = async (o) => { try { s = await api("/api/ytdl/settings", o); } catch (e) { toast(e.message, 8000); } };
       b.querySelectorAll("input[name=ytdlFmt]").forEach((r) => (r.onchange = () => put({ format: r.value })));
@@ -676,7 +701,32 @@
       b.querySelectorAll("input[name=ytdlVid]").forEach((r) => (r.onchange = () => put({ video: r.value })));
       const f = b.querySelector("#dYtdlFolder");
       if (f) f.onchange = () => put({ folder: f.value });
-      const redraw = () => { b.innerHTML = body(s); wire(b); };
+      // (what's typed or pasted, and the open steps, are kept when it's drawn again)
+      const redraw = () => {
+        const typed = b.querySelector("#dYtdlCookie")?.value || "";
+        keepOpen = !!b.querySelector("#dYtdlSpare")?.open;
+        b.innerHTML = body(s);
+        const box = b.querySelector("#dYtdlCookie"), steps = b.querySelector("#dYtdlSpare");
+        if (box) box.value = typed;
+        if (steps && keepOpen) steps.open = true;
+        wire(b);
+      };
+      const use = b.querySelector("#dYtdlCookieGo");
+      if (use) use.onclick = async () => {
+        const box = b.querySelector("#dYtdlCookie"), said = b.querySelector("#dYtdlSpareSaid");
+        use.disabled = true; said.className = "muted small"; said.textContent = "Checking it with YouTube Music…";
+        try {
+          // (only the sign-in is sent, found in what was pasted: tidal.js)
+          s = await api("/api/ytdl/login", { cookie: tdCookieFrom(box.value), ...tdAccountFrom(box.value) });
+          box.value = ""; b.querySelector("#dYtdlSpare").open = false;
+          redraw(); toast("The spare account is ready for downloads");
+        } catch (e) { use.disabled = false; said.className = "bad small"; said.textContent = e.message; }
+      };
+      const out = b.querySelector("#dYtdlForget");
+      if (out) out.onclick = async () => {
+        out.disabled = true;
+        try { s = await api("/api/ytdl/login", { forget: true }); redraw(); } catch (e) { out.disabled = false; toast(e.message, 8000); }
+      };
       const follow = () => { clearTimeout(timer); timer = setTimeout(async () => {
         if (!b.isConnected) return;
         try { s = await api("/api/ytdl"); } catch { return; }

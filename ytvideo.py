@@ -4,7 +4,7 @@ with a little .nfo beside it, then Plex asked to look at the artist again.
 
 The queue is ytdl.Downloader's (one at a time, its states kept by videoId, cut short by a restart: waiting again),
 in a file of its own (ytvideo.json) beside the songs' ytdl.json, so a song and its video never share a state. The same
-yt-dlp and Deno (ytdl.Tools), the same "no sign-in ever" (no cookies: age-restricted videos fail, saying so), the
+yt-dlp and Deno (ytdl.Tools), the same spare account or none (ytdl.Login: with none, age-restricted videos fail, saying so), the
 same who may (Settings › People: ytm.download).
 
 What's saved, by the owner's setting (Settings › YouTube Music Downloads › Music Videos):
@@ -132,11 +132,12 @@ class VideoDownloader(ytdl.Downloader):
 
     def __init__(self, state_path, tools, settings, locate, mover, ffmpeg, refresh=lambda a: None,
                  probe=mvmove.probe, song_title=lambda a, t: None, work=None, log=print, run=ytdl.run_tree, now=time.time,
-                 song_titles=None):
+                 song_titles=None, login=None):
         self.locate, self.mover, self.probe, self.song_title = locate, mover, probe, song_title
         self.song_titles = song_titles
         super().__init__(state_path, tools, settings, self._vroot, lambda t: t, ffmpeg, lambda u: None, refresh,
-                         work=work or os.path.join(os.path.dirname(state_path), "cache", "ytvideo"), log=log, run=run, now=now)
+                         work=work or os.path.join(os.path.dirname(state_path), "cache", "ytvideo"), log=log, run=run, now=now,
+                         login=login)
 
     def _vroot(self):
         """The music videos folder, or with videos kept alongside the music (no such folder needed), the first music
@@ -274,14 +275,13 @@ class VideoDownloader(ytdl.Downloader):
             cmd += ["--js-runtimes", "deno:" + deno]
         cmd += ["--", "https://www.youtube.com/watch?v=" + v["id"]]
         try:
-            r = self.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=ytdl.RUN_LIMIT * 2,
-                         creationflags=ytdl.NOWIN)
+            r, login = self._ytdlp(cmd, ytdl.RUN_LIMIT * 2)
         except subprocess.TimeoutExpired:
             raise ytdl.DownloadError("yt-dlp took too long (30 minutes)", 504) from None
         got = [os.path.join(tmp, n) for n in os.listdir(tmp)
                if n.startswith("video.") and os.path.splitext(n)[1].lower() in VIDEO_EXT and not re.search(r"\.f\d+\.", n)]
         if r.returncode != 0 or not got:
-            why, raw = ytdl.why_failed(r)
+            why, raw = ytdl.why_failed(r, login)
             self.log(f"YouTube Music video: {v['id']}: yt-dlp said: {raw[:500]}")
             raise ytdl.DownloadError(why, 502)
         src = max(got, key=os.path.getsize)

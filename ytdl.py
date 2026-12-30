@@ -8,8 +8,10 @@ Python, so a StormAmp update never loses them and nothing else on the PC changes
 whenever YouTube changes, so it's updated (yt-dlp -U, on the owner's channel) before a batch when
 it hasn't been for UPDATE_EVERY.
 
-No sign-in is ever given to yt-dlp: no cookies, so the owner's Google account isn't put at risk
-(yt-dlp's own warning). Age-restricted songs need one, and so fail here, saying so.
+No sign-in of the owner's own is ever given to yt-dlp, so that Google account isn't put at risk (yt-dlp's own
+warning: an account used with it can be banned). The owner can add a spare account just for downloads (Login,
+30 Dec 2026): it's used only when YouTube refuses to answer without one. With none, age-restricted songs fail,
+saying so.
 
 What's saved: the best audio YouTube has, as it is (Opus, or AAC in .m4a: "original", the default)
 or made into FLAC ("flac": no better, just the library's format); tagged from YouTube Music's
@@ -21,6 +23,7 @@ Downloading this way is against YouTube's terms of service: the owner was told, 
 """
 import base64
 import collections
+import contextlib
 import hashlib
 import os
 import platform
@@ -125,9 +128,10 @@ def year_of(v):
 REFUSED = (
     (r"confirm you.{0,3}re not a bot",
      "YouTube is refusing downloads from this server's internet connection for now (it's asking for proof it isn't a "
-     "bot). It isn't about this song or video. Leave it a few hours, then try again"),
+     "bot). It isn't about this song or video. Leave it a few hours, then try again. The owner can also add a spare "
+     "Google account for downloads: Settings › YouTube Music Downloads"),
     (r"sign in to confirm your age|age.restricted|inappropriate for some users",
-     "YouTube wants a sign-in for this one (age-restricted), and StormAmp never gives yt-dlp one"),
+     "YouTube wants a sign-in for this one (age-restricted), and there's no spare account for downloads here"),
     (r"HTTP Error 429|too many requests|rate.limited by youtube",
      "YouTube says this server has asked for too much lately. Leave it an hour or more, then try again"),
     (r"members.only|join this channel", "This one is only for the channel's paying members, so it can't be downloaded"),
@@ -137,11 +141,26 @@ REFUSED = (
 )
 
 
-def why_failed(r):
-    """Why yt-dlp's run r failed: (what to show, yt-dlp's own last line for the log)."""
+BOT, AGE = REFUSED[0][0], REFUSED[1][0]
+# (the same two when the spare account had been given, and it was refused all the same)
+REFUSED_LOGIN = (
+    (BOT, "YouTube is refusing this even with the spare account's sign-in. Leave it a few hours, then try again. If it "
+          "keeps on, the owner can copy that sign-in again: Settings › YouTube Music Downloads"),
+    (AGE, "YouTube wants an account that's old enough for this one (age-restricted), and the spare account isn't"),
+)
+LAPSED = r"cookies are no longer valid"         # (yt-dlp's warning: the sign-in it was given has ended)
+
+
+def last_line(r):
     said = [ln for ln in (r.stderr or r.stdout or "").splitlines() if ln.strip()]
-    raw = said[-1].replace("ERROR: ", "") if said else "no reason given"
-    for pat, plain in REFUSED:
+    return said[-1].replace("ERROR: ", "") if said else "no reason given"
+
+
+def why_failed(r, login=False):
+    """Why yt-dlp's run r failed: (what to show, yt-dlp's own last line for the log). login: it had the spare
+    account's sign-in."""
+    raw = last_line(r)
+    for pat, plain in (REFUSED_LOGIN if login else ()) + REFUSED:
         if re.search(pat, raw, re.I):
             return plain, raw
     return "yt-dlp: " + raw[:300], raw
@@ -446,6 +465,59 @@ class Tools:
         return said[-1][:200] if said else "Up to date"
 
 
+class Login:
+    """The spare Google account's sign-in, for downloads YouTube refuses without one (30 Dec 2026). Never the
+    account the playlists sync with: app.ytdl_login_save refuses that one.
+
+    load() -> {"cookie": "a=b; c=d", "at": when it was signed in} or None; save(cookie, at): the same sign-in, its
+    cookies as Google has since renewed them; trouble(text or None, at): what's wrong with it, for the owner's page;
+    clean(header): only the sign-in cookies of a header. yt-dlp takes it as a file, which is there only while yt-dlp
+    runs, in `folder` (emptied at start: one a stopped server left). It's never logged."""
+
+    AGAIN = 6 * 3600        # s YouTube's "not a bot" refusal is taken to last: till then the account is given at once,
+    #                         rather than asking without it first each time
+
+    def __init__(self, folder, load, save, trouble, clean, now=time.time):
+        self.folder, self.load, self.save, self.trouble, self.clean, self.now = folder, load, save, trouble, clean, now
+        self.refused_until = 0
+        shutil.rmtree(folder, ignore_errors=True)
+
+    @contextlib.contextmanager
+    def file(self, got):
+        """The sign-in as the cookies file yt-dlp reads (and writes back, renewed): its path."""
+        os.makedirs(self.folder, exist_ok=True)
+        tmp = tempfile.mkdtemp(dir=self.folder)
+        path = os.path.join(tmp, "cookies.txt")
+        try:
+            until = int(self.now()) + 365 * 86400
+            lines = ["# Netscape HTTP Cookie File"]
+            for kv in got["cookie"].split(";"):
+                k, eq, v = kv.strip().partition("=")
+                if k and eq and not re.search(r"[\x00-\x20\x7f]", k + v):       # (a tab or line end would be another field)
+                    lines.append("\t".join((".youtube.com", "TRUE", "/", "TRUE", str(until), k, v)))
+            fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
+                f.write("\n".join(lines) + "\n")
+            yield path
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def keep(self, path, got):
+        """What yt-dlp wrote back, kept in place of what it was given, if it's still a whole sign-in."""
+        fresh = {}
+        try:
+            with open(path, encoding="utf-8", errors="replace") as f:
+                for ln in f:
+                    p = ln.rstrip("\r\n").replace("#HttpOnly_", "", 1).split("\t")
+                    if len(p) == 7 and p[0].lstrip(".") == "youtube.com" and p[6]:
+                        fresh[p[5]] = p[6]
+        except OSError:
+            return
+        cookie = self.clean("; ".join(f"{k}={v}" for k, v in fresh.items()))
+        if all(re.search(rf"(?:^|; ){n}=", cookie) for n in ("SAPISID", "__Secure-3PAPISID")) and cookie != got["cookie"]:
+            self.save(cookie, got["at"])
+
+
 class Downloader:
     """The queue: one song at a time, its state by videoId (kept in `state_path`).
 
@@ -454,7 +526,8 @@ class Downloader:
     image(url): a cover's bytes or None; refresh(path): have Plex look at a new file's folder."""
 
     def __init__(self, state_path, tools, settings, root, details, ffmpeg, image, refresh=lambda p: None,
-                 work=None, log=print, run=run_tree, now=time.time):
+                 work=None, log=print, run=run_tree, now=time.time, login=None):
+        self.login = login                        # (Login, or None: never a sign-in)
         self.path, self.tools, self.settings, self.root = state_path, tools, settings, root
         self.details, self.ffmpeg, self.image, self.refresh = details, ffmpeg, image, refresh
         self.work = work or os.path.join(os.path.dirname(state_path), "cache", "ytdl")
@@ -638,6 +711,36 @@ class Downloader:
             self.update_said = str(e)          # (carried on with the copy there is)
         self.log(f"YouTube Music downloads: yt-dlp update: {self.update_said}")
 
+    def _ytdlp(self, cmd, limit):
+        """yt-dlp run: (its result, had it the spare account's sign-in?). Without one first; with it only when
+        YouTube refuses for want of one, and there is one (Login)."""
+        def go(c):
+            return self.run(c, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=limit,
+                            creationflags=NOWIN)
+        lg = self.login
+        got = lg.load() if lg else None
+        if not got or self.now() >= lg.refused_until:
+            r = go(cmd)
+            said = "" if r.returncode == 0 else last_line(r)
+            bot = bool(re.search(BOT, said, re.I))
+            if not got or not (bot or re.search(AGE, said, re.I)):
+                return r, False
+            if bot:
+                lg.refused_until = self.now() + lg.AGAIN
+            self.log("YouTube Music downloads: YouTube wants a sign-in: asking again with the spare account's")
+        with lg.file(got) as path:
+            i = cmd.index("--no-cookies")
+            # (and slower, as yt-dlp advises for an account)
+            r = go(cmd[:i] + ["--cookies", path, "--sleep-requests", "1", "--sleep-interval", "5", "--max-sleep-interval", "10"]
+                   + cmd[i + 1:])
+            if re.search(LAPSED, r.stderr or "", re.I):
+                lg.trouble("That sign-in has ended, so it isn't being used. Copy it again below", got["at"])
+            else:
+                lg.keep(path, got)
+                bad = r.returncode != 0 and re.search(BOT, last_line(r), re.I)
+                lg.trouble("YouTube refused the last download even with this sign-in" if bad else None, got["at"])
+        return r, True
+
     def _fetch_audio(self, song, fmt, tmp):
         exe, deno, ff = self.tools.ytdlp(), self.tools.deno(), self.ffmpeg()
         if not exe:
@@ -652,13 +755,12 @@ class Downloader:
             cmd += ["--js-runtimes", "deno:" + deno]
         cmd += ["--", "https://music.youtube.com/watch?v=" + song["id"]]
         try:
-            r = self.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=RUN_LIMIT,
-                         creationflags=NOWIN)
+            r, login = self._ytdlp(cmd, RUN_LIMIT)
         except subprocess.TimeoutExpired:
             raise DownloadError("yt-dlp took too long (15 minutes)", 504) from None
         got = [os.path.join(tmp, n) for n in os.listdir(tmp) if n.startswith("audio.") and not n.endswith((".part", ".ytdl"))]
         if r.returncode != 0 or not got:
-            why, raw = why_failed(r)
+            why, raw = why_failed(r, login)
             self.log(f"YouTube Music download: {song['id']}: yt-dlp said: {raw[:500]}")
             raise DownloadError(why, 502)
         return max(got, key=os.path.getsize)

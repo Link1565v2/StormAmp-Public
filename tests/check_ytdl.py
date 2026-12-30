@@ -258,7 +258,7 @@ try:
     D.one({"id": VID3, "title": "Age Gated", "artist": "Band"})
     check(False, "download: an age-restricted song fails, saying why")
 except ytdl.DownloadError as e:
-    check("age-restricted" in str(e) and "never gives" in str(e), "download: an age-restricted song fails, saying why")
+    check("age-restricted" in str(e) and "no spare account" in str(e), "download: an age-restricted song fails, saying why")
 # every other refusal it knows: said plainly, with none of yt-dlp's own advice (30 Dec 2026)
 for told, want in (("Sign in to confirm you\ufffdre not a bot. This helps protect our community. Use --cookies-from-browser or --cookies", "refusing downloads"),
                    ("Unable to download API page: HTTP Error 429: Too Many Requests", "asked for too much"),

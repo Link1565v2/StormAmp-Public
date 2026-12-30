@@ -93,6 +93,7 @@ import artistdl
 import mvmove
 import ytmfind
 import ytdl
+import ytmusic
 import ytvideo
 import ripcd
 import tvinstall
@@ -5183,6 +5184,82 @@ def ytdl_save(b):
     auth.save_setting("ytdl", s)
 
 
+# The spare Google account downloads may use when YouTube refuses without one (30 Dec 2026, the owner's ask;
+# ytdl.Login): settings.json "ytdlLogin" {"session": DPAPI, "user": {"name", "handle"}, "at", "problem", "ended"}.
+# Never the account the playlists sync with, and never sent back, printed or logged.
+_ytdl_login_lock = threading.Lock()
+
+
+def ytdl_login_cfg():
+    c = auth.settings.get("ytdlLogin")
+    return c if isinstance(c, dict) and c.get("session") else {}
+
+
+def ytdl_login_load():
+    c = ytdl_login_cfg()
+    if not c or c.get("ended"):
+        return None
+    try:
+        return {"cookie": dpapi.unprotect(c["session"]), "at": c.get("at")}
+    except Exception as e:                      # noqa: BLE001 (another PC's, or damaged: as if there were none)
+        print(f"YouTube Music downloads: the spare account's sign-in couldn't be read ({type(e).__name__})", flush=True)
+        return None
+
+
+def _ytdl_login_change(at, **k):
+    """Changes to the sign-in made at `at`: nothing if it's been replaced or forgotten since."""
+    with _ytdl_login_lock:
+        c = ytdl_login_cfg()
+        if c and c.get("at") == at and any(c.get(x) != v for x, v in k.items()):
+            auth.save_setting("ytdlLogin", {**c, **k})
+
+
+def ytdl_login_trouble(text, at):
+    _ytdl_login_change(at, problem=text, ended=bool(text and "has ended" in text))
+
+
+def ytdl_login_save(b):
+    """The spare account's sign-in, copied from a browser (the page's tdCookieFrom), checked with YouTube Music and
+    kept; {"forget": true} takes it off."""
+    if b.get("forget") is True:
+        with _ytdl_login_lock:
+            auth.save_setting("ytdlLogin", None)
+        return
+    cookie = b.get("cookie") if isinstance(b.get("cookie"), str) else ""
+    cookie = ytmusic.only_needed(cookie.strip())
+    if any(not ytmusic.cookies_of(cookie).get(n) for n in ("SAPISID", "__Secure-3PAPISID")):
+        raise ApiError(400, "That isn't a signed-in YouTube Music page's. Check the spare account is signed in there, then copy it again")
+    if str(b.get("authuser") or "0") != "0" or b.get("pageid"):
+        raise ApiError(400, "That was copied with more than one account signed in. Use a private window with only the spare account signed in, then copy it again")
+    if (why := ytmusic.available()):
+        raise ApiError(400, why)
+    try:
+        who = ytmusic.YTMusic(session=ytmusic.session_headers(cookie)).session_me()
+    except tidal.TidalError as e:
+        raise ApiError(400, "YouTube Music treated that sign-in as signed out. Copy it again from a new private window"
+                       if e.status == 401 else f"YouTube Music didn't take that sign-in: {e}") from None
+    except Exception as e:                      # noqa: BLE001 (ytmusicapi has its own complaints about a cookie)
+        raise ApiError(400, f"YouTube Music didn't take that sign-in ({type(e).__name__})") from None
+    if not (who.get("name") or who.get("handle")):
+        raise ApiError(400, "That sign-in isn't signed in to YouTube Music")
+    main = SERVICES["ytm"].cfg().get("sessionUser")
+    main = main if isinstance(main, dict) else {}
+    # (by its handle, which is one account's alone; by name only where either has no handle)
+    k = "handle" if who.get("handle") and main.get("handle") else "name"
+    if who.get(k) and who[k] == main.get(k):
+        raise ApiError(400, "That's the account StormAmp syncs your playlists with. Downloads can get an account banned, so use a spare one")
+    with _ytdl_login_lock:
+        auth.save_setting("ytdlLogin", {"session": dpapi.protect(cookie), "user": who, "at": time.time(),
+                                        "problem": None, "ended": False})
+    print("YouTube Music downloads: a spare account's sign-in was added", flush=True)
+
+
+def ytdl_login_status():
+    c = ytdl_login_cfg()
+    u = c.get("user") if isinstance(c.get("user"), dict) else {}
+    return {"on": bool(c), "user": u.get("handle") or u.get("name") or "", "at": c.get("at"), "problem": c.get("problem")}
+
+
 def ytdl_root():
     """The music folder downloads go in: the one chosen, else Plex's first that's reachable from here."""
     folders = [f for f in music_folders() if f["ok"]]
@@ -5452,7 +5529,7 @@ def _ytdl_version(exe):
 def ytdl_status():
     return {"ytdlp": _ytdl_version(_ytdl_tools.ytdlp()), "deno": _ytdl_version(_ytdl_tools.deno()),
             "installing": _ytdl_tools.busy, "installError": _ytdl_install.get("error"),
-            "ffmpeg": bool(mvmove.tool("ffmpeg")), "settings": ytdl_settings(), "mvPlace": mv_place(),
+            "ffmpeg": bool(mvmove.tool("ffmpeg")), "settings": ytdl_settings(), "mvPlace": mv_place(), "login": ytdl_login_status(),
             "folders": [{"path": f["path"], "name": f["name"]} for f in music_folders() if f["ok"]],
             **(_ytdl.status() if _ytdl else {}),
             "videos": ({"queue": len(_ytv.queue), "recent": _ytv.status()["recent"]} if _ytv else None)}
@@ -12353,6 +12430,16 @@ class Handler(BaseHTTPRequestHandler):
             if p == "/api/ytdl/settings" and post:
                 ytdl_save(self._body())
                 return self._send(200, ytdl_status())
+            if p == "/api/ytdl/login" and post:           # (the spare account: ytdl_login_save)
+                b = self._body()
+                if not isinstance(b, dict):
+                    raise ApiError(400, "Expected the sign-in")
+                # (as a YouTube Music sign-in for uploads: never in the clear over a network)
+                if b.get("forget") is not True and not (self._https() or self._here() or self._plain_http_ok()):
+                    raise ApiError(400, "Open StormAmp at its https address to hand over a sign-in: on the plain http "
+                                        "address it would cross your network in the open")
+                ytdl_login_save(b)
+                return self._send(200, ytdl_status())
             if p == "/api/ytdl/install" and post:
                 ytdl_install(str(self._body().get("which") or ""))
                 return self._send(200, ytdl_status())
@@ -13904,15 +13991,18 @@ def main():
     threading.Thread(target=mv_catch_up, daemon=True).start()
     rip_sweep()                             # (audit 18 Dec: what a rip stopped by the last shutdown left in rip-work)
     global _ytdl
+    spare = ytdl.Login(os.path.join(DATA, "cache", "ytdl-login"), ytdl_login_load,
+                       lambda cookie, at: _ytdl_login_change(at, session=dpapi.protect(cookie)), ytdl_login_trouble,
+                       ytmusic.only_needed)
     _ytdl = ytdl.Downloader(os.path.join(os.path.dirname(os.path.abspath(a.settings)), "ytdl.json"), _ytdl_tools,
                             ytdl_settings, ytdl_root, _ytm_find.details, lambda: mvmove.tool("ffmpeg"),
-                            lambda u: service_image(SERVICES["ytm"], u)[0], ytdl_refresh,
+                            lambda u: service_image(SERVICES["ytm"], u)[0], ytdl_refresh, login=spare,
                             log=lambda m: print(m, flush=True))
     _ytdl.start()
     global _ytv
     _ytv = ytvideo.VideoDownloader(os.path.join(os.path.dirname(os.path.abspath(a.settings)), "ytvideo.json"), _ytdl_tools,
                                    ytdl_settings, mv_locate, _mover, lambda: mvmove.tool("ffmpeg"), mv_refresh,
-                                   song_title=ytv_song_title, song_titles=ytv_song_titles,
+                                   song_title=ytv_song_title, song_titles=ytv_song_titles, login=spare,
                                    # (Docker: Setup's Video Downloads folder, where yt-dlp works; else the data folder's cache)
                                    work=os.path.join(os.environ["STORMAMP_VIDEO_WORK"].strip(), "stormamp-ytvideo")
                                    if (os.environ.get("STORMAMP_VIDEO_WORK") or "").strip() else None,   # (a folder of its own in it: what's left there is cleared at start)

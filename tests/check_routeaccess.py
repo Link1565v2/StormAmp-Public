@@ -415,6 +415,7 @@ INNER = [  # (method, path, body)
     ("POST", "/api/ytm/client", None), ("POST", "/api/ytm/window/start", None), ("POST", "/api/ytm/window/signout", None),
     # (YouTube Music downloads' set-up: never /install here, which would reach GitHub if it weren't refused)
     ("GET", "/api/ytdl", None), ("POST", "/api/ytdl/settings", {"format": "flac"}), ("POST", "/api/ytdl/update", None),
+    ("POST", "/api/ytdl/login", {"forget": True}),
     # (the Samsung TV app's page on this server: not theirs even with the "tvapp" grant, which is for their own computer's)
     ("GET", "/api/samsungtv", None), ("POST", "/api/samsungtv/update", None), ("POST", "/api/samsungtv/check", None),
 ]

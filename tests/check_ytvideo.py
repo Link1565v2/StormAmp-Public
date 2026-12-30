@@ -291,7 +291,7 @@ mode["fail"] = "Sign in to confirm your age. This video may be inappropriate for
 D.request([{"id": "ageGate0011", "title": "Band - Song Six", "artists": ["Band"]}])
 D.wake.set(); D._drain()
 s6 = D.state_of("ageGate0011")
-check(s6["state"] == "failed" and "never gives yt-dlp one" in s6["error"], "failure: age-restricted, said plainly")
+check(s6["state"] == "failed" and "no spare account" in s6["error"], "failure: age-restricted, said plainly")
 check(not os.path.isfile(os.path.join(VROOT, "Band", "Band - Song Six.mp4")), "failure: nothing filed")
 mode["fail"] = "Sign in to confirm you\ufffdre not a bot. This helps protect our community. Use --cookies-from-browser or --cookies"
 D.request([{"id": "botCheck013", "title": "Band - Song Nine", "artists": ["Band"]}])

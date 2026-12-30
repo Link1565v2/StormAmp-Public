@@ -4805,12 +4805,14 @@ an album. Each row says how it's going (waiting, downloading, tagging, downloade
 adding it, or why it failed); downloads still waiting when the server restarts carry on.
 
 Downloading from YouTube goes against YouTube's terms of service; it's there because the
-owner chose to have it. yt-dlp is never given anyone's Google sign-in or cookies (yt-dlp warns
-that an account used with it can be banned), so an age-restricted song fails, saying so. When YouTube
+owner chose to have it. yt-dlp is never given the Google sign-in anyone's playlists use (yt-dlp warns
+that an account used with it can be banned). The owner can add a **spare account** for downloads (below);
+without one an age-restricted song fails, saying so. When YouTube
 refuses for a reason StormAmp knows (its "not a bot" check, too many asks, members only, private, not in
 your country), songs and videos both say so in plain words (`ytdl.why_failed`); yt-dlp's own line is in
 the server's log. The "not a bot" check is about the server's internet connection, not the song: every
-download fails until YouTube lets it go, and updating yt-dlp doesn't help if it's already the newest.
+download without a sign-in fails until YouTube lets it go, and updating yt-dlp doesn't help if it's
+already the newest.
 
 **Settings › YouTube Music Downloads** (the owner):
 
@@ -4824,6 +4826,14 @@ download fails until YouTube lets it go, and updating yt-dlp doesn't help if it'
 - **Keeping yt-dlp Working**: YouTube changes often and yt-dlp breaks with it, so before a batch
   it updates itself (`yt-dlp --update-to`) if it hasn't for 6 hours, on the **Nightly** channel
   (yt-dlp's own advice; the default) or **Stable**. **Update yt-dlp** does it now.
+- **Spare Google Account** (30 Dec 2026; none unless added): a sign-in copied from a private browser window
+  (Copy as cURL, as for uploads), for songs and videos YouTube refuses without one: its "not a bot" check
+  and age restrictions. Each is asked for without it first; after a "not a bot" refusal it's given straight
+  away for 6 hours. With it yt-dlp goes slower. It serves everyone allowed to download. The account the
+  owner's playlists sync with is refused here, and so is a copy with several accounts signed in. It's kept
+  encrypted (`settings.json` `ytdlLogin`), handed to yt-dlp as a file that's there only while it runs, kept
+  as yt-dlp renews it, and never logged or shown. **Forget It** takes it off; the page says when it has ended.
+  Needs https, or the server's own PC (`POST /api/ytdl/login`, `ytdl.Login`).
 
 **+ Playlist** (on the preview screen, **Add to Playlist…**) puts a YouTube Music song in one of
 your playlists. One you have goes in as yours. One you don't is downloaded with yt-dlp first and
@@ -4898,7 +4908,7 @@ library instead, as Tidal's do (above), and "you have it" looks there.
   720p) or **Best picture** (up to 4K, VP9 before AV1, in an .mkv; older TVs have Plex convert it). YouTube has
   H.264 only up to 1080p. Each is checked with ffprobe before it's filed.
 - **Activity** shows each download, and an artist's all at once as one row: how many of them are done, the one
-  downloading now, and why any failed (age-restricted ones need a sign-in, which yt-dlp is never given).
+  downloading now, and why any failed (age-restricted ones need the spare account: Settings › YouTube Music Downloads).
 - Who may: as the song downloads (Settings › People › YouTube Music: Search to see them, Download to download).
   Routes: `GET /api/ytmfind/videos/artist/<ratingKey>`, `/videos/name?n=`, `/videos/track/<ratingKey>`,
   `/videos/song?a=&t=` (Search), `POST /api/ytdl/videos` (`{"videos": [...], "batch": "All videos · Name"}`)
@@ -5096,6 +5106,7 @@ Added since the list below was written (all offline, stand-ins only):
 - `check_recent`: Recently Downloaded.
 - `check_tidalwait`: Tidal songs added to a playlist: waiting, put in at their place, and every sync left right.
 - `check_ytdl`: YouTube Music in the search and yt-dlp downloads: results, album details, tools checked by SHA-256, where a download goes, its tags and cover, no sign-in given to yt-dlp, the grants.
+- `check_ytdllogin`: the spare Google account for downloads: used only when YouTube refuses without it, its file gone afterwards, renewals kept, an ended one not used, the playlists' own account refused, never logged or shown.
 - `check_ytvideo`: YouTube Music music videos with yt-dlp: an artist's whole list, strict "you have it" matching (extras off, live apart), where each is filed and its .nfo, the formats, skipping, Activity's batch row.
 - `check_pcbridge`: the Windows app's bridge and the pages agree on what it can do.
 - `check_scriptnames`: no two of the page's scripts declare the same top-level name.
