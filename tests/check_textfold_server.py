@@ -2,7 +2,7 @@ r"""The Library search's fold (textsearch.key) against the lists' filters (stati
 audit found them apart on: the capital Ŋ and the accented æ and ø (Ǣ ǣ Ǽ ǽ Ǿ ǿ). textfold.js is the reference (run
 through node, as check_textfold.py runs it); nothing is built, no app.
 
-    python -I tests/check_textfold_server.py C:/StormAmp
+    python -I tests/check_textfold_server.py B:/Projects/StormAmp
 """
 import json
 import os

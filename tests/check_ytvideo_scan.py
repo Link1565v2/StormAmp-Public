@@ -3,7 +3,7 @@ app.py's own ytv_marked, ytv_song_titles and mv_song_info with the real ytvideo.
 stand-in whose artist_songs is counted (on the real one each call reads every track: 0.25 s over 67,000). No Plex,
 no YouTube Music, nothing downloaded.
 
-    python -I tests/check_ytvideo_scan.py C:/StormAmp
+    python -I tests/check_ytvideo_scan.py B:/Projects/StormAmp
 """
 import os
 import sys

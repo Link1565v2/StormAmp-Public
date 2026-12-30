@@ -11,7 +11,7 @@ the same track twice AT ONCE (L8); the temp folder (rip-work) empty after every 
 at start-up (L9); /convert's answer when ffmpeg is here; a cover that couldn't be fetched isn't kept as "no cover",
 and a PNG one isn't saved as cover.jpg (L10).
 
-    python -I tests/check_rip_route.py C:/StormAmp
+    python -I tests/check_rip_route.py B:/Projects/StormAmp
 """
 import http.client
 import json
