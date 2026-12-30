@@ -77,3 +77,6 @@ windows/TidalMirror/obj/
 /MMPR Power Coins/
 /tizen/build/
 /tizen/sign-tv.json
+
+# Saved material the visualisers are made from: large, and other people's work, so never published
+/StormAmpMedia/
