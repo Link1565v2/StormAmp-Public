@@ -1928,7 +1928,9 @@ Details: [linux/README.md](linux/README.md).
   or a loose *Artist - Song* file, in the music videos folder) and a page asks for the whole list once
   (`/api/videos/songs`, signed-in people only; no API key, share link or party guest), keeps it for
   offline, and asks again when an artist's videos change. It's made again when it's half an hour old
-  and someone asks. Not on the TVs, nor in the Android app's own screens (Android Auto, the widget).
+  and someone asks. A server that can't see that folder (Docker with no folders given, Plex on another
+  computer), or that keeps videos alongside the music, asks Plex about every artist instead, once
+  after it starts and then twice a day at most (31 December 2026). Not on the TVs, nor in the Android app's own screens (Android Auto, the widget).
   Tested by `tests/check_mvsongs.py`.
   **Where the song is in the video** (23 November 2026): a video is seldom the song exactly (an
   intro, a scene where the music stops, an outro, a part cut out), so the server matches the two by

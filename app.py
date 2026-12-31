@@ -8677,6 +8677,19 @@ def artist_videos(px, artist_rk):
 mv_songs = videos.SongSet()
 MV_SONGS_EVERY = 1800           # (made again when it's older than this and a page asks: artist_videos keeps 10 min)
 _mv_songs_busy = threading.Lock()
+# A server that can't see that folder (a Linux one with no folders given, Plex on another computer), or that keeps
+# videos beside the songs, has no folder to say which artists have one: Plex is asked about every artist instead
+# (31 Dec 2026), a small question each, at most this often; in between, the artists found to have videos.
+MV_SONGS_ALL_EVERY = 12 * 3600
+_mv_all = {"server": None, "at": 0.0, "have": set()}    # (have: the artists that walk found with a video)
+
+
+def _mv_all_due():
+    """Is it time to ask Plex about every artist's videos?"""
+    if _mv_all["server"] != current_server_id():
+        _mv_all.update(server=current_server_id(), at=0.0, have=set())
+    return ((not _mv_all["at"] or time.time() - _mv_all["at"] > MV_SONGS_ALL_EVERY)
+            and (mv_place() == "alongside" or not video_folder()["ok"]))
 
 
 def _mv_song_artists():
@@ -8690,11 +8703,13 @@ def _mv_song_artists():
                 names = videos.folder_artists([(e.name, e.is_dir()) for e in it])
         except OSError:
             names = set()
-    return {str(keys[n]["key"]) for n in names if n in keys} | {artist_keys(k)[0] for k in mv_songs.artists()}
+    return {str(keys[n]["key"]) for n in names if n in keys} | {artist_keys(k)[0] for k in mv_songs.artists()} | (
+        {k for k in _mv_all["have"] if k in browser().artist_by_key} if _mv_all["server"] == current_server_id() else set())
 
 
 def mv_songs_build():
-    """(In the background, one at a time.) Each of those artists' songs with a video, again."""
+    """(In the background, one at a time.) Each of those artists' songs with a video, again; every artist's, when the
+    folder can't say whose they are (_mv_all_due)."""
     if not _mv_songs_busy.acquire(blocking=False):
         return
     try:
@@ -8702,14 +8717,25 @@ def mv_songs_build():
             return
         mv_songs.for_server(current_server_id())
         px, have, failed = owner_plex(), browser().artist_by_key, 0
-        for rk in sorted(_mv_song_artists()):
+        look, every, row = _mv_song_artists(), _mv_all_due(), 0
+        if every:
+            look |= {artist_keys(k)[0] for k in have}
+        for rk in sorted(look):
             if rk not in have:                  # (gone from the library)
                 mv_songs.put(rk, {})
                 continue
             try:
-                mv_songs.put(rk, artist_videos(px, rk)["tracks"])
+                d = artist_videos(px, rk)
+                mv_songs.put(rk, d["tracks"])
+                (_mv_all["have"].add if d["videos"] else _mv_all["have"].discard)(rk)
+                row = 0
             except (PlexError, ApiError, OSError):
                 failed += 1                     # (what was known of them stays)
+                row += 1
+                if every and row >= 5:          # (Plex isn't answering: not a thousand more questions; the next time)
+                    break
+        if every and row < 5:
+            _mv_all["at"] = time.time()
         mv_songs.at = time.time()
         if failed:
             print(f"Music videos: {failed} artist(s) couldn't be asked about for the lists' TV icon", flush=True)

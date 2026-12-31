@@ -75,7 +75,8 @@ def fake_artist_videos(px, rk):
     asked.append(rk)
     if rk == "3" and fake_artist_videos.down:
         raise app.PlexError("Plex is down (stand-in)")
-    return {"videos": [], "tracks": answers.get(rk, {})}
+    tr = answers.get(rk, {})
+    return {"videos": [{"ratingKey": v} for l in tr.values() for v in l], "tracks": tr}
 
 
 fake_artist_videos.down = False
@@ -123,6 +124,51 @@ del FakeBrowser.artist_by_key["4"]
 app.mv_songs_build()
 check("an artist gone from the library is dropped", "401" not in app.mv_songs.songs() and "4" not in app.mv_songs.artists(),
       app.mv_songs.songs())
+
+# a server that can't see the folder (31 Dec 2026: the Linux one showed only artists already looked at)
+FakeBrowser.artist_by_key["4"] = {"title": "Abba"}
+app.video_folder = lambda: {"plex": "/videos", "path": "/videos", "ok": False}
+real_key, app.artist_keys = app.artist_keys, lambda k: [str(k)]
+
+
+def fresh():
+    app.mv_songs, _ = videos.SongSet(), asked.clear()
+    app._mv_all.update(server=None, at=0.0, have=set())
+
+
+fresh(); app.mv_songs_build()
+check("no folder: every artist asked, Abba's found", sorted(asked) == ["1", "2", "3", "4"] and "401" in app.mv_songs.songs(), asked)
+asked.clear(); app.mv_songs_build()
+check("no folder, again soon: only the artists with videos", sorted(asked) == ["1", "3", "4"], asked)
+app._mv_all["at"] -= app.MV_SONGS_ALL_EVERY + 1
+asked.clear(); app.mv_songs_build()
+check("no folder, half a day on: every artist again", sorted(asked) == ["1", "2", "3", "4"], asked)
+app.current_server_id = lambda: "server-2"
+asked.clear(); app.mv_songs_build()
+check("no folder, another Plex server: every artist again", len(asked) == 4, asked)
+app.current_server_id = lambda: "server-1"
+
+many = {str(k): {"title": f"Artist {k}"} for k in range(100, 140)}
+FakeBrowser.artist_by_key, few = many, FakeBrowser.artist_by_key
+
+
+def plex_down(px, rk):
+    asked.append(rk)
+    raise app.PlexError("down (stand-in)")
+
+
+app.artist_videos = plex_down
+fresh(); app.mv_songs_build()
+check("no folder, Plex down: gives up after a few, and it's still to do", len(asked) == 5 and app._mv_all["at"] == 0, len(asked))
+app.artist_videos, FakeBrowser.artist_by_key = fake_artist_videos, few
+
+app.video_folder = lambda: {"plex": "/videos", "path": vdir, "ok": True}
+fresh(); app.mv_songs_build()
+check("the folder seen: only its artists, as before", sorted(asked) == ["1", "2", "3"], asked)
+place, app.mv_place = app.mv_place, lambda: "alongside"
+fresh(); app.mv_songs_build()
+check("videos kept alongside the music: every artist, folder or not", len(asked) == 4, asked)
+app.mv_place, app.artist_keys = place, real_key
 
 asked.clear()
 app.mv_songs.at = 0
