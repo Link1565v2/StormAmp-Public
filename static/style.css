@@ -2665,6 +2665,13 @@ body:has(#brMvOnly:not([hidden]) input:checked) :is(.tdr-lib, .ytm-lib) { displa
 .svc-fold { cursor: pointer; user-select: none; }
 .svc-fold:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
 .svc-chev { display: inline-block; width: 1.1em; color: var(--muted); }
+/* On Plex, over the library's own where Tidal's or YouTube Music's are too (app.js PlexFold): looks as theirs do, but a
+   button in the heading. Folded, what's between it and .plex-end is hidden, whatever's drawn there later */
+.plex-fold > button { position: relative; border: 0; background: none; border-radius: 4px; padding: 0; font: inherit; color: inherit; text-align: left; min-height: 0; user-select: none; }
+.plex-fold > button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.br-in > .plex-fold > button { display: inline-flex; align-items: baseline; gap: 8px; }   /* (an artist's page: spaced as On Tidal is there) */
+.plex-shut ~ :has(~ .plex-end) { display: none !important; }
+@media (pointer: coarse) { .plex-fold > button::before { content: ""; position: absolute; inset: -13px -12px -11px -4px; } }   /* (a finger's size, the look unchanged) */
 /* the search box on an artist's page (artistfind.js): while it has words, the rest of the page is hidden under it */
 .ar-found:empty { display: none; }
 .home-browse .ar-found { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); column-gap: 18px; align-content: start; }

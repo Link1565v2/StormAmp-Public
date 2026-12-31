@@ -2389,6 +2389,7 @@ async function loadPins() {
     // them says nothing about either, rather than null for "as usual": then this device's own
     // are kept, so arranging them still works until the server's restarted.)
     if (p.plGroups !== undefined || p.plGroupsOff !== undefined) Groups.take(p.plGroups, p.plGroupsOff);
+    if (p.plexShut !== undefined) PlexFold.take(p.plexShut);   // (Plex's results folded away or not; the same for a StormAmp from before it)
     if (typeof VizCfg !== "undefined") VizCfg.take(p.viz);   // (the visualisers' settings: the person's)
     if (p.shuffle !== undefined) { Shuf.take(p.shuffle || {}); if (S.pv) pvShufRender(); }   // (playlists' Shuffle Settings)
   } catch { /* (as kept on this device) */ }
@@ -5679,6 +5680,42 @@ function svcFoldToggle(h) {
   else if (k === "ytm" && typeof ytmFind === "function") ytmFind(q);
 }
 document.addEventListener("click", (ev) => { const h = ev.target.closest("[data-svc-fold]"); if (h) svcFoldToggle(h); });
+// Plex's own results, where they're shown with Tidal's or YouTube Music's (31 Dec 2026, the user's ask): "On Plex" over
+// them folds them away as those two do, open until it's folded. The person's own (prefs "plexShut": the places folded),
+// so it's the same on every device, and kept on this device too. Two places, as the services have: "search" (the library's
+// search wherever it's shown, and a party's) and "artist" (an artist's page and the search on it), so folding the search
+// doesn't open every artist with their albums away. Always drawn, only hidden (style.css .plex-shut), so nothing's asked
+// again and ticked songs are still counted by the selection's bar. With neither service there, no heading: never hidden.
+const PlexFold = (() => {
+  const KEY = "ppe.plexShut";
+  let shut = (() => { try { const v = JSON.parse(localStorage.getItem(KEY) || "[]"); return Array.isArray(v) ? v : []; } catch { return []; } })();
+  const isShut = (k) => shut.includes(k);
+  const inner = (k, n, what) => `<span class="svc-chev" aria-hidden="true">${isShut(k) ? "▸" : "▾"}</span>On Plex ` +
+    `<span class="muted small">${isShut(k) ? "hidden: " : ""}${plural(n, what)}</span>`;
+  const tip = (k) => `${isShut(k) ? "Show" : "Hide"} what Plex has`;
+  const paint = () => {
+    for (const h of document.querySelectorAll("[data-plex-fold]")) {
+      const k = h.dataset.plexFold, b = h.firstElementChild;
+      h.classList.toggle("plex-shut", isShut(k));
+      b.setAttribute("aria-expanded", !isShut(k)); b.title = tip(k);
+      b.innerHTML = inner(k, +h.dataset.n, h.dataset.what);
+    }
+  };
+  const keep = (v) => { shut = v; try { v.length ? localStorage.setItem(KEY, JSON.stringify(v)) : localStorage.removeItem(KEY); } catch {} paint(); };
+  return {
+    shut: isShut,
+    // html under its heading: k the place, n how many there are of what
+    wrap: (k, n, html, what = "result") => `<h4 class="br-sec plex-fold${isShut(k) ? " plex-shut" : ""}" data-plex-fold="${k}" data-n="${n}" data-what="${what}">` +
+      `<button type="button" aria-expanded="${!isShut(k)}" title="${tip(k)}">${inner(k, n, what)}</button></h4>${html}<i class="plex-end" hidden></i>`,
+    take(v) { keep(Array.isArray(v) ? v.filter((x) => typeof x === "string") : []); },
+    toggle(k) {
+      keep(isShut(k) ? shut.filter((x) => x !== k) : [...shut, k]);
+      // (offline: kept, and sent once StormAmp's back, as the other prefs are)
+      savePref({ plexShut: shut.length ? shut : null }).catch((e) => toast(`Kept on this device only: ${e.message}`, 6000));
+    },
+  };
+})();
+document.addEventListener("click", (ev) => { const h = ev.target.closest("[data-plex-fold] > button")?.parentNode; if (h) PlexFold.toggle(h.dataset.plexFold); });
 // Find On YouTube Music on Tidal's album and artist pages, Find On Tidal on YouTube Music's album page (2026-12-18, the
 // owner's ask): the library's search for it, that service's section opened if it was folded (kept open, as opening it
 // by hand would), and scrolled to. svcFindBtn(svc, q): the button, or nothing where that service can't be searched.
@@ -5716,7 +5753,9 @@ function brSearch(d, q) {
   const [na, nal, nt] = d.totals;
   const more = (shown, total) => (total > shown ? ` <span class="muted small">first ${shown} of ${total}</span>` : ` <span class="muted small">${total}</span>`);
   const have = new Set(S.ed && !S.pickFor ? S.ed.rows.map((r) => r.t.ratingKey) : []);
-  let h = "";
+  const svcs = mvBr() ? "" : tdrFindSlot(q) + (typeof ytmFindSlot === "function" ? ytmFindSlot(q) : "");   // (Tidal's and YouTube Music's: ytmfind.js)
+  const sec = svcs ? "br-sec br-sub" : "br-sec";       // (under On Plex, as those two's are under theirs)
+  let h = "", np = 0;
   // your playlists by title (in the player: elsewhere this is for adding songs), those
   // starting with it first
   if (playerBrowse() && !S.offline) {
@@ -5724,28 +5763,36 @@ function brSearch(d, q) {
     const pls = (lm ? S.playlists.filter((p) => lm(p.title)) : [])
       .sort((a, b) => (starts(b) - starts(a)) || a.title.localeCompare(b.title));
     const shown = pls.slice(0, 20);
-    if (pls.length) h += `<h4 class="br-sec">Playlists${more(shown.length, pls.length)}</h4>` + shown.map((p) =>
+    np = pls.length;
+    if (pls.length) h += `<h4 class="${sec}">Playlists${more(shown.length, pls.length)}</h4>` + shown.map((p) =>
       `<div class="br-row" data-openpl="${esc(p.id)}">${posterSrc(p, 120) ? `<img class="art" loading="lazy" decoding="async" alt="" src="${posterSrc(p, 120)}">` : `<span class="art"></span>`}` +
       `<div class="meta"><div>${esc(p.title)}</div><div class="muted small">${plural(p.count, "track")}${p.smart ? " · smart" : ""}</div></div><span class="chev">›</span></div>`).join("");
   }
   // nothing had every word, so the word that isn't in any of Plex's names (a featured artist,
   // usually) was left out: said once, above the results it did find
+  let left = "";
   if ((na || nal || nt) && d.ignored?.length)
-    h += `<p class="muted small">Nothing matches every word, so ${d.ignored.map((w) => `“${esc(w)}”`).join(" and ")} ` +
+    left = `<p class="muted small">Nothing matches every word, so ${d.ignored.map((w) => `“${esc(w)}”`).join(" and ")} ` +
       `${d.ignored.length > 1 ? "were" : "was"} left out.</p>`;
-  if (na) h += `<h4 class="br-sec">Artists${more(d.artists.length, na)}</h4>` + d.artists.map(artistRow).join("");
-  if (nal) h += `<h4 class="br-sec">Albums${more(d.albums.length, nal)}</h4>` +
+  if (!svcs) h += left;                                // (else over On Plex, so it's said folded too)
+  if (na) h += `<h4 class="${sec}">Artists${more(d.artists.length, na)}</h4>` + d.artists.map(artistRow).join("");
+  if (nal) h += `<h4 class="${sec}">Albums${more(d.albums.length, nal)}</h4>` +
     d.albums.map((a) => albumRow(a, `${esc(a.artist)}${a.year ? " · " + a.year : ""} · ${plural(a.tracks, "track")}`)).join("");
-  if (nt) h += `<h4 class="br-sec">Songs${more(d.tracks.length, nt)}</h4><ul class="results">` +
+  if (nt) h += `<h4 class="${sec}">Songs${more(d.tracks.length, nt)}</h4><ul class="results">` +
     d.tracks.map((t, i) => brSongRow(t, i, have)).join("") + `</ul>`;
   if (mvBr()) return h || `<p class="muted">No song with a music video matches “${esc(q)}”.</p>`;   // (the library's only: none of the services', the books or the phone's)
+  if (h && svcs) h = left + PlexFold.wrap("search", np + na + nal + nt, h);
   return (h || `<p class="muted">Nothing in your ${bkFindOn() ? "music " : ""}library matches “${esc(q)}”.</p>`) +
-    (typeof lmFindSlot === "function" ? lmFindSlot(q) : "") + bkFindSlot(q) + tdrFindSlot(q) +
-    (typeof ytmFindSlot === "function" ? ytmFindSlot(q) : "");   // (YouTube Music's: ytmfind.js)
+    (typeof lmFindSlot === "function" ? lmFindSlot(q) : "") + bkFindSlot(q) + svcs;
 }
 
 function brArtist(d) {
   const player = !S.pickFor && playerBrowse();
+  // (their On Tidal and On YouTube Music go under these: tidal.js tdrLibArtist, ytmfind.js ytmLibArtist)
+  const secs = d.sections.map((s) => ({ ...s, albums: mvAlbums(s.albums) })).filter((s) => s.albums.length);
+  const fold = secs.length && player && !mvBr() && (S.can?.tidal || (S.can?.ytmSearch && !S.offline));
+  const albums = secs.map((s) => `<h4 class="br-sec${fold ? " br-sub" : ""}">${esc(s.name)} <span class="muted small">${s.albums.length}</span></h4>` +
+    s.albums.map((a) => albumRow(a, `${s.name === "Appears On" ? esc(a.artist) + " · " : ""}${a.year ?? ""}${a.year ? " · " : ""}${plural(a.tracks, "track")}`)).join("")).join("");
   return arHead(art(d.artist.thumb, "round big"), d.artist.title, "",
     // (Add to Playlist, 2026-12-08: their own releases' songs, each once, as Play does - artistTracks)
     (player ? `<button class="link-btn" data-addartist title="All their songs (their own releases, not Appears On), each once">${ICON.plAdd}${addPlLabel().replace("Add to", "Add To")}</button>` : "") +
@@ -5758,9 +5805,8 @@ function brArtist(d) {
     (player ? `<div class="row pv-actions"><button class="primary" data-playartist>▶ Play</button><button data-shuffleartist>Shuffle</button>` +
       `<button class="ghost" data-radioartist title="Songs by this artist and ones like them">Radio</button>` +
       `<button class="ghost" data-queueartist title="Play next, or add to the end of the queue"><span class="hide-m">Add to Queue…</span><span class="show-m">Queue…</span></button></div>` : "")) +
-    (d.sections.some((s) => mvAlbums(s.albums).length) || !mvBr() ? "" : mvNone) +
-    d.sections.map((s) => ({ ...s, albums: mvAlbums(s.albums) })).filter((s) => s.albums.length).map((s) => `<h4 class="br-sec">${esc(s.name)} <span class="muted small">${s.albums.length}</span></h4>` +
-      s.albums.map((a) => albumRow(a, `${s.name === "Appears On" ? esc(a.artist) + " · " : ""}${a.year ?? ""}${a.year ? " · " : ""}${plural(a.tracks, "track")}`)).join("")).join("");
+    (secs.length || !mvBr() ? "" : mvNone) +
+    (fold ? PlexFold.wrap("artist", secs.reduce((n, s) => n + s.albums.length, 0), albums, "release") : albums);
 }
 
 // an album's song in the player, on its page or under its row (alSongs)

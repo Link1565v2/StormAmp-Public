@@ -4835,6 +4835,16 @@ all until it's opened again. They start folded, and each device remembers which 
   page has **On Tidal** (their releases Tidal has that you haven't) folded the same way: Tidal isn't asked until it's
   opened.
 
+**Folding Plex's results away** (2026-12-31): wherever Tidal's or YouTube Music's results are shown with your own, yours
+have a heading too, **On Plex**, that folds them all away with a tap (playlists, artists, albums and songs together).
+It's open until you fold it, and folded it still says how many there are (**hidden: 11 results**). That's the library's
+search (its page, the window beside other pages, and **Browse Library** in Add tracks), an artist's page (their
+releases; Top Tracks and music videos stay), the search on an artist's page, and a party's search. StormAmp remembers it
+for you, on every device (prefs `plexShut`; `static/app.js` `PlexFold`), as two choices, like Tidal's and YouTube Music's
+own: one for searches, one for artist pages. On a party's link page it's kept on that device. Ticked songs that are folded
+away stay ticked, and the bar counts them as hidden. With no Tidal or YouTube Music beside them, or with **Only Songs With
+Videos** ticked, there's no heading and nothing is hidden.
+
 **▶ Preview** opens a screen of its own with YouTube's own player on it (the privacy-enhanced
 `youtube-nocookie.com` embed), the song's name, **Download** and **Open in YouTube Music ↗** under
 it. YouTube's rules for its player are that it's on show, at least 200×200, with nothing laid

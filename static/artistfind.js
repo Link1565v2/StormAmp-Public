@@ -37,13 +37,16 @@ window.ArtistFind = (() => {
     return out;
   }
   const count = (n) => ` <span class="muted small">${n}</span>`;
-  function libHtml(d) {
+  // (beside: Tidal's or YouTube Music's are shown under it, so it folds as the page's own does: app.js PlexFold)
+  function libHtml(d, beside) {
     S.br.found = { artists: [], albums: d.albums, tracks: d.tracks };       // (the rows' clicks look their song up here)
     const [na, nt] = d.totals, more = (n, all) => (all > n ? count(`first ${n} of ${all}`) : count(all));
     const have = new Set(S.ed && !S.pickFor ? S.ed.rows.map((r) => r.t.ratingKey) : []);
-    return (na ? `<h4 class="br-sec">Albums${more(d.albums.length, na)}</h4>` +
+    const sub = beside ? " br-sub" : "";
+    const h = (na ? `<h4 class="br-sec${sub}">Albums${more(d.albums.length, na)}</h4>` +
         d.albums.map((a) => albumRow(a, [esc(a.artist), a.year, plural(a.tracks, "track")].filter(Boolean).join(" · "))).join("") : "") +
-      (nt ? `<h4 class="br-sec">Songs${more(d.tracks.length, nt)}</h4><ul class="results">${d.tracks.map((t, i) => brSongRow(t, i, have)).join("")}</ul>` : "");
+      (nt ? `<h4 class="br-sec${sub}">Songs${more(d.tracks.length, nt)}</h4><ul class="results">${d.tracks.map((t, i) => brSongRow(t, i, have)).join("")}</ul>` : "");
+    return h && beside ? PlexFold.wrap("artist", na + nt, h) : h;
   }
   // (own: on a library artist's page, only what the library hasn't: the rest is above)
   function tdrHtml(d, own) {
@@ -51,14 +54,15 @@ window.ArtistFind = (() => {
     return (al.length ? `<h4 class="br-sec${sub}">Albums${count(al.length)}</h4>` + al.map((a) => tdrAlbumRow(a, tdrAlbumSub(a, true), own)).join("") : "") +
       (tr.length ? `<h4 class="br-sec${sub}">Songs${count(tr.length)}</h4><ul class="results">${tr.map((t) => tdrTrackRow(t, songLinks(t, { tidal: true }), null, own)).join("")}</ul>` : "");
   }
-  const partHtml = (p, d, own) => p.svc === "lib" ? libHtml(d) : p.svc === "tdr" ? tdrHtml(d, own) : window.ytmFindIn(d, own);
+  const partHtml = (p, d, own, beside) => p.svc === "lib" ? libHtml(d, beside) : p.svc === "tdr" ? tdrHtml(d, own) : window.ytmFindIn(d, own);
 
   // what's found so far; false: nothing to show yet (the page's own part is still being asked for)
   function draw(cur, found, q, force) {
     const own = cur.view === "artist";
     const none = `<p class="muted">Nothing of theirs${own ? " in your library" : ""} matches “${esc(q)}”.</p>`;
     let h = "";
-    for (const p of parts(cur, q)) {
+    const all = parts(cur, q), beside = all.some((p) => SVC[p.svc] && q.length >= SVC[p.svc].least);
+    for (const p of all) {
       const side = own && p.svc !== "lib", sv = SVC[p.svc], head = (rest) => (side ? `<h4 class="br-sec">On ${sv.name}${rest || ""}</h4>` : "");
       if (p.svc === "lm") { h += window.lmArtistFind?.(q) || none; continue; }
       if (sv && q.length < sv.least) { if (!side) h += `<p class="muted small">Type at least ${sv.least} letters.</p>`; continue; }
@@ -69,7 +73,7 @@ window.ArtistFind = (() => {
       }
       const d = p.path && S.br.cache.get(p.path), err = p.err || (p.path && errs.get(p.path));
       if (d) {
-        const x = partHtml(p, d, side);
+        const x = partHtml(p, d, side, beside);
         h += side ? head(x ? "" : ` <span class="muted small">nothing more of theirs matches</span>`) + x : x || none;
       } else if (err) h += head() + `<p class="muted small">${esc(err)}</p>`;
       else {

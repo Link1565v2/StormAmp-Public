@@ -407,6 +407,16 @@ const Party = (() => {
     ? `<button type="button" class="ghost" data-py="find">${P.find ? "Hide Search" : "Search"}</button>`
     : "");
 
+  // Plex's songs fold away when Tidal was searched too, as in the library's search, and the same choice (app.js PlexFold;
+  // a guest's page has no app.js and no account, so there it's kept on their device)
+  const plexShut = () => { if (typeof PlexFold !== "undefined") return PlexFold.shut("search");
+    try { return localStorage.getItem("pyPlexShut") === "1"; } catch { return !!P.plexShut; } };
+  function plexToggle() {
+    if (typeof PlexFold !== "undefined") PlexFold.toggle("search");
+    else { const on = !plexShut(); P.plexShut = on; try { localStorage.setItem("pyPlexShut", on ? "1" : "0"); } catch {} }
+    render();
+    $("#pyPlex")?.focus({ preventScroll: true });
+  }
   function resultsHtml() {
     const line = (t, where) => `<li class="py-q">
       ${cover(t) ? `<img class="py-art" src="${esc(cover(t))}" alt="" loading="lazy">` : '<span class="py-art"></span>'}
@@ -417,6 +427,13 @@ const Party = (() => {
       <button type="button" class="ghost" data-py="add" data-key="${esc(t.ratingKey)}">Add</button></li>`;
     const lib = P.results.tracks || [], td = P.results.tidal || [];
     if (!lib.length && !td.length) return '<p class="muted small">Nothing found. Try fewer words.</p>';
+    const shut = plexShut(), n = lib.length;
+    if (n && (td.length || P.tidalNote)) return `<strong class="py-sub">Found</strong>
+      <h4 class="br-sec plex-fold"><button type="button" id="pyPlex" data-py="plex" aria-expanded="${!shut}" title="${shut ? "Show" : "Hide"} what Plex has"><span
+        class="svc-chev" aria-hidden="true">${shut ? "▸" : "▾"}</span>On Plex <span class="muted small">${shut ? "hidden: " : ""}${n} ${n === 1 ? "result" : "results"}</span></button></h4>
+      ${shut ? "" : `<ol class="py-list">${lib.map((t) => line(t, "")).join("")}</ol>`}
+      ${td.length ? `<h4 class="br-sec">On Tidal</h4><ol class="py-list">${td.map((t) => line(t, "Tidal")).join("")}</ol>` : ""}
+      ${P.tidalNote ? `<p class="muted small">${esc(P.tidalNote)}</p>` : ""}`;
     return `<strong class="py-sub">Found</strong><ol class="py-list">
       ${lib.map((t) => line(t, "")).join("")}${td.map((t) => line(t, "Tidal")).join("")}</ol>
       ${P.tidalNote ? `<p class="muted small">${esc(P.tidalNote)}</p>` : ""}`;
@@ -434,6 +451,7 @@ const Party = (() => {
     try {
       if (what === "close") { P.open = false; render(); }
       else if (what === "find") { P.find = !P.find; render(); $("#pyQ")?.focus(); }
+      else if (what === "plex") plexToggle();
       else if (what === "edit") { P.edit = !P.edit; render(); }
       else if (what === "editoff") { P.edit = false; render(); }
       else if (what === "savesettings") await saveSettings();
