@@ -1,7 +1,8 @@
 ; The StormAmp server's installer (2026-11-13), built by installer\build.ps1 with Inno Setup 6: dist\StormAmpServerSetup.exe.
 ; - Everything it needs is inside (Python and its packages, FFmpeg, the tray app): nothing else to install.
 ; - For this Windows user, no admin: the server runs as them (Plex's sign-in on this PC is theirs too), and its
-;   updates replace its own files, so the program folder must be one they can write in. One they can't is refused.
+;   updates replace its own files, so the program folder must be one they can write in. One they can't (Program Files)
+;   is made with admin, asked for once, and this user allowed to change it (adminfolder.iss). Silently it's refused.
 ; - Two folders, both asked on every install and upgrade: the program's, and the data's (settings, people, caches,
 ;   logs). The data folder is written to data-folder.txt beside app.py, which the server and tray app read; it's never
 ;   inside the program folder, and uninstalling never touches it. A silent install takes it as /DATA="folder"
@@ -273,6 +274,8 @@ begin
   if Result then DeleteFile(Probe);
 end;
 
+#include "adminfolder.iss"
+
 // A is B, or inside it
 function Within(A, B: String): Boolean;
 begin
@@ -446,13 +449,7 @@ begin
   if WizardSilent then Exit;              // (no pages: InitializeSetup settled a silent install already)
   if CurPageID = wpSelectDir then
   begin
-    if not CanWriteIn(WizardDirValue) then
-    begin
-      SuppressibleMsgBox('Your Windows user can''t write in that folder without admin (Program Files is like that), and StormAmp needs to: its updates replace its own files there.' + #13#10#13#10 +
-        'Choose a folder of your own instead, for example in your user folder or on another drive.', mbError, MB_OK, IDOK);
-      Result := False;
-    end
-    else if MovingFrom(WizardDirValue) <> '' then
+    if MovingFrom(WizardDirValue) <> '' then
     begin
       D := MovingFrom(WizardDirValue);
       if Within(WizardDirValue, D) or Within(D, WizardDirValue) then
@@ -465,6 +462,7 @@ begin
           'The next page asks about its data. The old folder is left there: once StormAmp is running from the new one, remove it in Settings > Move StormAmp.' + #13#10#13#10 + 'Move StormAmp?',
           mbConfirmation, MB_YESNO, IDYES) = IDYES;
     end;
+    if Result then Result := FolderReady(WizardDirValue, 'StormAmp.exe');    // (last: it may ask for admin)
     Exit;
   end;
   if CurPageID <> DataPage.ID then Exit;

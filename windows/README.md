@@ -295,10 +295,10 @@ It also builds the installer, `dist\StormAmpSetup.exe` (setup.iss; needs Inno Se
 get it from StormAmp in their browser: it's offered once a month, and Settings › Devices › Windows App
 offers it any time (only to people the server would give the Android app to).
 
-The installer is for one Windows user and needs no admin. You choose the folder
+The installer is for one Windows user and needs no admin to install in your own folders. You choose the folder
 (`%LOCALAPPDATA%\Programs\StormAmp Player` to start with): any folder your Windows user can write to,
-because the app replaces its own file when it updates. One it can't write to, such as Program Files,
-is refused with the reason. The Start menu shortcut, a desktop shortcut and Start with Windows are
+because the app replaces its own file when it updates. For one it can't write to, such as Program Files,
+Windows asks for admin once, and your Windows user is allowed to change that one folder, so updates don't ask again. The Start menu shortcut, a desktop shortcut and Start with Windows are
 each your choice too, and it adds an Installed Apps entry. If the PC hasn't Microsoft's .NET 8 Desktop Runtime or WebView2, it downloads them from
 Microsoft; Windows asks for permission to install .NET. Uninstalling keeps your settings and
 downloaded songs.

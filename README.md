@@ -225,8 +225,9 @@ needs inside: Python 3.13 with the packages in `requirements.txt` (pinned, with 
 published. It takes the server's files as committed in git, never your data, and runs the tests with the bundled
 Python before building. Downloads are checked against the SHA-256 their publishers list.
 
-The installer is for one Windows user, with no admin (the program's folder has to be one the user can write in, for
-updates). It always asks for two folders, on every install and upgrade: the program's and the data's (it writes
+The installer is for one Windows user, with no admin, unless the program's folder is one the user can't write in, such as
+Program Files: then Windows asks for admin once, and the user is allowed to change that one folder, so updates don't ask
+again (`installer\adminfolder.iss`; a silent install refuses such a folder instead). It always asks for two folders, on every install and upgrade: the program's and the data's (it writes
 `data-folder.txt`; another program folder than the one it's in now [moves it](#moving-stormamp)). The data folder can't be inside the program folder, and uninstalling leaves it. A silent
 install needs `/DATA="D:\StormAmp Data"` unless it can find the data folder already in use; with `/MOVEDATA=1` the data in use is moved to it,
 and without, `/DATA=` is simply the folder to use. Start with Windows is a

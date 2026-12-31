@@ -45,6 +45,18 @@ check("the version, in the entry and in the file", fields.get("AppVersion") == "
       and fields.get("VersionInfoVersion") == "{#AppVersion}")
 check("an icon for the entry", fields.get("UninstallDisplayIcon") == r"{app}\StormAmp.exe")
 check("no admin: it installs for this Windows user", fields.get("PrivilegesRequired") == "lowest")
+# Program Files (31 Dec 2026): admin asked for once, for the folder alone, never for Setup itself
+adm, player = read("installer", "adminfolder.iss"), read("windows", "setup.iss")
+check("both installers can make a folder that needs admin", '#include "adminfolder.iss"' in iss and '#include "..\\installer\\adminfolder.iss"' in player)
+check("...through Windows' own question", '#define AdminVerb "runas"' in adm and "ShellExec('{#AdminVerb}'" in adm)
+check("...Setup itself stays this user's", "PrivilegesRequired=lowest" in player)
+check("...only a new or empty folder, or the program's own", "AdminHasThings(Dir) and not FileExists(AddBackslash(Dir) + Exe)" in adm
+      and adm.index("Why := AdminRefused(") < adm.index("Result := MakeAsAdmin("))
+check("...this user is given that folder, so updates don't ask", "/grant \"*' + Sid + ':(OI)(CI)M\"" in adm)
+check("...the last thing the folder page asks", iss.index("'Move StormAmp?'") < iss.index("FolderReady(WizardDirValue, 'StormAmp.exe')"))
+check("...never in a silent install", "FolderReady" not in iss.split("function SilentlyRefused", 1)[1].split("procedure InitializeWizard", 1)[0]
+      and "if not WizardSilent then Result := FolderReady(" in player)
+check("...and an empty one is taken away if Setup is closed", "procedure DeinitializeSetup" in adm and "RemoveDir(AdminMade)" in adm)
 check("an upgrade closes the tray app first", fields.get("AppMutex") == "{#TrayMutex}" and fields.get("CloseApplications") == "yes")
 check("the folder is asked for, and kept on an upgrade", fields.get("DisableDirPage") == "no" and fields.get("UsePreviousAppDir") == "yes")
 

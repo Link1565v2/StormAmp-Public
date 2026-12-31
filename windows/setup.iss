@@ -2,7 +2,8 @@
 ; dist\StormAmpSetup.exe, also put in ..\pcapp for the server to offer (app.py /api/app/windows-setup.exe).
 ; - For this Windows user only, no admin. The person chooses the folder (%LOCALAPPDATA%\Programs\StormAmp Player to
 ;   start with): any their Windows user can write to, since the app replaces its own file when it updates itself
-;   (Updater.cs); one it can't is refused, saying why. Start menu and desktop shortcuts and Start with Windows are
+;   (Updater.cs); one it can't (Program Files) is made with admin, asked for once, and this user allowed to change it
+;   (..\installer\adminfolder.iss). Start menu and desktop shortcuts and Start with Windows are
 ;   each their choice too. Installed Apps entry.
 ; - What it needs from Microsoft, fetched if it isn't there: the .NET 8 Desktop Runtime (Windows asks for admin
 ;   that once: it's for the whole PC) and WebView2 (Windows 11 has it).
@@ -133,7 +134,7 @@ begin
 end;
 
 // The chosen folder (or the nearest one above it that's there already, if it isn't yet): can this Windows user write
-// in it? (Program Files and the like: no, without admin; and the app updates itself by replacing its own file there.)
+// in it? (Program Files and the like: no, until adminfolder.iss makes it theirs; the app replaces its own file there.)
 function CanWriteIn(Dir: String): Boolean;
 var
   Probe: String;
@@ -149,6 +150,8 @@ begin
   if Result then DeleteFile(Probe);
 end;
 
+#include "..\installer\adminfolder.iss"
+
 function NextButtonClick(CurPageID: Integer): Boolean;
 var
   NeedNet, NeedWv: Boolean;
@@ -156,12 +159,8 @@ begin
   Result := True;
   if CurPageID = wpSelectDir then
   begin
-    if not CanWriteIn(WizardDirValue) then
-    begin
-      MsgBox('Your Windows user can''t write in that folder without admin (Program Files is like that), and StormAmp Player needs to: it updates itself by replacing its own file there.' + #13#10#13#10 +
-        'Choose a folder of your own instead, for example in your user folder or on another drive.', mbError, MB_OK);
-      Result := False;
-    end;
+    if not WizardSilent then Result := FolderReady(WizardDirValue, 'StormAmpPlayer.exe')
+    else Result := CanWriteIn(WizardDirValue);      // (nobody to answer Windows' question)
     Exit;
   end;
   if CurPageID <> wpReady then Exit;
