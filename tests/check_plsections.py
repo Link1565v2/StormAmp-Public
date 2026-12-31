@@ -83,6 +83,14 @@ with tempfile.TemporaryDirectory() as d:
     bad(p, {"plGroupsOff": ["../plex"]}, "a name with punctuation is refused")
     check("nothing a refused change said got in", p.get(ME)["plGroups"] == order)
 
+    # where Plex's results are folded away (31 Dec 2026, app.js PlexFold): kept the same way
+    check("Plex's results: open everywhere to begin with", p.get(ME)["plexShut"] is None)
+    got = p.update(ME, {"plexShut": ["search"]})
+    check("folded in the search: kept, across a restart, and theirs alone", got["plexShut"] == ["search"]
+          and Prefs(path).get(ME)["plexShut"] == ["search"] and Prefs(path).get("u2")["plexShut"] is None)
+    bad(p, {"plexShut": "search"}, "a word instead of a list is refused")
+    check("opened again", p.update(ME, {"plexShut": None})["plexShut"] is None and p.get(ME)["plGroups"] == order)
+
     # a refused change leaves the file alone (it's only written when something changed)
     on_disk = json.load(open(path, encoding="utf-8"))
     check("the file has what get() says", on_disk[ME]["plGroups"] == order and on_disk[ME]["plGroupsOff"] == ["albums", "smart"])

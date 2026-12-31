@@ -554,7 +554,9 @@ class Prefs:
     "plGroups": the playlist list's sections in their order (static/app.js PL_GROUPS keys, each
     once), or None (the usual order), "plGroupsOff": the sections they've hidden, or None (all
     shown). The sections aren't a fixed list here: a key StormAmp doesn't know yet is kept as
-    given, so a section added later can be arranged before this file knows its name. "shuffle": each
+    given, so a section added later can be arranged before this file knows its name. "plexShut": where
+    they've folded away Plex's results, beside Tidal's and YouTube Music's (static/app.js PlexFold: "search",
+    "artist"), or None (open everywhere). "shuffle": each
     playlist's Shuffle Settings (static/shuffle.js), by playlist id; changed a playlist at a time.
     "accentApps": the apps that keep a colour of their own rather than "accent" (28 Dec 2026), by kind
     (ACCENT_APPS) -> "#rrggbb", or "own" for StormAmp's amber; a kind not in it takes "accent". Changed a
@@ -651,6 +653,7 @@ class Prefs:
                 "accentApps": dict(mine.get("accentApps") or {}),
                 "viz": mine.get("viz"), "tabs": mine.get("tabs"), "tabsOff": mine.get("tabsOff"),
                 "plGroups": mine.get("plGroups"), "plGroupsOff": mine.get("plGroupsOff"),
+                "plexShut": mine.get("plexShut"),
                 "shuffle": dict(mine.get("shuffle") or {})}
 
     def accent_for(self, uid, kind):
@@ -793,13 +796,13 @@ class Prefs:
             if len(t) >= len(self.TABS):
                 raise ValueError("Keep at least one tab showing")
             change["tabsOff"] = [x for x in self.TABS if x in t] or None
-        for name in ("plGroups", "plGroupsOff"):     # (the playlist list's sections: their order, and the hidden ones)
+        for name in ("plGroups", "plGroupsOff", "plexShut"):   # (the playlist list's sections: their order, and the hidden ones; where Plex's results are folded)
             if name not in body:
                 continue
             g = body[name]
             if g is not None and not (isinstance(g, list) and len(g) <= self.MAX_GROUPS
                                       and all(isinstance(x, str) and self.GROUP.fullmatch(x) for x in g)):
-                raise ValueError("The playlist sections must be a list of section names")
+                raise ValueError("The %s must be a list of section names" % ("folded parts" if name == "plexShut" else "playlist sections"))
             g = list(dict.fromkeys(g)) if g is not None else None
             change[name] = g or None                 # ([] means "as usual": nothing of their own kept)
         shuf = None
